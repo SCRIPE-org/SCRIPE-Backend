@@ -52,19 +52,19 @@ public sealed class CreateUserSubscriptionCommandHandler
     )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        var decryptedUserId = _enc.TryDecrypt(request.UserId);
+        var decryptedCustomerAccountId = _enc.TryDecrypt(request.UserId);
         var decryptedPlanId = _enc.TryDecrypt(request.TenantPlanId);
         if (
             decryptedTenantId is null
             || decryptedTenantId == Guid.Empty
-            || decryptedUserId is null
-            || decryptedUserId == Guid.Empty
+            || decryptedCustomerAccountId is null
+            || decryptedCustomerAccountId == Guid.Empty
             || decryptedPlanId is null
             || decryptedPlanId == Guid.Empty
         )
             return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, user, or plan ID.");
         var tenantId = decryptedTenantId.Value;
-        var userId = decryptedUserId.Value;
+        var customerAccountId = decryptedCustomerAccountId.Value;
         var planId = decryptedPlanId.Value;
 
         // Verify the plan exists and belongs to this tenant
@@ -78,11 +78,11 @@ public sealed class CreateUserSubscriptionCommandHandler
                 _l["validation.invalidValue", new { field = "plan" }]
             );
 
-        // Cross-module reference: User lives in Identity, which Entitlements cannot
+        // Cross-module reference: CustomerAccount lives in Identity, which Entitlements cannot
         // reference directly. Validated via the read-only ICustomerAccountReader adapter against
         // this tenant -- otherwise a foreign tenant's real user (or a nonexistent id)
         // could be linked into this tenant's subscription data (see F-28).
-        var userResult = await _customerAccountReader.GetByIdAsync(tenantId, userId, ct);
+        var userResult = await _customerAccountReader.GetByIdAsync(tenantId, customerAccountId, ct);
         if (userResult.IsFailure)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
@@ -129,7 +129,7 @@ public sealed class CreateUserSubscriptionCommandHandler
         }
 
         // Block duplicate active subscriptions for same user+tenant
-        var existing = await _subs.GetActiveForUserAsync(userId, tenantId, ct);
+        var existing = await _subs.GetActiveForCustomerAccountAsync(customerAccountId, tenantId, ct);
         if (existing != null)
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -152,7 +152,7 @@ public sealed class CreateUserSubscriptionCommandHandler
         var sub = new UserSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = userId,
+            UserId = customerAccountId,
             TenantId = tenantId,
             TenantPlanId = planId,
             TenantPlanVersionNumber = plan.CurrentVersion > 0 ? plan.CurrentVersion : null,
@@ -189,7 +189,7 @@ public sealed class CreateUserSubscriptionCommandHandler
             new DomainEventNotification<UserSubscriptionCreatedEvent>(
                 new UserSubscriptionCreatedEvent(
                     SubscriptionId: sub.Id,
-                    UserId: userId,
+                    UserId: customerAccountId,
                     TenantId: tenantId,
                     TenantPlanId: planId,
                     PlanName: plan.Name,

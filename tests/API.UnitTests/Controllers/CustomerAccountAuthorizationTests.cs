@@ -57,8 +57,17 @@ public sealed class CustomerAccountAuthorizationTests
             .Where(method => method.IsDefined(typeof(AuthorizeAttribute), false))
             .Append(typeof(CustomerAccountsController).GetMethod(
                 nameof(CustomerAccountsController.GetCurrentCustomerAccount)
+            )!)
+            .Append(typeof(UserSubscriptionsController).GetMethod(
+                nameof(UserSubscriptionsController.SelfSubscribe)
+            )!)
+            .Append(typeof(UserSubscriptionsController).GetMethod(
+                nameof(UserSubscriptionsController.GetCurrentSubscription)
+            )!)
+            .Append(typeof(UserSubscriptionsController).GetMethod(
+                nameof(UserSubscriptionsController.CancelCurrentSubscription)
             )!);
-        endpoints.Count().Should().Be(9);
+        endpoints.Count().Should().Be(12);
         foreach (var endpoint in endpoints)
         {
             var policy = endpoint.GetCustomAttribute<CustomerAccountOnlyAttribute>()!.Policy!;

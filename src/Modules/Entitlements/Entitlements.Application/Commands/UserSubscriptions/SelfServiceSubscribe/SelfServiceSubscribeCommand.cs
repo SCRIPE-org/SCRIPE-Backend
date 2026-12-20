@@ -15,7 +15,7 @@ namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscri
 /// </summary>
 public sealed record SelfServiceSubscribeCommand(
     Guid TenantId,
-    Guid UserId,
+    Guid CustomerAccountId,
     string PlanName,
     string BillingCycle
 ) : ICommand<string>, IInvalidatesCache, IIdempotentCommand

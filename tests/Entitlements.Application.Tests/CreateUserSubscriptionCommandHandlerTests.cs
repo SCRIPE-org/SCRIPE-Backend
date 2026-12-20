@@ -67,7 +67,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
             );
         _subs.CountActiveByPlanAsync(PlanId, Arg.Any<CancellationToken>()).Returns(0);
         _subs
-            .GetActiveForUserAsync(UserId, TenantId, Arg.Any<CancellationToken>())
+            .GetActiveForCustomerAccountAsync(UserId, TenantId, Arg.Any<CancellationToken>())
             .Returns((UserSubscription?)null);
 
         _handler = new CreateUserSubscriptionCommandHandler(
