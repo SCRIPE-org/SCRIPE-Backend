@@ -126,6 +126,9 @@ public static partial class MenuItemSeeder
 
         // Targeted migration: retire removed legacy customization items (menus, theme-management, theme-gallery)
         await RetireLegacyCustomizationMenuItemsAsync(context, logger, ct);
+
+        // Targeted migration: retire deferred /media placeholder items while preserving backend media services
+        await RetireLegacyMediaPlaceholderMenuItemsAsync(context, logger, ct);
     }
 
     /// <summary>

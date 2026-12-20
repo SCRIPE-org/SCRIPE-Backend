@@ -7,9 +7,9 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 /// <summary>
 /// Update the platform-wide default marketplace commission rate.
 /// Per-edition and per-developer overrides still take priority over this value -- see
-/// MarketplaceCommissionRateResolver's resolution chain. Platform-admin action, not
-/// tenant-scoped, so unlike RetryFailedPayoutCommand this does not implement
-/// IRequireFeature.
+/// MarketplaceCommissionRateResolver's resolution chain. Requires <c>Marketplace.Enabled</c>
+/// (platform super-admins operating without a tenant context bypass tenant feature gates in
+/// <c>FeatureCheckBehavior</c>, matching <see cref="RetryFailedPayoutCommand"/>).
 /// </summary>
 /// <remarks>
 /// Implements <see cref="IBlanketRestrictedWrite"/>, not the precise per-property
@@ -26,15 +26,16 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 /// instant any field is restricted for "appfinancials", regardless of whether that field is
 /// <see cref="Rate"/> itself.
 /// </remarks>
-/// <summary>
-/// Represents the UpdateMarketplaceCommissionRateCommand type.
-/// </summary>
 public sealed record UpdateMarketplaceCommissionRateCommand(decimal Rate)
     : ICommand,
+        IRequireFeature,
         IBlanketRestrictedWrite,
         IInvalidatesCache,
         IIdempotentCommand
 {
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>

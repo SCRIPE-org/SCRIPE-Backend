@@ -1,113 +1,79 @@
-using API.Extensions;
 using Core.Application.Authorization;
-using global::Identity.Application.DTOs.Tenant;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Partial endpoints for <see cref="CustomizationController"/> covering dashboard preset management.
+/// Partial endpoints for <see cref="CustomizationController"/> returning deterministic HTTP 410 Gone
+/// responses for retired dashboard preset endpoints (SCRIPE-832 / UX-DEC-07-D).
 /// </summary>
 public sealed partial class CustomizationController
 {
-    // ═══════════════════════════════════════════════════════════════
-    //  DASHBOARD PRESETS (M11 Dashboard Builder)
-    // ═══════════════════════════════════════════════════════════════
+    private IActionResult DashboardPresetsGone(string message) =>
+        StatusCode(
+            StatusCodes.Status410Gone,
+            new
+            {
+                statusCode = StatusCodes.Status410Gone,
+                errorCode = "Customization.DashboardPresetsRetired",
+                message,
+                errors = (object?)null,
+            }
+        );
 
     /// <summary>
-    /// Gets all dashboard presets visible to the current tenant (system and tenant-owned).
+    /// Gets dashboard presets (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
-    /// <returns>The list of visible dashboard presets.</returns>
+    /// <returns>HTTP 410 Gone because dashboard presets are retired.</returns>
     [HttpGet("dashboard-presets")]
     [PermissionRequired("tenant_settings.view")]
-    [ProducesResponseType(typeof(List<DashboardPresetListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDashboardPresets()
-    {
-        var query =
-            new global::Identity.Application.Queries.DashboardPreset.GetDashboardPresetsQuery();
-        var result = await _mediator.Send(query);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
+    public Task<IActionResult> GetDashboardPresets() =>
+        Task.FromResult(
+            DashboardPresetsGone(
+                "Dashboard presets are retired (UX-DEC-07-D). Database tables remain intact pending coordinated cleanup."
+            )
+        );
 
     /// <summary>
-    /// Saves the current tenant's dashboard theme as a named preset.
+    /// Saves a dashboard preset (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
-    /// <param name="request">The dashboard preset creation payload.</param>
-    /// <returns>An object containing the encrypted identifier of the saved preset.</returns>
+    /// <returns>HTTP 410 Gone because dashboard presets are retired.</returns>
     [HttpPost("dashboard-presets/save")]
     [PermissionRequired("tenant_settings.update")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> SaveDashboardPreset(
-        [FromBody] SaveDashboardPresetRequest request
-    )
-    {
-        var command =
-            new global::Identity.Application.Commands.DashboardPreset.SaveDashboardPresetCommand(
-                request.Name,
-                request.Description,
-                request.Category,
-                request.AccentColor,
-                request.TagsJson
-            );
-
-        var result = await _mediator.Send(command);
-        return this.ToIdempotentOkResult(result, id => new { id });
-    }
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> SaveDashboardPreset() =>
+        Task.FromResult(DashboardPresetsGone("Saving dashboard presets is retired (UX-DEC-07-D)."));
 
     /// <summary>
-    /// Applies a dashboard preset to the current tenant's dashboard settings.
+    /// Applies a dashboard preset (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
-    /// <param name="request">The preset application payload.</param>
-    /// <returns>No content when the preset is applied.</returns>
+    /// <returns>HTTP 410 Gone because dashboard presets are retired.</returns>
     [HttpPost("dashboard-presets/apply")]
     [PermissionRequired("tenant_settings.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ApplyDashboardPreset(
-        [FromBody] ApplyDashboardPresetRequest request
-    )
-    {
-        var command =
-            new global::Identity.Application.Commands.DashboardPreset.ApplyDashboardPresetCommand(
-                request.PresetId
-            );
-
-        var result = await _mediator.Send(command);
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-        return NoContent();
-    }
+    public Task<IActionResult> ApplyDashboardPreset() =>
+        Task.FromResult(
+            DashboardPresetsGone("Applying dashboard presets is retired (UX-DEC-07-D).")
+        );
 
     /// <summary>
-    /// Deletes a tenant-owned dashboard preset (system presets cannot be deleted).
+    /// Deletes a dashboard preset (retired under UX-DEC-07-D / SCRIPE-832).
     /// </summary>
     /// <param name="presetId">The encrypted preset identifier.</param>
-    /// <returns>No content when the preset is deleted.</returns>
+    /// <returns>HTTP 410 Gone because dashboard presets are retired.</returns>
     [HttpDelete("dashboard-presets/{presetId}")]
     [PermissionRequired("tenant_settings.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteDashboardPreset(string presetId)
+    public Task<IActionResult> DeleteDashboardPreset(string presetId)
     {
-        var command =
-            new global::Identity.Application.Commands.DashboardPreset.DeleteDashboardPresetCommand(
-                presetId
-            );
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-        return NoContent();
+        _ = presetId;
+        return Task.FromResult(
+            DashboardPresetsGone("Deleting dashboard presets is retired (UX-DEC-07-D).")
+        );
     }
 }
