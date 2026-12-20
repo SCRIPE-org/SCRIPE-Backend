@@ -26,6 +26,13 @@ public partial class TenantSettings
     /// </summary>
     public bool IsSafeMode { get; set; }
 
+    /// <summary>
+    /// Governed Tenant Command Center (/overview) widget grid layout JSON.
+    /// Decoupled from legacy DashboardThemeJson (CUST-063 / WGT-DEC-02).
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(10000)]
+    public string? OverviewLayoutJson { get; set; }
+
     // ===== NAVIGATION =====
     /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;

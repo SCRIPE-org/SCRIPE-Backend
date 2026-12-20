@@ -28,5 +28,6 @@ public class TenantSettingsConfiguration : IEntityTypeConfiguration<TenantSettin
             .IsRequired()
             .HasDefaultValue(true)
             .HasSentinel(false);
+        builder.Property(s => s.OverviewLayoutJson).HasMaxLength(10000);
     }
 }
