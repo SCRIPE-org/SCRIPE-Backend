@@ -12,7 +12,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// </summary>
 public sealed partial class CustomerAccountDataExchangeProvider
 {
-    private sealed record CollidingUserProjection(
+    private sealed record CollidingCustomerAccountProjection(
         Guid Id,
         Guid? TenantId,
         bool IsDeleted,
@@ -39,7 +39,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 context.CancellationToken
             );
 
-        var (collidingUsers, byId, byUsername, byEmail) = await LoadImportLookupsAsync(
+        var (collidingCustomerAccounts, byId, byUsername, byEmail) = await LoadImportLookupsAsync(
             rows,
             context
         );
@@ -49,7 +49,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             var outcome = await ProcessImportRowAsync(
                 row,
                 context,
-                collidingUsers,
+                collidingCustomerAccounts,
                 byId,
                 byUsername,
                 byEmail,
@@ -78,7 +78,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
     }
 
     private async Task<(
-        List<CollidingUserProjection> CollidingUsers,
+        List<CollidingCustomerAccountProjection> CollidingCustomerAccounts,
         Dictionary<Guid, CustomerAccount> ById,
         Dictionary<string, CustomerAccount> ByUsername,
         Dictionary<string, CustomerAccount> ByEmail
@@ -112,14 +112,14 @@ public sealed partial class CustomerAccountDataExchangeProvider
             .ToList();
 
         // Check globally (IgnoreQueryFilters) because Username and Email unique indexes on Users are global.
-        var collidingUsers = new List<CollidingUserProjection>();
+        var collidingCustomerAccounts = new List<CollidingCustomerAccountProjection>();
         foreach (var userBatch in loweredUsernames.Chunk(200))
         {
             var batch = await db
                 .CustomerAccounts.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => userBatch.Contains(u.Username.ToLower()))
-                .Select(u => new CollidingUserProjection(
+                .Select(u => new CollidingCustomerAccountProjection(
                     u.Id,
                     u.TenantId,
                     u.IsDeleted,
@@ -127,7 +127,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                     u.Email != null ? u.Email.ToLower() : null
                 ))
                 .ToListAsync(context.CancellationToken);
-            collidingUsers.AddRange(batch);
+            collidingCustomerAccounts.AddRange(batch);
         }
 
         foreach (var emailBatch in loweredEmails.Chunk(200))
@@ -136,7 +136,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 .CustomerAccounts.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(u => u.Email != null && emailBatch.Contains(u.Email.ToLower()))
-                .Select(u => new CollidingUserProjection(
+                .Select(u => new CollidingCustomerAccountProjection(
                     u.Id,
                     u.TenantId,
                     u.IsDeleted,
@@ -144,12 +144,12 @@ public sealed partial class CustomerAccountDataExchangeProvider
                     u.Email != null ? u.Email.ToLower() : null
                 ))
                 .ToListAsync(context.CancellationToken);
-            collidingUsers.AddRange(batch);
+            collidingCustomerAccounts.AddRange(batch);
         }
 
-        collidingUsers = collidingUsers.DistinctBy(c => c.Id).ToList();
+        collidingCustomerAccounts = collidingCustomerAccounts.DistinctBy(c => c.Id).ToList();
 
-        var tenantUserIds = collidingUsers
+        var tenantUserIds = collidingCustomerAccounts
             .Where(c => !c.IsDeleted && c.TenantId == context.TenantId)
             .Select(c => c.Id)
             .Concat(targetIds)
@@ -178,7 +178,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             .GroupBy(u => u.Email!.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        return (collidingUsers, byId, byUsername, byEmail);
+        return (collidingCustomerAccounts, byId, byUsername, byEmail);
     }
 
     private async Task DispatchPendingInviteEmailsAsync(

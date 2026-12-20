@@ -214,7 +214,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (existingUser is null)
                     return NoLinkedAccount();
 
-                var existingForUser = await FindUserLoginAsync(existingUser.Id, provider, ct);
+                var existingForUser = await FindCustomerAccountLoginAsync(existingUser.Id, provider, ct);
                 if (
                     existingForUser is not null
                     && !string.Equals(

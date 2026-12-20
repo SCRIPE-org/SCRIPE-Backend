@@ -116,7 +116,7 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
         if (user is null || user.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
-        var healthError = CustomerAccountPasswordRotationHelper.ValidateUserAccountHealth(user, _l);
+        var healthError = CustomerAccountPasswordRotationHelper.ValidateCustomerAccountHealth(user, _l);
         if (healthError is not null)
             return healthError;
 

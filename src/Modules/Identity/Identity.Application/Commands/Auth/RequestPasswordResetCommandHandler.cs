@@ -82,7 +82,7 @@ public sealed class RequestPasswordResetCommandHandler
         );
         if (
             user is null
-            || !PasswordRecoveryHelpers.IsEligibleUser(user)
+            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(user)
             || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,

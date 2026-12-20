@@ -239,7 +239,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return login;
     }
 
-    private async Task<ExternalLogin?> FindUserLoginAsync(
+    private async Task<ExternalLogin?> FindCustomerAccountLoginAsync(
         Guid userId,
         IdentityProviderEntity provider,
         CancellationToken ct

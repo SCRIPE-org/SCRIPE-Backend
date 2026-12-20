@@ -61,7 +61,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         if (results.Count < clampedLimit)
         {
             var remaining = clampedLimit - results.Count;
-            await AppendUserCandidatesAsync(
+            await AppendCustomerAccountCandidatesAsync(
                 tenantId,
                 searchTokens,
                 includeEmailInSearch,

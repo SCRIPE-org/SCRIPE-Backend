@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// </summary>
 public sealed partial class CustomerAccountDataExchangeProvider
 {
-    private async Task<DataExchangeRowOutcome> CreateUserFromRowAsync(
+    private async Task<DataExchangeRowOutcome> CreateCustomerAccountFromRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
         string? username,
@@ -17,7 +17,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         DateTime? birthDate,
         int? parsedGender,
         bool? parsedActive,
-        ICollection<CollidingUserProjection> collidingUsers,
+        ICollection<CollidingCustomerAccountProjection> collidingCustomerAccounts,
         IDictionary<string, CustomerAccount> byUsername,
         IDictionary<string, CustomerAccount> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
@@ -60,7 +60,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
 
         // Enforce global index uniqueness cleanly without leaking cross-tenant identity details
         if (
-            collidingUsers.Any(c =>
+            collidingCustomerAccounts.Any(c =>
                 string.Equals(
                     c.Username,
                     username.ToLowerInvariant(),
@@ -155,8 +155,8 @@ public sealed partial class CustomerAccountDataExchangeProvider
         byUsername[username.ToLowerInvariant()] = user;
         if (email is not null)
             byEmail[email] = user;
-        collidingUsers.Add(
-            new CollidingUserProjection(
+        collidingCustomerAccounts.Add(
+            new CollidingCustomerAccountProjection(
                 user.Id,
                 context.TenantId,
                 false,
@@ -186,7 +186,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         );
     }
 
-    private static DataExchangeRowOutcome UpdateUserFromRow(
+    private static DataExchangeRowOutcome UpdateCustomerAccountFromRow(
         CustomerAccount existing,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,

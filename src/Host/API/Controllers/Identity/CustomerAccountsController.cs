@@ -55,13 +55,13 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated list of users
+    /// Get paginated list of customer accounts
     /// </summary>
     [HttpGet]
     [AdminOnly]
     [PermissionRequired("customer-accounts.view")]
     [ProducesResponseType(typeof(PagedResult<CustomerAccountListResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetUsers(
+    public async Task<IActionResult> GetCustomerAccounts(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -79,14 +79,14 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Get user by ID
+    /// Get customer account by ID
     /// </summary>
     [HttpGet("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.view")]
     [ProducesResponseType(typeof(CustomerAccountResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetUser(string id)
+    public async Task<IActionResult> GetCustomerAccount(string id)
     {
         var query = new GetCustomerAccountByIdQuery(id);
         var result = await _mediator.Send(query);
@@ -95,14 +95,14 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Update user
+    /// Update customer account
     /// </summary>
     [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateUser(string id, [FromBody] UpdateCustomerAccountRequest request)
+    public async Task<IActionResult> UpdateCustomerAccount(string id, [FromBody] UpdateCustomerAccountRequest request)
     {
         var command = new UpdateCustomerAccountCommand(
             id,
@@ -123,14 +123,14 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete user (soft delete)
+    /// Delete customer account (soft delete)
     /// </summary>
     [HttpDelete("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteUser(string id)
+    public async Task<IActionResult> DeleteCustomerAccount(string id)
     {
         var command = new DeleteCustomerAccountCommand(id);
         var result = await _mediator.Send(command);
@@ -139,14 +139,14 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Activate or deactivate user
+    /// Activate or deactivate customer account
     /// </summary>
     [HttpPatch("{id}/active")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> SetUserActive(string id, [FromBody] bool isActive)
+    public async Task<IActionResult> SetCustomerAccountActive(string id, [FromBody] bool isActive)
     {
         var command = new SetCustomerAccountActiveCommand(id, isActive);
         var result = await _mediator.Send(command);
@@ -155,7 +155,7 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Unlock a locked user account
+    /// Unlock a locked customer account
     /// </summary>
     [HttpPost("{id}/unlock")]
     [AdminOnly]
@@ -164,12 +164,12 @@ public sealed class CustomerAccountsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UnlockUser(
+    public async Task<IActionResult> UnlockCustomerAccount(
         string id,
         [FromBody(
             EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow
         )]
-            UnlockUserRequest? request = null
+            UnlockCustomerAccountRequest? request = null
     )
     {
         var command = new UnlockCustomerAccountCommand(id, request?.Reason);
@@ -178,12 +178,12 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Optional payload when unlocking a user account.</summary>
+    /// <summary>Optional payload when unlocking a customer account.</summary>
     /// <param name="Reason">Optional administrative audit reason for unlocking the account.</param>
-    public sealed record UnlockUserRequest(string? Reason = null);
+    public sealed record UnlockCustomerAccountRequest(string? Reason = null);
 
     /// <summary>
-    /// Activate selected users
+    /// Activate selected customer accounts
     /// </summary>
     [HttpPost("bulk/activate")]
     [AdminOnly]
@@ -193,14 +193,14 @@ public sealed class CustomerAccountsController : ControllerBase
     {
         var decryptedIds = DecryptIds(ids);
         if (decryptedIds.Count == 0)
-            return BadRequest("No valid user IDs provided.");
+            return BadRequest("No valid customer account IDs provided.");
         var command = new BulkUpdateCustomerAccountsStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// Deactivate selected users
+    /// Deactivate selected customer accounts
     /// </summary>
     [HttpPost("bulk/deactivate")]
     [AdminOnly]
@@ -210,14 +210,14 @@ public sealed class CustomerAccountsController : ControllerBase
     {
         var decryptedIds = DecryptIds(ids);
         if (decryptedIds.Count == 0)
-            return BadRequest("No valid user IDs provided.");
+            return BadRequest("No valid customer account IDs provided.");
         var command = new BulkUpdateCustomerAccountsStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// Delete selected users (Soft Delete)
+    /// Delete selected customer accounts (Soft Delete)
     /// </summary>
     [HttpPost("bulk/delete")]
     [AdminOnly]
@@ -227,7 +227,7 @@ public sealed class CustomerAccountsController : ControllerBase
     {
         var decryptedIds = DecryptIds(ids);
         if (decryptedIds.Count == 0)
-            return BadRequest("No valid user IDs provided.");
+            return BadRequest("No valid customer account IDs provided.");
         var command = new BulkDeleteCustomerAccountsCommand(decryptedIds);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
@@ -242,7 +242,7 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Activate ALL matching users (Scoped to Tenant)
+    /// Activate ALL matching customer accounts (Scoped to Tenant)
     /// </summary>
     [HttpPost("bulk/activate-all")]
     [AdminOnly]
@@ -256,7 +256,7 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Deactivate ALL matching users (Scoped to Tenant)
+    /// Deactivate ALL matching customer accounts (Scoped to Tenant)
     /// </summary>
     [HttpPost("bulk/deactivate-all")]
     [AdminOnly]
@@ -270,7 +270,7 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete ALL matching users (Scoped to Tenant)
+    /// Delete ALL matching customer accounts (Scoped to Tenant)
     /// </summary>
     [HttpPost("bulk/delete-all")]
     [AdminOnly]
