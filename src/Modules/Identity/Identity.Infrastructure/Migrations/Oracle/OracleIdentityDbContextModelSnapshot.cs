@@ -1120,6 +1120,21 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(16)")
                         .HasColumnName("FIRST_DAY_OF_WEEK");
 
+                    b.Property<string>("FontSizeScale")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(16)")
+                        .HasDefaultValue("medium")
+                        .HasColumnName("FONT_SIZE_SCALE");
+
+                    b.Property<bool>("HighContrastEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("HIGH_CONTRAST_ENABLED");
+
                     b.Property<string>("InterfaceDensity")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -5221,6 +5236,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<string>("OverviewLayoutJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("OVERVIEW_LAYOUT_JSON");
 
                     b.Property<int?>("PasswordExpiryDays")
                         .HasColumnType("NUMBER(10)")
