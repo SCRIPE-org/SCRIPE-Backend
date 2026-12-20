@@ -229,7 +229,7 @@ public static partial class MenuItemSeeder
 
         foreach (var child in survivingChildren)
         {
-            child.ParentMenuItemId = ResolveSurvivingParentId(child.ParentMenuItemId, orphanById);
+            child.ParentMenuItemId = ResolveSurvivingParentAndInheritConstraints(child, orphanById);
             child.ModifiedAt = now;
         }
 

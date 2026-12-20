@@ -688,6 +688,9 @@ public sealed class MenuItemSeederTests
             Href = "/customizer",
             ParentMenuItemId = systemGroup.Id,
             WorkspaceId = adminWorkspace.Id,
+            Resource = "tenant_settings",
+            FeatureFlag = "Tenancy.Settings.Enabled",
+            RequiresTenantContext = true,
             IsSystem = true,
             IsActive = true,
         };
@@ -761,6 +764,9 @@ public sealed class MenuItemSeederTests
         reparentedChild.IsDeleted.Should().BeFalse();
         reparentedChild.IsActive.Should().BeTrue();
         reparentedChild.ParentMenuItemId.Should().Be(systemGroup.Id);
+        reparentedChild.Resource.Should().Be("tenant_settings");
+        reparentedChild.FeatureFlag.Should().Be("Tenancy.Settings.Enabled");
+        reparentedChild.RequiresTenantContext.Should().BeTrue();
 
         var clearedStudioRole = await context
             .Roles.IgnoreQueryFilters()
