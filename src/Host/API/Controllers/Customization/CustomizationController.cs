@@ -229,21 +229,24 @@ public sealed partial class CustomizationController : ControllerBase
             FaviconUrl: request.FaviconUrl,
             LoginHeadline: request.LoginHeadline,
             LoginSubtitle: request.LoginSubtitle,
-            // Customization system
+            // Customization system (retired Studio JSON fields AllowedLayoutsJson, SlotConfigJson,
+            // and DraftDashboardThemeJson are intentionally dropped as null no-ops so existing
+            // columns stay intact without accepting new writes; DashboardThemeJson stays live
+            // while CustomizationService.saveTenantDisplayPrefs persists display prefs).
             LoginBrandingJson: request.LoginBrandingJson,
             DashboardThemeJson: request.DashboardThemeJson,
-            AllowedLayoutsJson: request.AllowedLayoutsJson,
+            AllowedLayoutsJson: null,
             AllowAdminThemeOverride: request.AllowAdminThemeOverride,
             AllowedAdminSettingsJson: request.AllowedAdminSettingsJson,
             DraftBrandingJson: request.DraftBrandingJson,
             LoginTextOverridesJson: request.LoginTextOverridesJson,
             CustomFeaturesJson: request.CustomFeaturesJson,
-            SlotConfigJson: request.SlotConfigJson,
+            SlotConfigJson: null,
             AuthPagesBrandingJson: request.AuthPagesBrandingJson,
             DraftAuthPagesBrandingJson: request.DraftAuthPagesBrandingJson,
             TermsOfServiceUrl: request.TermsOfServiceUrl,
             PrivacyPolicyUrl: request.PrivacyPolicyUrl,
-            DraftDashboardThemeJson: request.DraftDashboardThemeJson
+            DraftDashboardThemeJson: null
         )
         {
             RowVersion = request.RowVersion,

@@ -210,8 +210,8 @@ public static partial class MenuItemSeeder
 
     /// <summary>
     /// Safely retires removed legacy customization menu items (<c>menus</c>, <c>theme-management</c>,
-    /// and <c>theme-gallery</c>) and clears any persisted role landing targets referencing their slugs
-    /// (UX-DEC-07-C / UX-DEC-09).
+    /// <c>theme-gallery</c>, and <c>customizer-studio</c>) and clears any persisted role landing
+    /// targets referencing their slugs (UX-DEC-07-C / UX-DEC-09 / SCRIPE-825).
     /// </summary>
     /// <param name="context">The Identity database context.</param>
     /// <param name="logger">The logger instance.</param>
@@ -224,7 +224,7 @@ public static partial class MenuItemSeeder
     ) =>
         RetireSystemSlugsAsync(
             context,
-            ["menus", "theme-management", "theme-gallery"],
+            ["menus", "theme-management", "theme-gallery", "customizer-studio"],
             "Customization",
             logger,
             ct
