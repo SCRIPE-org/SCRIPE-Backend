@@ -102,7 +102,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        // accessibleTenantIds comes from the scope the registry resolved for users.view -- the same
+        // accessibleTenantIds comes from the scope the registry resolved for customer-accounts.view -- the same
         // value GetCustomerAccountsQueryHandler passes, so the picker and the users list screen now agree about
         // WHICH tenants' rows exist as well as about which rows do. Null (a platform principal) means
         // no tenant restriction, exactly as that handler's null does.

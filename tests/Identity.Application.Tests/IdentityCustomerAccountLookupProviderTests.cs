@@ -360,7 +360,7 @@ public class IdentityCustomerAccountLookupProviderTests
     public async Task It_does_not_project_the_email_address()
     {
         // The secondary line is the username, which disambiguates without publishing a contact
-        // address to every holder of users.view.
+        // address to every holder of customer-accounts.view.
         var user = MakeUser("Sara", "Nabil", "snabil");
         user.Email = "sara.nabil@example.test";
         _users
@@ -445,7 +445,7 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // LockoutEnd tracks a transient failed-login lockout, not an admin deactivation, and no DTO
         // renders it. Folding it into IsActive would let a picker publish "this account is currently
-        // being brute-forced" to anyone holding users.view -- the same reasoning
+        // being brute-forced" to anyone holding customer-accounts.view -- the same reasoning
         // IdentityAdminLookupProvider applies to Admin.LockoutEnd.
         var user = MakeUser("Sara", "Nabil");
         user.LockoutEnd = DateTime.UtcNow.AddHours(1);

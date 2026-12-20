@@ -90,10 +90,22 @@ public static partial class DependencyInjection
                 return;
             }
 
+            // A token issued before a tenant reassignment must not follow the account.
+            if (
+                context.Principal?.FindAll("tenantId").ToArray() is not [var tenantClaim]
+                || !Guid.TryParse(tenantClaim.Value, out var customerTenantId)
+                || customerTenantId == Guid.Empty
+                || context.Principal.HasClaim(c => c.Type == "tenant_id")
+            )
+            {
+                context.Fail("Invalid customer tenant");
+                return;
+            }
+
             var customerAccountActive = await dbContext
                 .CustomerAccounts.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(u => u.Id == id && !u.IsDeleted)
+                .Where(u => u.Id == id && u.TenantId == customerTenantId && !u.IsDeleted)
                 .Select(u =>
                     (bool?)(
                         u.IsActive
