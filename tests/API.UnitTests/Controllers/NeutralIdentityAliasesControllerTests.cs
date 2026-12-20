@@ -60,21 +60,21 @@ public sealed class NeutralIdentityAliasesControllerTests
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IDownloadService>(),
             Substitute.For<ILogger<API.Controllers.CustomizationController>>()
-        );
-        await customController.UpdateCurrentTenantSettings(
+        )
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        var rejectedRes = await customController.UpdateCurrentTenantSettings(
             new UpdateTenantSettingsRequest
             {
                 OperationalScopeMode = VenueOperatorScopeMode.Restricted,
             }
         );
+        rejectedRes.Should().BeOfType<ObjectResult>();
+        ((ObjectResult)rejectedRes).StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await mediator
-            .Received(1)
-            .Send(
-                Arg.Is<UpdateCurrentTenantSettingsCommand>(c =>
-                    c.VenueOperatorScopeMode == VenueOperatorScopeMode.Restricted
-                ),
-                Arg.Any<CancellationToken>()
-            );
+            .DidNotReceive()
+            .Send(Arg.Any<UpdateCurrentTenantSettingsCommand>(), Arg.Any<CancellationToken>());
 
         var acctCurrentUser = Substitute.For<ICurrentUser>();
         acctCurrentUser.Id.Returns(adminId);
