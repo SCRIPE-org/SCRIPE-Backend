@@ -118,11 +118,9 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
-        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsWithVirtualDefaultAsync(
-            evaluation,
+        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsAsync(
             _currentUser.Id,
             adminTenantId,
-            _currentUser.IsImpersonating,
             _pinRepository,
             ct
         );

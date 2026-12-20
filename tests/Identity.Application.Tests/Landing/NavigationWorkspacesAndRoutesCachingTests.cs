@@ -138,7 +138,7 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
     }
 
     [Fact]
-    public async Task GetAuthorizedWorkspaces_AppliesVirtualDefaultPin_WhenNoHistoricalPins_WithZeroWrites()
+    public async Task GetAuthorizedWorkspaces_ReturnsUnpinned_WhenNoPersistedPins_WithZeroWrites()
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -213,9 +213,6 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
             .GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<AdminWorkspacePin>());
 
-        // Case 1: Fresh admin with no historical pins gets a read-only virtual default pin
-        pinRepo.HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(false);
-
         var handler = new GetAuthorizedWorkspacesQueryHandler(
             wsRepo,
             menuRepo,
@@ -225,28 +222,34 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
             pinRepo
         );
 
+        // Case 1: Fresh admin with no persisted pins gets IsPinned = false with zero writes
         var freshResult = await handler.Handle(
             new GetAuthorizedWorkspacesQuery(),
             CancellationToken.None
         );
         freshResult.IsSuccess.Should().BeTrue();
         freshResult.Value.Should().ContainSingle();
-        freshResult.Value![0].IsPinned.Should().BeTrue();
-        freshResult.Value![0].PinSortOrder.Should().Be(0);
+        freshResult.Value![0].IsPinned.Should().BeFalse();
+        freshResult.Value![0].PinSortOrder.Should().BeNull();
         await pinRepo
             .DidNotReceive()
             .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+        await pinRepo
+            .DidNotReceive()
+            .HasAnyPinsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
 
-        // Case 2: Admin who unpinned all workspaces historically must keep IsPinned = false
-        pinRepo.HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(true);
-        var unpinnedResult = await handler.Handle(
+        // Case 2: Explicitly persisted pin returns IsPinned = true with its sort order
+        pinRepo
+            .GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .Returns([AdminWorkspacePin.Create(adminId, tenantId, workspaceId, sortOrder: 10)]);
+        var pinnedResult = await handler.Handle(
             new GetAuthorizedWorkspacesQuery(),
             CancellationToken.None
         );
-        unpinnedResult.IsSuccess.Should().BeTrue();
-        unpinnedResult.Value.Should().ContainSingle();
-        unpinnedResult.Value![0].IsPinned.Should().BeFalse();
-        unpinnedResult.Value![0].PinSortOrder.Should().BeNull();
+        pinnedResult.IsSuccess.Should().BeTrue();
+        pinnedResult.Value.Should().ContainSingle();
+        pinnedResult.Value![0].IsPinned.Should().BeTrue();
+        pinnedResult.Value![0].PinSortOrder.Should().Be(10);
     }
 
     [Fact]
