@@ -198,7 +198,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             else if (provider.EnabledForCustomerAccounts)
             {
                 var (existingUser, userLookupError) =
-                    await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
+                    await ExternalProviderTenantPolicy.ResolveCustomerAccountForAutoLinkAsync(
                         _customerAccountRepository,
                         _tenantRepository,
                         email,

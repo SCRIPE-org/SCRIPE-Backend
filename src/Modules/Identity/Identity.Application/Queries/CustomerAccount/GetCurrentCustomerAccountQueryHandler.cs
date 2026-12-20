@@ -9,10 +9,10 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.CustomerAccount;
 
 /// <summary>
-/// Handler for GetCurrentUserQuery - for authenticated users getting their own profile
+/// Handler for GetCurrentCustomerAccountQuery - for authenticated users getting their own profile
 /// </summary>
-public sealed class GetCurrentUserQueryHandler
-    : IRequestHandler<GetCurrentUserQuery, Result<CustomerAccountResponse>>
+public sealed class GetCurrentCustomerAccountQueryHandler
+    : IRequestHandler<GetCurrentCustomerAccountQuery, Result<CustomerAccountResponse>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ICurrentUser _currentUser;
@@ -20,13 +20,13 @@ public sealed class GetCurrentUserQueryHandler
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetCurrentUserQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetCurrentCustomerAccountQueryHandler"/>.
     /// </summary>
     /// <param name="customerAccountRepository">Repository for querying user entities.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
-    public GetCurrentUserQueryHandler(
+    public GetCurrentCustomerAccountQueryHandler(
         ICustomerAccountRepository customerAccountRepository,
         ICurrentUser currentUser,
         IMapper mapper,
@@ -40,13 +40,13 @@ public sealed class GetCurrentUserQueryHandler
     }
 
     /// <summary>
-    /// Handles <see cref="GetCurrentUserQuery"/> and returns the query output.
+    /// Handles <see cref="GetCurrentCustomerAccountQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<CustomerAccountResponse>> Handle(
-        GetCurrentUserQuery request,
+        GetCurrentCustomerAccountQuery request,
         CancellationToken ct
     )
     {

@@ -17,7 +17,7 @@ public static partial class ExternalProviderTenantPolicy
     /// Resolves an end user for verified-email auto-linking within explicit tenant scope or safely
     /// across <c>"inherit"</c>-mode tenants when the identity provider is global.
     /// </summary>
-    public static async Task<(CustomerAccountEntity? User, Error? Failure)> ResolveUserForAutoLinkAsync(
+    public static async Task<(CustomerAccountEntity? CustomerAccount, Error? Failure)> ResolveCustomerAccountForAutoLinkAsync(
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository? tenantRepository,
         string email,

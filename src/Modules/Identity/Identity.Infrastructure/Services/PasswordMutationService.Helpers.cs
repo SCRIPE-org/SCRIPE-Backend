@@ -13,7 +13,7 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class PasswordMutationService
 {
     /// <inheritdoc />
-    public async Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
+    public async Task<Result<PasswordMutationOutcome>> MutateCustomerAccountPasswordAsync(
         CustomerAccount user,
         string newPassword,
         PasswordMutationOptions options,
@@ -83,7 +83,7 @@ public sealed partial class PasswordMutationService
         }
 
         using var rlsScope = BeginPreAuthScopeIfUnauthenticated(
-            "PasswordMutationService.MutateUserPasswordAsync"
+            "PasswordMutationService.MutateCustomerAccountPasswordAsync"
         );
         if (options.RevokeAllSessions)
         {

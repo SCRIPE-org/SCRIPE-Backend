@@ -60,7 +60,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
             request.TenantId,
             request.TenantCode,
             _currentUser,
@@ -95,7 +95,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         if (
             user is null
             || !PasswordRecoveryHelpers.IsEligibleUser(user)
-            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct
@@ -177,7 +177,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
                     );
                 }
 
-                var mutationResult = await _passwordMutationService.MutateUserPasswordAsync(
+                var mutationResult = await _passwordMutationService.MutateCustomerAccountPasswordAsync(
                     user,
                     request.NewPassword,
                     new PasswordMutationOptions(

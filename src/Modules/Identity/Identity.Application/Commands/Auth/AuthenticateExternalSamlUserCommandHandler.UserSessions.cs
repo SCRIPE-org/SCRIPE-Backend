@@ -102,7 +102,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 );
             }
 
-            var userOutcome = await AuthenticateUserAsync(
+            var userOutcome = await AuthenticateCustomerAccountAsync(
                 provider,
                 request,
                 email,
@@ -150,7 +150,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
     }
 
-    private async Task<SamlAuthResult> CompleteLegacySamlUserSessionAsync(
+    private async Task<SamlAuthResult> CompleteLegacySamlCustomerAccountSessionAsync(
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         CustomerAccountEntity user,

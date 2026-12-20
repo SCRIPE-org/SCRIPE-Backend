@@ -63,7 +63,7 @@ public sealed class SendEmailVerificationCommandHandler
         CancellationToken ct
     )
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
             request.TenantId,
             request.TenantCode,
             _currentUser,
@@ -83,7 +83,7 @@ public sealed class SendEmailVerificationCommandHandler
         ) ?? await _customerAccountRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
-            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct

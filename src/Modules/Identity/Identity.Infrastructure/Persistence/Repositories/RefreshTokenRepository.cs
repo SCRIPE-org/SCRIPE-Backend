@@ -145,7 +145,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
-    public async Task<List<RefreshToken>> GetActiveByUserIdAsync(
+    public async Task<List<RefreshToken>> GetActiveByCustomerAccountIdAsync(
         Guid userId,
         CancellationToken ct = default
     )

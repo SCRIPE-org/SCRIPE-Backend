@@ -263,7 +263,7 @@ public sealed class PasswordMutationServiceTests
     }
 
     [Fact]
-    public async Task MutateUserPasswordAsync_ShouldDeferSideEffectsWhenCommitIsFalseAndSkipHistoryWhenZero()
+    public async Task MutateCustomerAccountPasswordAsync_ShouldDeferSideEffectsWhenCommitIsFalseAndSkipHistoryWhenZero()
     {
         var tenantId = Guid.NewGuid();
         var user = new CustomerAccountEntity
@@ -295,7 +295,7 @@ public sealed class PasswordMutationServiceTests
                 )
             );
 
-        var staged = await _sut.MutateUserPasswordAsync(
+        var staged = await _sut.MutateCustomerAccountPasswordAsync(
             user,
             "NewAthlete!Pass99",
             new PasswordMutationOptions(

@@ -6,4 +6,4 @@ namespace Identity.Application.Queries.CustomerAccount;
 /// <summary>
 /// Query to get current user (for authenticated users)
 /// </summary>
-public sealed record GetCurrentUserQuery() : IQuery<Result<CustomerAccountResponse>>;
+public sealed record GetCurrentCustomerAccountQuery() : IQuery<Result<CustomerAccountResponse>>;

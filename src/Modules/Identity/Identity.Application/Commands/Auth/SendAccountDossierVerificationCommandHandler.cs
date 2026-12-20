@@ -160,7 +160,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
         }
 
         var code = await _otpService.GenerateOtpAsync(
-            userId: null,
+            customerAccountId: null,
             adminId: admin.Id,
             email: destinationEmail,
             phoneNumber: null,

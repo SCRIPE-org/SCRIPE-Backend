@@ -61,7 +61,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         return null;
     }
 
-    private async Task<LinkAttempt> FindOrAutoLinkUserAsync(
+    private async Task<LinkAttempt> FindOrAutoLinkCustomerAccountAsync(
         OidcUserInfo userInfo,
         CancellationToken ct
     )
@@ -71,7 +71,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             return default;
 
         var (existingUser, failure) =
-            await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
+            await ExternalProviderTenantPolicy.ResolveCustomerAccountForAutoLinkAsync(
                 _customerAccountRepository,
                 _tenantRepository,
                 email,

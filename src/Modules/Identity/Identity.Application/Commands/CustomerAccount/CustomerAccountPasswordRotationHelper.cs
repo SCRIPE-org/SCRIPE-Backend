@@ -108,7 +108,7 @@ internal static class CustomerAccountPasswordRotationHelper
         var txResult = await unitOfWork.ExecuteInTransactionAsync(
             async txCt =>
             {
-                var mutation = await passwordMutationService.MutateUserPasswordAsync(
+                var mutation = await passwordMutationService.MutateCustomerAccountPasswordAsync(
                     user,
                     newPassword,
                     new PasswordMutationOptions(

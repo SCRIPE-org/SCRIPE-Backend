@@ -10,7 +10,7 @@ namespace Identity.Application.Services;
 /// password recovery and email/phone verification workflows, failing closed on invalid explicit
 /// encrypted tenant IDs or tenant codes while honoring ambient <see cref="ICurrentUser"/> context.
 /// </summary>
-internal static class UserAmbientTenantResolver
+internal static class CustomerAccountAmbientTenantResolver
 {
     internal static async Task<(bool IsInvalidExplicitScope, Guid? TenantId)> ResolveAsync(
         string? encryptedTenantId,

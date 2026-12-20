@@ -61,7 +61,7 @@ public sealed class RequestPasswordResetCommandHandler
         CancellationToken ct
     )
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
             request.TenantId,
             request.TenantCode,
             _currentUser,
@@ -83,7 +83,7 @@ public sealed class RequestPasswordResetCommandHandler
         if (
             user is null
             || !PasswordRecoveryHelpers.IsEligibleUser(user)
-            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct

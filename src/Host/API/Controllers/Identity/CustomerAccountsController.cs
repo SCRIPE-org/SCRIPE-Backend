@@ -46,7 +46,7 @@ public sealed class CustomerAccountsController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCurrentUser()
     {
-        var query = new GetCurrentUserQuery();
+        var query = new GetCurrentCustomerAccountQuery();
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

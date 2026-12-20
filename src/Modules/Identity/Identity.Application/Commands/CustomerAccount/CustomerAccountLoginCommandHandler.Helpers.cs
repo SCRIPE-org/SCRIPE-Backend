@@ -15,7 +15,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
         if (_authOriginPolicyEvaluator is null)
             return null;
 
-        var originError = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
+        var originError = await _authOriginPolicyEvaluator.ValidateCustomerAccountLoginOriginAsync(
             request.RequestOrigin,
             user.TenantId,
             user.Tenant?.Code,
@@ -58,7 +58,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
         {
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasswordExpired,
-                $"Password expired for user '{user.Username}' — forcing change",
+                $"Password expired for customer account '{user.Username}' — forcing change",
                 ct
             );
         }

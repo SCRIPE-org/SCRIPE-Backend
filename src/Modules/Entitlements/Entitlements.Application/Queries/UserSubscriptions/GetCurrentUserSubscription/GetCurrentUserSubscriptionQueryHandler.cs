@@ -19,13 +19,13 @@ public sealed class GetCurrentUserSubscriptionQueryHandler
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ICurrentUser _currentUser;
-    private readonly IUserInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _userInfo;
 
     public GetCurrentUserSubscriptionQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
         ICurrentUser currentUser,
-        IUserInfoResolver userInfo
+        ICustomerAccountInfoResolver userInfo
     )
     {
         _subs = subs;

@@ -1330,7 +1330,7 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
-            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 5 Users", "حتى 5 مستخدمين"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 5 Customer Accounts", "حتى 5 حسابات عملاء"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 2 Roles", "حتى 2 أدوار"),
         };
 

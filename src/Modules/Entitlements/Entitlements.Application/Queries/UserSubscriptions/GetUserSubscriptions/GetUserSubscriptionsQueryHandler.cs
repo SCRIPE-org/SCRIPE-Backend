@@ -18,12 +18,12 @@ public sealed class GetUserSubscriptionsQueryHandler
 {
     private readonly IUserSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
-    private readonly IUserInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _userInfo;
 
     public GetUserSubscriptionsQueryHandler(
         IUserSubscriptionRepository subs,
         IIdEncryptionService enc,
-        IUserInfoResolver userInfo
+        ICustomerAccountInfoResolver userInfo
     )
     {
         _subs = subs;
