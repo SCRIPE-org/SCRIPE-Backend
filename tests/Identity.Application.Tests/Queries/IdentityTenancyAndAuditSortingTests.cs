@@ -251,6 +251,45 @@ public sealed class IdentityTenancyAndAuditSortingTests
     }
 
     [Fact]
+    public async Task PiiReportIncludesCustomerAccountsAndHistoricalUsersOnlyForScopedTenant()
+    {
+        var tenant = Guid.NewGuid();
+        var start = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+        var options = new DbContextOptionsBuilder<InMemoryAuditDbContext>()
+            .UseInMemoryDatabase($"customer-audit-{Guid.NewGuid():N}")
+            .Options;
+        await using var db = new InMemoryAuditDbContext(options);
+
+        AuditLog Entry(string entity, Guid scope, string action) => new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = scope,
+            EventType = action,
+            EntityType = entity,
+            Username = "audit-test",
+            IsSuccess = true,
+            Timestamp = start,
+        };
+        db.AuditLogs.AddRange(
+            Entry("CustomerAccount", tenant, AuditEventTypes.Update),
+            Entry("User", tenant, AuditEventTypes.Request),
+            Entry("Admin", tenant, AuditEventTypes.Request),
+            Entry("CustomerAccount", Guid.NewGuid(), AuditEventTypes.Update),
+            Entry("CustomerAccount", tenant, AuditEventTypes.Delete),
+            Entry("Lead", tenant, AuditEventTypes.Update)
+        );
+        await db.SaveChangesAsync();
+
+        var result = await new AuditLogRepository(db).GetComplianceReportAsync(
+            ComplianceReportType.PIIAccessLog, [tenant], start, start.AddHours(1)
+        );
+
+        result.Entries.Count.Should().Be(3);
+        result.Entries.Select(e => e.EntityType).OrderBy(x => x, StringComparer.Ordinal)
+            .Should().ContainInOrder("Admin", "CustomerAccount", "User");
+    }
+
+    [Fact]
     public async Task AuditLogRepository_SupportsAscDescTieBreakAndInvalidFallback()
     {
         var tenantId = Guid.NewGuid();
