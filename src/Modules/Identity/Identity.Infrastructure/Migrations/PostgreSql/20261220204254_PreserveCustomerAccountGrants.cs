@@ -56,40 +56,50 @@ public partial class PreserveCustomerAccountGrants : Migration
                     RAISE EXCEPTION 'Grant reconciliation requires full migration visibility';
                 END IF;
 
+                -- Normalize only for detection. Reject ambiguous values rather
+                -- than granting them access by silently changing their spelling.
                 IF EXISTS (
-                    SELECT 1 FROM identity.permissions
-                    WHERE lower(resource) = dst
-                       OR (lower(resource) = src AND (resource <> src OR action <> ALL(actions)))
-                       OR required_feature IN ('{{newFeature}}.Enabled', '{{newFeature}}.Unlock.Enabled')
+                    WITH permission_keys AS (
+                        SELECT resource, action,
+                               lower(regexp_replace(resource, '[[:space:]]', '', 'g')) AS normalized
+                        FROM identity.permissions
+                    )
+                    SELECT 1 FROM permission_keys
+                    WHERE normalized = dst
+                       OR (normalized = src AND (resource <> src OR action <> ALL(actions)))
                 ) THEN
                     RAISE EXCEPTION 'Customer permission destination occupied or source action unmapped';
                 END IF;
 
                 IF EXISTS (
-                    SELECT 1 FROM identity.menu_items
-                    WHERE lower(slug) = dst OR lower(resource) = dst OR lower(href) = '/' || dst
-                       OR feature_flag IN ('{{newFeature}}.Enabled', '{{newFeature}}.Unlock.Enabled')
-                ) OR EXISTS (
-                    SELECT 1 FROM identity.roles WHERE lower(default_landing_target) = 'menu:' || dst
-                ) OR EXISTS (
-                    SELECT 1 FROM identity.workspaces
-                    WHERE lower(home_route) = '/' || dst OR lower(platform_home_route) = '/' || dst
-                       OR feature_flag IN ('{{newFeature}}.Enabled', '{{newFeature}}.Unlock.Enabled')
+                    WITH features(code) AS (
+                        SELECT required_feature FROM identity.permissions
+                        UNION ALL SELECT feature_flag FROM identity.menu_items
+                        UNION ALL SELECT feature_flag FROM identity.workspaces
+                    )
+                    SELECT 1 FROM features
+                    WHERE lower(regexp_replace(code, '[[:space:]]', '', 'g')) LIKE ANY (
+                        ARRAY[lower('{{oldFeature}}.%'), lower('{{newFeature}}.%')]
+                    ) AND code NOT IN ('{{oldFeature}}.Enabled', '{{oldFeature}}.Unlock.Enabled')
                 ) THEN
-                    RAISE EXCEPTION 'Customer navigation destination occupied';
+                    RAISE EXCEPTION 'Customer feature destination occupied or noncanonical source';
                 END IF;
 
                 IF EXISTS (
-                    SELECT 1 FROM identity.menu_items
-                    WHERE (lower(slug) = src AND slug <> src)
-                       OR (lower(resource) = src AND resource <> src)
-                       OR (lower(href) = '/' || src AND href <> '/' || src)
-                ) OR EXISTS (
-                    SELECT 1 FROM identity.roles
-                    WHERE lower(default_landing_target) = 'menu:' || src
-                      AND default_landing_target <> 'menu:' || src
+                    WITH navigation(token, prefix) AS (
+                        SELECT slug, '' FROM identity.menu_items
+                        UNION ALL SELECT resource, '' FROM identity.menu_items
+                        UNION ALL SELECT href, '/' FROM identity.menu_items
+                        UNION ALL SELECT default_landing_target, 'menu:' FROM identity.roles
+                        UNION ALL SELECT home_route, '/' FROM identity.workspaces
+                        UNION ALL SELECT platform_home_route, '/' FROM identity.workspaces
+                    )
+                    SELECT 1 FROM navigation
+                    WHERE rtrim(lower(regexp_replace(token, '[[:space:]]', '', 'g')), '/')
+                          IN (prefix || src, prefix || dst)
+                      AND token <> prefix || src
                 ) THEN
-                    RAISE EXCEPTION 'Noncanonical customer navigation needs review';
+                    RAISE EXCEPTION 'Customer navigation destination occupied or noncanonical source';
                 END IF;
 
                 -- Restrictions can hold a bare resource or a full permission.
@@ -104,13 +114,78 @@ public partial class PreserveCustomerAccountGrants : Migration
                             FROM identity.admin_delegations
                     )
                     SELECT 1 FROM codes
-                    WHERE lower(split_part(btrim(code), '.', 1)) = dst
-                       OR (lower(split_part(btrim(code), '.', 1)) = src
+                    WHERE lower(split_part(regexp_replace(code, '[[:space:]]', '', 'g'), '.', 1)) = dst
+                       OR (lower(split_part(regexp_replace(code, '[[:space:]]', '', 'g'), '.', 1)) = src
                            AND NOT (bare AND code = src)
                            AND NOT EXISTS (SELECT 1 FROM unnest(actions) AS a WHERE code = src || '.' || a))
                 ) THEN
                     RAISE EXCEPTION 'Customer grant destination occupied or unrecognized scope';
                 END IF;
+
+                -- Reject non-string scope entries instead of normalizing unrelated
+                -- JSON values into strings while reconstructing a grant list.
+                IF EXISTS (
+                    SELECT 1 FROM (
+                        SELECT jsonb_array_elements(scopes_json::jsonb) AS token
+                        FROM identity.personal_access_tokens
+                        UNION ALL
+                        SELECT jsonb_array_elements(granted_scopes_json::jsonb)
+                        FROM identity.admin_delegations
+                    ) entries WHERE jsonb_typeof(token) <> 'string'
+                ) THEN
+                    RAISE EXCEPTION 'Malformed permission scope array';
+                END IF;
+
+                -- Compute the exact compact representation before touching grants.
+                -- The two source columns are varchar(2000), not unbounded JSON.
+                IF EXISTS (
+                    WITH lists(kind, id, payload) AS (
+                        SELECT 'pat', id, scopes_json FROM identity.personal_access_tokens
+                        UNION ALL SELECT 'delegation', id, granted_scopes_json FROM identity.admin_delegations
+                    ), mapped AS (
+                        SELECT kind, id, pos, split_part(code, '.', 1) = src AS changed,
+                               CASE WHEN split_part(code, '.', 1) = src
+                                    THEN dst || substr(code, length(src) + 1) ELSE code END AS mapped_code
+                        FROM lists CROSS JOIN LATERAL
+                             jsonb_array_elements_text(payload::jsonb) WITH ORDINALITY AS s(code, pos)
+                    )
+                    SELECT 1 FROM mapped GROUP BY kind, id
+                    HAVING bool_or(changed) AND length(
+                        '[' || string_agg(to_jsonb(mapped_code)::text, ',' ORDER BY pos) || ']'
+                    ) > 2000
+                ) THEN
+                    RAISE EXCEPTION 'Updated customer scopes exceed 2000 characters';
+                END IF;
+
+                -- Preserve context keys, timestamps and metadata. Never evict a
+                -- preference to make a longer target fit the application budget.
+                FOR item IN
+                    SELECT id, startup_preferences_json::jsonb AS data
+                    FROM identity.admin_preferences
+                    WHERE nullif(btrim(startup_preferences_json), '') IS NOT NULL
+                LOOP
+                    IF EXISTS (
+                        SELECT 1 FROM jsonb_each(item.data) entry
+                        CROSS JOIN LATERAL jsonb_each_text(entry.value) field
+                        WHERE lower(regexp_replace(field.key, '[[:space:]]', '', 'g')) = 'target'
+                          AND rtrim(lower(regexp_replace(field.value, '[[:space:]]', '', 'g')), '/')
+                              IN ('menu:' || src, 'menu:' || dst)
+                          AND (field.key <> 'target' OR field.value <> 'menu:' || src)
+                    ) THEN
+                        RAISE EXCEPTION 'Customer startup preference destination occupied';
+                    END IF;
+                    IF EXISTS (SELECT 1 FROM jsonb_each(item.data)
+                               WHERE value->>'target' = 'menu:' || src) THEN
+                        SELECT jsonb_object_agg(key, CASE WHEN value->>'target' = 'menu:' || src
+                            THEN jsonb_set(value, '{target}', to_jsonb('menu:' || dst))
+                            ELSE value END)::text INTO rewritten FROM jsonb_each(item.data);
+                        IF octet_length(rewritten) > 4000 THEN
+                            RAISE EXCEPTION 'Updated startup preferences exceed 4000 bytes';
+                        END IF;
+                        UPDATE identity.admin_preferences SET startup_preferences_json = rewritten
+                        WHERE id = item.id;
+                    END IF;
+                END LOOP;
 
                 UPDATE identity.permissions
                 SET resource = CASE WHEN resource = src THEN dst ELSE resource END,
@@ -152,54 +227,10 @@ public partial class PreserveCustomerAccountGrants : Migration
                 UPDATE identity.roles SET default_landing_target = 'menu:' || dst
                 WHERE default_landing_target = 'menu:' || src;
 
-                -- Preserve context keys, timestamps and metadata. Never evict a
-                -- preference to make a longer target fit the application budget.
-                FOR item IN
-                    SELECT id, startup_preferences_json::jsonb AS data
-                    FROM identity.admin_preferences
-                    WHERE nullif(btrim(startup_preferences_json), '') IS NOT NULL
-                LOOP
-                    IF EXISTS (
-                        SELECT 1 FROM jsonb_each(item.data) entry
-                        CROSS JOIN LATERAL jsonb_each_text(entry.value) field
-                        WHERE lower(field.key) = 'target'
-                          AND (lower(field.value) = 'menu:' || dst
-                               OR (lower(field.value) = 'menu:' || src
-                                   AND (field.key <> 'target' OR field.value <> 'menu:' || src)))
-                    ) THEN
-                        RAISE EXCEPTION 'Customer startup preference destination occupied';
-                    END IF;
-                    IF EXISTS (SELECT 1 FROM jsonb_each(item.data)
-                               WHERE value->>'target' = 'menu:' || src) THEN
-                        SELECT jsonb_object_agg(key, CASE WHEN value->>'target' = 'menu:' || src
-                            THEN jsonb_set(value, '{target}', to_jsonb('menu:' || dst))
-                            ELSE value END)::text INTO rewritten FROM jsonb_each(item.data);
-                        IF octet_length(rewritten) > 4000 THEN
-                            RAISE EXCEPTION 'Updated startup preferences exceed 4000 bytes';
-                        END IF;
-                        UPDATE identity.admin_preferences SET startup_preferences_json = rewritten
-                        WHERE id = item.id;
-                    END IF;
-                END LOOP;
-
-                -- Reject non-string scope entries instead of normalizing unrelated
-                -- JSON values into strings while reconstructing a grant list.
-                IF EXISTS (
-                    SELECT 1 FROM (
-                        SELECT jsonb_array_elements(scopes_json::jsonb) AS token
-                        FROM identity.personal_access_tokens
-                        UNION ALL
-                        SELECT jsonb_array_elements(granted_scopes_json::jsonb)
-                        FROM identity.admin_delegations
-                    ) entries WHERE jsonb_typeof(token) <> 'string'
-                ) THEN
-                    RAISE EXCEPTION 'Malformed permission scope array';
-                END IF;
-
                 UPDATE identity.personal_access_tokens AS pat
                 SET scopes_json = (
-                    SELECT jsonb_agg(CASE WHEN split_part(code, '.', 1) = src
-                        THEN dst || substr(code, length(src) + 1) ELSE code END ORDER BY pos)::text
+                    SELECT '[' || string_agg(to_jsonb(CASE WHEN split_part(code, '.', 1) = src
+                        THEN dst || substr(code, length(src) + 1) ELSE code END)::text, ',' ORDER BY pos) || ']'
                     FROM jsonb_array_elements_text(pat.scopes_json::jsonb) WITH ORDINALITY AS s(code, pos)
                 )
                 WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(pat.scopes_json::jsonb) AS s(code)
@@ -207,8 +238,8 @@ public partial class PreserveCustomerAccountGrants : Migration
 
                 UPDATE identity.admin_delegations AS delegation
                 SET granted_scopes_json = (
-                    SELECT jsonb_agg(CASE WHEN split_part(code, '.', 1) = src
-                        THEN dst || substr(code, length(src) + 1) ELSE code END ORDER BY pos)::text
+                    SELECT '[' || string_agg(to_jsonb(CASE WHEN split_part(code, '.', 1) = src
+                        THEN dst || substr(code, length(src) + 1) ELSE code END)::text, ',' ORDER BY pos) || ']'
                     FROM jsonb_array_elements_text(delegation.granted_scopes_json::jsonb)
                         WITH ORDINALITY AS s(code, pos)
                 )

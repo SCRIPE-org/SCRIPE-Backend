@@ -37,6 +37,15 @@ public sealed class CustomerAccountExternalKeyMigrationTests
             Assert.True(sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
                 < sql.IndexOf("UPDATE ", StringComparison.Ordinal));
             Assert.Equal(updateCount, sql.Split($"UPDATE {schema}.").Length - 1);
+            // Every source variant and every occupied destination must be rejected
+            // before the first exact update, including on the reverse path.
+            var guards = sql[..sql.IndexOf("UPDATE ", StringComparison.Ordinal)];
+            var keyCount = schema == "customfields" ? 10 : updateCount;
+            Assert.Equal(keyCount * 2, guards.Split("lower(btrim(").Length - 1);
+            Assert.Equal(keyCount, guards.Split(" <> '").Length - 1);
+            // Finance accepts a registered source type with no specific record ID.
+            if (schema == "finance")
+                Assert.DoesNotContain("source_entity_id", sql);
             Assert.DoesNotContain("DELETE ", sql);
             Assert.DoesNotContain("INSERT ", sql);
             Assert.DoesNotContain(" LIKE ", sql);

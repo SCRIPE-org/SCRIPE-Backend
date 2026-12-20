@@ -46,47 +46,57 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
 
                     IF EXISTS (
                         SELECT 1 FROM customfields.custom_fields
-                        WHERE entity_type_key = '{target}'
-                           OR reference_target_entity_type_key = '{target}'
+                        WHERE lower(btrim(entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(entity_type_key, E' \t\r\n')) = lower('{source}') AND entity_type_key <> '{source}')
+                           OR lower(btrim(reference_target_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(reference_target_entity_type_key, E' \t\r\n')) = lower('{source}') AND reference_target_entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.custom_fields';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM customfields.custom_field_values
-                        WHERE entity_type_key = '{target}'
+                        WHERE lower(btrim(entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(entity_type_key, E' \t\r\n')) = lower('{source}') AND entity_type_key <> '{source}')
                            OR (entity_type_key = '{source}' AND owner_entity_id IS NULL)
-                           OR value_target_entity_type_key = '{target}'
+                           OR lower(btrim(value_target_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(value_target_entity_type_key, E' \t\r\n')) = lower('{source}') AND value_target_entity_type_key <> '{source}')
                            OR (value_target_entity_type_key = '{source}' AND value_target_entity_id IS NULL)
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.custom_field_values';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM customfields.entity_field_values
-                        WHERE entity_type_key = '{target}'
+                        WHERE lower(btrim(entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(entity_type_key, E' \t\r\n')) = lower('{source}') AND entity_type_key <> '{source}')
                            OR (entity_type_key = '{source}' AND owner_entity_id IS NULL)
-                           OR value_target_entity_type_key = '{target}'
+                           OR lower(btrim(value_target_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(value_target_entity_type_key, E' \t\r\n')) = lower('{source}') AND value_target_entity_type_key <> '{source}')
                            OR (value_target_entity_type_key = '{source}' AND value_target_entity_id IS NULL)
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.entity_field_values';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM customfields.extensible_entity_types
-                        WHERE key = '{target}'
+                        WHERE lower(btrim(key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(key, E' \t\r\n')) = lower('{source}') AND key <> '{source}')
                            OR (key = '{source}' AND (owning_module IS DISTINCT FROM 'Identity' OR permission_resource IS DISTINCT FROM '{oldResource}'))
                            OR (permission_resource = '{oldResource}' AND key IS DISTINCT FROM '{source}')
-                           OR permission_resource = '{newResource}'
+                           OR lower(btrim(permission_resource, E' \t\r\n')) = lower('{newResource}')
+                           OR (lower(btrim(permission_resource, E' \t\r\n')) = lower('{oldResource}') AND permission_resource <> '{oldResource}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.extensible_entity_types';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM customfields.field_definitions
-                        WHERE entity_type_key = '{target}'
+                        WHERE lower(btrim(entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(entity_type_key, E' \t\r\n')) = lower('{source}') AND entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.field_definitions';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM customfields.field_groups
-                        WHERE entity_type_key = '{target}'
+                        WHERE lower(btrim(entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(entity_type_key, E' \t\r\n')) = lower('{source}') AND entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in customfields.field_groups';
                     END IF;

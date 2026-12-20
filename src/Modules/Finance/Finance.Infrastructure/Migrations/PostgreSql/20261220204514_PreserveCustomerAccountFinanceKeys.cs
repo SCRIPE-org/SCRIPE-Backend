@@ -41,22 +41,22 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     IF EXISTS (
                         SELECT 1 FROM finance.customer_invoices
-                        WHERE source_entity_type_key = '{target}'
-                           OR (source_entity_type_key = '{source}' AND source_entity_id IS NULL)
+                        WHERE lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{source}') AND source_entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in finance.customer_invoices';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM finance.customer_invoice_lines
-                        WHERE source_entity_type_key = '{target}'
-                           OR (source_entity_type_key = '{source}' AND source_entity_id IS NULL)
+                        WHERE lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{source}') AND source_entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in finance.customer_invoice_lines';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM finance.recorded_payments
-                        WHERE source_entity_type_key = '{target}'
-                           OR (source_entity_type_key = '{source}' AND source_entity_id IS NULL)
+                        WHERE lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(source_entity_type_key, E' \t\r\n')) = lower('{source}') AND source_entity_type_key <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in finance.recorded_payments';
                     END IF;

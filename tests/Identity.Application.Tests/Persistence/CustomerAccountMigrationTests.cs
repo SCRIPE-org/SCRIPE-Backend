@@ -113,7 +113,18 @@ public sealed class CustomerAccountMigrationTests
         Assert.Contains($"dst constant text := '{target}'", sql);
         Assert.Contains($"WHEN '{oldFeature}.Enabled' THEN '{newFeature}.Enabled'", sql);
         Assert.Contains("row_security_active", sql);
-        Assert.Contains("lower(resource) = dst", sql);
+        Assert.Contains("normalized = dst", sql);
+        Assert.Contains("lower(regexp_replace(resource, '[[:space:]]', '', 'g'))", sql);
+        Assert.Contains("IN (prefix || src, prefix || dst)", sql);
+        Assert.Contains("lower(regexp_replace(field.value", sql);
+        Assert.Contains("lower(regexp_replace(code", sql);
+        Assert.Contains("string_agg(to_jsonb(mapped_code)::text, ',' ORDER BY pos)", sql);
+        Assert.Contains("Updated customer scopes exceed 2000 characters", sql);
+        Assert.DoesNotContain("jsonb_agg(", sql);
+        Assert.True(
+            sql.IndexOf("exceed 2000 characters", StringComparison.Ordinal)
+                < sql.IndexOf("UPDATE identity.", StringComparison.Ordinal)
+        );
         Assert.Contains("RAISE EXCEPTION", sql);
         Assert.Contains("UPDATE identity.user_group_restrictions", sql);
         Assert.Contains("UPDATE identity.menu_items", sql);

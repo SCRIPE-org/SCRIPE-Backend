@@ -39,7 +39,8 @@ namespace Media.Infrastructure.Migrations.PostgreSql
 
                     IF EXISTS (
                         SELECT 1 FROM media.media_files
-                        WHERE owner_entity_type_key = '{target}'
+                        WHERE lower(btrim(owner_entity_type_key, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(owner_entity_type_key, E' \t\r\n')) = lower('{source}') AND owner_entity_type_key <> '{source}')
                            OR (owner_entity_type_key = '{source}' AND owner_entity_id IS NULL)
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in media.media_files';

@@ -43,24 +43,29 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     IF EXISTS (
                         SELECT 1 FROM entitlements.features
-                        WHERE name = '{newFeature}.Enabled'
+                        WHERE lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.Enabled')
+                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.Enabled') AND name <> '{oldFeature}.Enabled')
                            OR (name = '{oldFeature}.Enabled' AND module IS DISTINCT FROM 'Identity')
-                           OR name = '{newFeature}.MaxPerTenant'
+                           OR lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.MaxPerTenant')
+                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.MaxPerTenant') AND name <> '{oldFeature}.MaxPerTenant')
                            OR (name = '{oldFeature}.MaxPerTenant' AND module IS DISTINCT FROM 'Identity')
-                           OR name = '{newFeature}.Unlock.Enabled'
+                           OR lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.Unlock.Enabled')
+                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.Unlock.Enabled') AND name <> '{oldFeature}.Unlock.Enabled')
                            OR (name = '{oldFeature}.Unlock.Enabled' AND module IS DISTINCT FROM 'Identity')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.features';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM entitlements.quota_counters
-                        WHERE resource_type = '{target}'
+                        WHERE lower(btrim(resource_type, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(resource_type, E' \t\r\n')) = lower('{source}') AND resource_type <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.quota_counters';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM entitlements.quota_reservation_leases
-                        WHERE resource_type = '{target}'
+                        WHERE lower(btrim(resource_type, E' \t\r\n')) = lower('{target}')
+                           OR (lower(btrim(resource_type, E' \t\r\n')) = lower('{source}') AND resource_type <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.quota_reservation_leases';
                     END IF;
