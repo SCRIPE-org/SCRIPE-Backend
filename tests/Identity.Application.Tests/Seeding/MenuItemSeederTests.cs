@@ -392,4 +392,98 @@ public sealed class MenuItemSeederTests
         preservedOverride.MenuItemId.Should().Be(originalItem.Id);
         preservedOverride.NameEnOverride.Should().Be("Tasks");
     }
+
+    [Fact]
+    public async Task RetireLegacyMediaPlaceholderMenuItems_ShouldSoftRetireMediaGroupAndLeafAndClearLandingTargets_Idempotently()
+    {
+        await using var context = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "legacy-media-placeholder-retirement-test"
+        );
+        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "admin",
+            NameEn = "Administration",
+            NameAr = "الإدارة",
+            IsActive = true,
+        };
+        await context.Workspaces.AddAsync(adminWorkspace);
+
+        var mediaGroup = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "media-group",
+            NameEn = "Media Library",
+            NameAr = "مكتبة الوسائط",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var mediaLeaf = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "media",
+            NameEn = "Media Library",
+            NameAr = "مكتبة الوسائط",
+            Href = "/media",
+            ParentMenuItemId = mediaGroup.Id,
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = true,
+            IsActive = true,
+        };
+        var customKeep = new Identity.Domain.Entities.MenuItem
+        {
+            Id = Guid.NewGuid(),
+            Slug = "custom-media-keep",
+            NameEn = "Custom Media Keep",
+            NameAr = "وسائط مخصصة",
+            Href = "/custom/media",
+            WorkspaceId = adminWorkspace.Id,
+            IsSystem = false,
+            IsActive = true,
+        };
+        await context.MenuItems.AddRangeAsync(mediaGroup, mediaLeaf, customKeep);
+
+        var role = new Identity.Domain.Entities.Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "MEDIA_LIBRARIAN",
+            NameEn = "Media Librarian",
+            NameAr = "أمين الوسائط",
+            DefaultLandingTarget = "menu:media",
+            IsLandingEnforced = true,
+        };
+        await context.Roles.AddAsync(role);
+        await context.SaveChangesAsync();
+
+        await MenuItemSeeder.RetireLegacyMediaPlaceholderMenuItemsAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
+        await MenuItemSeeder.RetireLegacyMediaPlaceholderMenuItemsAsync(
+            context,
+            Logger,
+            CancellationToken.None
+        );
+
+        var persisted = await context.MenuItems.IgnoreQueryFilters().ToListAsync();
+        foreach (var slug in new[] { "media-group", "media" })
+        {
+            var retired = persisted.Single(m => m.Slug == slug);
+            retired.IsDeleted.Should().BeTrue();
+            retired.IsActive.Should().BeFalse();
+        }
+
+        var kept = persisted.Single(m => m.Slug == "custom-media-keep");
+        kept.IsDeleted.Should().BeFalse();
+        kept.IsActive.Should().BeTrue();
+
+        var updatedRole = await context
+            .Roles.IgnoreQueryFilters()
+            .SingleAsync(r => r.Id == role.Id);
+        updatedRole.DefaultLandingTarget.Should().BeNull();
+        updatedRole.IsLandingEnforced.Should().BeFalse();
+    }
 }

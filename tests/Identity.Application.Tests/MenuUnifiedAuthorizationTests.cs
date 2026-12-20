@@ -615,4 +615,115 @@ public sealed class MenuUnifiedAuthorizationTests
                 && d.RequiresTenantContext
             );
     }
+
+    [Fact]
+    public async Task WorkManagementAndHrms_CascadedEnabledFlags_MatchFeatureCheckBehavior()
+    {
+        var tenantId = Guid.NewGuid();
+        var wmWs = CreateWorkspace(
+            "work-management",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/work-items",
+            featureFlag: "WorkManagement.Access"
+        );
+        var hrmsWs = CreateWorkspace(
+            "hrms",
+            WorkspaceType.Module,
+            WorkspaceContextScope.TenantOnly,
+            homeRoute: "/hrms",
+            featureFlag: "Hrms.Access"
+        );
+        var wmItem = CreateItem(
+            wmWs.Id,
+            "work-items",
+            "/work-items",
+            resource: "work-items",
+            featureFlag: "WorkManagement.Enabled"
+        );
+        var hrmsGroup = CreateItem(hrmsWs.Id, "hrms-group", null, featureFlag: "Hrms.Enabled");
+        var hrmsItem = CreateItem(hrmsWs.Id, "hrms-overview", "/hrms", resource: "hrms-overview");
+        hrmsItem.ParentMenuItemId = hrmsGroup.Id;
+
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([wmWs, hrmsWs]);
+        _menus
+            .GetAllActiveAsync(Arg.Any<CancellationToken>())
+            .Returns([wmItem, hrmsGroup, hrmsItem]);
+
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.ClaimTenantId.Returns(tenantId);
+        _currentUser.ContextTenantId.Returns(tenantId);
+        _currentUser.Permissions.Returns(["work-items.view", "hrms-overview.view"]);
+
+        // Access flags enabled without *.Enabled flags must yield FeatureDisabled on the exact *.Enabled key
+        _features
+            .GetEnabledFlagsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new HashSet<string>(
+                    ["WorkManagement.Access", "Hrms.Access"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+
+        var routesHandler = CreateRoutesHandler();
+        var missingEnabledRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+        missingEnabledRes.IsSuccess.Should().BeTrue();
+        missingEnabledRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "WorkManagement.Enabled"
+            );
+        missingEnabledRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/hrms"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "Hrms.Enabled"
+            );
+
+        // Enabling WorkManagement.Enabled alone authorizes /work-items independently of HRMS
+        _features
+            .GetEnabledFlagsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new HashSet<string>(
+                    ["WorkManagement.Access", "WorkManagement.Enabled"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+
+        var wmOnlyRes = await routesHandler.Handle(
+            new GetAuthorizedRoutesQuery(),
+            CancellationToken.None
+        );
+        wmOnlyRes.IsSuccess.Should().BeTrue();
+        wmOnlyRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/work-items"
+                && d.AccessState == MenuAccessState.Authorized
+                && d.RequiresTenantContext
+            );
+        wmOnlyRes
+            .Value.RouteDescriptors.Should()
+            .Contain(d =>
+                d.Route == "/hrms"
+                && d.AccessState == MenuAccessState.FeatureDisabled
+                && d.RequiredFeature == "Hrms.Access"
+            );
+    }
 }

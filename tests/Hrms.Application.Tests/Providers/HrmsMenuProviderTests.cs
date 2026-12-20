@@ -24,8 +24,10 @@ public sealed class HrmsMenuProviderTests
     public void GetMenuItems_IncludesBackingOverviewItemForHomeRoute()
     {
         var items = _sut.GetMenuItems();
+        var group = items.Single(i => i.Slug == "hrms-group");
         var allItems = Flatten(items).ToList();
 
+        group.FeatureFlag.Should().Be("Hrms.Enabled");
         allItems.Should().Contain(i => i.Route == "/hrms" && i.Slug == "hrms-overview");
     }
 
