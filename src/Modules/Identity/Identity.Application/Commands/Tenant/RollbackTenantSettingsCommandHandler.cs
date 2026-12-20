@@ -51,6 +51,14 @@ public sealed class RollbackTenantSettingsCommandHandler
     /// </summary>
     public async Task<Result> Handle(RollbackTenantSettingsCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Tenant branding settings cannot be rolled back while impersonating another administrator."
+            );
+        }
+
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
             return Error.Validation(

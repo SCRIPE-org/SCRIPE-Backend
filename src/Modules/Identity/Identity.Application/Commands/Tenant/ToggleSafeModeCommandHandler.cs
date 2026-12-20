@@ -57,6 +57,14 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
     /// </summary>
     public async Task<Result> Handle(ToggleSafeModeCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Tenant safe mode cannot be modified while impersonating another administrator."
+            );
+        }
+
         var tenantIdDecrypted = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantIdDecrypted is null || tenantIdDecrypted == Guid.Empty)
             return Error.NotFound(

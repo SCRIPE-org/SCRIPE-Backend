@@ -55,6 +55,14 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         CancellationToken ct
     )
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Tenant or system customization settings cannot be modified while impersonating another administrator."
+            );
+        }
+
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
