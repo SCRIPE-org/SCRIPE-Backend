@@ -1122,6 +1122,21 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(16)")
                         .HasColumnName("FirstDayOfWeek");
 
+                    b.Property<string>("FontSizeScale")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("medium")
+                        .HasColumnName("FontSizeScale");
+
+                    b.Property<bool>("HighContrastEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("HighContrastEnabled");
+
                     b.Property<string>("InterfaceDensity")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -5229,6 +5244,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
+
+                    b.Property<string>("OverviewLayoutJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("OverviewLayoutJson");
 
                     b.Property<int?>("PasswordExpiryDays")
                         .HasColumnType("int")

@@ -42,5 +42,7 @@ public sealed record AccountPreferencesDto(
     string? EnforcingRoleName = null,
     bool StartupTargetFallbackActive = false,
     string? StartupTargetFallbackReason = null,
-    AccountRecordDisplayPreferencesDto? RecordDisplay = null
+    AccountRecordDisplayPreferencesDto? RecordDisplay = null,
+    bool HighContrastEnabled = false,
+    string FontSizeScale = "medium"
 );

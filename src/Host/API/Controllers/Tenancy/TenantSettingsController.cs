@@ -27,7 +27,7 @@ namespace API.Controllers;
 [API.Filters.Resource("tenant_security_policy")]
 [Produces("application/json")]
 [EnableRateLimiting("mutation-api")]
-public sealed class TenantSettingsController : ControllerBase
+public sealed partial class TenantSettingsController : ControllerBase
 {
     private readonly ISender _mediator;
 

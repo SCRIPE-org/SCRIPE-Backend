@@ -1121,6 +1121,21 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(16)")
                         .HasColumnName("first_day_of_week");
 
+                    b.Property<string>("FontSizeScale")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("medium")
+                        .HasColumnName("font_size_scale");
+
+                    b.Property<bool>("HighContrastEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("high_contrast_enabled");
+
                     b.Property<string>("InterfaceDensity")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -5222,6 +5237,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<string>("OverviewLayoutJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("overview_layout_json");
 
                     b.Property<int?>("PasswordExpiryDays")
                         .HasColumnType("integer")

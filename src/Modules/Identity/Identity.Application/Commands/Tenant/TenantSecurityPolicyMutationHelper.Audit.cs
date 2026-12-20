@@ -65,7 +65,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
         return value.Length <= maxLength ? value : value[..maxLength];
     }
 
-    private static async Task TryDeliverImmediateSecurityAuditAsync(
+    internal static async Task TryDeliverImmediateSecurityAuditAsync(
         IAuditService? auditService,
         AuditLog securityAuditLog,
         bool hasDurableOutbox,
@@ -91,7 +91,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
         }
     }
 
-    private static async Task<Error?> SaveChangesOrUniqueConflictAsync(
+    internal static async Task<Error?> SaveChangesOrUniqueConflictAsync(
         IIdentityUnitOfWork unitOfWork,
         bool createdLocalSettings,
         ILocalizer localizer,
@@ -175,7 +175,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
         return false;
     }
 
-    private static async Task<TenantSettings> ResolveOrInitializeLocalSettingsAsync(
+    internal static async Task<TenantSettings> ResolveOrInitializeLocalSettingsAsync(
         Guid tenantId,
         Domain.Entities.Tenant tenant,
         ITenantRepository? tenantRepository,
@@ -266,6 +266,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
             CustomFeaturesJson = inherited.CustomFeaturesJson,
             SlotConfigJson = inherited.SlotConfigJson,
             AuthPagesBrandingJson = inherited.AuthPagesBrandingJson,
+            OverviewLayoutJson = inherited.OverviewLayoutJson,
         };
     }
 }

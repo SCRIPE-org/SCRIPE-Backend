@@ -519,6 +519,20 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(API.Controllers.TenantsController)] =
             "tests/API.UnitTests/Controllers/TenantsControllerAuthorizationTests.cs::GetTenant_WhenOtherTenantAndHasOnlyViewSelfPermission_ReturnsForbid",
 
+        // Governed /overview layout and Venue operational scope endpoints (SCRIPE-825 BE-825-S1).
+        [typeof(Identity.Application.Queries.Tenant.GetCurrentTenantOverviewLayoutQueryHandler)] =
+            "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::OverviewLayoutHandlers_EnforceRbacImpersonationConcurrencyAndAudit",
+        [
+            typeof(Identity.Application.Commands.Tenant.UpdateCurrentTenantOverviewLayoutCommandHandler)
+        ] =
+            "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::OverviewLayoutHandlers_EnforceRbacImpersonationConcurrencyAndAudit",
+        [typeof(Identity.Application.Queries.Tenant.GetCurrentTenantVenueScopeModeQueryHandler)] =
+            "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::VenueScopeModeHandlers_RequireSecurityPolicyPermission_BlockImpersonation_AndAudit",
+        [
+            typeof(Identity.Application.Commands.Tenant.UpdateCurrentTenantVenueScopeModeCommandHandler)
+        ] =
+            "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::VenueScopeModeHandlers_RequireSecurityPolicyPermission_BlockImpersonation_AndAudit",
+
         // PartyKernel backfill search terms platform operator refusal.
         [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
             "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",

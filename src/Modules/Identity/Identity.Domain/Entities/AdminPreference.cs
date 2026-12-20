@@ -39,6 +39,13 @@ public class AdminPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>Whether reduced motion / zero spring physics is enforced.</summary>
     public bool ReducedMotionEnabled { get; set; }
 
+    /// <summary>Whether WCAG high-contrast mode is enabled for this administrator.</summary>
+    public bool HighContrastEnabled { get; set; }
+
+    /// <summary>Governed root font-size scale: "xs", "small", "medium", "large", or "xl".</summary>
+    [MaxLength(16)]
+    public string FontSizeScale { get; set; } = "medium";
+
     /// <summary>ARIA live region verbosity: "minimal", "standard", or "verbose".</summary>
     [MaxLength(32)]
     public string AriaVerbosity { get; set; } = "standard";

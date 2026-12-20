@@ -137,7 +137,11 @@ public sealed class GetAccountPreferencesQueryHandler
             EnforcingRoleName: enforcingRoleName,
             StartupTargetFallbackActive: startupTargetFallbackActive,
             StartupTargetFallbackReason: startupTargetFallbackReason,
-            RecordDisplay: recordDisplay
+            RecordDisplay: recordDisplay,
+            HighContrastEnabled: pref?.HighContrastEnabled ?? false,
+            FontSizeScale: string.IsNullOrWhiteSpace(pref?.FontSizeScale)
+                ? "medium"
+                : pref.FontSizeScale
         );
     }
 

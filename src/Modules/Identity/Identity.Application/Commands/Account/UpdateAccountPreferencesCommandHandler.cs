@@ -77,7 +77,12 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         Identity.Domain.Entities.AdminPreference pref;
         var allowInsertRaceConflict = false;
 
-        if (p.RecordDisplay is not null)
+        var requiresRowVersionOnExisting =
+            p.RecordDisplay is not null
+            || p.HighContrastEnabled.HasValue
+            || p.FontSizeScale is not null;
+
+        if (requiresRowVersionOnExisting)
         {
             var (trackedPref, alreadyExisted) =
                 await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
@@ -216,6 +221,10 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
             pref.PrivacyBlurEnabled = p.PrivacyBlurEnabled.Value;
         if (p.ReducedMotionEnabled.HasValue)
             pref.ReducedMotionEnabled = p.ReducedMotionEnabled.Value;
+        if (p.HighContrastEnabled.HasValue)
+            pref.HighContrastEnabled = p.HighContrastEnabled.Value;
+        if (!string.IsNullOrWhiteSpace(p.FontSizeScale))
+            pref.FontSizeScale = p.FontSizeScale.Trim().ToLowerInvariant();
         if (p.TypographyScale.HasValue)
             pref.TypographyScale = Math.Clamp(p.TypographyScale.Value, 90, 140);
         if (!string.IsNullOrWhiteSpace(p.LanguageCode))
