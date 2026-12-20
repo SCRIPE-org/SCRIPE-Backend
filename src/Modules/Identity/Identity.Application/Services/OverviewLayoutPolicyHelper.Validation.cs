@@ -7,6 +7,9 @@ using Identity.Application.Validation;
 
 namespace Identity.Application.Services;
 
+/// <summary>
+/// JSON parsing and schema validation helpers for governed tenant overview layouts.
+/// </summary>
 public static partial class OverviewLayoutPolicyHelper
 {
     private static Result<(

@@ -1,5 +1,8 @@
 namespace Identity.Domain.Entities;
 
+/// <summary>
+/// Navigation, legal link, concurrency version, and governed overview layout fields on <see cref="TenantSettings"/>.
+/// </summary>
 public partial class TenantSettings
 {
     /// <summary>
