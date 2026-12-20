@@ -22,5 +22,5 @@ public sealed record DeleteCustomerAccountCommand(string Id)
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "user.deleted";
+    public string WebhookEventType => "customer_account.deleted";
 }

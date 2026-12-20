@@ -25,5 +25,6 @@ public sealed record SetCustomerAccountActiveCommand(string Id, bool IsActive)
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 
     /// <summary>Resolves the webhook event type for activation vs deactivation.</summary>
-    public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
+    public string ResolveWebhookEventType() =>
+        IsActive ? "customer_account.unblocked" : "customer_account.blocked";
 }

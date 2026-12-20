@@ -32,5 +32,5 @@ public sealed record RegisterCustomerAccountCommand(
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:", "Auth:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "user.created";
+    public string WebhookEventType => "customer_account.created";
 }

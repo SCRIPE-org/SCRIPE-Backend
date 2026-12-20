@@ -50,7 +50,7 @@ public sealed class WebhookSecurityAndFeatureTests
                     TenantId = null,
                     Scope = WebhookScope.PlatformOnly,
                     Url = "https://global.example.test/hook",
-                    Events = ["user.created"],
+                    Events = ["customer_account.created"],
                     Secret = "abc",
                 }
             );
@@ -92,7 +92,7 @@ public sealed class WebhookSecurityAndFeatureTests
                     Id = tenantAId,
                     TenantId = TenantA,
                     Url = "https://tenanta.example.test/hook",
-                    Events = ["user.created"],
+                    Events = ["customer_account.created"],
                     Secret = "abc",
                 }
             );
@@ -103,7 +103,7 @@ public sealed class WebhookSecurityAndFeatureTests
                     Id = tenantBId,
                     TenantId = TenantB,
                     Url = "https://tenantb.example.test/hook",
-                    Events = ["user.created"],
+                    Events = ["customer_account.created"],
                     Secret = "abc",
                 }
             );
@@ -115,7 +115,7 @@ public sealed class WebhookSecurityAndFeatureTests
                     TenantId = null,
                     Scope = WebhookScope.PlatformOnly,
                     Url = "https://global.example.test/hook",
-                    Events = ["user.created"],
+                    Events = ["customer_account.created"],
                     Secret = "abc",
                 }
             );
