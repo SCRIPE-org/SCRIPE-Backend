@@ -62,8 +62,8 @@ public static partial class MenuItemSeeder
 
             foreach (var child in survivingChildren)
             {
-                child.ParentMenuItemId = ResolveSurvivingParentId(
-                    child.ParentMenuItemId,
+                child.ParentMenuItemId = ResolveSurvivingParentAndInheritConstraints(
+                    child,
                     legacyById
                 );
                 child.ModifiedAt = now;
@@ -117,23 +117,67 @@ public static partial class MenuItemSeeder
         }
     }
 
-    private static Guid? ResolveSurvivingParentId(
-        Guid? parentId,
-        IReadOnlyDictionary<Guid, MenuItem> legacyById
+    private static Guid? ResolveSurvivingParentAndInheritConstraints(
+        MenuItem child,
+        IReadOnlyDictionary<Guid, MenuItem> retiredById
     )
     {
         var visited = new HashSet<Guid>();
-        var current = parentId;
+        var current = child.ParentMenuItemId;
 
         while (
             current.HasValue
             && visited.Add(current.Value)
-            && legacyById.TryGetValue(current.Value, out var retiredParent)
+            && retiredById.TryGetValue(current.Value, out var retiredParent)
         )
         {
+            InheritRetiredParentConstraints(child, retiredParent);
             current = retiredParent.ParentMenuItemId;
         }
 
         return current;
+    }
+
+    private static void InheritRetiredParentConstraints(MenuItem child, MenuItem retiredParent)
+    {
+        if (!string.IsNullOrWhiteSpace(retiredParent.Resource))
+        {
+            if (string.IsNullOrWhiteSpace(child.Resource))
+            {
+                child.Resource = retiredParent.Resource;
+            }
+            else if (
+                !string.Equals(
+                    child.Resource,
+                    retiredParent.Resource,
+                    StringComparison.OrdinalIgnoreCase
+                )
+                && !child.Resource.Contains('|', StringComparison.Ordinal)
+                && !retiredParent.Resource.Contains('|', StringComparison.Ordinal)
+                && child.Resource.Length + retiredParent.Resource.Length + 1 <= 100
+            )
+            {
+                child.Resource = $"{child.Resource}&{retiredParent.Resource}";
+            }
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(child.FeatureFlag)
+            && !string.IsNullOrWhiteSpace(retiredParent.FeatureFlag)
+        )
+        {
+            child.FeatureFlag = retiredParent.FeatureFlag;
+        }
+
+        if (
+            string.IsNullOrWhiteSpace(child.TenantScopeJson)
+            && !string.IsNullOrWhiteSpace(retiredParent.TenantScopeJson)
+        )
+        {
+            child.TenantScopeJson = retiredParent.TenantScopeJson;
+        }
+
+        child.RequiresTenantContext |= retiredParent.RequiresTenantContext;
+        child.RequiresPlatformContext |= retiredParent.RequiresPlatformContext;
     }
 }

@@ -19,9 +19,9 @@ public sealed partial class IdentityMenuProvider
             SortOrder: 7,
             Children: new List<MenuItemDefinition>
             {
-                // Retired customization slugs ("menus", "theme-management", "theme-gallery") are
-                // soft-retired and cleared from role landing targets by
-                // MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync (UX-DEC-07-C / UX-DEC-09).
+                // Retired customization slugs ("menus", "theme-management", "theme-gallery",
+                // "customizer-studio") are soft-retired and cleared from role landing targets by
+                // MenuItemSeeder.RetireLegacyCustomizationMenuItemsAsync (UX-DEC-07-C / UX-DEC-09 / SCRIPE-825).
                 new(
                     Slug: "recycle-bin",
                     NameEn: "Recycle Bin",
@@ -51,17 +51,6 @@ public sealed partial class IdentityMenuProvider
                     SortOrder: 3,
                     Resource: "oauth_apps",
                     FeatureFlag: "Identity.OAuthApps.Enabled"
-                ),
-                new(
-                    Slug: "customizer-studio",
-                    NameEn: "Customizer Studio",
-                    NameAr: "استوديو التخصيص",
-                    Route: "/customizer",
-                    Icon: "Paintbrush",
-                    SortOrder: 4,
-                    Resource: "tenant_settings",
-                    FeatureFlag: "Tenancy.Settings.Enabled",
-                    RequiresTenantContext: true
                 ),
             }.AsReadOnly()
         );

@@ -67,16 +67,19 @@ public sealed partial class TenantsController
             request.LoginHeadline,
             request.LoginSubtitle,
             request.IdentityProviderMode,
-            // Customization system
+            // Customization system (retired Studio JSON fields AllowedLayoutsJson, SlotConfigJson,
+            // and DraftDashboardThemeJson are intentionally dropped as null no-ops so existing
+            // columns stay intact without accepting new writes; DashboardThemeJson stays live
+            // while tenant display prefs remain backed by it).
             request.LoginBrandingJson,
             request.DashboardThemeJson,
-            request.AllowedLayoutsJson,
+            AllowedLayoutsJson: null,
             request.AllowAdminThemeOverride,
             request.AllowedAdminSettingsJson,
             request.DraftBrandingJson,
             request.LoginTextOverridesJson,
             request.CustomFeaturesJson,
-            request.SlotConfigJson,
+            SlotConfigJson: null,
             request.TermsOfServiceUrl,
             request.PrivacyPolicyUrl,
             VenueOperatorScopeMode: request.ResolveOperationalScopeMode(),
@@ -85,7 +88,7 @@ public sealed partial class TenantsController
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             AuthenticationMode: request.AuthenticationMode,
             AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
-            DraftDashboardThemeJson: request.DraftDashboardThemeJson
+            DraftDashboardThemeJson: null
         )
         {
             RowVersion = request.RowVersion,
