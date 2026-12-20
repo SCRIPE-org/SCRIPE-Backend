@@ -10,7 +10,8 @@ namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscrip
 
 /// <summary>Assign a user to a tenant plan (creates a new subscription).</summary>
 /// <summary>
-/// Represents the CreateUserSubscriptionCommand type.
+/// UserId carries the customer account ID. The user_subscription.created webhook
+/// publishes this property by name, so the existing wire name must remain stable.
 /// </summary>
 public sealed record CreateUserSubscriptionCommand(
     string TenantId,

@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Entitlements.Application.Commands.UserSubscriptions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
 using Entitlements.Domain.Entities;
@@ -43,21 +44,24 @@ public sealed class GetCurrentUserSubscriptionQueryHandler
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
         var tenantId = decryptedTenantId.Value;
-        var userId = _currentUser.Id ?? Guid.Empty;
-        if (userId == Guid.Empty)
+        var customerAccountId = _currentUser.Id ?? Guid.Empty;
+        if (!SubscriptionOwner.Matches(_currentUser, tenantId, customerAccountId))
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Not authenticated.");
 
         // Try active subscription first (Active, Trial, Free)
-        var sub = await _subs.GetActiveForUserAsync(userId, tenantId, ct);
+        var sub = await _subs.GetActiveForCustomerAccountAsync(customerAccountId, tenantId, ct);
 
         // Fallback: show PendingPayment subscription if no active one exists
         // This gives the user immediate visibility after checkout while waiting for webhook
-        sub ??= await _subs.GetPendingForUserAsync(userId, tenantId, ct);
+        sub ??= await _subs.GetPendingForCustomerAccountAsync(customerAccountId, tenantId, ct);
 
         if (sub == null)
             return (UserSubscriptionResponse?)null;
 
-        // Resolve user display name
+        if (sub.TenantId != tenantId || sub.UserId != customerAccountId)
+            return Error.Unauthorized(ErrorCodes.Unauthorized, "Invalid subscription owner.");
+
+        // Resolve the customer account display name only after verifying ownership.
         var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);
 
         return new UserSubscriptionResponse(

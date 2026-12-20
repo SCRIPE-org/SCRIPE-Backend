@@ -84,8 +84,8 @@ public sealed class UserSubscriptionRepository
         return (items, total);
     }
 
-    public async Task<Entity?> GetActiveForUserAsync(
-        Guid userId,
+    public async Task<Entity?> GetActiveForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     )
@@ -94,7 +94,7 @@ public sealed class UserSubscriptionRepository
             .Include(s => s.TenantPlan)
             .FirstOrDefaultAsync(
                 s =>
-                    s.UserId == userId
+                    s.UserId == customerAccountId
                     && s.TenantId == tenantId
                     && !s.IsDeleted
                     && (
@@ -106,15 +106,15 @@ public sealed class UserSubscriptionRepository
             );
     }
 
-    public async Task<IReadOnlyList<Entity>> GetAllForUserAsync(
-        Guid userId,
+    public async Task<IReadOnlyList<Entity>> GetAllForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .Include(s => s.TenantPlan)
-            .Where(s => s.UserId == userId && s.TenantId == tenantId && !s.IsDeleted)
+            .Where(s => s.UserId == customerAccountId && s.TenantId == tenantId && !s.IsDeleted)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
     }
@@ -205,8 +205,8 @@ public sealed class UserSubscriptionRepository
     }
 
     /// <inheritdoc />
-    public async Task<Entity?> GetPendingForUserAsync(
-        Guid userId,
+    public async Task<Entity?> GetPendingForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     )
@@ -215,7 +215,7 @@ public sealed class UserSubscriptionRepository
             .Include(s => s.TenantPlan)
             .FirstOrDefaultAsync(
                 s =>
-                    s.UserId == userId
+                    s.UserId == customerAccountId
                     && s.TenantId == tenantId
                     && !s.IsDeleted
                     && s.Status == UserSubscriptionStatus.PendingPayment,

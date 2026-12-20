@@ -4,9 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// A User's subscription to a Tenant-defined plan (Tier 2).
+/// A customer account's subscription to a Tenant-defined plan (Tier 2).
 ///
-/// Module boundary rule: UserId is a plain Guid (no navigation property to Identity.User).
+/// Module boundary rule: UserId is a plain Guid (no navigation property to Identity.CustomerAccount).
 /// The Entitlements module NEVER references Identity entities directly —
 /// cross-module data flows through Core interfaces only.
 /// Same pattern as how TenantSubscription holds Guid TenantId without a FK nav prop.
@@ -30,7 +30,8 @@ namespace Entitlements.Domain.Entities;
 public class UserSubscription : AuditableEntity<Guid>
 {
     /// <summary>
-    /// ID of the end-user (Identity.User.Id).
+    /// Identity.CustomerAccount.Id. D5 retains the commercial UserSubscription aggregate and
+    /// its persisted UserId column until a separate commercial migration is authorized.
     /// Plain Guid — no EF navigation property to preserve module boundary.
     /// </summary>
     public Guid UserId { get; set; }
