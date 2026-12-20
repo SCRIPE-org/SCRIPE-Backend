@@ -1586,7 +1586,7 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
-            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 100 Customer Accounts", "حتى 100 حساب عميل"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
         };
 
@@ -1613,7 +1613,7 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
-            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Unlimited Customer Accounts", "حسابات عملاء بلا حدود"),
             ["Identity.Roles.MaxPerTenant"] = ("Unlimited Roles", "أدوار بلا حدود"),
         };
 
@@ -2279,7 +2279,7 @@ public static class EditionSeeder
         new()
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
-            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = ("Up to 100 Customer Accounts", "حتى 100 حساب عميل"),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
         };
 
