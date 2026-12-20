@@ -271,7 +271,8 @@ public sealed partial class UpdateAccountPreferencesCommandValidator
             return false;
 
         return string.Equals(trimmed, "UTC", StringComparison.OrdinalIgnoreCase)
-            || TimeZoneInfo.TryConvertIanaIdToWindowsId(trimmed, out _);
+            || TimeZoneInfo.TryConvertIanaIdToWindowsId(trimmed, out _)
+            || TimeZoneInfo.TryFindSystemTimeZoneById(trimmed, out _);
     }
 
     private static bool IsSafeText(string? value) =>

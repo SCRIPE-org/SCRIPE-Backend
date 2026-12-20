@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
@@ -17,17 +18,20 @@ public sealed class GetCurrentTenantOverviewLayoutQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>Initializes a new instance of <see cref="GetCurrentTenantOverviewLayoutQueryHandler"/>.</summary>
     public GetCurrentTenantOverviewLayoutQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _l = localizer;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <inheritdoc />
@@ -58,12 +62,21 @@ public sealed class GetCurrentTenantOverviewLayoutQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var rawJson = tenant.Settings?.OverviewLayoutJson;
-        var (version, widgets) = OverviewLayoutPolicyHelper.ParseForRead(rawJson);
+        // Match GetCurrentTenantSettingsQueryHandler: inherit effective settings when a child has no local row,
+        // while keeping the child tenant's own RowVersion token for subsequent PUT concurrency checks.
+        var effectiveSettings = tenant.Settings
+            ?? (
+                _securityPolicyService is not null
+                    ? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId, ct)
+                    : null
+            );
+        var (version, widgets, canonicalJson) = OverviewLayoutPolicyHelper.ParseForRead(
+            effectiveSettings?.OverviewLayoutJson
+        );
         var rowVersion = tenant.Settings is not null
             ? tenant.Settings.RowVersion
             : tenant.RowVersion;
 
-        return new TenantOverviewLayoutDto(version, widgets, rawJson, rowVersion);
+        return new TenantOverviewLayoutDto(version, widgets, canonicalJson, rowVersion);
     }
 }

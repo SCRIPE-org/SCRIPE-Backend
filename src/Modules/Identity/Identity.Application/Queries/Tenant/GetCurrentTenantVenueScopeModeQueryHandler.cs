@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -17,17 +18,20 @@ public sealed class GetCurrentTenantVenueScopeModeQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>Initializes a new instance of <see cref="GetCurrentTenantVenueScopeModeQueryHandler"/>.</summary>
     public GetCurrentTenantVenueScopeModeQueryHandler(
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _l = localizer;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <inheritdoc />
@@ -58,7 +62,15 @@ public sealed class GetCurrentTenantVenueScopeModeQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var mode = tenant.Settings?.VenueOperatorScopeMode ?? VenueOperatorScopeMode.TenantWide;
+        // Match GetCurrentTenantSettingsQueryHandler: resolve effective inherited settings on read
+        // (while preserving the child tenant's own RowVersion token for subsequent PUT concurrency checks).
+        var effectiveSettings = tenant.Settings
+            ?? (
+                _securityPolicyService is not null
+                    ? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId, ct)
+                    : null
+            );
+        var mode = effectiveSettings?.VenueOperatorScopeMode ?? VenueOperatorScopeMode.TenantWide;
         var rowVersion = tenant.Settings is not null
             ? tenant.Settings.RowVersion
             : tenant.RowVersion;

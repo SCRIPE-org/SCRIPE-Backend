@@ -4,7 +4,9 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Entities;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Account;
@@ -668,5 +670,166 @@ public sealed class AccountAndOverviewPreferencesTests
             var settings = await verifyDb.TenantSettings.IgnoreQueryFilters().SingleAsync();
             settings.OverviewLayoutJson.Should().Be("""{"version":1,"widgets":[]}""");
         }
+    }
+
+    [Fact]
+    public async Task ChildTenant_InheritsSettingsOnRead_RefusesLayoutOnlyFork_AndRootInitializesCleanly()
+    {
+        var parentId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var rootId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var localizer = CreateLocalizer();
+
+        var parentLayout =
+            """{"version":1,"widgets":[{"id":"w-hero","widgetId":"heroBanner","colSpan":12,"visible":true,"customTitle":"HQ Command"}]}""";
+        var inheritedSettings = new TenantSettings
+        {
+            TenantId = parentId,
+            VenueOperatorScopeMode = VenueOperatorScopeMode.Restricted,
+            OverviewLayoutJson = parentLayout,
+        };
+        var child = new Tenant
+        {
+            Id = childId,
+            ParentTenantId = parentId,
+            Name = "Branch Academy",
+            Code = "BRANCH",
+            Settings = null,
+        };
+        child.AdvanceRowVersion();
+        var childRv = child.RowVersion!;
+
+        var root = new Tenant
+        {
+            Id = rootId,
+            ParentTenantId = null,
+            Name = "Root Club",
+            Code = "ROOT",
+            Settings = null,
+        };
+        root.AdvanceRowVersion();
+        var rootRv = root.RowVersion!;
+
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo
+            .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(child);
+        tenantRepo.GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>()).Returns(child);
+        tenantRepo.GetByIdWithSettingsAsync(rootId, Arg.Any<CancellationToken>()).Returns(root);
+
+        var secPolicy = Substitute.For<ISecurityPolicyService>();
+        secPolicy
+            .GetEffectiveTenantSettingsAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(inheritedSettings);
+
+        var viewer = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(childId)
+            .WithId(adminId)
+            .WithPermissions("tenant_settings.view", "tenant_settings.update");
+
+        // 1. Child read inherits parent OverviewLayoutJson + Restricted VenueOperatorScopeMode while returning child RowVersion
+        var layoutRead = await new GetCurrentTenantOverviewLayoutQueryHandler(
+            tenantRepo,
+            viewer,
+            localizer,
+            secPolicy
+        ).Handle(new GetCurrentTenantOverviewLayoutQuery(), CancellationToken.None);
+        layoutRead.IsSuccess.Should().BeTrue();
+        layoutRead.Value.Widgets.Should().ContainSingle(w => w.WidgetId == "heroBanner");
+        layoutRead.Value.RowVersion.Should().Equal(childRv);
+
+        var venueRead = await new GetCurrentTenantVenueScopeModeQueryHandler(
+            tenantRepo,
+            viewer,
+            localizer,
+            secPolicy
+        ).Handle(new GetCurrentTenantVenueScopeModeQuery(), CancellationToken.None);
+        venueRead.IsSuccess.Should().BeTrue();
+        venueRead.Value.VenueOperatorScopeMode.Should().Be(VenueOperatorScopeMode.Restricted);
+        venueRead.Value.RowVersion.Should().Equal(childRv);
+
+        // 2. Child layout-only save refuses to fork inherited parent auth/venue policy (409)
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var childWrite = await new UpdateCurrentTenantOverviewLayoutCommandHandler(
+            tenantRepo,
+            viewer,
+            uow,
+            localizer
+        ).Handle(
+            new UpdateCurrentTenantOverviewLayoutCommand(
+                new UpdateTenantOverviewLayoutRequest(
+                    Version: 1,
+                    Widgets: [new("w-kpi", "kpiCards", 12)],
+                    RowVersion: childRv
+                ),
+                childRv
+            ),
+            CancellationToken.None
+        );
+        childWrite.IsFailure.Should().BeTrue();
+        childWrite.Error.Code.Should().Be("Tenant.LocalSettingsRequired");
+        child.Settings.Should().BeNull();
+
+        // 3. Tenantless Platform Admin updating root tenant triggers PlatformCrossTenant RLS elevation
+        var platformAdmin = Substitute.For<ICurrentUser>();
+        platformAdmin.Id.Returns(adminId);
+        platformAdmin.ClaimTenantId.Returns((Guid?)null);
+        platformAdmin.EffectiveTenantId.Returns(rootId);
+        platformAdmin.IsAdmin.Returns(true);
+        platformAdmin.IsImpersonating.Returns(false);
+        platformAdmin.HasPermission("tenant_settings.update").Returns(true);
+        platformAdmin.CanAccessTenant(rootId).Returns(true);
+
+        var rls = Substitute.For<IRlsElevationScope>();
+        var rootWrite = await new UpdateCurrentTenantOverviewLayoutCommandHandler(
+            tenantRepo,
+            platformAdmin,
+            uow,
+            localizer,
+            rlsElevation: rls
+        ).Handle(
+            new UpdateCurrentTenantOverviewLayoutCommand(
+                new UpdateTenantOverviewLayoutRequest(
+                    Version: 1,
+                    Widgets: [new("w-kpi", "kpiCards", 12)],
+                    RowVersion: rootRv
+                ),
+                rootRv
+            ),
+            CancellationToken.None
+        );
+        rootWrite.IsSuccess.Should().BeTrue();
+        root.Settings.Should().NotBeNull();
+        root.Settings!.OverviewLayoutJson.Should().Contain("kpiCards");
+        rls.Received(1)
+            .Begin(
+                RlsElevationReason.PlatformCrossTenant,
+                "UpdateCurrentTenantOverviewLayoutCommandHandler.Persist"
+            );
+    }
+
+    [Fact]
+    public void ParseForRead_FiltersTamperedLegacyRows_AndEmitsCanonicalSanitizedJson()
+    {
+        var tamperedJson =
+            """{"version":1,"widgets":[{"id":"bad-1","widgetId":"heroBanner","colSpan":12,"visible":true,"customTitle":"<script>alert(1)</script>"},{"id":"bad-2","widgetId":"kpiCards","colSpan":5,"visible":true},{"id":"ok-hero","widgetId":"heroBanner","colSpan":12,"visible":true,"customTitle":"Safe Hero"},{"id":"bad-3","widgetId":"kpiCards","colSpan":12,"visible":true,"settings":{"css":"display:none"}}]}""";
+
+        var (version, widgets, canonicalJson) = OverviewLayoutPolicyHelper.ParseForRead(
+            tamperedJson
+        );
+        version.Should().Be(1);
+        widgets.Should().ContainSingle(w => w.Id == "ok-hero" && w.WidgetId == "heroBanner");
+        canonicalJson.Should().NotBeNull();
+        canonicalJson.Should().NotContain("<script>");
+        canonicalJson.Should().NotContain("display:none");
+        canonicalJson.Should().Contain("Safe Hero");
+
+        var (_, emptyWidgets, emptyCanonical) = OverviewLayoutPolicyHelper.ParseForRead(
+            """{"version":1,"widgets":[{"id":"bad-1","widgetId":"rawHtml","colSpan":12}]}"""
+        );
+        emptyWidgets.Should().BeEmpty();
+        emptyCanonical.Should().BeNull();
     }
 }

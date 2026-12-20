@@ -104,15 +104,19 @@ public sealed class UpdateCurrentTenantOverviewLayoutCommandHandler
             );
         }
 
-        var createdLocalSettings = tenant.Settings is null;
-        var settings = tenant.Settings
-            ?? await TenantSecurityPolicyMutationHelper.ResolveOrInitializeLocalSettingsAsync(
-                tenantId,
-                tenant,
-                _tenantRepository,
-                _rlsElevation,
-                ct
+        // Never materialize a local TenantSettings row for a child sub-tenant during a layout-only write:
+        // doing so would silently detach inherited parent authentication/SSO policy ownership or activate
+        // an ancestor's Restricted VenueOperatorScopeMode without tenant_security_policy.update or step-up.
+        if (tenant.Settings is null && tenant.ParentTenantId.HasValue)
+        {
+            return Error.Conflict(
+                "Tenant.LocalSettingsRequired",
+                "This sub-tenant inherits its parent's settings. Initialize local tenant settings through an authorized security policy update before saving a custom overview layout."
             );
+        }
+
+        var createdLocalSettings = tenant.Settings is null;
+        var settings = tenant.Settings ?? new TenantSettings { TenantId = tenantId };
         tenant.Settings = settings;
 
         settings.OverviewLayoutJson = validated.Value.CanonicalJson;
@@ -151,8 +155,7 @@ public sealed class UpdateCurrentTenantOverviewLayoutCommandHandler
             await _customizationRepository.StageAuditOutboxAsync(auditLog, ct);
 
         var requiresCrossTenantElevation =
-            !_currentUser.EffectiveTenantId.HasValue
-            || _currentUser.EffectiveTenantId.Value != tenantId;
+            !_currentUser.ClaimTenantId.HasValue || _currentUser.ClaimTenantId.Value != tenantId;
 
         Error? conflictError;
         using (

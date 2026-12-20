@@ -143,14 +143,17 @@ public static partial class OverviewLayoutPolicyHelper
     }
 
     /// <summary>
-    /// Safely parses persisted <c>OverviewLayoutJson</c> for zero-write GET responses.
+    /// Safely parses and validates persisted <c>OverviewLayoutJson</c> for zero-write GET responses,
+    /// returning sanitized canonical JSON (<c>null</c> when unconfigured, empty, or invalid).
     /// </summary>
-    public static (int Version, IReadOnlyList<TenantOverviewWidgetItemDto> Widgets) ParseForRead(
-        string? existingJson
-    )
+    public static (
+        int Version,
+        IReadOnlyList<TenantOverviewWidgetItemDto> Widgets,
+        string? CanonicalJson
+    ) ParseForRead(string? existingJson)
     {
         if (string.IsNullOrWhiteSpace(existingJson))
-            return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>());
+            return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>(), null);
 
         try
         {
@@ -159,20 +162,50 @@ public static partial class OverviewLayoutPolicyHelper
                 JsonOptions
             );
             if (parsed?.Widgets is null || parsed.Version != CurrentSchemaVersion)
-                return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>());
+                return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>(), null);
 
-            var safe = parsed
-                .Widgets.Where(w =>
-                    w is not null
-                    && !string.IsNullOrWhiteSpace(w.WidgetId)
-                    && AllowedWidgets.ContainsKey(w.WidgetId)
-                )
-                .ToList();
-            return (CurrentSchemaVersion, safe);
+            var acceptedInstanceIds = new HashSet<string>(StringComparer.Ordinal);
+            var acceptedWidgetIds = new HashSet<string>(StringComparer.Ordinal);
+            var safe = new List<TenantOverviewWidgetItemDto>();
+
+            foreach (var item in parsed.Widgets)
+            {
+                if (item is null)
+                    continue;
+
+                var candidateInstances = new HashSet<string>(
+                    acceptedInstanceIds,
+                    StringComparer.Ordinal
+                );
+                var candidateWidgets = new HashSet<string>(
+                    acceptedWidgetIds,
+                    StringComparer.Ordinal
+                );
+                var validated = ValidateAndNormalizeWidget(
+                    item,
+                    candidateInstances,
+                    candidateWidgets
+                );
+                if (validated.IsFailure)
+                    continue;
+
+                acceptedInstanceIds.Add(validated.Value.Id);
+                acceptedWidgetIds.Add(validated.Value.WidgetId);
+                safe.Add(validated.Value);
+            }
+
+            if (safe.Count == 0)
+                return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>(), null);
+
+            var canonicalJson = JsonSerializer.Serialize(
+                new PersistedOverviewLayout(CurrentSchemaVersion, safe),
+                JsonOptions
+            );
+            return (CurrentSchemaVersion, safe, canonicalJson);
         }
         catch (JsonException)
         {
-            return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>());
+            return (CurrentSchemaVersion, Array.Empty<TenantOverviewWidgetItemDto>(), null);
         }
     }
 }
