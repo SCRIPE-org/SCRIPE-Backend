@@ -46,6 +46,14 @@ public sealed class ResetBrandingToDefaultCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResetBrandingToDefaultCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Draft branding cannot be reset while impersonating another administrator."
+            );
+        }
+
         var tenantId = _currentUser.TenantId;
 
         // ── System Admin ──

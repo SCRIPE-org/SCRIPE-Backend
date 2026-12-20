@@ -52,6 +52,14 @@ public sealed class PublishTenantBrandingCommandHandler
     /// </summary>
     public async Task<Result> Handle(PublishTenantBrandingCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Tenant or system branding cannot be published while impersonating another administrator."
+            );
+        }
+
         var tenantId = _currentUser.TenantId;
 
         // ── System Admin → publish system-level branding ──

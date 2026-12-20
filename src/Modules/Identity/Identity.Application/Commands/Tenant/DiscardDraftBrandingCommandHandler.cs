@@ -50,6 +50,14 @@ public sealed class DiscardDraftBrandingCommandHandler
     /// </summary>
     public async Task<Result> Handle(DiscardDraftBrandingCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Draft branding cannot be discarded while impersonating another administrator."
+            );
+        }
+
         var tenantId = _currentUser.TenantId;
 
         // ── System Admin → discard system-level draft ──

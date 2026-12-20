@@ -40,6 +40,14 @@ public sealed class UpdateSystemSettingsCommandHandler
     /// </summary>
     public async Task<Result> Handle(UpdateSystemSettingsCommand request, CancellationToken ct)
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Global system settings cannot be modified while impersonating another administrator."
+            );
+        }
+
         if (
             _currentUser.TenantId.HasValue
             || _currentUser.ContextTenantId.HasValue
