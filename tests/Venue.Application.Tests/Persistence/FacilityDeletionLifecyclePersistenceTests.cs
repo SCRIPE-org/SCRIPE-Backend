@@ -71,7 +71,9 @@ public sealed class FacilityDeletionLifecyclePersistenceTests
 
         await using (var archiveCourt = harness.CreateContext(tenantId))
         {
-            var court = await archiveCourt.SchedulableResources.SingleAsync(r => r.Id == resourceId);
+            var court = await archiveCourt.SchedulableResources.SingleAsync(r =>
+                r.Id == resourceId
+            );
             archiveCourt.SchedulableResources.Remove(court);
             await archiveCourt.SaveChangesAsync();
         }

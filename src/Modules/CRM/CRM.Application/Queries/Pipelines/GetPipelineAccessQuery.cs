@@ -11,7 +11,8 @@ namespace CRM.Application.Queries.Pipelines;
 /// or local <see cref="CrmPipelineAccessLevel.Manager"/>).
 /// </summary>
 public sealed record GetPipelineAccessQuery(string PipelineIdOrCode)
-    : IQuery<Result<IReadOnlyList<CrmPipelineAccessDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<CrmPipelineAccessDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

@@ -4,11 +4,11 @@ using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 

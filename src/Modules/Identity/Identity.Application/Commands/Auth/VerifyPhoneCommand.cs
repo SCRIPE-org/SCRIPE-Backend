@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -14,8 +14,7 @@ public sealed record VerifyPhoneCommand(
     string Code,
     string? TenantId = null,
     string? TenantCode = null
-) : ICommand, IInvalidatesCache, IIdempotentCommand,
-    IPreAuthRlsRequest
+) : ICommand, IInvalidatesCache, IIdempotentCommand, IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

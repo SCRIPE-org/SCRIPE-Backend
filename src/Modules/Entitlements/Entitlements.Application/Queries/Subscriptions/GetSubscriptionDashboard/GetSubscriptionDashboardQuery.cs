@@ -2,10 +2,10 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using Entitlements.Domain.Entities;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 

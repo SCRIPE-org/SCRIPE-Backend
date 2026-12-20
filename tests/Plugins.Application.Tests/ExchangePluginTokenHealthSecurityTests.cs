@@ -267,10 +267,7 @@ public sealed class ExchangePluginTokenHealthSecurityTests
         res.IsSuccess.Should().BeTrue();
         elevation
             .Received(1)
-            .Begin(
-                RlsElevationReason.PreAuthLookup,
-                "ExchangePluginTokenCommandHandler.Handle"
-            );
+            .Begin(RlsElevationReason.PreAuthLookup, "ExchangePluginTokenCommandHandler.Handle");
         disp.Received(1).Dispose();
     }
 }

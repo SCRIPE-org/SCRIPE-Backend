@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Signup;
@@ -67,7 +67,7 @@ public sealed record RegisterTenantSelfServiceCommand(
         IInvalidatesCache,
         IIdempotentCommand,
         IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+        IPreAuthRlsRequest
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

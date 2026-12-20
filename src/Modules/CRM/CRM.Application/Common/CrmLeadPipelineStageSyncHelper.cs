@@ -56,10 +56,9 @@ internal static class CrmLeadPipelineStageSyncHelper
         var canonicalStageKey = CrmWorkflowTransitionGuard.MapLeadStatusToCanonicalStageKey(
             lead.Status
         );
-        var matchedStage =
-            leadPipeline.Stages.FirstOrDefault(s =>
-                string.Equals(s.StageKey, canonicalStageKey, StringComparison.OrdinalIgnoreCase)
-            ) ?? ResolveFallbackStageByStatus(leadPipeline.Stages, lead.Status);
+        var matchedStage = leadPipeline.Stages.FirstOrDefault(s =>
+            string.Equals(s.StageKey, canonicalStageKey, StringComparison.OrdinalIgnoreCase)
+        ) ?? ResolveFallbackStageByStatus(leadPipeline.Stages, lead.Status);
 
         if (matchedStage is not null)
         {

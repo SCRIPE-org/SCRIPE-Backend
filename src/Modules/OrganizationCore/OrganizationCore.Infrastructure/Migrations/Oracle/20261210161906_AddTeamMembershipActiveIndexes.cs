@@ -14,13 +14,15 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "ORGANIZATIONCORE",
                 table: "TEAM_MEMBERSHIPS",
-                columns: new[] { "TENANT_ID", "ADMIN_ID", "IS_ACTIVE" });
+                columns: new[] { "TENANT_ID", "ADMIN_ID", "IS_ACTIVE" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "ORGANIZATIONCORE",
                 table: "TEAM_MEMBERSHIPS",
-                columns: new[] { "TENANT_ID", "TEAM_ID", "IS_ACTIVE" });
+                columns: new[] { "TENANT_ID", "TEAM_ID", "IS_ACTIVE" }
+            );
         }
 
         /// <inheritdoc />
@@ -29,12 +31,14 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "ORGANIZATIONCORE",
-                table: "TEAM_MEMBERSHIPS");
+                table: "TEAM_MEMBERSHIPS"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "ORGANIZATIONCORE",
-                table: "TEAM_MEMBERSHIPS");
+                table: "TEAM_MEMBERSHIPS"
+            );
         }
     }
 }

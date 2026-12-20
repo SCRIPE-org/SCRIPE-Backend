@@ -9,7 +9,10 @@ namespace CRM.Application.Commands.Grants;
 /// Revokes an active CRM Manager Grant.
 /// </summary>
 public sealed record RevokeCrmManagerGrantCommand(string GrantId, string? IdempotencyKey = null)
-    : ICommand<bool>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    : ICommand<bool>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);

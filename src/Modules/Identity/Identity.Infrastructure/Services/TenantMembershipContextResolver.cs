@@ -49,7 +49,9 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
         CancellationToken ct = default
     )
     {
-        using var rlsScope = BeginIdentityResolution("TenantMembershipContextResolver.ResolveAsync");
+        using var rlsScope = BeginIdentityResolution(
+            "TenantMembershipContextResolver.ResolveAsync"
+        );
         var now = DateTime.UtcNow;
 
         var membership = await _db

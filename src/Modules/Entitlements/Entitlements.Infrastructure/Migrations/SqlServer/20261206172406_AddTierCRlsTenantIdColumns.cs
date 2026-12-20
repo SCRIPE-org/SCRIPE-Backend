@@ -17,13 +17,15 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 table: "InvoiceLineItems",
                 type: "uniqueidentifier",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
                 table: "InvoiceLineItems",
-                column: "TenantId");
+                column: "TenantId"
+            );
         }
 
         /// <inheritdoc />
@@ -32,12 +34,14 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_inv_line_items_tenant_id",
                 schema: "entitlements",
-                table: "InvoiceLineItems");
+                table: "InvoiceLineItems"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "entitlements",
-                table: "InvoiceLineItems");
+                table: "InvoiceLineItems"
+            );
         }
     }
 }

@@ -124,8 +124,8 @@ public class RequestLoggingMiddleware
                     Timestamp = DateTime.UtcNow,
                 };
 
-                var scopeFactory =
-                    _scopeFactory ?? context.RequestServices?.GetService<IServiceScopeFactory>();
+                var scopeFactory = _scopeFactory
+                    ?? context.RequestServices?.GetService<IServiceScopeFactory>();
 
                 // Fire and forget — open a fresh DI scope instead of capturing the request-scoped IAuditService
                 _ = Task.Run(async () =>

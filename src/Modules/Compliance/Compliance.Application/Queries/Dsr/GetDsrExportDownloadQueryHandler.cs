@@ -170,15 +170,14 @@ public sealed class GetDsrExportDownloadQueryHandler(
         var publicIdSegment = idEncryption is not null ? idEncryption.Encrypt(dsr.Id) : "archive";
         var fileName = $"dsr-export-{publicIdSegment}-{dsr.ExportGeneratedAt:yyyyMMdd}.json";
         return Result.Success(
-            new ReportFileDownload(
-                Encoding.UTF8.GetBytes(exportJson),
-                "application/json",
-                fileName
-            )
+            new ReportFileDownload(Encoding.UTF8.GetBytes(exportJson), "application/json", fileName)
         );
     }
 
-    private static bool SubjectTypeMatchesCaller(ICurrentUser user, DomainSubjectType subjectType) =>
+    private static bool SubjectTypeMatchesCaller(
+        ICurrentUser user,
+        DomainSubjectType subjectType
+    ) =>
         (user.IsAdmin && subjectType == DomainSubjectType.Admin)
         || (!user.IsAdmin && subjectType == DomainSubjectType.User);
 }

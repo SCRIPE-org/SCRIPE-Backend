@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 

@@ -4,9 +4,9 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 using Entitlements.Domain.Entities;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.ChangeEdition;
 
@@ -28,7 +28,11 @@ public sealed record ChangeEditionCommand(
     /// Default false — paid editions require checkout completion.
     /// </summary>
     bool SkipPayment = false
-) : ICommand, IInvalidatesCache, IWebhookEmitterDynamic, IIdempotentCommand,
+)
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitterDynamic,
+        IIdempotentCommand,
         IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";

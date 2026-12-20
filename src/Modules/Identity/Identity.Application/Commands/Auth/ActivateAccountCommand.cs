@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -18,8 +18,7 @@ public sealed record ActivateAccountCommand(
     string? PhoneNumber = null,
     string? ProfileImageUrl = null,
     Dictionary<string, object?>? CustomFieldValues = null
-) : ICommand<ActivateAccountResult>, IInvalidatesCache, IIdempotentCommand,
-    IPreAuthRlsRequest
+) : ICommand<ActivateAccountResult>, IInvalidatesCache, IIdempotentCommand, IPreAuthRlsRequest
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

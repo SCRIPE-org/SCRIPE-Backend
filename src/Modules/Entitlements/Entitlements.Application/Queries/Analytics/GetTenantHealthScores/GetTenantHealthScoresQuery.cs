@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Analytics.GetTenantHealthScores;
 
@@ -16,8 +16,8 @@ public sealed record GetTenantHealthScoresQuery(
     bool SortDesc,
     decimal? MinHealthScore,
     decimal? MaxHealthScore
-) : IQuery<Result<TenantHealthScoresPagedResponse>>,
-        IPlatformEntitlementsRlsRequest
+) : IQuery<Result<TenantHealthScoresPagedResponse>>, IPlatformEntitlementsRlsRequest
 {
-    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "revenue_analytics.view_health";
+    string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission =>
+        "revenue_analytics.view_health";
 }

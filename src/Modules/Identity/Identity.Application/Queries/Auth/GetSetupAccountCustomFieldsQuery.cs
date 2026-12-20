@@ -1,6 +1,6 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Queries.Auth;
 
@@ -9,4 +9,4 @@ namespace Identity.Application.Queries.Auth;
 /// </summary>
 public sealed record GetSetupAccountCustomFieldsQuery(string Token)
     : IQuery<Result<IReadOnlyList<SetupCustomFieldDto>>>,
-    IPreAuthRlsRequest;
+        IPreAuthRlsRequest;

@@ -265,10 +265,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         dsr.ExportDataJson = "{\"exported\":true}";
         dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
-        var otherUser = FakeCurrentUser
-            .Authenticated()
-            .WithId(otherUserId)
-            .ForTenant(tenantId);
+        var otherUser = FakeCurrentUser.Authenticated().WithId(otherUserId).ForTenant(tenantId);
 
         var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, otherUser);
         var result = await handler.Handle(

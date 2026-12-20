@@ -9,7 +9,8 @@ namespace CRM.Application.Queries.Grants;
 /// Lists active (or all) CRM Manager Grants for the ambient tenant.
 /// </summary>
 public sealed record GetCrmManagerGrantsQuery(bool IncludeInactive = false)
-    : IQuery<Result<IReadOnlyList<CrmManagerGrantDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<CrmManagerGrantDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CRM.ManagerGrants.Enabled";
 }

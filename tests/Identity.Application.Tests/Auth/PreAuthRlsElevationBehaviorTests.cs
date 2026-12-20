@@ -30,9 +30,7 @@ public sealed class PreAuthRlsElevationBehaviorTests
     {
         var elevation = Substitute.For<IRlsElevationScope>();
         var disposable = Substitute.For<IDisposable>();
-        elevation
-            .Begin(RlsElevationReason.PreAuthLookup, Arg.Any<string>())
-            .Returns(disposable);
+        elevation.Begin(RlsElevationReason.PreAuthLookup, Arg.Any<string>()).Returns(disposable);
 
         var behavior = new PreAuthRlsElevationBehavior<AdminLoginCommand, Result<TokenResponse>>(
             elevation
@@ -106,9 +104,18 @@ public sealed class PreAuthRlsElevationBehaviorTests
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(RefreshTokenCommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(Verify2FACommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(VerifyUser2FACommand)).Should().BeTrue();
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(ActivateAccountCommand)).Should().BeTrue();
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(GetOidcProfileClaimsQuery)).Should().BeTrue();
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(ResolveTenantByDomainQuery)).Should().BeTrue();
+        typeof(IPreAuthRlsRequest)
+            .IsAssignableFrom(typeof(ActivateAccountCommand))
+            .Should()
+            .BeTrue();
+        typeof(IPreAuthRlsRequest)
+            .IsAssignableFrom(typeof(GetOidcProfileClaimsQuery))
+            .Should()
+            .BeTrue();
+        typeof(IPreAuthRlsRequest)
+            .IsAssignableFrom(typeof(ResolveTenantByDomainQuery))
+            .Should()
+            .BeTrue();
         typeof(IPreAuthRlsRequest)
             .IsAssignableFrom(typeof(ValidateOidcClientCredentialsQuery))
             .Should()

@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -14,8 +14,12 @@ public sealed record CompleteOidcWorkspaceSelectionCommand(
     string Token,
     string TenantId, // Encrypted
     string? IpAddress
-) : ICommand<OidcAuthResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+)
+    : ICommand<OidcAuthResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

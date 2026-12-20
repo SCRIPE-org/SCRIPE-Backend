@@ -4,9 +4,9 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 using Entitlements.Domain.Entities;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
@@ -29,7 +29,12 @@ public sealed record SuspendSubscriptionCommand(
     bool UseFallback = false,
     RefundType RefundType = RefundType.None,
     decimal? CustomRefundAmount = null
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand,
+)
+    : ICommand,
+        IInvalidatesCache,
+        IWebhookEmitter,
+        IHasRestrictableFields,
+        IIdempotentCommand,
         IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "subscriptions.assign";

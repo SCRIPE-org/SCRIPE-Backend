@@ -6,6 +6,7 @@ using CatalogPricing.Infrastructure;
 using Communication.Infrastructure;
 using Compliance.Infrastructure;
 using Core.Application;
+using Core.Infrastructure.Architecture;
 using CRM.Infrastructure;
 using CustomFields.Infrastructure;
 using DataTransfer.Infrastructure;
@@ -336,98 +337,13 @@ public static class ModuleRegistration
 public class DynamicModuleName
 {
     private readonly string _rawName;
-    private readonly List<string> _activeServices = new();
+    private readonly IReadOnlySet<string> _activeServices;
 
     public DynamicModuleName(string rawName, IConfiguration configuration)
     {
         _rawName = rawName;
 
-        if (string.IsNullOrEmpty(rawName))
-            return;
-
-        // Get configured list of active services under ServerRoles config
-        var servicesSection = configuration.GetSection(
-            $"Architecture:ServerRoles:{rawName}:Services"
-        );
-        if (servicesSection.Exists())
-        {
-            _activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
-            if (
-                _activeServices.Contains("Academy", StringComparer.OrdinalIgnoreCase)
-                && !_activeServices.Contains("SportsCore", StringComparer.OrdinalIgnoreCase)
-            )
-            {
-                _activeServices.Add("SportsCore");
-            }
-            if (
-                _activeServices.Contains("Hrms", StringComparer.OrdinalIgnoreCase)
-                && !_activeServices.Contains("DataTransfer", StringComparer.OrdinalIgnoreCase)
-            )
-            {
-                _activeServices.Add("DataTransfer");
-            }
-        }
-        else
-        {
-            // Fallback for default roles or missing config key
-            _activeServices.Add(rawName);
-            if (
-                rawName.Equals("Identity", StringComparison.OrdinalIgnoreCase)
-                || rawName.Equals("Auth", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                // Identity and Auth roles default to loading Identity, Entitlements,
-                // CustomFields, and Media -- Identity's role/group-permission handlers require
-                // CustomFields' ICustomFieldRequiredFieldsQuery (field-level security guard), see the
-                // Identity/CustomFields DI guard in RegisterModules.
-                _activeServices.Add("Identity");
-                _activeServices.Add("Entitlements");
-                _activeServices.Add("CustomFields");
-                // Pulling in CustomFields pulls in its own required dependency: FileValueTypeHandler
-                // and ImageValueTypeHandler require Media's IMediaFileOwnershipReader (the File/Image
-                // owner-pair fence), see the CustomFields/Media DI guard in RegisterModules.
-                _activeServices.Add("Media");
-            }
-            else if (rawName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase))
-            {
-                // CustomFields' handlers require Identity's IFieldRestrictionQuery (the other
-                // half of the same field-level security guard).
-                _activeServices.Add("Identity");
-                // FileValueTypeHandler/ImageValueTypeHandler require Media's IMediaFileOwnershipReader
-                // (the File/Image owner-pair fence).
-                _activeServices.Add("Media");
-            }
-            else if (rawName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))
-            {
-                // Hrms attendance CSV preview/import bridge dispatches DataTransfer commands.
-                _activeServices.Add("DataTransfer");
-            }
-            else if (rawName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
-            {
-                // CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader.
-                _activeServices.Add("PartyKernel");
-                // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
-                _activeServices.Add("OrganizationCore");
-            }
-            else if (rawName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
-            {
-                // Academy requires SportsCore's ISportsCoreContract, PartyKernel, and OrganizationCore.
-                _activeServices.Add("SportsCore");
-                _activeServices.Add("PartyKernel");
-                _activeServices.Add("OrganizationCore");
-            }
-            else if (
-                rawName.Equals("CatalogPricing", StringComparison.OrdinalIgnoreCase)
-                || rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                // Both CatalogPricing and Finance rely on PartyKernel (IPartyReader) and
-                // OrganizationCore (IBranchReader/ISiteReader/IDepartmentReader) as horizontal
-                // foundations, with zero dependency on Venue or peer commercial modules.
-                _activeServices.Add("PartyKernel");
-                _activeServices.Add("OrganizationCore");
-            }
-        }
+        _activeServices = ArchitectureOptions.ResolveRoleServices(rawName, configuration);
     }
 
     public bool Equals(string? other, StringComparison comparisonType)
@@ -440,7 +356,7 @@ public class DynamicModuleName
             return true;
 
         // Match if the target service module is active under this ServerRole
-        return _activeServices.Contains(other, StringComparer.OrdinalIgnoreCase);
+        return _activeServices.Contains(other);
     }
 
     public override bool Equals(object? obj)

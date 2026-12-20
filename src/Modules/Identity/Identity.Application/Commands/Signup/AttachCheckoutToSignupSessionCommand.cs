@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -22,8 +22,7 @@ public sealed record AttachCheckoutToSignupSessionCommand(
     string SubscriptionId,
     string? BillingCycle,
     string? Currency
-) : ICommand, IInvalidatesCache, IIdempotentCommand,
-    IPreAuthRlsRequest
+) : ICommand, IInvalidatesCache, IIdempotentCommand, IPreAuthRlsRequest
 {
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

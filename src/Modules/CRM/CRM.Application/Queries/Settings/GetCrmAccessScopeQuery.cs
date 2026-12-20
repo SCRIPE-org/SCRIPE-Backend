@@ -10,7 +10,8 @@ namespace CRM.Application.Queries.Settings;
 /// for workspace scope badges and adaptive narrowing filters.
 /// </summary>
 public sealed record GetCrmAccessScopeQuery(string? EntityType = null)
-    : IQuery<Result<CrmAccessScopeSummaryDto>>, IRequireFeature
+    : IQuery<Result<CrmAccessScopeSummaryDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";
 }

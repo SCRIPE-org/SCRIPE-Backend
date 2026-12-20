@@ -35,10 +35,18 @@ public sealed class GetCrmManagerGrantsQueryHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage"))
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.grants.manage.");
+        if (
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage")
+        )
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.grants.manage."
+            );
 
         var grants = await _grantRepository.GetAllForTenantAsync(
             tenantId.Value,
@@ -59,7 +67,9 @@ public sealed class GetCrmManagerGrantsQueryHandler
                 ManagerUserId: _idEncryption.Encrypt(g.ManagerUserId),
                 ManagerDisplayName: userNames.GetValueOrDefault(g.ManagerUserId),
                 ScopeKind: g.ScopeKind.ToString(),
-                TargetTeamId: g.TargetTeamId.HasValue ? _idEncryption.Encrypt(g.TargetTeamId.Value) : null,
+                TargetTeamId: g.TargetTeamId.HasValue
+                    ? _idEncryption.Encrypt(g.TargetTeamId.Value)
+                    : null,
                 TargetOwnerUserId: g.TargetOwnerUserId.HasValue
                     ? _idEncryption.Encrypt(g.TargetOwnerUserId.Value)
                     : null,

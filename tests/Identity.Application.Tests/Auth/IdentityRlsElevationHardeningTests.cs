@@ -85,12 +85,8 @@ public sealed class IdentityRlsElevationHardeningTests
 
         result.IsFailure.Should().BeTrue();
         readDisp.Received(1).Dispose();
-        elevation
-            .DidNotReceive()
-            .Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>());
-        await setupService
-            .DidNotReceiveWithAnyArgs()
-            .ResendSetupEmailAsync(default!, default);
+        elevation.DidNotReceive().Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>());
+        await setupService.DidNotReceiveWithAnyArgs().ResendSetupEmailAsync(default!, default);
     }
 
     [Fact]
@@ -162,9 +158,7 @@ public sealed class IdentityRlsElevationHardeningTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        elevation
-            .Received(1)
-            .Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>());
+        elevation.Received(1).Begin(RlsElevationReason.PlatformCrossTenant, Arg.Any<string>());
         writeDisp.Received(1).Dispose();
     }
 

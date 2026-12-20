@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.DTOs.Account;
 
@@ -20,7 +20,7 @@ public sealed record CreateAccountGovernanceActionCommand(
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSudoProtectedCommand,
-    ISovereignSelfAccountRequest
+        ISovereignSelfAccountRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

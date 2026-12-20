@@ -29,11 +29,15 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -44,47 +48,52 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         principalSchema: "organizationcore",
                         principalTable: "Teams",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamMemberships_IsDeleted",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                column: "IsDeleted");
+                column: "IsDeleted"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamMemberships_TeamId",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                column: "TeamId");
+                column: "TeamId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamMemberships_TenantId_AdminId",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                columns: new[] { "TenantId", "AdminId" });
+                columns: new[] { "TenantId", "AdminId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamMemberships_TenantId_TeamId",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                columns: new[] { "TenantId", "TeamId" });
+                columns: new[] { "TenantId", "TeamId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TeamMemberships_TenantId_TeamId_AdminId",
                 schema: "organizationcore",
                 table: "TeamMemberships",
                 columns: new[] { "TenantId", "TeamId", "AdminId" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "TeamMemberships",
-                schema: "organizationcore");
+            migrationBuilder.DropTable(name: "TeamMemberships", schema: "organizationcore");
         }
     }
 }

@@ -16,7 +16,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
@@ -24,7 +25,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 table: "ApiKeyUsageLogs",
                 type: "uniqueidentifier",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
@@ -32,7 +34,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 table: "ApiKeyScopeChangeLogs",
                 type: "uniqueidentifier",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TenantId",
@@ -40,31 +43,36 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 table: "ApiKeyDailyStats",
                 type: "uniqueidentifier",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_wh_dlv_logs_tenant_id",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_usage_logs_tenant_id",
                 schema: "integrations",
                 table: "ApiKeyUsageLogs",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_scope_chg_tenant_id",
                 schema: "integrations",
                 table: "ApiKeyScopeChangeLogs",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_daily_stats_tenant_id",
                 schema: "integrations",
                 table: "ApiKeyDailyStats",
-                column: "TenantId");
+                column: "TenantId"
+            );
         }
 
         /// <inheritdoc />
@@ -73,42 +81,50 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_wh_dlv_logs_tenant_id",
                 schema: "integrations",
-                table: "WebhookDeliveryLogs");
+                table: "WebhookDeliveryLogs"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_usage_logs_tenant_id",
                 schema: "integrations",
-                table: "ApiKeyUsageLogs");
+                table: "ApiKeyUsageLogs"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_scope_chg_tenant_id",
                 schema: "integrations",
-                table: "ApiKeyScopeChangeLogs");
+                table: "ApiKeyScopeChangeLogs"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_daily_stats_tenant_id",
                 schema: "integrations",
-                table: "ApiKeyDailyStats");
+                table: "ApiKeyDailyStats"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "integrations",
-                table: "WebhookDeliveryLogs");
+                table: "WebhookDeliveryLogs"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "integrations",
-                table: "ApiKeyUsageLogs");
+                table: "ApiKeyUsageLogs"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "integrations",
-                table: "ApiKeyScopeChangeLogs");
+                table: "ApiKeyScopeChangeLogs"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TenantId",
                 schema: "integrations",
-                table: "ApiKeyDailyStats");
+                table: "ApiKeyDailyStats"
+            );
         }
     }
 }

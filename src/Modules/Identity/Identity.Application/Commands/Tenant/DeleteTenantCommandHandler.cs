@@ -217,9 +217,21 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             RlsElevationReason.PlatformCrossTenant,
             "DeleteTenant.AuthorizedCascadeDelete"
         );
-        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
-        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(targetTenantIds, deletedBy, ct);
+        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
+        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
+        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
+            targetTenantIds,
+            deletedBy,
+            ct
+        );
 
         var auditDetails =
             targetTenantIds.Count > 1

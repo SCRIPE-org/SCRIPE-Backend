@@ -6,10 +6,8 @@ using Core.Application.RowLevelSecurity;
 using Core.Domain.Enums;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
-using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
+using Core.Infrastructure.RowLevelSecurity;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
@@ -21,6 +19,8 @@ using Marketplace.Domain.Entities;
 using Marketplace.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Infrastructure.Persistence;
@@ -371,11 +371,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
     {
         var user = TenantFilterUser(tenantId);
         var options = BuildOptions<PostgreSqlMarketplaceDbContext>(user, forSeeding);
-        return new PostgreSqlMarketplaceDbContext(
-            options,
-            CreateDatabaseOptions(forSeeding),
-            user
-        );
+        return new PostgreSqlMarketplaceDbContext(options, CreateDatabaseOptions(forSeeding), user);
     }
 
     private PostgreSqlPluginsDbContext CreatePluginsContext(Guid? tenantId, bool forSeeding = false)

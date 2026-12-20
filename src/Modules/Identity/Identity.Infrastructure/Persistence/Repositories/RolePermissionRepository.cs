@@ -40,11 +40,10 @@ public class RolePermissionRepository : IRolePermissionRepository
         CancellationToken ct = default
     )
     {
-        return await _context
-            .RolePermissions.FirstOrDefaultAsync(
-                rp => rp.RoleId == roleId && rp.PermissionId == permissionId,
-                ct
-            );
+        return await _context.RolePermissions.FirstOrDefaultAsync(
+            rp => rp.RoleId == roleId && rp.PermissionId == permissionId,
+            ct
+        );
     }
 
     /// <inheritdoc />

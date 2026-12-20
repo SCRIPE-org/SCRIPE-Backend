@@ -62,9 +62,7 @@ public static partial class PermissionSeeder
         CancellationToken ct
     )
     {
-        var existingPermissions = await context
-            .Permissions.IgnoreQueryFilters()
-            .ToListAsync(ct);
+        var existingPermissions = await context.Permissions.IgnoreQueryFilters().ToListAsync(ct);
 
         var existingByKey = new Dictionary<string, Permission>(StringComparer.OrdinalIgnoreCase);
         foreach (var perm in existingPermissions)
@@ -156,7 +154,9 @@ public static partial class PermissionSeeder
         }
 
         var orphans = existingPermissions
-            .Where(p => p.IsSystem && !p.IsDeleted && !activeKeys.Contains($"{p.Resource}.{p.Action}"))
+            .Where(p =>
+                p.IsSystem && !p.IsDeleted && !activeKeys.Contains($"{p.Resource}.{p.Action}")
+            )
             .ToList();
 
         if (orphans.Count > 0)

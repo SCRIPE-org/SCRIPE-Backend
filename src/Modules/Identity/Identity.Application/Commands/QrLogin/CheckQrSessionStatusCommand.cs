@@ -1,7 +1,7 @@
-using Identity.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.QrLogin;
@@ -18,7 +18,7 @@ public sealed record CheckQrSessionStatusCommand(string SessionId)
     : ICommand<QrSessionStatusResponse>,
         IInvalidatesCache,
         IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the cache key prefixes invalidated when a QR session transitions state.</summary>
     public string[] CachePrefixesToInvalidate => ["QrSession:"];

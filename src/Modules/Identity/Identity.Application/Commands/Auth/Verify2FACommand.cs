@@ -1,8 +1,8 @@
-using Identity.Application.Abstractions;
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -18,8 +18,12 @@ public sealed record Verify2FACommand(
     bool StaySignedIn = false,
     string? ReturnOrigin = null,
     string? ReturnPath = null
-) : ICommand<Verify2FAResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse,
-    IPreAuthRlsRequest
+)
+    : ICommand<Verify2FAResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        IPreAuthRlsRequest
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

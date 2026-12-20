@@ -77,11 +77,10 @@ public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
         // switched X-Tenant-Context drill-downs). Without IdentityResolution elevation, RLS could
         // hide the admin's security profile and return null, which IsUnrestricted() would cache as
         // unrestricted for 5 minutes (fail-open).
-        using var rlsScope =
-            _rlsElevation?.Begin(
-                RlsElevationReason.IdentityResolution,
-                "AdminCidrAllowlistService.GetCachedCidrs"
-            )
+        using var rlsScope = _rlsElevation?.Begin(
+            RlsElevationReason.IdentityResolution,
+            "AdminCidrAllowlistService.GetCachedCidrs"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.IdentityResolution,
                 "AdminCidrAllowlistService.GetCachedCidrs"

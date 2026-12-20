@@ -90,7 +90,12 @@ public sealed class CrmActionScopeAndOrgExpansionTests
 
         var grants = new List<BoundGrant>
         {
-            MakeGrant("crm.opportunities.read", tenantId, RecordScopeKind.TenantAll, "Regional Viewer"),
+            MakeGrant(
+                "crm.opportunities.read",
+                tenantId,
+                RecordScopeKind.TenantAll,
+                "Regional Viewer"
+            ),
             MakeGrant("crm.opportunities.update", tenantId, RecordScopeKind.Own, "Sales Rep"),
             MakeGrant("crm.opportunities.stage", tenantId, RecordScopeKind.Own, "Sales Rep"),
             MakeGrant("crm.records.assign", tenantId, RecordScopeKind.Own, "Sales Rep"),
@@ -285,10 +290,18 @@ public sealed class CrmActionScopeAndOrgExpansionTests
 
         var staffReader = Substitute.For<IStaffReader>();
         staffReader
-            .GetColleagueUserIdsInSameBranchesAsync(tenantId, callerId, Arg.Any<CancellationToken>())
+            .GetColleagueUserIdsInSameBranchesAsync(
+                tenantId,
+                callerId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new HashSet<Guid> { sameBranchColleagueId });
         staffReader
-            .GetColleagueUserIdsInSameDepartmentsAsync(tenantId, callerId, Arg.Any<CancellationToken>())
+            .GetColleagueUserIdsInSameDepartmentsAsync(
+                tenantId,
+                callerId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new HashSet<Guid> { sameDeptColleagueId });
 
         var branchGrants = new List<BoundGrant>

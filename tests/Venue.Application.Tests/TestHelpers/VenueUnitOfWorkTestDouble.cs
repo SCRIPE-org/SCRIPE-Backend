@@ -12,9 +12,7 @@ namespace Venue.Application.Tests;
 /// </summary>
 internal static class VenueUnitOfWorkTestDouble
 {
-    public static IVenueUnitOfWork ConfigureExecuteInTransaction<TResult>(
-        this IVenueUnitOfWork uow
-    )
+    public static IVenueUnitOfWork ConfigureExecuteInTransaction<TResult>(this IVenueUnitOfWork uow)
     {
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<TResult>>>(),

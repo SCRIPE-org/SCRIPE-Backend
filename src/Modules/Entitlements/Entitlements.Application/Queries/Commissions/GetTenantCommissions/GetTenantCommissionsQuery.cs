@@ -1,8 +1,8 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Abstractions;
 using Entitlements.Application.Queries.Commissions.GetTenantCommissions;
 using Entitlements.Application.Queries.Connect;
-using Entitlements.Application.Abstractions;
 
 namespace Entitlements.Application.Queries.Commissions.GetTenantCommissions;
 
@@ -17,8 +17,7 @@ public sealed record GetTenantCommissionsQuery(
     string? Status = null,
     DateTime? FromDate = null,
     DateTime? ToDate = null
-) : IQuery<Result<PagedResult<CommissionResponse>>>,
-        IPlatformEntitlementsRlsRequest
+) : IQuery<Result<PagedResult<CommissionResponse>>>, IPlatformEntitlementsRlsRequest
 {
     string IPlatformEntitlementsRlsRequest.RequiredPlatformPermission => "commissions.view";
     bool IPlatformEntitlementsRlsRequest.AllowDuringDrillDown => true;

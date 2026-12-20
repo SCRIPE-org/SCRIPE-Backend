@@ -44,9 +44,15 @@ public sealed class RevokePipelineAccessCommandHandler
         var tenantId = _currentUser.EffectiveTenantId;
         var callerUserId = _currentUser.Id;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
         if (!callerUserId.HasValue || callerUserId.Value == Guid.Empty)
-            return Error.Unauthorized("NotAuthenticated", "An authenticated user context is required.");
+            return Error.Unauthorized(
+                "NotAuthenticated",
+                "An authenticated user context is required."
+            );
 
         var pipeline = await PipelineCommandResolutionHelper.ResolvePipelineAsync(
             _pipelineRepository,
@@ -70,7 +76,10 @@ public sealed class RevokePipelineAccessCommandHandler
                 CrmGrantEntityType.Opportunity,
                 ct
             );
-            if (grants.ManagedPipelineIds is null || !grants.ManagedPipelineIds.Contains(pipeline.Id))
+            if (
+                grants.ManagedPipelineIds is null
+                || !grants.ManagedPipelineIds.Contains(pipeline.Id)
+            )
             {
                 return Error.Forbidden(
                     "CRM_FORBIDDEN",
@@ -79,12 +88,24 @@ public sealed class RevokePipelineAccessCommandHandler
             }
         }
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.AccessEntryId, _idEncryption, out var entryId))
-            return Error.Validation("CRM_INVALID_ACCESS_ENTRY_ID", "Invalid pipeline access entry ID.");
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.AccessEntryId,
+                _idEncryption,
+                out var entryId
+            )
+        )
+            return Error.Validation(
+                "CRM_INVALID_ACCESS_ENTRY_ID",
+                "Invalid pipeline access entry ID."
+            );
 
         var entry = await _accessRepository.GetByIdAsync(tenantId.Value, entryId, ct);
         if (entry is null || entry.PipelineId != pipeline.Id || entry.RevokedAtUtc != null)
-            return Error.NotFound("CRM_PIPELINE_ACCESS_NOT_FOUND", "Pipeline access entry was not found.");
+            return Error.NotFound(
+                "CRM_PIPELINE_ACCESS_NOT_FOUND",
+                "Pipeline access entry was not found."
+            );
 
         entry.RevokedAtUtc = DateTime.UtcNow;
         entry.AdvanceRowVersion();

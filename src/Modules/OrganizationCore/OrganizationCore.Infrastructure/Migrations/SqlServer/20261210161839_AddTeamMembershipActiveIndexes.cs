@@ -14,13 +14,15 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                columns: new[] { "TenantId", "AdminId", "IsActive" });
+                columns: new[] { "TenantId", "AdminId", "IsActive" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "organizationcore",
                 table: "TeamMemberships",
-                columns: new[] { "TenantId", "TeamId", "IsActive" });
+                columns: new[] { "TenantId", "TeamId", "IsActive" }
+            );
         }
 
         /// <inheritdoc />
@@ -29,12 +31,14 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_ADM_ACT",
                 schema: "organizationcore",
-                table: "TeamMemberships");
+                table: "TeamMemberships"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ORG_TM_TEN_TM_ACT",
                 schema: "organizationcore",
-                table: "TeamMemberships");
+                table: "TeamMemberships"
+            );
         }
     }
 }

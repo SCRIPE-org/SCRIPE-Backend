@@ -275,7 +275,10 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     /// <inheritdoc />
     public async Task CleanupExpiredAsync(CancellationToken ct = default)
     {
-        using var _ = RlsElevationScope.BeginAmbient(RlsElevationReason.BackgroundJob, "OtpCodeRepository.CleanupExpiredAsync");
+        using var _ = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "OtpCodeRepository.CleanupExpiredAsync"
+        );
         var cutoff = DateTime.UtcNow.AddDays(-7);
         var expired = await AsQueryable()
             .IgnoreQueryFilters()

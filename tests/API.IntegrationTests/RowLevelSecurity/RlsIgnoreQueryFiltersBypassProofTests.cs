@@ -95,7 +95,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 await crmMig.SaveChangesAsync();
             }
 
-            await using (var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>())
+            await using (
+                var entMig = _fixture.CreateMigratorContext<PostgreSqlEntitlementsDbContext>()
+            )
             {
                 entMig.Invoices.AddRange(
                     new Invoice
@@ -123,8 +125,18 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
-                    new Tenant { Id = tenantA, Name = $"TenantA-{suffix}", Code = $"ta-{suffix}" },
-                    new Tenant { Id = tenantB, Name = $"TenantB-{suffix}", Code = $"tb-{suffix}" }
+                    new Tenant
+                    {
+                        Id = tenantA,
+                        Name = $"TenantA-{suffix}",
+                        Code = $"ta-{suffix}",
+                    },
+                    new Tenant
+                    {
+                        Id = tenantB,
+                        Name = $"TenantB-{suffix}",
+                        Code = $"tb-{suffix}",
+                    }
                 );
                 idMig.Users.AddRange(
                     new User
@@ -172,7 +184,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 await idMig.SaveChangesAsync();
             }
 
-            await using (var cfMig = _fixture.CreateMigratorContext<PostgreSqlCustomFieldsDbContext>())
+            await using (
+                var cfMig = _fixture.CreateMigratorContext<PostgreSqlCustomFieldsDbContext>()
+            )
             {
                 cfMig.CustomFields.AddRange(
                     new CustomField
@@ -219,7 +233,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 await cfMig.SaveChangesAsync();
             }
 
-            await using (var intMig = _fixture.CreateMigratorContext<PostgreSqlIntegrationsDbContext>())
+            await using (
+                var intMig = _fixture.CreateMigratorContext<PostgreSqlIntegrationsDbContext>()
+            )
             {
                 intMig.ApiKeys.AddRange(
                     new ApiKey
@@ -247,52 +263,58 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await using (var venueMig = _fixture.CreateMigratorContext<PostgreSqlVenueDbContext>())
             {
                 var start = DateTime.UtcNow.AddDays(1);
-                venueMig.Set<SchedulableResource>().AddRange(
-                    new SchedulableResource
-                    {
-                        Id = resourceAId,
-                        TenantId = tenantA,
-                        FacilityResourceProfileId = Guid.NewGuid(),
-                        Name = $"Court-A-{suffix}",
-                    },
-                    new SchedulableResource
-                    {
-                        Id = resourceBId,
-                        TenantId = tenantB,
-                        FacilityResourceProfileId = Guid.NewGuid(),
-                        Name = $"Court-B-{suffix}",
-                    }
-                );
-                venueMig.Set<Reservation>().AddRange(
-                    new Reservation
-                    {
-                        Id = reservationAId,
-                        TenantId = tenantA,
-                        ReservationNumber = $"RES-A-{suffix}",
-                        ResourceId = resourceAId,
-                        RequestedStartUtc = start,
-                        RequestedEndUtc = start.AddHours(1),
-                        CustomerPartyId = Guid.NewGuid(),
-                        BookerPartyId = Guid.NewGuid(),
-                        PayerPartyId = Guid.NewGuid(),
-                    },
-                    new Reservation
-                    {
-                        Id = reservationBId,
-                        TenantId = tenantB,
-                        ReservationNumber = $"RES-B-{suffix}",
-                        ResourceId = resourceBId,
-                        RequestedStartUtc = start,
-                        RequestedEndUtc = start.AddHours(1),
-                        CustomerPartyId = Guid.NewGuid(),
-                        BookerPartyId = Guid.NewGuid(),
-                        PayerPartyId = Guid.NewGuid(),
-                    }
-                );
+                venueMig
+                    .Set<SchedulableResource>()
+                    .AddRange(
+                        new SchedulableResource
+                        {
+                            Id = resourceAId,
+                            TenantId = tenantA,
+                            FacilityResourceProfileId = Guid.NewGuid(),
+                            Name = $"Court-A-{suffix}",
+                        },
+                        new SchedulableResource
+                        {
+                            Id = resourceBId,
+                            TenantId = tenantB,
+                            FacilityResourceProfileId = Guid.NewGuid(),
+                            Name = $"Court-B-{suffix}",
+                        }
+                    );
+                venueMig
+                    .Set<Reservation>()
+                    .AddRange(
+                        new Reservation
+                        {
+                            Id = reservationAId,
+                            TenantId = tenantA,
+                            ReservationNumber = $"RES-A-{suffix}",
+                            ResourceId = resourceAId,
+                            RequestedStartUtc = start,
+                            RequestedEndUtc = start.AddHours(1),
+                            CustomerPartyId = Guid.NewGuid(),
+                            BookerPartyId = Guid.NewGuid(),
+                            PayerPartyId = Guid.NewGuid(),
+                        },
+                        new Reservation
+                        {
+                            Id = reservationBId,
+                            TenantId = tenantB,
+                            ReservationNumber = $"RES-B-{suffix}",
+                            ResourceId = resourceBId,
+                            RequestedStartUtc = start,
+                            RequestedEndUtc = start.AddHours(1),
+                            CustomerPartyId = Guid.NewGuid(),
+                            BookerPartyId = Guid.NewGuid(),
+                            PayerPartyId = Guid.NewGuid(),
+                        }
+                    );
                 await venueMig.SaveChangesAsync();
             }
 
-            await using (var compMig = _fixture.CreateMigratorContext<PostgreSqlComplianceDbContext>())
+            await using (
+                var compMig = _fixture.CreateMigratorContext<PostgreSqlComplianceDbContext>()
+            )
             {
                 compMig.RegulationProfiles.Add(
                     new RegulationProfile
@@ -346,7 +368,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 .ForTenant(tenantA);
 
             // ── 2. Attack via .IgnoreQueryFilters() across all 8 Tier A / B1 / B2 tables ──
-            await using (var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser))
+            await using (
+                var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(tenantAUser)
+            )
             {
                 var leads = await crmApp
                     .Leads.IgnoreQueryFilters()
@@ -368,7 +392,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 rawLeadIds.Should().Equal(leadAId);
             }
 
-            await using (var entApp = _fixture.CreateAppContext<PostgreSqlEntitlementsDbContext>(tenantAUser))
+            await using (
+                var entApp = _fixture.CreateAppContext<PostgreSqlEntitlementsDbContext>(tenantAUser)
+            )
             {
                 var invoices = await entApp
                     .Invoices.IgnoreQueryFilters()
@@ -378,7 +404,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 invoices.Should().Equal(invoiceAId);
             }
 
-            await using (var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser))
+            await using (
+                var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser)
+            )
             {
                 var users = await idApp
                     .Users.IgnoreQueryFilters()
@@ -395,7 +423,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 admins.Should().Equal(adminAId);
             }
 
-            await using (var cfApp = _fixture.CreateAppContext<PostgreSqlCustomFieldsDbContext>(tenantAUser))
+            await using (
+                var cfApp = _fixture.CreateAppContext<PostgreSqlCustomFieldsDbContext>(tenantAUser)
+            )
             {
                 var cfIds = await cfApp
                     .CustomFields.IgnoreQueryFilters()
@@ -416,7 +446,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 Assert.DoesNotContain(customFieldPlatformOnlyId, cfIds);
             }
 
-            await using (var intApp = _fixture.CreateAppContext<PostgreSqlIntegrationsDbContext>(tenantAUser))
+            await using (
+                var intApp = _fixture.CreateAppContext<PostgreSqlIntegrationsDbContext>(tenantAUser)
+            )
             {
                 var keys = await intApp
                     .ApiKeys.IgnoreQueryFilters()
@@ -426,7 +458,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 keys.Should().Equal(apiKeyAId);
             }
 
-            await using (var venueApp = _fixture.CreateAppContext<PostgreSqlVenueDbContext>(tenantAUser))
+            await using (
+                var venueApp = _fixture.CreateAppContext<PostgreSqlVenueDbContext>(tenantAUser)
+            )
             {
                 var reservations = await venueApp
                     .Set<Reservation>()
@@ -437,7 +471,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 reservations.Should().Equal(reservationAId);
             }
 
-            await using (var compApp = _fixture.CreateAppContext<PostgreSqlComplianceDbContext>(tenantAUser))
+            await using (
+                var compApp = _fixture.CreateAppContext<PostgreSqlComplianceDbContext>(tenantAUser)
+            )
             {
                 var dsrs = await compApp
                     .DataSubjectRequests.IgnoreQueryFilters()
@@ -450,13 +486,23 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             // ── 3. Attack via raw NpgsqlCommand with Tenant A stamped vs unset (fail-closed) ──
             await using var rawAppConn = await _fixture.OpenAppConnectionAsync();
 
-            var targetedTables = new (string QualifiedTable, Guid RowA, Guid RowB, Guid? RowPlatform)[]
+            var targetedTables = new (
+                string QualifiedTable,
+                Guid RowA,
+                Guid RowB,
+                Guid? RowPlatform
+            )[]
             {
                 ("crm.crm_leads", leadAId, leadBId, null),
                 ("entitlements.invoices", invoiceAId, invoiceBId, null),
                 ("identity.users", userAId, userBId, null),
                 ("identity.admins", adminAId, adminBId, adminPlatformId),
-                ("customfields.custom_fields", customFieldAId, customFieldBId, customFieldPlatformOnlyId),
+                (
+                    "customfields.custom_fields",
+                    customFieldAId,
+                    customFieldBId,
+                    customFieldPlatformOnlyId
+                ),
                 ("integrations.api_keys", apiKeyAId, apiKeyBId, null),
                 ("venue.reservations", reservationAId, reservationBId, null),
                 ("compliance.data_subject_requests", dsrAId, dsrBId, dsrPlatformId),
@@ -468,7 +514,13 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 await RlsPostgreSqlFixture.StampSessionAsync(
                     rawAppConn,
                     tx,
-                    new RlsSessionContextSnapshot(tenantA, tenantA, [], false, Core.Domain.RowLevelSecurity.RlsElevationReason.None)
+                    new RlsSessionContextSnapshot(
+                        tenantA,
+                        tenantA,
+                        [],
+                        false,
+                        Core.Domain.RowLevelSecurity.RlsElevationReason.None
+                    )
                 );
 
                 foreach (var (table, rowA, rowB, rowPlat) in targetedTables)
@@ -584,7 +636,10 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await using var reader = await checkCmd.ExecuteReaderAsync();
             Assert.True(await reader.ReadAsync(), $"Expected table {schema}.{table} to exist.");
             Assert.True(reader.GetBoolean(0), $"relrowsecurity must be true on {schema}.{table}.");
-            Assert.True(reader.GetBoolean(1), $"relforcerowsecurity must be true on {schema}.{table}.");
+            Assert.True(
+                reader.GetBoolean(1),
+                $"relforcerowsecurity must be true on {schema}.{table}."
+            );
         }
 
         // 2. Live proof: scripe_app (NOSUPERUSER NOBYPASSRLS) creates and OWNS a table with
@@ -616,11 +671,18 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await RlsPostgreSqlFixture.StampSessionAsync(
                 appConn,
                 txA,
-                new RlsSessionContextSnapshot(tenantA, tenantA, [], false, Core.Domain.RowLevelSecurity.RlsElevationReason.None)
+                new RlsSessionContextSnapshot(
+                    tenantA,
+                    tenantA,
+                    [],
+                    false,
+                    Core.Domain.RowLevelSecurity.RlsElevationReason.None
+                )
             );
             await using var insA = appConn.CreateCommand();
             insA.Transaction = txA;
-            insA.CommandText = "INSERT INTO pg_temp.rls_owner_force_proof (id, tenant_id) VALUES (@id, @tid);";
+            insA.CommandText =
+                "INSERT INTO pg_temp.rls_owner_force_proof (id, tenant_id) VALUES (@id, @tid);";
             insA.Parameters.AddWithValue("id", Guid.NewGuid());
             insA.Parameters.AddWithValue("tid", tenantA);
             await insA.ExecuteNonQueryAsync();
@@ -632,11 +694,18 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await RlsPostgreSqlFixture.StampSessionAsync(
                 appConn,
                 txB,
-                new RlsSessionContextSnapshot(tenantB, tenantB, [], false, Core.Domain.RowLevelSecurity.RlsElevationReason.None)
+                new RlsSessionContextSnapshot(
+                    tenantB,
+                    tenantB,
+                    [],
+                    false,
+                    Core.Domain.RowLevelSecurity.RlsElevationReason.None
+                )
             );
             await using var insB = appConn.CreateCommand();
             insB.Transaction = txB;
-            insB.CommandText = "INSERT INTO pg_temp.rls_owner_force_proof (id, tenant_id) VALUES (@id, @tid);";
+            insB.CommandText =
+                "INSERT INTO pg_temp.rls_owner_force_proof (id, tenant_id) VALUES (@id, @tid);";
             insB.Parameters.AddWithValue("id", Guid.NewGuid());
             insB.Parameters.AddWithValue("tid", tenantB);
             await insB.ExecuteNonQueryAsync();
@@ -656,7 +725,13 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             await RlsPostgreSqlFixture.StampSessionAsync(
                 appConn,
                 txVerify,
-                new RlsSessionContextSnapshot(tenantA, tenantA, [], false, Core.Domain.RowLevelSecurity.RlsElevationReason.None)
+                new RlsSessionContextSnapshot(
+                    tenantA,
+                    tenantA,
+                    [],
+                    false,
+                    Core.Domain.RowLevelSecurity.RlsElevationReason.None
+                )
             );
             await using var queryCmd = appConn.CreateCommand();
             queryCmd.Transaction = txVerify;

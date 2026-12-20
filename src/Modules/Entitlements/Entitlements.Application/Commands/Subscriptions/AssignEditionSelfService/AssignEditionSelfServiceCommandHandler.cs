@@ -47,12 +47,13 @@ public sealed class AssignEditionSelfServiceCommandHandler(
         CancellationToken ct
     )
     {
-        using var rlsScope = currentUser?.IsAuthenticated == true
-            ? null
-            : rlsElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "AssignEditionSelfServiceCommandHandler.Handle"
-            );
+        using var rlsScope =
+            currentUser?.IsAuthenticated == true
+                ? null
+                : rlsElevation?.Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "AssignEditionSelfServiceCommandHandler.Handle"
+                );
         var mode = (request.CheckoutMode ?? "free").ToLowerInvariant();
 
         if (mode == "contact-sales")

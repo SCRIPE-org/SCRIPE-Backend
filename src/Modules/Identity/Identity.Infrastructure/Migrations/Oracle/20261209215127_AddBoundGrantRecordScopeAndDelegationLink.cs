@@ -16,7 +16,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 schema: "IDENTITY",
                 table: "SCOPE_GRANTS",
                 type: "RAW(16)",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RECORD_SCOPE",
@@ -24,7 +25,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "SCOPE_GRANTS",
                 type: "VARCHAR2(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RECORD_SCOPE",
@@ -32,13 +34,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "ROLE_PERMISSIONS",
                 type: "VARCHAR2(32)",
                 maxLength: 32,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_SCOPE_GRANTS_DELEGATION_ID",
                 schema: "IDENTITY",
                 table: "SCOPE_GRANTS",
-                column: "DELEGATION_ID");
+                column: "DELEGATION_ID"
+            );
         }
 
         /// <inheritdoc />
@@ -47,22 +51,26 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_SCOPE_GRANTS_DELEGATION_ID",
                 schema: "IDENTITY",
-                table: "SCOPE_GRANTS");
+                table: "SCOPE_GRANTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "DELEGATION_ID",
                 schema: "IDENTITY",
-                table: "SCOPE_GRANTS");
+                table: "SCOPE_GRANTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RECORD_SCOPE",
                 schema: "IDENTITY",
-                table: "SCOPE_GRANTS");
+                table: "SCOPE_GRANTS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RECORD_SCOPE",
                 schema: "IDENTITY",
-                table: "ROLE_PERMISSIONS");
+                table: "ROLE_PERMISSIONS"
+            );
         }
     }
 }

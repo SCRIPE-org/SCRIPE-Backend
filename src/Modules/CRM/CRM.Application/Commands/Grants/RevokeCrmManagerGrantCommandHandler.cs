@@ -35,11 +35,25 @@ public sealed class RevokeCrmManagerGrantCommandHandler
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
-            return Error.Forbidden("CRM_TENANT_CONTEXT_REQUIRED", "A valid tenant context is required.");
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage"))
-            return Error.Forbidden("CRM_FORBIDDEN", "Missing required permission: crm.grants.manage.");
+            return Error.Forbidden(
+                "CRM_TENANT_CONTEXT_REQUIRED",
+                "A valid tenant context is required."
+            );
+        if (
+            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage")
+        )
+            return Error.Forbidden(
+                "CRM_FORBIDDEN",
+                "Missing required permission: crm.grants.manage."
+            );
 
-        if (!CrmViewNarrowingComposer.TryResolveWireGuid(request.GrantId, _idEncryption, out var grantGuid))
+        if (
+            !CrmViewNarrowingComposer.TryResolveWireGuid(
+                request.GrantId,
+                _idEncryption,
+                out var grantGuid
+            )
+        )
             return Error.Validation("CRM_INVALID_GRANT_ID", "Invalid grant identifier.");
 
         var grant = await _grantRepository.GetByIdAsync(tenantId.Value, grantGuid, ct);

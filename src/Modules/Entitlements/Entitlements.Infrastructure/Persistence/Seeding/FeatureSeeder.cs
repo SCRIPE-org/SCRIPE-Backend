@@ -147,10 +147,7 @@ public static partial class FeatureSeeder
         }
         else
         {
-            logger.LogDebug(
-                "FeatureSeeder: All {Total} feature(s) up-to-date.",
-                featureDefs.Count
-            );
+            logger.LogDebug("FeatureSeeder: All {Total} feature(s) up-to-date.", featureDefs.Count);
         }
     }
 }

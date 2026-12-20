@@ -50,9 +50,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedReplacement = replacedByToken is null ? null : HashToken(replacedByToken);
         var changed = await _context
             .RefreshTokens.IgnoreQueryFilters()
-            .Where(token =>
-                token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now
-            )
+            .Where(token => token.Id == tokenId && token.RevokedAt == null && token.ExpiresAt > now)
             .ExecuteUpdateAsync(
                 setters =>
                     setters

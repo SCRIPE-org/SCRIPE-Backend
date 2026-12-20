@@ -22,9 +22,17 @@ public sealed class WelcomeContentCacheTests
     {
         var sender = Substitute.For<ISender>();
         Result<SignupWelcomeContentDto> content = new SignupWelcomeContentDto(
-            "Welcome", "Intro", "Start", 0, "Trusted", [], []
+            "Welcome",
+            "Intro",
+            "Start",
+            0,
+            "Trusted",
+            [],
+            []
         );
-        sender.Send(new GetSignupWelcomeContentQuery(lang), CancellationToken.None).Returns(content);
+        sender
+            .Send(new GetSignupWelcomeContentQuery(lang), CancellationToken.None)
+            .Returns(content);
         var context = new DefaultHttpContext();
         var feature = Substitute.For<IResponseCachingFeature>();
         if (anonymous)

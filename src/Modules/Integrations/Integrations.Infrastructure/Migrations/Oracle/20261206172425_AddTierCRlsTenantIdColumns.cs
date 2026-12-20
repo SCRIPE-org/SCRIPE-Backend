@@ -16,7 +16,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                 schema: "INTEGRATIONS",
                 table: "WEBHOOK_DELIVERY_LOGS",
                 type: "RAW(16)",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TENANT_ID",
@@ -24,7 +25,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                 table: "API_KEY_USAGE_LOGS",
                 type: "RAW(16)",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TENANT_ID",
@@ -32,7 +34,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                 table: "API_KEY_SCOPE_CHANGE_LOGS",
                 type: "RAW(16)",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TENANT_ID",
@@ -40,31 +43,36 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                 table: "API_KEY_DAILY_STATS",
                 type: "RAW(16)",
                 nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000")
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_wh_dlv_logs_tenant_id",
                 schema: "INTEGRATIONS",
                 table: "WEBHOOK_DELIVERY_LOGS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_usage_logs_tenant_id",
                 schema: "INTEGRATIONS",
                 table: "API_KEY_USAGE_LOGS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_scope_chg_tenant_id",
                 schema: "INTEGRATIONS",
                 table: "API_KEY_SCOPE_CHANGE_LOGS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ak_daily_stats_tenant_id",
                 schema: "INTEGRATIONS",
                 table: "API_KEY_DAILY_STATS",
-                column: "TENANT_ID");
+                column: "TENANT_ID"
+            );
         }
 
         /// <inheritdoc />
@@ -73,42 +81,50 @@ namespace Integrations.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_wh_dlv_logs_tenant_id",
                 schema: "INTEGRATIONS",
-                table: "WEBHOOK_DELIVERY_LOGS");
+                table: "WEBHOOK_DELIVERY_LOGS"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_usage_logs_tenant_id",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_USAGE_LOGS");
+                table: "API_KEY_USAGE_LOGS"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_scope_chg_tenant_id",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_SCOPE_CHANGE_LOGS");
+                table: "API_KEY_SCOPE_CHANGE_LOGS"
+            );
 
             migrationBuilder.DropIndex(
                 name: "IX_ak_daily_stats_tenant_id",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_DAILY_STATS");
+                table: "API_KEY_DAILY_STATS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TENANT_ID",
                 schema: "INTEGRATIONS",
-                table: "WEBHOOK_DELIVERY_LOGS");
+                table: "WEBHOOK_DELIVERY_LOGS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TENANT_ID",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_USAGE_LOGS");
+                table: "API_KEY_USAGE_LOGS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TENANT_ID",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_SCOPE_CHANGE_LOGS");
+                table: "API_KEY_SCOPE_CHANGE_LOGS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TENANT_ID",
                 schema: "INTEGRATIONS",
-                table: "API_KEY_DAILY_STATS");
+                table: "API_KEY_DAILY_STATS"
+            );
         }
     }
 }

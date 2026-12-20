@@ -143,8 +143,16 @@ public sealed class EssentialCatalogDiscoveryService
                 var eligible =
                     !def.PlatformOnly
                     && !def.Resource.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(def.RequiredModule, "Plugins", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(def.RequiredModule, "Marketplace", StringComparison.OrdinalIgnoreCase);
+                    && !string.Equals(
+                        def.RequiredModule,
+                        "Plugins",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && !string.Equals(
+                        def.RequiredModule,
+                        "Marketplace",
+                        StringComparison.OrdinalIgnoreCase
+                    );
 
                 list.Add(
                     new CatalogPermissionItem(
