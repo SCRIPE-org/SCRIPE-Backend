@@ -1,6 +1,8 @@
+using Compliance.Infrastructure.Migrations.PostgreSql;
 using CustomFields.Infrastructure.Migrations.PostgreSql;
 using Entitlements.Infrastructure.Migrations.PostgreSql;
 using Finance.Infrastructure.Migrations.PostgreSql;
+using Integrations.Infrastructure.Migrations.PostgreSql;
 using Media.Infrastructure.Migrations.PostgreSql;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -88,6 +90,50 @@ public sealed class CustomerAccountExternalKeyMigrationTests
         Assert.Contains("UPDATE entitlements.quota_reservation_leases", sql);
         Assert.Contains("SET resource_type = 'customer_account'", sql);
         Assert.DoesNotContain("tenant_feature_definitions", sql);
+    }
+
+    [Theory]
+    [InlineData(false, "user", "customer_account", "User", "CustomerAccount")]
+    [InlineData(true, "customer_account", "user", "CustomerAccount", "User")]
+    public void CustomerContractsGuardBothDirectionsBeforeChangingStoredValues(
+        bool reverse,
+        string eventSource,
+        string eventTarget,
+        string inventorySource,
+        string inventoryTarget
+    )
+    {
+        string Commands(Type type)
+        {
+            var other = Create(type, "Microsoft.EntityFrameworkCore.SqlServer");
+            Assert.Throws<NotSupportedException>(() => other.UpOperations);
+            Assert.Throws<NotSupportedException>(() => other.DownOperations);
+            var migration = Create(type, "Npgsql.EntityFrameworkCore.PostgreSQL");
+            var sql = Read(reverse ? migration.DownOperations : migration.UpOperations);
+            Assert.StartsWith("LOCK TABLE ", sql);
+            Assert.Contains("row_security_active(", sql);
+            Assert.Contains("RAISE EXCEPTION", sql);
+            Assert.True(sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
+                < sql.IndexOf("UPDATE ", StringComparison.Ordinal));
+            Assert.DoesNotContain("DELETE FROM", sql);
+            return sql;
+        }
+
+        var subscriptions = Commands(typeof(PreserveCustomerAccountIntegrationsKeys));
+        Assert.Contains($"split_part(event_key, '.', 1) = '{eventSource}'", subscriptions);
+        Assert.Contains($"THEN '{eventTarget}.'", subscriptions);
+        Assert.Contains("created|updated|deleted|blocked|unblocked|invited", subscriptions);
+        Assert.Contains("ELSE event_key END", subscriptions);
+        Assert.Contains("ORDER BY ordinal", subscriptions);
+        Assert.Contains("matched <> distinct_keys", subscriptions);
+        Assert.Contains("char_length(moved) > 4000", subscriptions);
+        Assert.Contains("current_row.id = candidates.id AND candidates.matched > 0", subscriptions);
+
+        var inventory = Commands(typeof(PreserveCustomerAccountComplianceKeys));
+        Assert.Contains("GROUP BY tenant_id, field_name HAVING count(*) > 1", inventory);
+        Assert.Contains($"SET entity_name = '{inventoryTarget}'", inventory);
+        Assert.Contains($"WHERE module_name = 'Identity' AND entity_name = '{inventorySource}'", inventory);
+        Assert.Contains("field_name IN ('Email', 'FullName', 'PasswordHash', 'PhoneNumber')", inventory);
     }
 
     private static Migration Create(Type type, string provider)
