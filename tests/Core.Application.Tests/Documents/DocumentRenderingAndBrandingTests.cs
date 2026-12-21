@@ -317,6 +317,32 @@ public sealed class DocumentRenderingAndBrandingTests
         Encoding.ASCII.GetString(file.Content, 0, 7).Should().Be("%PDF-1.");
     }
 
+    [Theory]
+    [InlineData(CoreDocumentFormat.Csv)]
+    [InlineData(CoreDocumentFormat.Tsv)]
+    public async Task RenderReportAsync_EmptyReportPreservesAvailableHeaders(
+        CoreDocumentFormat format
+    )
+    {
+        var engine = CreateRenderEngine();
+        var model = CreateSampleReportModel(DocumentArtifactClass.OperationalReport, isRtl: false);
+        var brand = DocumentBrandContext.CreateScripeDefault("en");
+        var empty = await engine.RenderReportAsync(model with { Sections = [] }, brand, format);
+        Encoding.UTF8.GetString(empty.Content).Should().Be("\uFEFF\r\n");
+
+        var section = model.Sections!.First();
+        var headerOnly = section with { Columns = [section.Columns[0]], Rows = [] };
+        var file = await engine.RenderReportAsync(
+            model with
+            {
+                Sections = [headerOnly],
+            },
+            brand,
+            format
+        );
+        Encoding.UTF8.GetString(file.Content).Should().Be("\uFEFF\"Member\"\r\n");
+    }
+
     [Fact]
     public async Task RenderReportAsync_CsvAndTsv_WritesUtf8BomQuotedAndFormulaNeutralized()
     {

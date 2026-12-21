@@ -491,7 +491,8 @@ public sealed partial class OwaspSpreadsheetSecurityValidator
                     or XmlException
                     or OpenXmlPackageException
                     or DecoderFallbackException
-                    or CsvHelperException
+                    or CsvFormatException
+                    or CsvValidationException
                     or OverflowException
             )
             {

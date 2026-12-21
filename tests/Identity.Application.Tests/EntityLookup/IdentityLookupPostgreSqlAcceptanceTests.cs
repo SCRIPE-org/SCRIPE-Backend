@@ -18,6 +18,7 @@ namespace Identity.Application.Tests.EntityLookup;
 /// Exercises the registered Identity lookup providers and their owning repositories on PostgreSQL.
 /// The test is limited to the explicitly approved loopback scratch database.
 /// </summary>
+[Collection("IdentityPostgreSqlApi")]
 public sealed class IdentityLookupPostgreSqlAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_IDENTITY_POSTGRESQL_TEST";
