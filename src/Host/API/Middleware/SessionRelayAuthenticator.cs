@@ -202,6 +202,7 @@ public sealed partial class SessionRelayAuthenticator
         if (nonceOutcome is not null)
             return nonceOutcome;
 
+        context.Features.Set(new Identity.Application.Abstractions.SessionRelayDelivery());
         context.Items[AuthenticatedContextKey] = true;
         return SessionRelayValidationOutcome.Authenticated();
     }

@@ -160,7 +160,7 @@ public sealed class QrLoginController : ControllerBase
                     || string.IsNullOrWhiteSpace(status.AccessToken)
                     || HttpContext!
                         .RequestServices.GetRequiredService<Identity.Application.Abstractions.IJwtService>()
-                        .GetValidatedPrincipalType(status.AccessToken) != "admin"
+                        .GetRelayResponsePrincipalType(status.AccessToken) != "admin"
                 )
                     return StatusCode(
                         StatusCodes.Status502BadGateway,

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Security;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,6 +15,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class JwtService : IJwtService
 {
+    private readonly IHttpContextAccessor? _contextAccessor;
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _key;
 
@@ -21,8 +23,10 @@ public sealed class JwtService : IJwtService
     /// Initializes a new instance of the <see cref="JwtService"/> class.
     /// </summary>
     /// <param name="options">Bound JWT signing and lifetime configuration options.</param>
-    public JwtService(IOptions<JwtOptions> options)
+    /// <param name="contextAccessor">Optional request scope for authenticated relay issuance.</param>
+    public JwtService(IOptions<JwtOptions> options, IHttpContextAccessor? contextAccessor = null)
     {
+        _contextAccessor = contextAccessor;
         _options = options.Value;
         if (string.IsNullOrWhiteSpace(_options.Secret))
         {
@@ -179,8 +183,12 @@ public sealed class JwtService : IJwtService
         ValidateAccountToken(token, out _);
 
     /// <inheritdoc />
-    public string? GetValidatedPrincipalType(string token)
+    public string? GetRelayResponsePrincipalType(string token)
     {
+        var delivery = _contextAccessor?.HttpContext?.Features.Get<SessionRelayDelivery>();
+        if (delivery?.Match(token) is { } issuedFamily)
+            return issuedFamily;
+
         ValidateAccountToken(token, out var family);
         return family;
     }
@@ -276,6 +284,14 @@ public sealed class JwtService : IJwtService
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var encoded = new JwtSecurityTokenHandler().WriteToken(token);
+        if (_contextAccessor?.HttpContext?.Features.Get<SessionRelayDelivery>() is { } delivery)
+        {
+            // Bind the decision before the issuer commits a rotation or password change.
+            ValidateAccountToken(encoded, out var family);
+            if (family is not null)
+                delivery.Bind(encoded, family);
+        }
+        return encoded;
     }
 }

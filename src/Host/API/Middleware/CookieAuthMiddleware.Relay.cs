@@ -148,7 +148,7 @@ public partial class CookieAuthMiddleware
 
         var family = context
             .RequestServices.GetRequiredService<IJwtService>()
-            .GetValidatedPrincipalType(accessToken);
+            .GetRelayResponsePrincipalType(accessToken);
         if (family is not ("admin" or "customer_account"))
             return null;
 
@@ -223,8 +223,20 @@ public partial class CookieAuthMiddleware
             if (family is null)
             {
                 // Consume the buffered response so the caller cannot forward its original tokens.
-                var error = """{"errorCode":"INVALID_RELAY_PRINCIPAL"}"""u8.ToArray();
-                context.Response.StatusCode = StatusCodes.Status502BadGateway;
+                // Never invite a retry with an already rotated credential.
+                var errorCode = suffix.TrimEnd('/') switch
+                {
+                    "/refresh" => "SESSION_ROTATED_SIGN_IN_REQUIRED",
+                    "/change-password" or "/force-change-password" =>
+                        "PASSWORD_CHANGED_SIGN_IN_REQUIRED",
+                    _ => "INVALID_RELAY_PRINCIPAL",
+                };
+                var error = JsonSerializer.SerializeToUtf8Bytes(new { errorCode });
+                context.Response.StatusCode =
+                    errorCode == "INVALID_RELAY_PRINCIPAL"
+                        ? StatusCodes.Status502BadGateway
+                        : StatusCodes.Status401Unauthorized;
+                context.Response.Headers.CacheControl = "no-store";
                 context.Response.ContentLength = error.Length;
                 await originalBodyStream.WriteAsync(error, context.RequestAborted);
                 return true;

@@ -107,7 +107,7 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
         relayCtx.Request.Headers[SessionRelayAuthenticator.SignatureHeader] = sig;
         relayCtx.Response.Body = new MemoryStream();
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetValidatedPrincipalType("jwt-1").Returns("admin");
+        jwt.GetRelayResponsePrincipalType("jwt-1").Returns("admin");
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         relayCtx.RequestServices = services;

@@ -277,7 +277,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             "nonce-qr-approved-0002"
         );
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetValidatedPrincipalType("qr-jwt").Returns("admin");
+        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("admin");
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         validCtx.RequestServices = services;
@@ -311,7 +311,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             string.Empty,
             "nonce-qr-mismatch-0004"
         );
-        jwt.GetValidatedPrincipalType("qr-jwt").Returns("customer_account");
+        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("customer_account");
         mismatch.RequestServices = services;
         ctrlValid.ControllerContext = new ControllerContext { HttpContext = mismatch };
         var refused = await ctrlValid.CheckStatus("qr-123", CancellationToken.None);
@@ -402,7 +402,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             nonce
         );
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetValidatedPrincipalType("jwt-ok").Returns(expectedFamily);
+        jwt.GetRelayResponsePrincipalType("jwt-ok").Returns(expectedFamily);
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         ctx.RequestServices = services;
