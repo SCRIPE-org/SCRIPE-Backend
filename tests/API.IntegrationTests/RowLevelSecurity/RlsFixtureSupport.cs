@@ -152,10 +152,17 @@ internal static class RlsFixtureSupport
         string appRoleName
     )
     {
-        var safeRole = SqlIdentifier.Require(appRoleName);
         await using var conn = new NpgsqlConnection(migratorConnStr);
         await conn.OpenAsync();
+        await GrantAllPostgreSqlSchemasAsync(conn, appRoleName);
+    }
 
+    internal static async Task GrantAllPostgreSqlSchemasAsync(
+        NpgsqlConnection conn,
+        string appRoleName
+    )
+    {
+        var safeRole = SqlIdentifier.Require(appRoleName);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = $"""
             CREATE SCHEMA IF NOT EXISTS "hangfire";
@@ -173,6 +180,10 @@ internal static class RlsFixtureSupport
                     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, '{safeRole}');
                     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', s, '{safeRole}');
                     EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', s, '{safeRole}');
+                    -- The API factory uses module search paths. The RLS fixture uses public.
+                    IF to_regclass(format('%I.%I', s, '__EFMigrationsHistory')) IS NOT NULL THEN
+                        EXECUTE format('REVOKE ALL ON TABLE %I.%I FROM PUBLIC, %I', s, '__EFMigrationsHistory', '{safeRole}');
+                    END IF;
                 END LOOP;
             END $$;
             ALTER DEFAULT PRIVILEGES IN SCHEMA "hangfire"
@@ -180,8 +191,6 @@ internal static class RlsFixtureSupport
             ALTER DEFAULT PRIVILEGES IN SCHEMA "hangfire"
                 GRANT USAGE, SELECT ON SEQUENCES TO "{safeRole}";
             GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "core" TO "{safeRole}";
-            REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC;
-            REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM "{safeRole}";
             """;
         await cmd.ExecuteNonQueryAsync();
     }
