@@ -39,7 +39,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "PK_Users", schema: "identity", table: "Users");
 
             migrationBuilder.RenameTable(
-                name: "Users", schema: "identity", newName: "CustomerAccounts");
+                name: "Users", schema: "identity", newName: "CustomerAccounts", newSchema: "identity");
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_CustomerAccounts", schema: "identity", table: "CustomerAccounts", column: "Id");
@@ -223,7 +223,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 name: "PK_CustomerAccounts", schema: "identity", table: "CustomerAccounts");
 
             migrationBuilder.RenameTable(
-                name: "CustomerAccounts", schema: "identity", newName: "Users");
+                name: "CustomerAccounts", schema: "identity", newName: "Users", newSchema: "identity");
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_Users", schema: "identity", table: "Users", column: "Id");
