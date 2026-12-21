@@ -16,7 +16,6 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CustomerAccountLoginCommand"/> command.
 /// Enforces tenant suspension/lockout policy, user-bound 2FA pending tickets, password expiry,
 /// and authoritative session issuance.
 /// </summary>
@@ -38,9 +37,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
     private readonly ITenantRepository? _tenantRepository;
     private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CustomerAccountLoginCommandHandler"/> class.
-    /// </summary>
+    /// <summary>Configures customer authentication, policy checks and session issuance.</summary>
     public CustomerAccountLoginCommandHandler(
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -74,9 +71,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
         _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
-    /// <summary>
-    /// Handles the user login operation.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<Result<TokenResponse>> Handle(
         CustomerAccountLoginCommand request,
         CancellationToken ct
@@ -93,7 +88,6 @@ public sealed partial class CustomerAccountLoginCommandHandler
         if (await ValidateOriginOrRejectAsync(request, user, ct) is { } originError)
             return originError;
 
-        // Check if locked out
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
@@ -170,7 +164,6 @@ public sealed partial class CustomerAccountLoginCommandHandler
             );
         }
 
-        // Verify password
         if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
             var maxAttempts = Math.Max(1, _securityOptions.MaxFailedAttempts);
@@ -229,7 +222,6 @@ public sealed partial class CustomerAccountLoginCommandHandler
             return session.Value.Tokens;
         }
 
-        // 2FA Challenge
         if (user.IsTwoFactorEnabled)
         {
             var pendingToken = _twoFactorTickets is not null
@@ -277,7 +269,6 @@ public sealed partial class CustomerAccountLoginCommandHandler
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        // Reset failed attempts on successful login
         user.LastLoginAt = now;
         user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
