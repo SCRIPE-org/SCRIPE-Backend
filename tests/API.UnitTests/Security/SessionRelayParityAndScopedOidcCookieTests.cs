@@ -276,12 +276,22 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             string.Empty,
             "nonce-qr-approved-0002"
         );
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetValidatedPrincipalType("qr-jwt").Returns("admin");
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        validCtx.RequestServices = services;
         var ctrlValid = new QrLoginController(mediator, env, branding, auth, cookieOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = validCtx },
         };
         var okRes = await ctrlValid.CheckStatus("qr-123", CancellationToken.None);
         okRes.Should().BeOfType<OkObjectResult>();
+        validCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
+            .ToString()
+            .Should()
+            .Be("admin");
         validCtx
             .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
             .ToString()
@@ -294,6 +304,26 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             .Be("604800");
         validCtx.Response.Headers.SetCookie.Count.Should().Be(0);
         validCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store");
+
+        var mismatch = CreateSignedContext(
+            HttpMethods.Get,
+            path,
+            string.Empty,
+            "nonce-qr-mismatch-0004"
+        );
+        jwt.GetValidatedPrincipalType("qr-jwt").Returns("customer_account");
+        mismatch.RequestServices = services;
+        ctrlValid.ControllerContext = new ControllerContext { HttpContext = mismatch };
+        var refused = await ctrlValid.CheckStatus("qr-123", CancellationToken.None);
+        ((ObjectResult)refused).StatusCode.Should().Be(StatusCodes.Status502BadGateway);
+        mismatch
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader)
+            .Should()
+            .BeFalse();
+        mismatch
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponsePrincipalTypeHeader)
+            .Should()
+            .BeFalse();
 
         // 3. Pending relay poll emits 200 OK with zero Set-Cookie and zero relay refresh headers
         mediator
@@ -332,10 +362,18 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     [InlineData("/api/v1/auth/admin/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
     [InlineData("/api/v1/auth/admin/stop-impersonation", "nonce-relay-route-0009", true)]
     [InlineData("/api/v1/auth/signup/complete-session", "nonce-relay-route-0010", true)]
+    [InlineData("/api/v1/auth/admin/2fa/verify", "nonce-relay-route-0011", true, "admin")]
+    [InlineData(
+        "/api/v1/auth/customer-account/2fa/verify",
+        "nonce-relay-route-0012",
+        false,
+        "customer_account"
+    )]
     public async Task CookieAuthMiddleware_CustomDomainRelayParity_EmitsHeadersStripsBodyAndSetsZeroCookies(
         string path,
         string nonce,
-        bool staySignedIn
+        bool staySignedIn,
+        string expectedFamily = "admin"
     )
     {
         var env = Substitute.For<IWebHostEnvironment>();
@@ -363,7 +401,16 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             """{"refreshToken":"incoming-rt"}""",
             nonce
         );
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetValidatedPrincipalType("jwt-ok").Returns(expectedFamily);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        ctx.RequestServices = services;
         await middleware.InvokeAsync(ctx);
+        ctx.Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
+            .ToString()
+            .Should()
+            .Be(expectedFamily);
 
         ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         ctx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]

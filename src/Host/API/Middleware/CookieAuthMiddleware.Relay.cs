@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Security;
 using Core.Infrastructure.Security;
+using Identity.Application.Abstractions;
 using Identity.Application.Options;
 using Microsoft.Extensions.Options;
 
@@ -35,11 +36,12 @@ public partial class CookieAuthMiddleware
         if (!SessionRelayAuthenticator.HasAnyRelayHeader(context.Request))
             return SessionRelayValidationOutcome.NotRelay();
 
-        var authenticator = _relayAuthenticator
-            ?? context.RequestServices?.GetService<SessionRelayAuthenticator>();
+        var authenticator =
+            _relayAuthenticator ?? context.RequestServices?.GetService<SessionRelayAuthenticator>();
         if (authenticator is null)
         {
-            var fedOpts = _federationOptions
+            var fedOpts =
+                _federationOptions
                 ?? context.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
             if (
                 fedOpts is null
@@ -126,9 +128,47 @@ public partial class CookieAuthMiddleware
             }
         }
 
-        var fedOptions = _federationOptions
+        var fedOptions =
+            _federationOptions
             ?? context.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
         return AuthLogoutScopeHelper.ShouldClearOidcSession(logoutScope, fedOptions);
+    }
+
+    private static string? ResolveRelayPrincipal(HttpContext context, JsonElement response)
+    {
+        if (
+            (
+                !response.TryGetProperty("accessToken", out var token)
+                && !response.TryGetProperty("AccessToken", out token)
+            )
+            || token.ValueKind != JsonValueKind.String
+            || token.GetString() is not { Length: > 0 } accessToken
+        )
+            return null;
+
+        var family = context
+            .RequestServices.GetRequiredService<IJwtService>()
+            .GetValidatedPrincipalType(accessToken);
+        if (family is not ("admin" or "customer_account"))
+            return null;
+
+        foreach (var property in response.EnumerateObject())
+        {
+            if (
+                property.Name
+                    is "type"
+                        or "Type"
+                        or "principalType"
+                        or "PrincipalType"
+                        or "principal_type"
+                && (
+                    property.Value.ValueKind != JsonValueKind.String
+                    || property.Value.GetString() != family
+                )
+            )
+                return null;
+        }
+        return family;
     }
 
     private async Task<bool> TryProcessTokenResponseAsync(
@@ -179,6 +219,18 @@ public partial class CookieAuthMiddleware
 
         if (relayAuthenticated)
         {
+            var family = ResolveRelayPrincipal(context, root);
+            if (family is null)
+            {
+                // Consume the buffered response so the caller cannot forward its original tokens.
+                var error = """{"errorCode":"INVALID_RELAY_PRINCIPAL"}"""u8.ToArray();
+                context.Response.StatusCode = StatusCodes.Status502BadGateway;
+                context.Response.ContentLength = error.Length;
+                await originalBodyStream.WriteAsync(error, context.RequestAborted);
+                return true;
+            }
+            context.Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] =
+                family;
             var maxAgeSeconds = staySignedIn
                 ? Math.Max(1L, (long)_options.CookieMaxAge.TotalSeconds)
                 : 0L;

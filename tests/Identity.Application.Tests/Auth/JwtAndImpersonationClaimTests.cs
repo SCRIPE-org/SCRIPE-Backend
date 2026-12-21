@@ -155,6 +155,9 @@ public sealed class JwtAndImpersonationClaimTests
             "portal.user",
             Guid.NewGuid()
         );
+        jwtService.GetValidatedPrincipalType(adminToken).Should().Be("admin");
+        jwtService.GetValidatedPrincipalType(userToken).Should().Be("customer_account");
+        jwtService.GetValidatedPrincipalType("invalid").Should().BeNull();
         var userPrincipal = ValidateJwt(userToken);
         userPrincipal.FindFirst("imp").Should().BeNull();
         userPrincipal.FindFirst("admin")?.Value.Should().Be("false");

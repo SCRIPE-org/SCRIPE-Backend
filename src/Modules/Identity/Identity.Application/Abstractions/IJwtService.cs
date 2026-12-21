@@ -61,6 +61,11 @@ public interface IJwtService
     string GenerateRefreshToken();
 
     /// <summary>
+    /// Returns the signed account family only after all access-token checks pass.
+    /// </summary>
+    string? GetValidatedPrincipalType(string token);
+
+    /// <summary>
     /// Validate and extract claims from token.
     /// </summary>
     (bool isValid, Guid? userId, string? username) ValidateToken(string token);

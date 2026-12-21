@@ -106,7 +106,17 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
         relayCtx.Request.Headers[SessionRelayAuthenticator.ClientIpHeader] = clientIp;
         relayCtx.Request.Headers[SessionRelayAuthenticator.SignatureHeader] = sig;
         relayCtx.Response.Body = new MemoryStream();
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetValidatedPrincipalType("jwt-1").Returns("admin");
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        relayCtx.RequestServices = services;
         await mw.InvokeAsync(relayCtx);
+        relayCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
+            .ToString()
+            .Should()
+            .Be("admin");
         relayCtx
             .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
             .ToString()
@@ -224,19 +234,23 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
             };
         }
 
-        var imgGet = await CreateController(HttpMethods.Get, r =>
-                r.Headers["Sec-Fetch-Dest"] = "image"
+        var imgGet = await CreateController(
+                HttpMethods.Get,
+                r => r.Headers["Sec-Fetch-Dest"] = "image"
             )
             .Logout("/signed-out");
         imgGet.Should().BeOfTypeAndWhich<ObjectResult>().Subject.StatusCode.Should().Be(403);
 
-        var crossUntrusted = await CreateController(HttpMethods.Get, r =>
-            {
-                r.Headers["Sec-Fetch-Site"] = "cross-site";
-                r.Headers["Sec-Fetch-Mode"] = "navigate";
-                r.Headers["Sec-Fetch-Dest"] = "document";
-                r.Headers.Origin = "https://evil.example";
-            })
+        var crossUntrusted = await CreateController(
+                HttpMethods.Get,
+                r =>
+                {
+                    r.Headers["Sec-Fetch-Site"] = "cross-site";
+                    r.Headers["Sec-Fetch-Mode"] = "navigate";
+                    r.Headers["Sec-Fetch-Dest"] = "document";
+                    r.Headers.Origin = "https://evil.example";
+                }
+            )
             .Logout("/signed-out");
         crossUntrusted
             .Should()
@@ -244,12 +258,15 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
             .Subject.StatusCode.Should()
             .Be(403);
 
-        var safeNav = await CreateController(HttpMethods.Get, r =>
-            {
-                r.Headers["Sec-Fetch-Site"] = "same-site";
-                r.Headers["Sec-Fetch-Mode"] = "navigate";
-                r.Headers["Sec-Fetch-Dest"] = "document";
-            })
+        var safeNav = await CreateController(
+                HttpMethods.Get,
+                r =>
+                {
+                    r.Headers["Sec-Fetch-Site"] = "same-site";
+                    r.Headers["Sec-Fetch-Mode"] = "navigate";
+                    r.Headers["Sec-Fetch-Dest"] = "document";
+                }
+            )
             .Logout("/signed-out");
         safeNav.Should().BeOfTypeAndWhich<RedirectResult>().Subject.Url.Should().Be("/signed-out");
         await authService.Received(1).SignOutAsync(Arg.Any<HttpContext>(), "OidcSession", null);

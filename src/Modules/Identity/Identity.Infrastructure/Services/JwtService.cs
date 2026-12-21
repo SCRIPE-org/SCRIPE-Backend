@@ -175,8 +175,22 @@ public sealed class JwtService : IJwtService
     /// </summary>
     /// <param name="token">Serialized JWT access token string.</param>
     /// <returns>Validation result containing validity flag, parsed user ID, and username when valid.</returns>
-    public (bool isValid, Guid? userId, string? username) ValidateToken(string token)
+    public (bool isValid, Guid? userId, string? username) ValidateToken(string token) =>
+        ValidateAccountToken(token, out _);
+
+    /// <inheritdoc />
+    public string? GetValidatedPrincipalType(string token)
     {
+        ValidateAccountToken(token, out var family);
+        return family;
+    }
+
+    private (bool isValid, Guid? userId, string? username) ValidateAccountToken(
+        string token,
+        out string? family
+    )
+    {
+        family = null;
         try
         {
             var tokenHandler = new JwtSecurityTokenHandler();
@@ -202,11 +216,14 @@ public sealed class JwtService : IJwtService
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 
             if (
-                AccountPrincipalClaims.TryRead(principal, out _)
+                AccountPrincipalClaims.TryRead(principal, out var isAdmin)
                 && Guid.TryParse(userIdClaim, out var userId)
                 && userId != Guid.Empty
             )
             {
+                family = isAdmin
+                    ? AccountPrincipalClaims.Admin
+                    : AccountPrincipalClaims.CustomerAccount;
                 return (true, userId, username);
             }
 

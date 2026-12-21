@@ -68,19 +68,25 @@ public sealed class DynamicVerifiedOriginCorsAndCsrfTests
     private static DynamicVerifiedCorsPolicyProvider CreateCorsProvider()
     {
         var corsOptions = new CorsOptions();
-        corsOptions.AddPolicy("Production", builder =>
-            builder
-                .SetIsOriginAllowed(origin =>
-                    CorsOriginValidator.IsAllowed(
-                        origin,
-                        ["https://admin.scripe.org", "https://auth.scripe.org"]
+        corsOptions.AddPolicy(
+            "Production",
+            builder =>
+                builder
+                    .SetIsOriginAllowed(origin =>
+                        CorsOriginValidator.IsAllowed(
+                            origin,
+                            ["https://admin.scripe.org", "https://auth.scripe.org"]
+                        )
                     )
-                )
-                .AllowAnyMethod()
-                .AllowAnyHeader()
-                .AllowCredentials()
-                .WithExposedHeaders("X-CSRF-Token", "Deprecation")
-                .SetPreflightMaxAge(TimeSpan.FromHours(1))
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials()
+                    .WithExposedHeaders(
+                        "X-CSRF-Token",
+                        "Deprecation",
+                        SessionRelayAuthenticator.ResponsePrincipalTypeHeader
+                    )
+                    .SetPreflightMaxAge(TimeSpan.FromHours(1))
         );
         return new DynamicVerifiedCorsPolicyProvider(MsOptions.Create(corsOptions));
     }
@@ -135,6 +141,9 @@ public sealed class DynamicVerifiedOriginCorsAndCsrfTests
             policy!.SupportsCredentials.Should().BeTrue();
             policy.IsOriginAllowed!("https://portal.ahly.com").Should().BeTrue();
             policy.ExposedHeaders.Should().Contain("X-CSRF-Token");
+            policy
+                .ExposedHeaders.Should()
+                .NotContain(SessionRelayAuthenticator.ResponsePrincipalTypeHeader);
             policy
                 .ExposedHeaders.Should()
                 .NotContain(SessionRelayAuthenticator.ResponseRefreshTokenHeader);
