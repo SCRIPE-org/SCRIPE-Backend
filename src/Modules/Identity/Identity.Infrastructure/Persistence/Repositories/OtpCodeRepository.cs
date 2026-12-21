@@ -243,7 +243,10 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     }
 
     /// <inheritdoc />
-    public async Task InvalidateAllForCustomerAccountAsync(Guid userId, CancellationToken ct = default)
+    public async Task InvalidateAllForCustomerAccountAsync(
+        Guid userId,
+        CancellationToken ct = default
+    )
     {
         using var _ = BeginPreAuth(nameof(InvalidateAllForCustomerAccountAsync));
         var codes = await AsQueryable()

@@ -48,7 +48,10 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     /// <summary>
     /// Handles the bulk delete users operation.
     /// </summary>
-    public async Task<Result<int>> Handle(BulkDeleteCustomerAccountsCommand request, CancellationToken ct)
+    public async Task<Result<int>> Handle(
+        BulkDeleteCustomerAccountsCommand request,
+        CancellationToken ct
+    )
     {
         // 1. Get Current Admin ID
         if (_currentUser.Id == null)
@@ -88,7 +91,10 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
 
         if (_dataScopeService != null)
         {
-            var scopedIds = await _dataScopeService.GetAccessibleTenantIdsAsync("customer-accounts.delete", ct);
+            var scopedIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "customer-accounts.delete",
+                ct
+            );
             if (scopedIds != null)
             {
                 if (scopedIds.Count == 0)

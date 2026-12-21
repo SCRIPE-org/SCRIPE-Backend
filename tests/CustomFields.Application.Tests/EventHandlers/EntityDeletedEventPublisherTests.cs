@@ -142,7 +142,9 @@ public class EntityDeletedEventPublisherTests
         // references dangling forever -- see Team.RaiseDeletedEvent / Branch.RaiseDeletedEvent.
         var publishers = new Dictionary<string, EntityDeletedEvent>
         {
-            ["identity.customer-account"] = Raise(new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }),
+            ["identity.customer-account"] = Raise(
+                new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }
+            ),
             ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }

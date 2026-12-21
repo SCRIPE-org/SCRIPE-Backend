@@ -16,7 +16,8 @@ public sealed class DepartmentAssignmentGuardTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IJobDefinitionRepository _jobDefinitionRepository =

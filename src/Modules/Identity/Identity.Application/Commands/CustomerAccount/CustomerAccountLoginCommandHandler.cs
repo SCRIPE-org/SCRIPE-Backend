@@ -77,7 +77,10 @@ public sealed partial class CustomerAccountLoginCommandHandler
     /// <summary>
     /// Handles the user login operation.
     /// </summary>
-    public async Task<Result<TokenResponse>> Handle(CustomerAccountLoginCommand request, CancellationToken ct)
+    public async Task<Result<TokenResponse>> Handle(
+        CustomerAccountLoginCommand request,
+        CancellationToken ct
+    )
     {
         var user = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null)

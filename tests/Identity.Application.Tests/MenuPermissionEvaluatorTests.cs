@@ -92,7 +92,10 @@ public sealed class MenuPermissionEvaluatorTests
     [Fact]
     public void HasResourceViewPermission_ShouldSupportAlternativeSyntax_WhenNeitherAlternativeMatches()
     {
-        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "customer-accounts.view" };
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "customer-accounts.view",
+        };
 
         var result = MenuPermissionEvaluator.HasResourceViewPermission(
             "tenants.view|tenants.view_self",

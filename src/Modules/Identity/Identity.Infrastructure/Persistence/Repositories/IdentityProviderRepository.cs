@@ -124,7 +124,12 @@ public class IdentityProviderRepository
         CancellationToken ct = default
     )
     {
-        return await GetEnabledProvidersAsync(ip => ip.EnabledForCustomerAccounts, tenantId, mode, ct);
+        return await GetEnabledProvidersAsync(
+            ip => ip.EnabledForCustomerAccounts,
+            tenantId,
+            mode,
+            ct
+        );
     }
 
     /// <summary>

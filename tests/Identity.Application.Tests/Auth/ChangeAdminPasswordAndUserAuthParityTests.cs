@@ -26,7 +26,8 @@ namespace Identity.Application.Tests.Auth;
 public sealed class ChangeAdminPasswordAndUserAuthParityTests
 {
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
@@ -355,7 +356,10 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             )
             .Returns(revokedAt);
         _sessionSvc
-            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(
+                Arg.Any<CustomerAccountSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -599,7 +603,11 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         user.IsTwoFactorEnabled.Should().BeFalse();
         await _refreshRepo
             .Received(1)
-            .RevokeAllForCustomerAccountAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForCustomerAccountAsync(
+                userId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
         await _revCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
         await _audit
             .Received(1)

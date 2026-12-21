@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// <summary>
 /// Handler for DeleteCustomerAccountCommand
 /// </summary>
-public sealed class DeleteCustomerAccountCommandHandler : IRequestHandler<DeleteCustomerAccountCommand, Result>
+public sealed class DeleteCustomerAccountCommandHandler
+    : IRequestHandler<DeleteCustomerAccountCommand, Result>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;

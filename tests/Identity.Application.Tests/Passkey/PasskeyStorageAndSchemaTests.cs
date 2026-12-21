@@ -31,7 +31,9 @@ public sealed class PasskeyStorageAndSchemaTests
             .Be(255);
         GetMaxLength(typeof(WebAuthnChallenge), nameof(WebAuthnChallenge.RpId)).Should().Be(253);
         GetMaxLength(typeof(Admin), nameof(Admin.TwoFactorSecret)).Should().Be(512);
-        GetMaxLength(typeof(CustomerAccount), nameof(CustomerAccount.TwoFactorSecret)).Should().Be(512);
+        GetMaxLength(typeof(CustomerAccount), nameof(CustomerAccount.TwoFactorSecret))
+            .Should()
+            .Be(512);
     }
 
     [Theory]

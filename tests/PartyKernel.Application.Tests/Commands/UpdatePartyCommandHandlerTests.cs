@@ -18,7 +18,8 @@ public sealed class UpdatePartyCommandHandlerTests
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdatePartyCommandHandler _handler;
 
@@ -244,7 +245,9 @@ public sealed class UpdatePartyCommandHandlerTests
         existing.LinkedAdminId.Should().BeNull();
         existing.LinkedCustomerAccountId.Should().BeNull();
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 

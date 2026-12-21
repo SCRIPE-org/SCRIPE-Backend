@@ -24,8 +24,8 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using TenantEntity = Identity.Domain.Entities.Tenant;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Tests.Security;
 

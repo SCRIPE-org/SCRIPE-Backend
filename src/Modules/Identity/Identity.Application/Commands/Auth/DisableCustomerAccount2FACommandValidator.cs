@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for DisableCustomerAccount2FACommand.
 /// </summary>
-public sealed class DisableCustomerAccount2FACommandValidator : AbstractValidator<DisableCustomerAccount2FACommand>
+public sealed class DisableCustomerAccount2FACommandValidator
+    : AbstractValidator<DisableCustomerAccount2FACommand>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="DisableCustomerAccount2FACommandValidator"/> class.

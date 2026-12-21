@@ -89,7 +89,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         {
             if (!userInfo.EnabledForAdmins)
             {
-                if (userRow?.CustomerAccountId is { } fallbackUserId && userInfo.EnabledForCustomerAccounts)
+                if (
+                    userRow?.CustomerAccountId is { } fallbackUserId
+                    && userInfo.EnabledForCustomerAccounts
+                )
                 {
                     return await IssueCustomerAccountTokensAsync(
                         fallbackUserId,

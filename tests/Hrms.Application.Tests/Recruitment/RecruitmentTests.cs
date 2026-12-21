@@ -32,7 +32,8 @@ public sealed class RecruitmentTests
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
@@ -934,7 +935,9 @@ public sealed class RecruitmentTests
 
         // Must never query or provision Identity users/roles during conversion
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _unitOfWork
             .Received(1)
             .ExecuteInTransactionAsync(

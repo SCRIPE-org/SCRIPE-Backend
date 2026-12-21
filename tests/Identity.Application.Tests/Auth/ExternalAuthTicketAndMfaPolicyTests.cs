@@ -245,7 +245,10 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         );
 
         // User-bound ticket cannot redeem on admin Verify2FA.
-        var userToken = await pendingTickets.IssueForCustomerAccountAsync(Guid.NewGuid(), "user:external");
+        var userToken = await pendingTickets.IssueForCustomerAccountAsync(
+            Guid.NewGuid(),
+            "user:external"
+        );
         var userReject = await handler.Handle(
             new Verify2FACommand("", null, "654321", TwoFactorPendingToken: userToken),
             CancellationToken.None

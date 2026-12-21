@@ -204,7 +204,10 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         }
         else if (isCustomerAccount && _customerAccountRepository is not null)
         {
-            var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(principalId.Value, ct)
+            var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+                principalId.Value,
+                ct
+            )
                 ?? await _customerAccountRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
                 ?? await _customerAccountRepository.GetByIdAsync(principalId.Value, ct);
             if (user is not null)

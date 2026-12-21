@@ -9,8 +9,13 @@ namespace Identity.Application.Queries.Auth;
 /// Handles retrieving all external logins linked to a User account.
 /// </summary>
 /// <param name="externalLoginRepo">Repository for retrieving linked external login accounts.</param>
-public sealed class GetCustomerAccountExternalLoginsQueryHandler(IExternalLoginRepository externalLoginRepo)
-    : IRequestHandler<GetCustomerAccountExternalLoginsQuery, Result<IReadOnlyList<ExternalLoginItemDto>>>
+public sealed class GetCustomerAccountExternalLoginsQueryHandler(
+    IExternalLoginRepository externalLoginRepo
+)
+    : IRequestHandler<
+        GetCustomerAccountExternalLoginsQuery,
+        Result<IReadOnlyList<ExternalLoginItemDto>>
+    >
 {
     /// <summary>
     /// Handles <see cref="GetCustomerAccountExternalLoginsQuery"/> and returns the query result.
@@ -23,7 +28,10 @@ public sealed class GetCustomerAccountExternalLoginsQueryHandler(IExternalLoginR
         CancellationToken ct
     )
     {
-        var logins = await externalLoginRepo.GetByCustomerAccountIdAsync(request.CustomerAccountId, ct);
+        var logins = await externalLoginRepo.GetByCustomerAccountIdAsync(
+            request.CustomerAccountId,
+            ct
+        );
         IReadOnlyList<ExternalLoginItemDto> items = logins
             .Select(el => new ExternalLoginItemDto(
                 el.Id,

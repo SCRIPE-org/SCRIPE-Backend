@@ -17,7 +17,8 @@ namespace Identity.Application.Tests;
 public sealed class ResetPasswordWithOtpCommandHandlerTests
 {
     private readonly IOtpService _otpService = Substitute.For<IOtpService>();
-    private readonly ICustomerAccountRepository _customerAccountRepository = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
@@ -146,7 +147,11 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
 
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForCustomerAccountAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForCustomerAccountAsync(
+                userId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _revocationCache.Received(1).MarkRevokedAsync(userId);
     }

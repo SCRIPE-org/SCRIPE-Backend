@@ -6,7 +6,12 @@ namespace Core.Application.Abstractions;
 /// Minimal, tenant-scoped User fact needed by other modules. Never Identity's User
 /// entity — no owning-module type, EF navigation, or repository crosses this boundary.
 /// </summary>
-public sealed record CustomerAccountSummary(Guid CustomerAccountId, Guid TenantId, string Username, string? Email);
+public sealed record CustomerAccountSummary(
+    Guid CustomerAccountId,
+    Guid TenantId,
+    string Username,
+    string? Email
+);
 
 /// <summary>
 /// Cross-module read access to Identity's User aggregate.

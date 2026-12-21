@@ -20,7 +20,8 @@ public sealed class ExternalAccountLinkingTests
         Substitute.For<IIdentityProviderRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
 
     /// <summary>
     /// Verifies admins cannot link external identity providers owned by a different tenant.

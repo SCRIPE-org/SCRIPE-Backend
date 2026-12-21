@@ -51,14 +51,15 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Result.Failure(
@@ -85,7 +86,8 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             activeTenantId,
             ct
         );
-        var user = trackedUser ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+        var user = trackedUser
+            ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
         if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
         {
             user = null;

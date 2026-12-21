@@ -579,7 +579,11 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
             ),
             ComplianceReportType.PIIAccessLog => query.Where(a =>
                 // Audit history is immutable. Keep pre-cutover User events alongside current accounts.
-                (a.EntityType == "Admin" || a.EntityType == "User" || a.EntityType == "CustomerAccount")
+                (
+                    a.EntityType == "Admin"
+                    || a.EntityType == "User"
+                    || a.EntityType == "CustomerAccount"
+                )
                 && (a.EventType == AuditEventTypes.Request || a.EventType == AuditEventTypes.Update)
             ),
             ComplianceReportType.PrivilegeEscalation => query.Where(a =>

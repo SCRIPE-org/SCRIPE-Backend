@@ -43,7 +43,13 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
             await LogCustomerAccountLoginAttemptAsync(user.Username, true, null, ct);
             var issuedTokens = session.Value.Tokens with { IsExternalSsoFlow = isExternalSsoFlow };
-            return await FinalizeCustomerAccount2FAResultAsync(issuedTokens, user, ticket, handoffOrigin, ct);
+            return await FinalizeCustomerAccount2FAResultAsync(
+                issuedTokens,
+                user,
+                ticket,
+                handoffOrigin,
+                ct
+            );
         }
 
         var fallback = await IssueCustomerAccount2FAFallbackTokensAsync(user, staySignedIn, ct);

@@ -165,15 +165,25 @@ public sealed class PluginBearerTokenAccountStatusTests
         var tenantId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         await using var db = CreateDb();
-        db.Tenants.Add(new Tenant
-        {
-            Id = tenantId, Name = "Test club", Code = "test-club", IsActive = true,
-        });
-        db.CustomerAccounts.Add(new CustomerAccount
-        {
-            Id = accountId, Username = "member", TenantId = tenantId,
-            PasswordHash = "unused", IsActive = true,
-        });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Test club",
+                Code = "test-club",
+                IsActive = true,
+            }
+        );
+        db.CustomerAccounts.Add(
+            new CustomerAccount
+            {
+                Id = accountId,
+                Username = "member",
+                TenantId = tenantId,
+                PasswordHash = "unused",
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var claims = new List<Claim>

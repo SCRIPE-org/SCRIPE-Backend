@@ -159,7 +159,10 @@ public partial class IdentitySoftDeleteCleanupJob
                         !rt.CustomerAccountId.HasValue
                         || !Context
                             .CustomerAccounts.IgnoreQueryFilters()
-                            .Any(u => u.Id == rt.CustomerAccountId.Value && internalIds.Contains(u.TenantId))
+                            .Any(u =>
+                                u.Id == rt.CustomerAccountId.Value
+                                && internalIds.Contains(u.TenantId)
+                            )
                     )
                 );
         }
@@ -182,7 +185,10 @@ public partial class IdentitySoftDeleteCleanupJob
                         !o.CustomerAccountId.HasValue
                         || !Context
                             .CustomerAccounts.IgnoreQueryFilters()
-                            .Any(u => u.Id == o.CustomerAccountId.Value && internalIds.Contains(u.TenantId))
+                            .Any(u =>
+                                u.Id == o.CustomerAccountId.Value
+                                && internalIds.Contains(u.TenantId)
+                            )
                     )
                 );
         }

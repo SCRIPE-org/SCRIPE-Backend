@@ -22,7 +22,8 @@ namespace Identity.Application.Tests;
 public sealed class OidcPrincipalAndVerificationSecurityTests
 {
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IOAuthApplicationRepository _oauthAppRepo =
         Substitute.For<IOAuthApplicationRepository>();

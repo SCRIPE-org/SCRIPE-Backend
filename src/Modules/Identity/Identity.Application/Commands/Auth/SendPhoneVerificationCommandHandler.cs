@@ -62,14 +62,15 @@ public sealed class SendPhoneVerificationCommandHandler
         CancellationToken ct
     )
     {
-        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return new OtpSendResponse(true, null, null);

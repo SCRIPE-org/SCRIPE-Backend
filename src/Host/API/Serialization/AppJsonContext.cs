@@ -3,11 +3,11 @@ using Core.Application.Common;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.CustomerAccount;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
-using global::Identity.Application.DTOs.CustomerAccount;
 using global::Identity.Application.Queries.Menu;
 
 namespace API.Serialization;

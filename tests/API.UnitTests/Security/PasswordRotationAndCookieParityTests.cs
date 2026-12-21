@@ -145,7 +145,9 @@ public sealed class PasswordRotationAndCookieParityTests
     [Fact]
     public async Task CustomerAccountAuthController_And_AdminAuthController_ShouldExposeLogoutChangeAndConfirmRefreshParity()
     {
-        var logoutMethod = typeof(CustomerAccountAuthController).GetMethod(nameof(CustomerAccountAuthController.Logout))!;
+        var logoutMethod = typeof(CustomerAccountAuthController).GetMethod(
+            nameof(CustomerAccountAuthController.Logout)
+        )!;
         logoutMethod.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
         logoutMethod
             .GetCustomAttribute<EnableRateLimitingAttribute>()
@@ -161,7 +163,10 @@ public sealed class PasswordRotationAndCookieParityTests
             .Send(Arg.Any<Confirm2FACommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
         mediator
-            .Send(Arg.Any<ForceCustomerAccountChangePasswordCommand>(), Arg.Any<CancellationToken>())
+            .Send(
+                Arg.Any<ForceCustomerAccountChangePasswordCommand>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new TokenResponse(
@@ -282,7 +287,9 @@ public sealed class PasswordRotationAndCookieParityTests
         cleared.Should().Contain("scripe_refresh_token=;");
         cleared.Should().Contain("scripe.oidc.session=;");
 
-        await userCtrl.ChangePassword(new CustomerAccountChangePasswordRequest("Old!1", "New!2", "New!2"));
+        await userCtrl.ChangePassword(
+            new CustomerAccountChangePasswordRequest("Old!1", "New!2", "New!2")
+        );
         userChange!.RefreshToken.Should().Be("custom-user-rt");
 
         var adminsCtrl = new AdminsController(

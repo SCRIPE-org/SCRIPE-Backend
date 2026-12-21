@@ -11,7 +11,8 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// <summary>
 /// Handler for SetCustomerAccountActiveCommand
 /// </summary>
-public sealed class SetCustomerAccountActiveCommandHandler : IRequestHandler<SetCustomerAccountActiveCommand, Result>
+public sealed class SetCustomerAccountActiveCommandHandler
+    : IRequestHandler<SetCustomerAccountActiveCommand, Result>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;

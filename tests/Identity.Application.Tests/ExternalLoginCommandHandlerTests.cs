@@ -20,7 +20,8 @@ public sealed class ExternalLoginCommandHandlerTests
         Substitute.For<IExternalAuthService>();
     private readonly IExternalLoginRepository _externalLoginRepo =
         Substitute.For<IExternalLoginRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -267,7 +268,12 @@ public sealed class ExternalLoginCommandHandlerTests
             .GetByCustomerAccountAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
         _pendingTickets
-            .IssueForCustomerAccountAsync(user.Id, "user:external:google", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                user.Id,
+                "user:external:google",
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("pending-ticket-xyz");
 
         var result = await CreateSut()
@@ -315,7 +321,10 @@ public sealed class ExternalLoginCommandHandlerTests
             _localizer
         );
 
-    private static CustomerAccount CreateActiveUser(Guid tenantId, string email = "athlete@club.com") =>
+    private static CustomerAccount CreateActiveUser(
+        Guid tenantId,
+        string email = "athlete@club.com"
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),

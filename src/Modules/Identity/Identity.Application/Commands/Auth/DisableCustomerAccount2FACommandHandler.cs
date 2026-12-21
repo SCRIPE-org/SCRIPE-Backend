@@ -72,7 +72,10 @@ public sealed class DisableCustomerAccount2FACommandHandler
     }
 
     /// <inheritdoc />
-    public async Task<Result<bool>> Handle(DisableCustomerAccount2FACommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        DisableCustomerAccount2FACommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.IsImpersonating)
         {
@@ -108,11 +111,17 @@ public sealed class DisableCustomerAccount2FACommandHandler
             ct
         );
 
-        var trackedUser = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct);
+        var trackedUser = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+            request.CustomerAccountId,
+            ct
+        );
         var trackedFromTenantQuery = trackedUser is not null;
-        var user = trackedUser ?? await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
+        var user = trackedUser
+            ?? await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
         if (user == null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
-            return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount")));
+            return Result.Failure<bool>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
+            );
 
         if (user.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
             return Result.Failure<bool>(
@@ -120,7 +129,9 @@ public sealed class DisableCustomerAccount2FACommandHandler
             );
 
         if (_currentUser.TenantId.HasValue && user.TenantId != _currentUser.TenantId.Value)
-            return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount")));
+            return Result.Failure<bool>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
+            );
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {

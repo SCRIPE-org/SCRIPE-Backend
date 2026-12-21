@@ -2,10 +2,10 @@ using AstraFlow.Mapper;
 using Identity.Application.DTOs;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.CustomerAccount;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
-using Identity.Application.DTOs.CustomerAccount;
 using Identity.Domain.Entities;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
@@ -97,10 +97,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 _ids,
                 mapper
             ),
-            CustomerAccountEntity user when destinationType == typeof(CustomerAccountListResponse) => user.ToListResponse(
+            CustomerAccountEntity user
+                when destinationType == typeof(CustomerAccountListResponse) => user.ToListResponse(
                 _ids
             ),
-            CustomerAccountEntity user when destinationType == typeof(CustomerAccountResponse) => user.ToResponse(_ids),
+            CustomerAccountEntity user when destinationType == typeof(CustomerAccountResponse) =>
+                user.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

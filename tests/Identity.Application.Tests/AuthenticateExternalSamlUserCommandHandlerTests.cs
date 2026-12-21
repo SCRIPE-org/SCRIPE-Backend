@@ -21,7 +21,8 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
 
     private readonly IExternalLoginRepository _logins = Substitute.For<IExternalLoginRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _users = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _users =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwt = Substitute.For<IJwtService>();

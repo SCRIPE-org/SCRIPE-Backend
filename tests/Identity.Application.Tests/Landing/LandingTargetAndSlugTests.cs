@@ -625,7 +625,9 @@ public sealed class LandingTargetAndSlugTests
             IsActive = true,
         };
         wsRepo.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(crmWs);
-        menuRepo.GetBySlugAsync("customer-accounts", Arg.Any<CancellationToken>()).Returns(usersItem);
+        menuRepo
+            .GetBySlugAsync("customer-accounts", Arg.Any<CancellationToken>())
+            .Returns(usersItem);
 
         var validator = new LandingTargetValidator(menuRepo, wsRepo, CreateLocalizer());
 

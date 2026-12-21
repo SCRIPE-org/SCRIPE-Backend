@@ -19,7 +19,8 @@ public sealed class CustomerAccountInventoryTests
         await DataInventorySeeder.EnsureAsync(db, NullLogger.Instance, default);
 
         var rows = await db.DataInventoryItems.IgnoreQueryFilters().AsNoTracking().ToListAsync();
-        var identity = rows.Where(row => row.ModuleName == "Identity").ToDictionary(row => row.FieldName);
+        var identity = rows.Where(row => row.ModuleName == "Identity")
+            .ToDictionary(row => row.FieldName);
         Assert.Equal(4, identity.Count);
         Assert.Single(rows, row => row.ModuleName == "Billing" && row.EntityName == "Invoice");
 

@@ -187,7 +187,12 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         var pendingTickets = Substitute.For<ITwoFactorPendingTicketService>();
         pendingTickets
-            .IssueForCustomerAccountAsync(userId, "user:external:google", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                userId,
+                "user:external:google",
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("pending-mfa-ticket-1");
 
         var l = Substitute.For<ILocalizer>();

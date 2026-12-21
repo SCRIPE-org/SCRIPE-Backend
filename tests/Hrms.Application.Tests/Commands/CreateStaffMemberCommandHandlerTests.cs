@@ -18,7 +18,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IJobDefinitionRepository _jobDefinitionRepository =
@@ -161,7 +162,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.IdentityUserId.Should().Be(adminId);
-        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
     }
 
     [Fact]
@@ -259,7 +262,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -287,7 +292,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _customerAccountReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

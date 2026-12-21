@@ -1,6 +1,6 @@
 using AstraFlow.Assertions;
-using Identity.Application.DTOs.CustomerAccount;
 using Identity.Application.CustomerAccounts.Maps;
+using Identity.Application.DTOs.CustomerAccount;
 using Xunit;
 
 namespace Identity.Application.Tests.Mapping;

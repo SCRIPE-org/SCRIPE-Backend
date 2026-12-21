@@ -53,7 +53,13 @@ public class EntityReferenceValueTypeHandlerTests
     public EntityReferenceValueTypeHandlerTests()
     {
         EntityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        EntityTypes.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
+        EntityTypes.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
         EntityTypes.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
 
         // Permissive by default so each test below has to opt IN to the denial it is about, rather

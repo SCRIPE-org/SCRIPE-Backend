@@ -21,9 +21,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Security;
 
@@ -475,7 +475,13 @@ public sealed class CentralAuthOriginCompatibilityTests
         );
 
         // Consumers (Users) cannot authenticate or refresh from Workforce/Platform Admin origins
-        (await evaluator.ValidateCustomerAccountLoginOriginAsync("https://admin.scripe.org", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://admin.scripe.org",
+                TenantA,
+                "ahly"
+            )
+        )
             .ErrorCodeOrNull()
             .Should()
             .Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
@@ -522,10 +528,22 @@ public sealed class CentralAuthOriginCompatibilityTests
         )
             .Should()
             .BeNull();
-        (await evaluator.ValidateCustomerAccountLoginOriginAsync("https://portal.ahly.com", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://portal.ahly.com",
+                TenantA,
+                "ahly"
+            )
+        )
             .Should()
             .BeNull();
-        (await evaluator.ValidateCustomerAccountLoginOriginAsync("https://auth.scripe.org", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://auth.scripe.org",
+                TenantA,
+                "ahly"
+            )
+        )
             .Should()
             .BeNull();
     }

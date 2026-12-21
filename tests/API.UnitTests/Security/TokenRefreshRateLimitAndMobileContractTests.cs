@@ -620,7 +620,10 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             }
 
             var json = "{" + string.Join(',', props) + "}";
-            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/customer-account/refresh");
+            using var req = new HttpRequestMessage(
+                HttpMethod.Post,
+                "/api/v1/auth/customer-account/refresh"
+            );
             req.Headers.Add("X-Forwarded-For", "198.51.100.94");
             req.Headers.Add("Cookie", "scripe_refresh_token=cookie-tok-ok");
             req.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
@@ -740,7 +743,10 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             }
 
             using (
-                var bodyThird = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/customer-account/refresh")
+                var bodyThird = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/customer-account/refresh"
+                )
             )
             {
                 bodyThird.Headers.Add("X-Forwarded-For", "198.51.100.96");

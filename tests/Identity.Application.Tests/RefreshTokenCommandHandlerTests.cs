@@ -18,7 +18,8 @@ public sealed class RefreshTokenCommandHandlerTests
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _customerAccountRepository = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSecurityService =
@@ -244,7 +245,9 @@ public sealed class RefreshTokenCommandHandlerTests
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.CustomerAccountId == userId && rt.Token == "new-refresh-token"),
+                Arg.Is<RefreshToken>(rt =>
+                    rt.CustomerAccountId == userId && rt.Token == "new-refresh-token"
+                ),
                 Arg.Any<CancellationToken>()
             );
         await _refreshTokenRepository

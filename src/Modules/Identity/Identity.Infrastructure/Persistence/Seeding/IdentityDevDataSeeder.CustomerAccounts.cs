@@ -18,7 +18,10 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingUsernames = (
-            await context.CustomerAccounts.IgnoreQueryFilters().Select(u => u.Username).ToListAsync(ct)
+            await context
+                .CustomerAccounts.IgnoreQueryFilters()
+                .Select(u => u.Username)
+                .ToListAsync(ct)
         ).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existingUserIds = (

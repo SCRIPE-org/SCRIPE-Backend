@@ -34,7 +34,8 @@ public sealed class TenantLockoutAndMfaHardeningTests
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminPasskeyRepository _passkeyRepo =
@@ -344,7 +345,13 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
 
         var challenge = await handler.Handle(
-            new CustomerAccountLoginCommand("member1", "good", "iOS", "1.2.3.4", StaySignedIn: true),
+            new CustomerAccountLoginCommand(
+                "member1",
+                "good",
+                "iOS",
+                "1.2.3.4",
+                StaySignedIn: true
+            ),
             CancellationToken.None
         );
         challenge.IsSuccess.Should().BeTrue();

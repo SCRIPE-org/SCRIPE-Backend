@@ -60,7 +60,10 @@ public sealed class CustomerAccountsController : ControllerBase
     [HttpGet]
     [AdminOnly]
     [PermissionRequired("customer-accounts.view")]
-    [ProducesResponseType(typeof(PagedResult<CustomerAccountListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(PagedResult<CustomerAccountListResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetCustomerAccounts(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -72,7 +75,14 @@ public sealed class CustomerAccountsController : ControllerBase
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetCustomerAccountsQuery(page, pageSize, search, isActive, sortBy, sortDirection);
+        var query = new GetCustomerAccountsQuery(
+            page,
+            pageSize,
+            search,
+            isActive,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -102,7 +112,10 @@ public sealed class CustomerAccountsController : ControllerBase
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateCustomerAccount(string id, [FromBody] UpdateCustomerAccountRequest request)
+    public async Task<IActionResult> UpdateCustomerAccount(
+        string id,
+        [FromBody] UpdateCustomerAccountRequest request
+    )
     {
         var command = new UpdateCustomerAccountCommand(
             id,
@@ -248,9 +261,16 @@ public sealed class CustomerAccountsController : ControllerBase
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkActivateAll([FromBody] BulkCustomerAccountsFilterRequest filter)
+    public async Task<IActionResult> BulkActivateAll(
+        [FromBody] BulkCustomerAccountsFilterRequest filter
+    )
     {
-        var command = new BulkUpdateCustomerAccountsStatusCommand(null, true, filter.Search, filter.IsActive);
+        var command = new BulkUpdateCustomerAccountsStatusCommand(
+            null,
+            true,
+            filter.Search,
+            filter.IsActive
+        );
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
@@ -262,9 +282,16 @@ public sealed class CustomerAccountsController : ControllerBase
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkCustomerAccountsFilterRequest filter)
+    public async Task<IActionResult> BulkDeactivateAll(
+        [FromBody] BulkCustomerAccountsFilterRequest filter
+    )
     {
-        var command = new BulkUpdateCustomerAccountsStatusCommand(null, false, filter.Search, filter.IsActive);
+        var command = new BulkUpdateCustomerAccountsStatusCommand(
+            null,
+            false,
+            filter.Search,
+            filter.IsActive
+        );
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
@@ -276,7 +303,9 @@ public sealed class CustomerAccountsController : ControllerBase
     [AdminOnly]
     [PermissionRequired("customer-accounts.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    public async Task<IActionResult> BulkDeleteAll([FromBody] BulkCustomerAccountsFilterRequest filter)
+    public async Task<IActionResult> BulkDeleteAll(
+        [FromBody] BulkCustomerAccountsFilterRequest filter
+    )
     {
         var command = new BulkDeleteCustomerAccountsCommand(null, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);

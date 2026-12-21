@@ -5,8 +5,8 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -187,7 +187,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         await _refreshTokenRepository.AddAsync(
@@ -225,7 +229,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private async Task TryLogSamlCustomerAccountAttemptAsync(string identifier, bool success, string reason)
+    private async Task TryLogSamlCustomerAccountAttemptAsync(
+        string identifier,
+        bool success,
+        string reason
+    )
     {
         if (_auditService is null)
             return;

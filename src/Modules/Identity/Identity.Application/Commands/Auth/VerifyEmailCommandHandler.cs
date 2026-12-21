@@ -51,14 +51,15 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Result.Failure(

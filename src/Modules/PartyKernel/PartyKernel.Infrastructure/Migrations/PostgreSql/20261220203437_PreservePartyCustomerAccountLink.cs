@@ -14,7 +14,8 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                 name: "linked_user_id",
                 schema: "partykernel",
                 table: "parties",
-                newName: "linked_customer_account_id");
+                newName: "linked_customer_account_id"
+            );
         }
 
         /// <inheritdoc />
@@ -24,7 +25,8 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                 name: "linked_customer_account_id",
                 schema: "partykernel",
                 table: "parties",
-                newName: "linked_user_id");
+                newName: "linked_user_id"
+            );
         }
     }
 }

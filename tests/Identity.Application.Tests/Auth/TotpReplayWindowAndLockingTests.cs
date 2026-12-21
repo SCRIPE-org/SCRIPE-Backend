@@ -315,7 +315,12 @@ public sealed class TotpReplayWindowAndLockingTests
         features
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
-        (await handler.Handle(new ConfirmCustomerAccount2FACommand(userId, "654321"), CancellationToken.None))
+        (
+            await handler.Handle(
+                new ConfirmCustomerAccount2FACommand(userId, "654321"),
+                CancellationToken.None
+            )
+        )
             .IsSuccess.Should()
             .BeTrue();
         await audit

@@ -236,7 +236,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshExpiry = now.AddDays(staySignedIn ? 30 : 7);
 
@@ -256,7 +260,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         user.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
-        await TryLogOidcCustomerAccountAttemptAsync(user.Username, true, $"OIDC ({userInfo.ProviderName})");
+        await TryLogOidcCustomerAccountAttemptAsync(
+            user.Username,
+            true,
+            $"OIDC ({userInfo.ProviderName})"
+        );
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
@@ -272,7 +280,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         );
     }
 
-    private async Task TryLogOidcCustomerAccountAttemptAsync(string identifier, bool success, string reason)
+    private async Task TryLogOidcCustomerAccountAttemptAsync(
+        string identifier,
+        bool success,
+        string reason
+    )
     {
         if (_auditService is null)
         {

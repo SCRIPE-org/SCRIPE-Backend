@@ -146,7 +146,10 @@ public sealed class SudoCommandCoverageReflectionTests
         new ResetAdminMfaCommand("enc-admin", "Lost authenticator")
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand("enc-user", "Verified identity")
+        new Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand(
+            "enc-user",
+            "Verified identity"
+        )
             .EnforceStrictStepUp.Should()
             .BeTrue();
         new AssignRoleToAdminCommand("enc-admin", "enc-role", null)

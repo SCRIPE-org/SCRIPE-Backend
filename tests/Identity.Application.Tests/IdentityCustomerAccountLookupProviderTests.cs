@@ -45,7 +45,8 @@ public class IdentityCustomerAccountLookupProviderTests
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
     private const string CustomerAccountResource = "customer-accounts";
 
-    private readonly ICustomerAccountRepository _users = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _users =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFields =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -65,7 +66,11 @@ public class IdentityCustomerAccountLookupProviderTests
                 Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
             );
 
-    private static CustomerAccount MakeUser(string? first, string? last, string username = "auser") =>
+    private static CustomerAccount MakeUser(
+        string? first,
+        string? last,
+        string username = "auser"
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -101,7 +106,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, "protected", 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    "protected",
+                    1,
+                    20
+                ),
                 Scope,
                 default
             );
@@ -133,7 +143,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var row = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         row.Should().BeNull();
         await _users
@@ -162,7 +177,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, "sar", 2, 15),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    "sar",
+                    2,
+                    15
+                ),
                 Scope,
                 default
             );
@@ -189,7 +209,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, null, 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    null,
+                    1,
+                    20
+                ),
                 Scope,
                 default
             );
@@ -214,7 +239,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, null, 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    null,
+                    1,
+                    20
+                ),
                 Scope,
                 default
             );
@@ -241,7 +271,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, null, 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    null,
+                    1,
+                    20
+                ),
                 EntityLookupScope.PlatformWide,
                 default
             );
@@ -268,7 +303,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, null, 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    null,
+                    1,
+                    20
+                ),
                 Scope,
                 default
             );
@@ -289,7 +329,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var row = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         row!.TenantId.Should().Be(TenantId);
     }
@@ -307,7 +352,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         await _users
             .Received(1)
@@ -333,7 +383,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns((CustomerAccount?)null);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, Guid.NewGuid(), Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                Guid.NewGuid(),
+                Scope,
+                default
+            );
 
         item.Should().BeNull();
     }
@@ -372,7 +427,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         item!.Item.DisplayName.Should().NotContain("@");
         item.Item.Secondary.Should().NotContain("@");
@@ -393,7 +453,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         item!.Item.DisplayName.Should().Be("snabil");
     }
@@ -409,7 +474,12 @@ public class IdentityCustomerAccountLookupProviderTests
 
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, null, 1, 20),
+                new EntityLookupRequest(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    null,
+                    1,
+                    20
+                ),
                 Scope,
                 default
             );
@@ -434,7 +504,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         item!.Item.IsActive.Should().BeFalse();
         item.Item.DisplayName.Should().Be("Sara Nabil");
@@ -458,7 +533,12 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(user);
 
         var item = await Provider()
-            .ResolveAsync(IdentityCustomerAccountLookupProvider.CustomerAccountKey, user.Id, Scope, default);
+            .ResolveAsync(
+                IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                user.Id,
+                Scope,
+                default
+            );
 
         item!.Item.IsActive.Should().BeTrue();
     }

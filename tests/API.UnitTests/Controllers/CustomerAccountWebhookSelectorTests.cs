@@ -19,18 +19,25 @@ public sealed class CustomerAccountWebhookSelectorTests
         await using var db = new PostgreSqlIntegrationsDbContext(options, new DatabaseOptions());
         string[] selectors =
         [
-            "customer_account.created", "*", "user.created", "admin.created", "user.*",
-            "customer_account.*", "customer_account.updated"
+            "customer_account.created",
+            "*",
+            "user.created",
+            "admin.created",
+            "user.*",
+            "customer_account.*",
+            "customer_account.updated",
         ];
         foreach (var selector in selectors)
         {
-            db.WebhookSubscriptions.Add(new WebhookSubscription
-            {
-                Id = Guid.NewGuid(),
-                IsActive = true,
-                Url = "https://example.test/webhook",
-                Events = [selector],
-            });
+            db.WebhookSubscriptions.Add(
+                new WebhookSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    IsActive = true,
+                    Url = "https://example.test/webhook",
+                    Events = [selector],
+                }
+            );
         }
         await db.SaveChangesAsync();
         var repository = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>());

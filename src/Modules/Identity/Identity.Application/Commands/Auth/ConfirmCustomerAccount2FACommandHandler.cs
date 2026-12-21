@@ -66,7 +66,10 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
     /// <summary>
     /// Handles confirming user two-factor authentication enrollment.
     /// </summary>
-    public async Task<Result<bool>> Handle(ConfirmCustomerAccount2FACommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        ConfirmCustomerAccount2FACommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser?.IsImpersonating == true)
         {
@@ -108,7 +111,9 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             )
         )
         {
-            return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount")));
+            return Result.Failure<bool>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
+            );
         }
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)

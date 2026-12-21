@@ -19,7 +19,8 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class VerifyCustomerAccount2FACommandHandlerTests
 {
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
@@ -132,11 +133,24 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
         // 1. Admin ticket MUST be rejected by user redemption path
         _pendingTickets
             .PeekAsync("admin-ticket", Arg.Any<CancellationToken>())
-            .Returns(new TwoFactorPendingTicket(Guid.NewGuid(), "oidc", false, 0, CustomerAccountId: null));
+            .Returns(
+                new TwoFactorPendingTicket(
+                    Guid.NewGuid(),
+                    "oidc",
+                    false,
+                    0,
+                    CustomerAccountId: null
+                )
+            );
 
         var crossAccount = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand("", null, "123456", TwoFactorPendingToken: "admin-ticket"),
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    null,
+                    "123456",
+                    TwoFactorPendingToken: "admin-ticket"
+                ),
                 CancellationToken.None
             );
         crossAccount.IsSuccess.Should().BeFalse();
@@ -145,7 +159,12 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
         // 2. Password + pending token together MUST be rejected
         var mixed = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand("", "pw", "123456", TwoFactorPendingToken: "user-ticket"),
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    "pw",
+                    "123456",
+                    TwoFactorPendingToken: "user-ticket"
+                ),
                 CancellationToken.None
             );
         mixed.IsSuccess.Should().BeFalse();
@@ -167,7 +186,12 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
 
         var wrongCode = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand("", null, "999999", TwoFactorPendingToken: "user-ticket"),
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    null,
+                    "999999",
+                    TwoFactorPendingToken: "user-ticket"
+                ),
                 CancellationToken.None
             );
         wrongCode.IsSuccess.Should().BeFalse();
@@ -182,7 +206,12 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
 
         var ok = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand("", null, "654321", TwoFactorPendingToken: "user-ticket"),
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    null,
+                    "654321",
+                    TwoFactorPendingToken: "user-ticket"
+                ),
                 CancellationToken.None
             );
         ok.IsSuccess.Should().BeTrue();
@@ -202,11 +231,25 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
             .IsValid.Should()
             .BeTrue();
         validator
-            .Validate(new VerifyCustomerAccount2FACommand("", null, "123456", TwoFactorPendingToken: "tok"))
+            .Validate(
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    null,
+                    "123456",
+                    TwoFactorPendingToken: "tok"
+                )
+            )
             .IsValid.Should()
             .BeTrue();
         validator
-            .Validate(new VerifyCustomerAccount2FACommand("", "pw", "123456", TwoFactorPendingToken: "tok"))
+            .Validate(
+                new VerifyCustomerAccount2FACommand(
+                    "",
+                    "pw",
+                    "123456",
+                    TwoFactorPendingToken: "tok"
+                )
+            )
             .IsValid.Should()
             .BeFalse();
     }

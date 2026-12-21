@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// <summary>
 /// Validator for DeleteCustomerAccountCommand.
 /// </summary>
-public sealed class DeleteCustomerAccountCommandValidator : AbstractValidator<DeleteCustomerAccountCommand>
+public sealed class DeleteCustomerAccountCommandValidator
+    : AbstractValidator<DeleteCustomerAccountCommand>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteCustomerAccountCommandValidator"/> class.

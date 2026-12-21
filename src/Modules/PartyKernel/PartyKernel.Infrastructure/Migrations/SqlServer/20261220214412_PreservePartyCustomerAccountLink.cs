@@ -14,7 +14,8 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 name: "LinkedUserId",
                 schema: "partykernel",
                 table: "Parties",
-                newName: "LinkedCustomerAccountId");
+                newName: "LinkedCustomerAccountId"
+            );
         }
 
         /// <inheritdoc />
@@ -24,7 +25,8 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                 name: "LinkedCustomerAccountId",
                 schema: "partykernel",
                 table: "Parties",
-                newName: "LinkedUserId");
+                newName: "LinkedUserId"
+            );
         }
     }
 }

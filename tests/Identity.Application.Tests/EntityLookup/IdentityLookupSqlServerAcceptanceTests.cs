@@ -97,7 +97,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 var query = $"sf-search-{suffix}@bücher.test";
 
                 var userPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );
@@ -134,7 +139,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     );
 
                 var hiddenUserPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );

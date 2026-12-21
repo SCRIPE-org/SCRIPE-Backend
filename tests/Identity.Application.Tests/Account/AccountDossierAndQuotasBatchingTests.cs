@@ -121,7 +121,11 @@ public sealed class AccountDossierAndQuotasBatchingTests
             .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
         featureChecker
-            .GetLimitAsync(tenantId, "Identity.CustomerAccounts.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(
+                tenantId,
+                "Identity.CustomerAccounts.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(100);
         featureChecker
             .IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>())
@@ -140,7 +144,13 @@ public sealed class AccountDossierAndQuotasBatchingTests
             .Returns(
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
-                    [QuotaResourceTypes.CustomerAccount] = new QuotaStatusSnapshot(true, 18, 2, 100, 80),
+                    [QuotaResourceTypes.CustomerAccount] = new QuotaStatusSnapshot(
+                        true,
+                        18,
+                        2,
+                        100,
+                        80
+                    ),
                     [QuotaResourceTypes.Reservation] = new QuotaStatusSnapshot(
                         true,
                         40,

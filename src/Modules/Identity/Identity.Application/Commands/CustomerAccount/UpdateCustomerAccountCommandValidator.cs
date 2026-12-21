@@ -5,7 +5,8 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// <summary>
 /// Validator for UpdateCustomerAccountCommand.
 /// </summary>
-public sealed class UpdateCustomerAccountCommandValidator : AbstractValidator<UpdateCustomerAccountCommand>
+public sealed class UpdateCustomerAccountCommandValidator
+    : AbstractValidator<UpdateCustomerAccountCommand>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateCustomerAccountCommandValidator"/> class.

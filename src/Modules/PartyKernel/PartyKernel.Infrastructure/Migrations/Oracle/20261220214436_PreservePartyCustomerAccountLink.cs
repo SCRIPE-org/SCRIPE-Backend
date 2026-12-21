@@ -14,7 +14,8 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                 name: "LINKED_USER_ID",
                 schema: "PARTYKERNEL",
                 table: "PARTIES",
-                newName: "LINKED_CUSTOMER_ACCOUNT_ID");
+                newName: "LINKED_CUSTOMER_ACCOUNT_ID"
+            );
         }
 
         /// <inheritdoc />
@@ -24,7 +25,8 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                 name: "LINKED_CUSTOMER_ACCOUNT_ID",
                 schema: "PARTYKERNEL",
                 table: "PARTIES",
-                newName: "LINKED_USER_ID");
+                newName: "LINKED_USER_ID"
+            );
         }
     }
 }

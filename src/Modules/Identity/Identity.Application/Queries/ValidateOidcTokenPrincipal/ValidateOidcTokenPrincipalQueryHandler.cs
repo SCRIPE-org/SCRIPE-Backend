@@ -92,7 +92,10 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
         }
         else
         {
-            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(request.SubjectId, ct);
+            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+                request.SubjectId,
+                ct
+            );
             if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
             {
                 return Result.Failure(

@@ -540,7 +540,13 @@ internal sealed class MediaReferenceHarness
             hasFrontendScreen: false
         );
         EntityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        EntityTypes.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
+        EntityTypes.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
 
         // Permissive by default, so a test has to opt IN to the denial it is about. The ordering test
         // is the one that opts out, and it is the one that matters.

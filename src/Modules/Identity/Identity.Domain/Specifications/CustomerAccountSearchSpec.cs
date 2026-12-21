@@ -20,7 +20,10 @@ public sealed class CustomerAccountSearchSpec : Specification<CustomerAccount>
     /// </summary>
     /// <param name="search">The case-insensitive search term.</param>
     /// <param name="emailSearchAliases">Optional normalized email aliases (up to two) for IDNA/Unicode matching.</param>
-    public CustomerAccountSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
+    public CustomerAccountSearchSpec(
+        string search,
+        IReadOnlyList<string>? emailSearchAliases = null
+    )
     {
         _search = search.ToLowerInvariant();
         var aliases = emailSearchAliases

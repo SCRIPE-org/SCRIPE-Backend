@@ -90,7 +90,10 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
 
         if (_dataScopeService != null)
         {
-            var scopedIds = await _dataScopeService.GetAccessibleTenantIdsAsync("customer-accounts.update", ct);
+            var scopedIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+                "customer-accounts.update",
+                ct
+            );
             if (scopedIds != null)
             {
                 if (scopedIds.Count == 0)

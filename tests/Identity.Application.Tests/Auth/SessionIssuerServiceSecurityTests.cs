@@ -27,7 +27,8 @@ namespace Identity.Application.Tests.Auth;
 public sealed class SessionIssuerServiceSecurityTests
 {
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminPasskeyRepository _passkeyRepo =

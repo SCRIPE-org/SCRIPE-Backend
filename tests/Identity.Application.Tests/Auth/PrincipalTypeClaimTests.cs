@@ -38,10 +38,16 @@ public sealed class PrincipalTypeClaimTests
 
         service.ValidateToken(admin).isValid.Should().BeTrue();
         service.ValidateToken(customer).isValid.Should().BeTrue();
-        handler.ReadJwtToken(admin).Claims.Single(c => c.Type == "principal_type")
-            .Value.Should().Be("admin");
-        handler.ReadJwtToken(customer).Claims.Single(c => c.Type == "principal_type")
-            .Value.Should().Be("customer_account");
+        handler
+            .ReadJwtToken(admin)
+            .Claims.Single(c => c.Type == "principal_type")
+            .Value.Should()
+            .Be("admin");
+        handler
+            .ReadJwtToken(customer)
+            .Claims.Single(c => c.Type == "principal_type")
+            .Value.Should()
+            .Be("customer_account");
     }
 
     [Theory]
@@ -68,12 +74,17 @@ public sealed class PrincipalTypeClaimTests
         }
         if (extra != null)
         {
-            claims.Add(new Claim(extra, extra switch
-            {
-                "principal_type" => "admin",
-                "admin" => "true",
-                _ => Guid.NewGuid().ToString(),
-            }));
+            claims.Add(
+                new Claim(
+                    extra,
+                    extra switch
+                    {
+                        "principal_type" => "admin",
+                        "admin" => "true",
+                        _ => Guid.NewGuid().ToString(),
+                    }
+                )
+            );
         }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret));

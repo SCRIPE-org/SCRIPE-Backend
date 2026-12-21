@@ -74,6 +74,11 @@ public sealed class GetCustomerAccountsQueryHandler
                 );
 
         var dtos = _mapper.Map<List<CustomerAccountListResponse>>(items);
-        return new PagedResult<CustomerAccountListResponse>(dtos, totalCount, request.Page, request.PageSize);
+        return new PagedResult<CustomerAccountListResponse>(
+            dtos,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

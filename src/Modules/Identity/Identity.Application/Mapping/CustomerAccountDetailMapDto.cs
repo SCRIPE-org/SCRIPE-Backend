@@ -45,7 +45,10 @@ public sealed class CustomerAccountDetailMapDto
     public DateTime? BirthDate { get; set; }
 
     /// <summary>Gets or sets the numeric gender code.</summary>
-    [AstraValueConverter(typeof(IdentityCustomerAccountMaps), nameof(IdentityCustomerAccountMaps.IdentityNullableInt))]
+    [AstraValueConverter(
+        typeof(IdentityCustomerAccountMaps),
+        nameof(IdentityCustomerAccountMaps.IdentityNullableInt)
+    )]
     public int? Gender { get; set; }
 
     /// <summary>Gets or sets the profile image URL.</summary>
@@ -71,6 +74,9 @@ public sealed class CustomerAccountDetailMapDto
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>Gets or sets the UTC creation timestamp.</summary>
-    [AstraValueConverter(typeof(IdentityCustomerAccountMaps), nameof(IdentityCustomerAccountMaps.IdentityDateTime))]
+    [AstraValueConverter(
+        typeof(IdentityCustomerAccountMaps),
+        nameof(IdentityCustomerAccountMaps.IdentityDateTime)
+    )]
     public DateTime CreatedAt { get; set; }
 }

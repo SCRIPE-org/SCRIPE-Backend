@@ -21,7 +21,8 @@ public sealed class TenantQuotaServiceUnlimitedTests
         Substitute.For<IIdentityProviderRepository>();
     private readonly IOAuthApplicationRepository _oauthAppRepository =
         Substitute.For<IOAuthApplicationRepository>();
-    private readonly ICustomerAccountRepository _customerAccountRepository = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IQuotaCounterService _quotaCounterService =
         Substitute.For<IQuotaCounterService>();
