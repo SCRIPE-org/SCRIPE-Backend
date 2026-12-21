@@ -1,11 +1,13 @@
 using System;
 using System.Linq.Expressions;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Features.Email.Commands;
+using Core.Application.Features.Email.Queries;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -65,6 +67,80 @@ public sealed class SendManualEmailQuotaTests
             Body: "Body",
             TemplatePlaceholders: null
         );
+
+    [Theory]
+    [InlineData("Admin", 0)]
+    [InlineData("CustomerAccount", 1)]
+    [InlineData("Custom", 2)]
+    public async Task RecipientType_RoundTripsNamedCommandAndStoredNumber(string name, int number)
+    {
+        var tenant = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenant);
+        _featureChecker
+            .GetLimitAsync(tenant, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+        var command = Command() with { RecipientType = name };
+        var json = JsonSerializer.SerializeToElement(command, JsonSerializerOptions.Web);
+        json.GetProperty("recipientType").GetString().Should().Be(name);
+        var input = json.Deserialize<SendManualEmailCommand>(JsonSerializerOptions.Web)!;
+        var validator = new SendManualEmailCommandValidator();
+        validator.Validate(input).IsValid.Should().BeTrue();
+        var lowerCase = input with { RecipientType = name.ToLowerInvariant() };
+        validator.Validate(lowerCase).IsValid.Should().BeTrue();
+
+        var result = await CreateHandler().Handle(lowerCase, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _logRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<SentEmailLog>(row =>
+                    (int)row.RecipientType == number && row.TenantId == tenant
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        var existing = new SentEmailLog
+        {
+            Id = Guid.NewGuid(),
+            RecipientType = (RecipientType)number,
+        };
+        _idEncryption.TryDecrypt(result.Value).Returns(existing.Id);
+        _logRepo.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        var log = await new GetSentEmailByIdQueryHandler(_logRepo, _idEncryption).Handle(
+            new GetSentEmailByIdQuery(result.Value),
+            CancellationToken.None
+        );
+        log.IsSuccess.Should().BeTrue();
+        var response = JsonSerializer.SerializeToElement(log.Value, JsonSerializerOptions.Web);
+        response.GetProperty("recipientType").GetString().Should().Be(name);
+    }
+
+    [Theory]
+    [InlineData("User")]
+    [InlineData("uSeR")]
+    [InlineData("1")]
+    [InlineData("99")]
+    [InlineData("Admin, Custom")]
+    public async Task RecipientType_InvalidNamesFailValidationAndNeverQueue(string value)
+    {
+        var tenant = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenant);
+        _featureChecker
+            .GetLimitAsync(tenant, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+        _localizer["email.invalidRecipientType"].Returns("Invalid recipient type");
+        var command = Command() with { RecipientType = value };
+        var validation = new SendManualEmailCommandValidator().Validate(command);
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        validation.Errors.Should().Contain(e => e.PropertyName == nameof(command.RecipientType));
+        result.IsFailure.Should().BeTrue();
+        result.Error.Message.Should().Be("Invalid recipient type");
+        await _logRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
+        await _logRepo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Handle_FailsWithQuotaExceeded_WhenDailyLimitReached()

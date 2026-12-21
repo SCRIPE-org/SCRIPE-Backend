@@ -49,6 +49,19 @@ public sealed record SendManualEmailCommand(
 }
 
 /// <summary>
+/// Shared wire names for manual email. Numeric database values are not API names.
+/// </summary>
+internal static class ManualEmailRecipientTypes
+{
+    private static readonly Dictionary<string, RecipientType> Names =
+        Enum.GetValues<RecipientType>()
+            .ToDictionary(type => type.ToString(), StringComparer.OrdinalIgnoreCase);
+
+    public static bool TryParse(string? value, out RecipientType type) =>
+        Names.TryGetValue(value?.Trim() ?? string.Empty, out type);
+}
+
+/// <summary>
 /// Persists a manual email log entry on <c>CommunicationDbContext</c> and returns its encrypted ID.
 /// </summary>
 public sealed class SendManualEmailCommandHandler
@@ -125,7 +138,7 @@ public sealed class SendManualEmailCommandHandler
             }
         }
 
-        if (!Enum.TryParse<RecipientType>(request.RecipientType, true, out var recipientType))
+        if (!ManualEmailRecipientTypes.TryParse(request.RecipientType, out var recipientType))
             return Error.Validation(_l["email.invalidRecipientType"]);
 
         List<string>? normalizedAttachments = null;

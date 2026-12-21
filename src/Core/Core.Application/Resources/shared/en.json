@@ -349,7 +349,7 @@
   },
   "email": {
     "mustBeAuthenticated": "Must be authenticated to send emails",
-    "invalidRecipientType": "Invalid recipient type. Must be 'Admin', 'User', or 'Custom'",
+    "invalidRecipientType": "Invalid recipient type. Must be 'Admin', 'CustomerAccount', or 'Custom'",
     "sendSuccess": "Email sent successfully",
     "sendFailed": "Failed to send email",
     "templateRenderFailed": "Failed to render email template"

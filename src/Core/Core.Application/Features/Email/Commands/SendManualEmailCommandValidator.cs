@@ -1,4 +1,5 @@
 using Core.Application.Emails;
+using Core.Application.Localization;
 using FluentValidation;
 
 namespace Core.Application.Features.Email.Commands;
@@ -12,9 +13,16 @@ public sealed class SendManualEmailCommandValidator : AbstractValidator<SendManu
     private const int MaxSignatureLength = 50_000;
     private const int MaxCcBccRecipients = 50;
 
-    public SendManualEmailCommandValidator()
+    public SendManualEmailCommandValidator(ILocalizer? localizer = null)
     {
-        RuleFor(v => v.RecipientType).NotEmpty().MaximumLength(100);
+        RuleFor(v => v.RecipientType)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+            .MaximumLength(100)
+            .Must(value => ManualEmailRecipientTypes.TryParse(value, out _))
+            .WithMessage(_ =>
+                localizer?["email.invalidRecipientType"] ?? "Invalid recipient type."
+            );
         RuleFor(v => v.RecipientEmail)
             .NotEmpty()
             .MaximumLength(200)
