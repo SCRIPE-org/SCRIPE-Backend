@@ -9,11 +9,23 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) =>
-            Move(migrationBuilder, "user", "customer_account", "Identity.Users", "Identity.CustomerAccounts");
+            Move(
+                migrationBuilder,
+                "user",
+                "customer_account",
+                "Identity.Users",
+                "Identity.CustomerAccounts"
+            );
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) =>
-            Move(migrationBuilder, "customer_account", "user", "Identity.CustomerAccounts", "Identity.Users");
+            Move(
+                migrationBuilder,
+                "customer_account",
+                "user",
+                "Identity.CustomerAccounts",
+                "Identity.Users"
+            );
 
         private static void Move(
             MigrationBuilder migrationBuilder,

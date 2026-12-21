@@ -10,7 +10,12 @@ namespace Identity.Application.Tests.Persistence;
 public sealed class CustomerAccountMigrationTests
 {
     private static readonly string[] Dependents =
-        ["device_registrations", "external_logins", "otp_codes", "refresh_tokens"];
+    [
+        "device_registrations",
+        "external_logins",
+        "otp_codes",
+        "refresh_tokens",
+    ];
 
     [Theory]
     [InlineData(false)]
@@ -26,8 +31,11 @@ public sealed class CustomerAccountMigrationTests
         // Excludes data rewrites, table recreation, column drops and key replacement.
         Assert.All(operations, operation =>
             Assert.True(
-                operation is RenameTableOperation or RenameColumnOperation or RenameIndexOperation
-                    or SqlOperation,
+                operation
+                    is RenameTableOperation
+                        or RenameColumnOperation
+                        or RenameIndexOperation
+                        or SqlOperation,
                 operation.GetType().Name
             )
         );
@@ -57,8 +65,17 @@ public sealed class CustomerAccountMigrationTests
         Assert.Equal(11, indexes.Count);
         foreach (var dependent in Dependents)
             Assert.Equal($"IX_{dependent}_{newId}", indexes[$"IX_{dependent}_{oldId}"].NewName);
-        foreach (var suffix in new[] { "email", "is_deleted", "phone_number", "tenant_id",
-                     "tenant_id_is_active_is_deleted", "username" })
+        foreach (
+            var suffix in new[]
+            {
+                "email",
+                "is_deleted",
+                "phone_number",
+                "tenant_id",
+                "tenant_id_is_active_is_deleted",
+                "username",
+            }
+        )
             Assert.Equal($"IX_{target}_{suffix}", indexes[$"IX_{source}_{suffix}"].NewName);
         Assert.Equal(
             $"IX_identity_providers_enabled_for_{target}",
@@ -91,9 +108,12 @@ public sealed class CustomerAccountMigrationTests
         Assert.All(sql, statement => Assert.False(statement.SuppressTransaction));
         Assert.Equal(
             expected,
-            sql.SelectMany(statement => statement.Sql.Split(
-                '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-            ))
+            sql.SelectMany(statement =>
+                statement.Sql.Split(
+                    '\n',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
         );
     }
 
@@ -101,7 +121,11 @@ public sealed class CustomerAccountMigrationTests
     [InlineData(false, "users", "customer-accounts", "Identity.Users", "Identity.CustomerAccounts")]
     [InlineData(true, "customer-accounts", "users", "Identity.CustomerAccounts", "Identity.Users")]
     public void GrantsAreMovedInPlaceAndRefuseCollisions(
-        bool reverse, string source, string target, string oldFeature, string newFeature
+        bool reverse,
+        string source,
+        string target,
+        string oldFeature,
+        string newFeature
     )
     {
         var migration = new PreserveCustomerAccountGrants { ActiveProvider = Provider };

@@ -9,11 +9,23 @@ namespace CustomFields.Infrastructure.Migrations.PostgreSql
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) =>
-            Move(migrationBuilder, "identity.user", "identity.customer-account", "users", "customer-accounts");
+            Move(
+                migrationBuilder,
+                "identity.user",
+                "identity.customer-account",
+                "users",
+                "customer-accounts"
+            );
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) =>
-            Move(migrationBuilder, "identity.customer-account", "identity.user", "customer-accounts", "users");
+            Move(
+                migrationBuilder,
+                "identity.customer-account",
+                "identity.user",
+                "customer-accounts",
+                "users"
+            );
 
         private static void Move(
             MigrationBuilder migrationBuilder,

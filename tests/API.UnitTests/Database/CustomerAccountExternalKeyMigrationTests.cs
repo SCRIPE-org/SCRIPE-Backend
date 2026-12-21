@@ -36,8 +36,10 @@ public sealed class CustomerAccountExternalKeyMigrationTests
             Assert.StartsWith($"LOCK TABLE {schema}.", sql);
             Assert.Contains("row_security_active(", sql);
             Assert.Contains("RAISE EXCEPTION", sql);
-            Assert.True(sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
-                < sql.IndexOf("UPDATE ", StringComparison.Ordinal));
+            Assert.True(
+                sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
+                    < sql.IndexOf("UPDATE ", StringComparison.Ordinal)
+            );
             Assert.Equal(updateCount, sql.Split($"UPDATE {schema}.").Length - 1);
             // Every source variant and every occupied destination must be rejected
             // before the first exact update, including on the reverse path.
@@ -56,9 +58,14 @@ public sealed class CustomerAccountExternalKeyMigrationTests
             Assert.DoesNotContain("identity.user-group", sql);
         }
 
-        var expected = schema == "entitlements"
-            ? Swap(Swap(up, "'user'", "'customer_account'"), "Identity.Users.", "Identity.CustomerAccounts.")
-            : Swap(up, "'identity.user'", "'identity.customer-account'");
+        var expected =
+            schema == "entitlements"
+                ? Swap(
+                    Swap(up, "'user'", "'customer_account'"),
+                    "Identity.Users.",
+                    "Identity.CustomerAccounts."
+                )
+                : Swap(up, "'identity.user'", "'identity.customer-account'");
         if (schema == "customfields")
         {
             expected = Swap(expected, "'users'", "'customer-accounts'");
@@ -113,8 +120,10 @@ public sealed class CustomerAccountExternalKeyMigrationTests
             Assert.StartsWith("LOCK TABLE ", sql);
             Assert.Contains("row_security_active(", sql);
             Assert.Contains("RAISE EXCEPTION", sql);
-            Assert.True(sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
-                < sql.IndexOf("UPDATE ", StringComparison.Ordinal));
+            Assert.True(
+                sql.LastIndexOf("RAISE EXCEPTION", StringComparison.Ordinal)
+                    < sql.IndexOf("UPDATE ", StringComparison.Ordinal)
+            );
             Assert.DoesNotContain("DELETE FROM", sql);
             return sql;
         }
@@ -132,8 +141,14 @@ public sealed class CustomerAccountExternalKeyMigrationTests
         var inventory = Commands(typeof(PreserveCustomerAccountComplianceKeys));
         Assert.Contains("GROUP BY tenant_id, field_name HAVING count(*) > 1", inventory);
         Assert.Contains($"SET entity_name = '{inventoryTarget}'", inventory);
-        Assert.Contains($"WHERE module_name = 'Identity' AND entity_name = '{inventorySource}'", inventory);
-        Assert.Contains("field_name IN ('Email', 'FullName', 'PasswordHash', 'PhoneNumber')", inventory);
+        Assert.Contains(
+            $"WHERE module_name = 'Identity' AND entity_name = '{inventorySource}'",
+            inventory
+        );
+        Assert.Contains(
+            "field_name IN ('Email', 'FullName', 'PasswordHash', 'PhoneNumber')",
+            inventory
+        );
     }
 
     private static Migration Create(Type type, string provider)

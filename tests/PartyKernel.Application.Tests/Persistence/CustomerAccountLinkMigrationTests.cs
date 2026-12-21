@@ -1,5 +1,5 @@
-using PartyKernel.Infrastructure.Migrations.PostgreSql;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using PartyKernel.Infrastructure.Migrations.PostgreSql;
 
 namespace PartyKernel.Application.Tests.Persistence;
 

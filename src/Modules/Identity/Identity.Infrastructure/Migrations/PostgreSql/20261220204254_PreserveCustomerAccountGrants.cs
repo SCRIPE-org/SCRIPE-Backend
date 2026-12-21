@@ -11,10 +11,22 @@ namespace Identity.Infrastructure.Migrations.PostgreSql;
 public partial class PreserveCustomerAccountGrants : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder) =>
-        Move(migrationBuilder, "users", "customer-accounts", "Identity.Users", "Identity.CustomerAccounts");
+        Move(
+            migrationBuilder,
+            "users",
+            "customer-accounts",
+            "Identity.Users",
+            "Identity.CustomerAccounts"
+        );
 
     protected override void Down(MigrationBuilder migrationBuilder) =>
-        Move(migrationBuilder, "customer-accounts", "users", "Identity.CustomerAccounts", "Identity.Users");
+        Move(
+            migrationBuilder,
+            "customer-accounts",
+            "users",
+            "Identity.CustomerAccounts",
+            "Identity.Users"
+        );
 
     private static void Move(
         MigrationBuilder migrationBuilder,

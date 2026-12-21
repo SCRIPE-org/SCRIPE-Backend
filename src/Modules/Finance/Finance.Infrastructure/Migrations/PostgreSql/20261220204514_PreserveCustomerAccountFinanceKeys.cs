@@ -15,11 +15,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
         protected override void Down(MigrationBuilder migrationBuilder) =>
             Move(migrationBuilder, "identity.customer-account", "identity.user");
 
-        private static void Move(
-            MigrationBuilder migrationBuilder,
-            string source,
-            string target
-        )
+        private static void Move(MigrationBuilder migrationBuilder, string source, string target)
         {
             if (migrationBuilder.ActiveProvider != "Npgsql.EntityFrameworkCore.PostgreSQL")
             {
