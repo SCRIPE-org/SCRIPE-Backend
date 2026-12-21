@@ -5,10 +5,8 @@ using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Shared selector and read-only projection helpers for the virtual default workspace pin.
-/// Reuses <see cref="IMenuAccessEvaluationService"/> / <see cref="MenuAccessEvaluationLoader"/>
-/// so <c>GET</c> navigation queries and <c>POST</c> workspace pin mutations select the exact same
-/// virtual default without issuing writes on <c>HTTP GET</c>.
+/// Shared read-only projection helpers for persisted admin workspace pins and virtual default
+/// workspace selection (retained for <c>BootstrapAdminPinsCommandHandler</c>).
 /// </summary>
 internal static class DefaultPinnedWorkspaceSelector
 {
@@ -22,11 +20,9 @@ internal static class DefaultPinnedWorkspaceSelector
             .Select(w => w.Workspace)
             .FirstOrDefault();
 
-    internal static async Task<Dictionary<Guid, int>> ResolvePinsWithVirtualDefaultAsync(
-        MenuAccessEvaluationResult evaluation,
+    internal static async Task<Dictionary<Guid, int>> ResolvePinsAsync(
         Guid? adminId,
         Guid? tenantContext,
-        bool isImpersonating,
         IAdminWorkspacePinRepository pinRepository,
         CancellationToken ct
     )
@@ -34,39 +30,16 @@ internal static class DefaultPinnedWorkspaceSelector
         if (adminId is not Guid freshAdminId)
             return [];
 
-        Dictionary<Guid, int> pinDict;
-        bool hasAnyPinHistory;
-
         var snapshot = await pinRepository.GetSnapshotForAdminAsync(
             freshAdminId,
             tenantContext,
             ct
         );
         if (snapshot is not null)
-        {
-            pinDict = snapshot.ActivePins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
-            hasAnyPinHistory = snapshot.HasAnyPinHistory;
-        }
-        else
-        {
-            var pins = (await pinRepository.GetByAdminIdAsync(freshAdminId, tenantContext, ct))
-                ?? [];
-            pinDict = pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
-            hasAnyPinHistory =
-                pinDict.Count > 0
-                || await pinRepository.HasAnyPinsAsync(freshAdminId, tenantContext, ct);
-        }
+            return snapshot.ActivePins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
 
-        if (pinDict.Count == 0 && !isImpersonating && !hasAnyPinHistory)
-        {
-            var defaultPinnedWorkspace = SelectVirtualDefaultWorkspace(evaluation);
-            if (defaultPinnedWorkspace is not null)
-            {
-                pinDict[defaultPinnedWorkspace.Id] = 0;
-            }
-        }
-
-        return pinDict;
+        var pins = (await pinRepository.GetByAdminIdAsync(freshAdminId, tenantContext, ct)) ?? [];
+        return pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
     }
 
     internal static async Task<WorkspaceEntity?> ResolveVirtualDefaultAsync(
