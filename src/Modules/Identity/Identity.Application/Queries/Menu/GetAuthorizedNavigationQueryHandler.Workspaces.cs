@@ -48,8 +48,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         if (hydratedWorkspace is not null)
         {
             var rawItems = hydratedWorkspace.SidebarVisibleItems.Select(e => e.Item).ToList();
-            var overriddenItems = ApplyOverrides(rawItems, evaluation.OverridesByMenuItemId);
-            var tree = BuildTree(overriddenItems, null, adminPermissions, bypassesPbac);
+            var tree = BuildTree(rawItems, null, adminPermissions, bypassesPbac);
             hydratedPruned = PruneEmptyParents(tree);
             hydratedRoutes = ExtractRoutes(hydratedPruned);
         }

@@ -31,8 +31,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
 
         var w = targetEval.Workspace;
         var rawItems = targetEval.SidebarVisibleItems.Select(e => e.Item).ToList();
-        var overriddenItems = ApplyOverrides(rawItems, evaluation.OverridesByMenuItemId);
-        var singleTree = BuildTree(overriddenItems, null, adminPermissions, bypassesPbac);
+        var singleTree = BuildTree(rawItems, null, adminPermissions, bypassesPbac);
         var singlePruned = PruneEmptyParents(singleTree);
         var singleRoutes = ExtractRoutes(singlePruned);
 

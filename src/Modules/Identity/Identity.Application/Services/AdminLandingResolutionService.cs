@@ -232,8 +232,7 @@ public sealed partial class AdminLandingResolutionService
             WorkspaceRouteMap: workspaceRouteMap
                 ?? new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase),
             RouteDescriptors: routeDescriptors ?? [],
-            UnlockedFeatureFlags: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>()
+            UnlockedFeatureFlags: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         );
 
         if (TryResolveDeepLink(redirectPath, evalView, out var deepRoute, out var deepWorkspace))

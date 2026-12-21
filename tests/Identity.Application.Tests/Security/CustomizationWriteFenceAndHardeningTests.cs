@@ -25,13 +25,12 @@ using Core.Infrastructure.Persistence.Repositories;
 using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.DashboardPreset;
+using AstraFlow.Mediator;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Commands.Theme;
 using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
@@ -334,7 +333,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     }
 
     [Fact]
-    public async Task BrandingSafeModeAndDashboardPreset_EnforcedWriteGuard_SucceedEndToEnd_AndInsertMissingSettingsWithRowVersion()
+    public async Task BrandingAndSafeMode_EnforcedWriteGuard_SucceedEndToEnd_AndInsertMissingSettingsWithRowVersion()
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
@@ -349,16 +348,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Code = "ZSC",
             IsActive = true,
             Settings = null,
-        };
-        var preset = new DashboardPreset
-        {
-            Id = Guid.NewGuid(),
-            Name = "Clean Corporate",
-            Slug = "clean-corporate",
-            ThemeDataJson = """{"colorTheme":"blue","colorThemeCustomized":true}""",
-            TenantId = tenantId,
-            CreatedByAdminId = tenantAdminId,
-            IsActive = true,
         };
         harness.SeedContext.Tenants.Add(tenant);
         harness.SeedContext.Admins.AddRange(
@@ -381,7 +370,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        harness.SeedContext.DashboardPresets.Add(preset);
         await harness.SeedContext.SaveChangesAsync();
         harness.SeedContext.ChangeTracker.Clear();
 
@@ -483,31 +471,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             qRes.Value.LoginBrandingJson.Should().NotContain("customCss");
         }
 
-        // Verify #4: ApplyDashboardPreset succeeds with enforced write guard
-        await using (var presetDb = harness.CreateEnforcedContext(tenantCaller))
-        {
-            var applyRes = await new ApplyDashboardPresetCommandHandler(
-                new CustomizationRepository(presetDb),
-                new TenantRepository(presetDb),
-                idEnc,
-                new IdentityUnitOfWork(presetDb),
-                tenantCaller,
-                CreateLocalizer()
-            ).Handle(
-                new ApplyDashboardPresetCommand(idEnc.Encrypt(preset.Id)),
-                CancellationToken.None
-            );
-            applyRes.IsSuccess.Should().BeTrue();
-        }
-
-        // #4921703532: Reload persisted TenantSettings directly from database after preset apply
-        var afterPresetSettings = await harness
-            .SeedContext.TenantSettings.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(s => s.TenantId == tenantId);
-        afterPresetSettings.DashboardThemeJson.Should().Contain("\"colorTheme\":\"blue\"");
-        afterPresetSettings.CompanyName.Should().Be("Zamalek Club");
-
         // Verify #3: ToggleSafeMode succeeds with IRlsElevationScope under enforced write guard
         var platformAdmin = FakeCurrentUser
             .SystemProtectedAdmin()
@@ -544,7 +507,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var themeId = Guid.NewGuid();
 
         var tenant = new Tenant
         {
@@ -554,17 +516,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             IsActive = true,
             Settings = new TenantSettings { TenantId = tenantId, PasswordMinLength = 8 },
         };
-        var legacyTheme = new LoginTheme
-        {
-            Id = themeId,
-            Name = "Legacy Default",
-            Slug = "legacy-default",
-            IsSystem = true,
-            IsActive = true,
-            ThemeDataJson = """{"colors":{"primary":"#112233"},"customCss":""}""",
-        };
         harness.SeedContext.Tenants.Add(tenant);
-        harness.SeedContext.LoginThemes.Add(legacyTheme);
         await harness.SeedContext.SaveChangesAsync();
 
         await harness
@@ -603,7 +555,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             conflictRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         }
 
-        // Backfill seeder runs twice idempotently: fixes null RowVersions + strips empty customCss from built-in LoginTheme
+        // Backfill seeder runs twice idempotently: fixes null RowVersions
         using (SeedingScope.Begin())
         {
             await IdentityTenantBackfillSeeder.EnsureAsync(
@@ -638,502 +590,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AsNoTracking()
             .SingleAsync(t => t.Id == tenantId);
         repairedTenant.RowVersion.Should().NotBeNullOrEmpty();
-
-        var repairedTheme = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(t => t.Id == themeId);
-        repairedTheme.ThemeDataJson.Should().NotContain("customCss");
-    }
-
-    [Fact]
-    public async Task LegacyUnscopedMenuOverride_OwnerCanDelete_AndInTenantSaveRetiresLegacyAtomically()
-    {
-        await using var harness = await CreateHarnessAsync();
-        var tenantId = Guid.NewGuid();
-        var ownerId = Guid.NewGuid();
-        var otherUserId = Guid.NewGuid();
-        var wsId = Guid.NewGuid();
-        var itemAId = Guid.NewGuid();
-        var itemBId = Guid.NewGuid();
-        var legacyAId = Guid.NewGuid();
-        var legacyBId = Guid.NewGuid();
-
-        harness.SeedContext.Workspaces.Add(
-            new Workspace
-            {
-                Id = wsId,
-                Key = "crm",
-                NameEn = "CRM",
-                NameAr = "إدارة العملاء",
-                SortOrder = 1,
-                IsActive = true,
-            }
-        );
-        harness.SeedContext.MenuItems.AddRange(
-            new MenuItem
-            {
-                Id = itemAId,
-                WorkspaceId = wsId,
-                Slug = "crm-a",
-                NameEn = "A",
-                NameAr = "أ",
-                Order = 1,
-                IsActive = true,
-            },
-            new MenuItem
-            {
-                Id = itemBId,
-                WorkspaceId = wsId,
-                Slug = "crm-b",
-                NameEn = "B",
-                NameAr = "ب",
-                Order = 2,
-                IsActive = true,
-            }
-        );
-        harness.SeedContext.TenantMenuOverrides.AddRange(
-            new TenantMenuOverride
-            {
-                Id = legacyAId,
-                MenuItemId = itemAId,
-                Scope = MenuOverrideScope.User,
-                TenantId = null,
-                AdminId = ownerId,
-                NameEnOverride = "Old A",
-            },
-            new TenantMenuOverride
-            {
-                Id = legacyBId,
-                MenuItemId = itemBId,
-                Scope = MenuOverrideScope.User,
-                TenantId = null,
-                AdminId = ownerId,
-                NameEnOverride = "Old B",
-            }
-        );
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        // Non-owner cannot delete legacy personal override
-        var otherCaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(otherUserId)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize");
-        await using (var otherDb = harness.CreateEnforcedContext(otherCaller))
-        {
-            var denyRes = await new DeleteMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(otherDb),
-                otherCaller,
-                new IdentityUnitOfWork(otherDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope()
-            ).Handle(new DeleteMenuOverrideCommand(legacyAId), CancellationToken.None);
-            denyRes.IsFailure.Should().BeTrue();
-        }
-
-        // Owner deletes legacy A cleanly under Enforced WriteGuard via IRlsElevationScope
-        var ownerCaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(ownerId)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize");
-        await using (var deleteDb = harness.CreateEnforcedContext(ownerCaller))
-        {
-            var delRes = await new DeleteMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(deleteDb),
-                ownerCaller,
-                new IdentityUnitOfWork(deleteDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope()
-            ).Handle(new DeleteMenuOverrideCommand(legacyAId), CancellationToken.None);
-            delRes.IsSuccess.Should().BeTrue();
-        }
-
-        var legacyAAfter = await harness
-            .SeedContext.TenantMenuOverrides.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(o => o.Id == legacyAId);
-        legacyAAfter.IsDeleted.Should().BeTrue();
-
-        // In-tenant save on item B retires active legacy unscoped row and persists new tenant-scoped override
-        await using (var saveDb = harness.CreateEnforcedContext(ownerCaller))
-        {
-            var saveRes = await new SaveMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(saveDb),
-                new MenuItemRepository(saveDb),
-                ownerCaller,
-                new IdentityUnitOfWork(saveDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope()
-            ).Handle(
-                new SaveMenuOverrideCommand(
-                    itemBId,
-                    MenuOverrideScope.User,
-                    "New B",
-                    null,
-                    null,
-                    null,
-                    false
-                ),
-                CancellationToken.None
-            );
-            saveRes.IsSuccess.Should().BeTrue();
-        }
-
-        var allB = await harness
-            .SeedContext.TenantMenuOverrides.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(o => o.MenuItemId == itemBId)
-            .ToListAsync();
-        allB.Single(o => o.Id == legacyBId).IsDeleted.Should().BeTrue();
-        allB.Single(o => o.Id != legacyBId && !o.IsDeleted).TenantId.Should().Be(tenantId);
-    }
-
-    // ── Dashboard Preset Quota Lock (#4907313957) & Bounded Slug (#4907313961) ──
-
-    [Fact]
-    public async Task SaveDashboardPreset_ConcurrentRequests_AreSerializedByQuotaLock_AndSlugNeverExceeds100Chars()
-    {
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(adminId)
-            .ForTenant(tenantId)
-            .WithPermissions("tenant_settings.update");
-
-        var stagedPresets = new ConcurrentBag<DashboardPreset>();
-        var committedPresets = new ConcurrentBag<DashboardPreset>();
-        var customRepo = Substitute.For<ICustomizationRepository>();
-        var tenantRepo = Substitute.For<ITenantRepository>();
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-        var featureChecker = Substitute.For<IFeatureChecker>();
-        var distLock = Substitute.For<IDistributedLock>();
-        var lockLease = Substitute.For<IAsyncDisposable>();
-        var commitEntered = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
-        var allowFirstCommit = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
-        var saveAttempt = 0;
-        var countChecks = 0;
-
-        uow.ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
-            );
-        uow.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(async _ =>
-            {
-                if (Interlocked.Increment(ref saveAttempt) == 1)
-                {
-                    commitEntered.TrySetResult();
-                    await allowFirstCommit.Task;
-                }
-
-                while (stagedPresets.TryTake(out var staged))
-                {
-                    committedPresets.Add(staged);
-                }
-
-                return 1;
-            });
-
-        featureChecker
-            .IsEnabledAsync(
-                tenantId,
-                "Identity.DashboardBuilder.Presets.Enabled",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(true);
-        featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Identity.DashboardBuilder.Presets.MaxSaved",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(1);
-        distLock
-            .AcquireAsync(
-                $"dashboard-preset:quota-lock:{tenantId:N}",
-                Arg.Any<TimeSpan>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(lockLease);
-
-        tenantRepo
-            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
-            .Returns(
-                new Tenant
-                {
-                    Id = tenantId,
-                    Name = "Race",
-                    Code = "RACE",
-                    Settings = new TenantSettings
-                    {
-                        TenantId = tenantId,
-                        DashboardThemeJson = """{"colorTheme":"slate"}""",
-                    },
-                }
-            );
-
-        customRepo
-            .CountTenantPresetsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(_ =>
-            {
-                Interlocked.Increment(ref countChecks);
-                return Task.FromResult(committedPresets.Count);
-            });
-        customRepo
-            .AddDashboardPresetAsync(Arg.Any<DashboardPreset>(), Arg.Any<CancellationToken>())
-            .Returns(ci =>
-            {
-                stagedPresets.Add(ci.Arg<DashboardPreset>());
-                return Task.CompletedTask;
-            });
-
-        var handler = new SaveDashboardPresetCommandHandler(
-            customRepo,
-            tenantRepo,
-            CreatePassthroughEncryption(),
-            uow,
-            caller,
-            CreateLocalizer(),
-            featureChecker,
-            distLock
-        );
-
-        var longName = new string('A', 120) + " Super Long Enterprise Dashboard Preset Name";
-        using var testCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        Task<Result<string>> firstTask = Task.FromResult(
-            Result.Failure<string>(Error.Problem("UNSET", "Unset"))
-        );
-        Task<Result<string>> secondTask = Task.FromResult(
-            Result.Failure<string>(Error.Problem("UNSET", "Unset"))
-        );
-        try
-        {
-            firstTask = handler.Handle(new SaveDashboardPresetCommand(longName), testCts.Token);
-            var reachedPause = await Task.WhenAny(commitEntered.Task, firstTask)
-                .WaitAsync(testCts.Token);
-            if (reachedPause == firstTask)
-            {
-                var early = await firstTask;
-                throw new InvalidOperationException(
-                    $"Expected first request to pause inside SaveChangesAsync before completing (IsSuccess={early.IsSuccess}, Error={early.Error?.Code}:{early.Error?.Message})."
-                );
-            }
-
-            committedPresets.Should().BeEmpty();
-
-            secondTask = handler.Handle(new SaveDashboardPresetCommand(longName), testCts.Token);
-            await Task.Delay(35, testCts.Token);
-            Volatile.Read(ref countChecks).Should().Be(1);
-            secondTask.IsCompleted.Should().BeFalse();
-
-            allowFirstCommit.TrySetResult();
-            var results = await Task.WhenAll(firstTask, secondTask).WaitAsync(testCts.Token);
-
-            results.Count(r => r.IsSuccess).Should().Be(1);
-            results
-                .Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded)
-                .Should()
-                .Be(1);
-            committedPresets.Should().HaveCount(1);
-            committedPresets.Single().Slug.Length.Should().BeLessThanOrEqualTo(100);
-            await distLock
-                .Received(2)
-                .AcquireAsync(
-                    $"dashboard-preset:quota-lock:{tenantId:N}",
-                    Arg.Any<TimeSpan>(),
-                    Arg.Any<TimeSpan>(),
-                    Arg.Any<CancellationToken>()
-                );
-        }
-        finally
-        {
-            allowFirstCommit.TrySetResult();
-            if (!firstTask.IsCompleted || !secondTask.IsCompleted)
-            {
-                try
-                {
-                    await Task.WhenAll(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(2));
-                }
-                catch
-                {
-                    // Bounded cleanup drain before test exits.
-                }
-            }
-        }
-    }
-
-    // ── Menu Override Cycle Clear-Parent (#4907313964), Tenant AdminId (#4907313968), Order (#4907313974) ──
-
-    [Fact]
-    public async Task SaveMenuOverride_EnforcesNullAdminIdForTenantScope_DetectsCycleOnParentClear_AndResolvesDeterministically()
-    {
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var itemA = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = Guid.NewGuid(),
-            Slug = "a",
-            NameEn = "A",
-            NameAr = "أ",
-        };
-        // Base definition: itemB's base parent is itemA, currently reparented elsewhere; clearing override restores B -> A.
-        var otherRoot = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = itemA.WorkspaceId,
-            Slug = "root",
-            NameEn = "R",
-            NameAr = "ر",
-        };
-        var itemB = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = itemA.WorkspaceId,
-            Slug = "b",
-            NameEn = "B",
-            NameAr = "ب",
-            ParentMenuItemId = itemA.Id,
-        };
-
-        var overrideA = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemA.Id,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = itemB.Id,
-        };
-        var existingB = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemB.Id,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = otherRoot.Id,
-        };
-
-        var menuRepo = Substitute.For<IMenuItemRepository>();
-        menuRepo.GetByIdAsync(itemB.Id, Arg.Any<CancellationToken>()).Returns(itemB);
-        menuRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([itemA, itemB, otherRoot]);
-
-        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
-        overrideRepo
-            .GetResolvedOverridesAsync(null, tenantId, Arg.Any<CancellationToken>())
-            .Returns([overrideA, existingB]);
-
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(adminId)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize_tenant", "menus.customize");
-
-        var menuUow = Substitute.For<IIdentityUnitOfWork>();
-        menuUow
-            .ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
-            );
-
-        var handler = new SaveMenuOverrideCommandHandler(
-            overrideRepo,
-            menuRepo,
-            caller,
-            menuUow,
-            CreateLocalizer()
-        );
-
-        // #4907313964: Clearing ParentMenuItemIdOverride falls back to base parent itemA, forming cycle B -> A -> B
-        var cycleRes = await handler.Handle(
-            new SaveMenuOverrideCommand(
-                itemB.Id,
-                MenuOverrideScope.Tenant,
-                "B",
-                null,
-                null,
-                ParentMenuItemIdOverride: null,
-                false
-            ),
-            CancellationToken.None
-        );
-        cycleRes.IsFailure.Should().BeTrue();
-        cycleRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-
-        // #4907313968: Saving Tenant scope for an item leaves AdminId == null
-        var itemC = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = itemA.WorkspaceId,
-            Slug = "c",
-            NameEn = "C",
-            NameAr = "ج",
-        };
-        menuRepo.GetByIdAsync(itemC.Id, Arg.Any<CancellationToken>()).Returns(itemC);
-        TenantMenuOverride? captured = null;
-        await overrideRepo.AddAsync(
-            Arg.Do<TenantMenuOverride>(o => captured = o),
-            Arg.Any<CancellationToken>()
-        );
-        var okRes = await handler.Handle(
-            new SaveMenuOverrideCommand(
-                itemC.Id,
-                MenuOverrideScope.Tenant,
-                "Org C",
-                null,
-                null,
-                null,
-                false
-            ),
-            CancellationToken.None
-        );
-        okRes.IsSuccess.Should().BeTrue();
-        captured.Should().NotBeNull();
-        captured!.AdminId.Should().BeNull();
-        captured.TenantId.Should().Be(tenantId);
-
-        // #4907313974: Deterministic precedence regardless of repo return ordering (User always wins over Tenant)
-        var userOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemA.Id,
-            Scope = MenuOverrideScope.User,
-            TenantId = tenantId,
-            AdminId = adminId,
-            NameEnOverride = "Personal",
-        };
-        var tenantOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemA.Id,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            NameEnOverride = "Org",
-        };
-        var firstOrder = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem([
-            userOv,
-            tenantOv,
-        ]);
-        var secondOrder = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem([
-            tenantOv,
-            userOv,
-        ]);
-        firstOrder[itemA.Id].NameEnOverride.Should().Be("Personal");
-        secondOrder[itemA.Id].NameEnOverride.Should().Be("Personal");
     }
 
     // ── Merged SsoOnly Validation (#4907313979), SafeMode CompanyName (#4907314036/#4907314043), Rollback Exclude Preset (#4907514630) ──
@@ -1257,7 +713,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     // ── Sanitization & Validation (#4907313986/#4907314012/#4907314016/#4907314023/#4907314030/#4907314046) ──
 
     [Fact]
-    public async Task SanitizersAndThemeApply_EnforcePostSerializationLength_ArrayCatalogs_SafeUrls_AndEmptyThemeRejection()
+    public async Task Sanitizers_EnforcePostSerializationLength_ArrayCatalogs_AndSafeUrls()
     {
         // #4907314046: Allow benign query param ?online=true while blocking markup/attribute XSS onerror=
         var safeUrlPayload =
@@ -1337,90 +793,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             CancellationToken.None
         );
         badCatalog.IsFailure.Should().BeTrue();
-
-        // #4907314023 + #4907314030: ApplyTheme strips legacy customCss:"" and rejects empty theme before incrementing usage count
-        var tenantId = Guid.NewGuid();
-        var tenantCaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(Guid.NewGuid())
-            .ForTenant(tenantId)
-            .WithPermissions("branding.manage");
-        var tenantRepo = Substitute.For<ITenantRepository>();
-        var tenant = new Tenant
-        {
-            Id = tenantId,
-            Name = "T",
-            Code = "T",
-            Settings = new TenantSettings { TenantId = tenantId },
-        };
-        tenantRepo.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
-        var themeRepo = Substitute.For<ILoginThemeRepository>();
-        var fc = Substitute.For<IFeatureChecker>();
-        fc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(10);
-        themeRepo.GetPurchasedThemeIdsAsync(tenantId, Arg.Any<CancellationToken>()).Returns([]);
-
-        var uowMock = Substitute.For<IIdentityUnitOfWork>();
-        var nullTheme = new LoginTheme
-        {
-            Id = Guid.NewGuid(),
-            Name = "Null",
-            Slug = "null-theme",
-            IsActive = true,
-            IsFree = true,
-            ThemeDataJson = null,
-        };
-        var emptyCssOnlyTheme = new LoginTheme
-        {
-            Id = Guid.NewGuid(),
-            Name = "Empty",
-            Slug = "empty-theme",
-            IsActive = true,
-            IsFree = true,
-            ThemeDataJson = """{"customCss":""}""",
-        };
-        themeRepo.GetBySlugAsync("null-theme", Arg.Any<CancellationToken>()).Returns(nullTheme);
-        themeRepo
-            .GetBySlugAsync("empty-theme", Arg.Any<CancellationToken>())
-            .Returns(emptyCssOnlyTheme);
-        var applyHandler = new ApplyThemeCommandHandler(
-            themeRepo,
-            tenantRepo,
-            tenantCaller,
-            uowMock,
-            fc
-        );
-        var nullRes = await applyHandler.Handle(
-            new ApplyThemeCommand("null-theme"),
-            CancellationToken.None
-        );
-        nullRes.IsFailure.Should().BeTrue();
-        nullTheme.UsageCount.Should().Be(0);
-        var emptyRes = await applyHandler.Handle(
-            new ApplyThemeCommand("empty-theme"),
-            CancellationToken.None
-        );
-        emptyRes.IsFailure.Should().BeTrue();
-        emptyCssOnlyTheme.UsageCount.Should().Be(0);
-        await uowMock.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
-
-        var legacyTheme = new LoginTheme
-        {
-            Id = Guid.NewGuid(),
-            Name = "Default",
-            Slug = "scripe-default",
-            IsActive = true,
-            IsFree = true,
-            ThemeDataJson = """{"tokens":{"primary":"#2563EB"},"customCss":""}""",
-        };
-        themeRepo
-            .GetBySlugAsync("scripe-default", Arg.Any<CancellationToken>())
-            .Returns(legacyTheme);
-        var okApply = await applyHandler.Handle(
-            new ApplyThemeCommand("scripe-default"),
-            CancellationToken.None
-        );
-        okApply.IsSuccess.Should().BeTrue();
-        tenant.Settings.DraftBrandingJson.Should().NotContain("customCss");
     }
 
     // ── Rollout Pool Parity (#4907314049) & Authoritative Role Target (Arch #1) ──
@@ -1809,7 +1181,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     // ── R2 Hardening: Duplicate-Key Legacy JSON (#4921703495) & Same-Second Preset Slugs (#4921703408) ──
 
     [Fact]
-    public async Task R2_DuplicateJsonKeysNormalizeSafely_AndSameSecondLongPresetsGenerateUniqueBoundedSlugs()
+    public async Task R2_DuplicateJsonKeysNormalizeSafely_OnPublishTenantBranding()
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
@@ -1831,8 +1203,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         sanitized.IsValid.Should().BeTrue();
         sanitized.SanitizedJson.Should().Contain("\"headline\":\"New\"");
 
-        var applyThemeId = Guid.NewGuid();
-        var untouchedBackfillThemeId = Guid.NewGuid();
         harness.SeedContext.Tenants.Add(
             new Tenant
             {
@@ -1860,28 +1230,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        harness.SeedContext.LoginThemes.AddRange(
-            new LoginTheme
-            {
-                Id = applyThemeId,
-                Name = "Dup Theme",
-                Slug = "dup-theme",
-                IsFree = true,
-                IsActive = true,
-                IsSystem = false,
-                ThemeDataJson = dupJson,
-            },
-            new LoginTheme
-            {
-                Id = untouchedBackfillThemeId,
-                Name = "Backfill Legacy BuiltIn",
-                Slug = "backfill-legacy-builtin",
-                IsFree = true,
-                IsActive = true,
-                IsSystem = true,
-                ThemeDataJson = dupJson,
-            }
-        );
         await harness.SeedContext.SaveChangesAsync();
         harness.SeedContext.ChangeTracker.Clear();
 
@@ -1891,7 +1239,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ForTenant(tenantId)
             .WithPermissions("branding.manage", "tenant_settings.update");
 
-        // PublishTenantBranding + ApplyTheme + BackfillSeeder all persist last-wins headline without customCss
+        // PublishTenantBranding persists last-wins headline without customCss
         await using (var db = harness.CreateEnforcedContext(caller))
         {
             var version = (
@@ -1912,350 +1260,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             publishedRow.LoginBrandingJson.Should().Contain("\"headline\":\"New\"");
             publishedRow.LoginBrandingJson.Should().NotContain("\"headline\":\"Old\"");
             publishedRow.LoginBrandingJson.Should().NotContain("customCss");
-
-            var themeFc = Substitute.For<IFeatureChecker>();
-            themeFc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(10);
-            var applyRes = await new ApplyThemeCommandHandler(
-                new LoginThemeRepository(db),
-                new TenantRepository(db),
-                caller,
-                new IdentityUnitOfWork(db),
-                themeFc,
-                new RlsElevationScope()
-            ).Handle(new ApplyThemeCommand("dup-theme"), CancellationToken.None);
-            applyRes.IsSuccess.Should().BeTrue();
-
-            var appliedRow = await db
-                .TenantSettings.AsNoTracking()
-                .SingleAsync(s => s.TenantId == tenantId);
-            appliedRow.DraftBrandingJson.Should().Contain("\"headline\":\"New\"");
-            appliedRow.DraftBrandingJson.Should().NotContain("\"headline\":\"Old\"");
-            appliedRow.DraftBrandingJson.Should().NotContain("customCss");
-        }
-
-        using (SeedingScope.Begin())
-        {
-            await IdentityTenantBackfillSeeder.EnsureAsync(
-                harness.SeedContext,
-                NullLogger.Instance,
-                CancellationToken.None
-            );
-        }
-
-        var backfilledTheme = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(t => t.Id == untouchedBackfillThemeId);
-        backfilledTheme.ThemeDataJson.Should().Contain("\"headline\":\"New\"");
-        backfilledTheme.ThemeDataJson.Should().NotContain("\"headline\":\"Old\"");
-        backfilledTheme.ThemeDataJson.Should().NotContain("customCss");
-
-        // #4921703408 & #4933207502 & REV L79: Fixed-clock same-second 80-char preset names prove unique suffix distinguishes slugs
-        DashboardPresetQuotaLockHelper
-            .LeaseExpiry.Should()
-            .BeGreaterThan(DashboardPresetQuotaLockHelper.CriticalSectionTimeout);
-        var fixedClock = new FixedTimeProvider(
-            new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero)
-        );
-        await using (var presetDb = harness.CreateEnforcedContext(caller))
-        {
-            var fc = Substitute.For<IFeatureChecker>();
-            fc.IsEnabledAsync(
-                    tenantId,
-                    "Identity.DashboardBuilder.Presets.Enabled",
-                    Arg.Any<CancellationToken>()
-                )
-                .Returns(true);
-            fc.GetLimitAsync(
-                    tenantId,
-                    "Identity.DashboardBuilder.Presets.MaxSaved",
-                    Arg.Any<CancellationToken>()
-                )
-                .Returns(10);
-
-            var presetHandler = new SaveDashboardPresetCommandHandler(
-                new CustomizationRepository(presetDb),
-                new TenantRepository(presetDb),
-                CreatePassthroughEncryption(),
-                new IdentityUnitOfWork(presetDb),
-                caller,
-                CreateLocalizer(),
-                fc,
-                timeProvider: fixedClock
-            );
-
-            var baseName = new string('p', 79);
-            var p1 = await presetHandler.Handle(
-                new SaveDashboardPresetCommand(baseName + "a"),
-                CancellationToken.None
-            );
-            var p2 = await presetHandler.Handle(
-                new SaveDashboardPresetCommand(baseName + "b"),
-                CancellationToken.None
-            );
-            p1.IsSuccess.Should().BeTrue();
-            p2.IsSuccess.Should().BeTrue();
-            p1.Value.Should().NotBe(p2.Value);
-        }
-
-        var slugs = await harness
-            .SeedContext.DashboardPresets.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(p => p.TenantId == tenantId)
-            .Select(p => p.Slug)
-            .ToListAsync();
-        slugs.Should().HaveCount(2);
-        slugs.Distinct(StringComparer.Ordinal).Should().HaveCount(2);
-        slugs.Should().OnlyContain(s => s.Length <= 100);
-        slugs.Should().OnlyContain(s => s.Contains("-20261215120000-", StringComparison.Ordinal));
-    }
-
-    // ── R2 Hardening: Menu Override 34-Level Hierarchy (#4921703485), Delete-Exposed & Tenant->User Cycles (#4921703427/#4921703436) ──
-
-    [Fact]
-    public async Task R2_MenuOverrides_AllowDeepAcyclicHierarchies_AndBlockDeleteExposedOrTenantAffectedUserCycles()
-    {
-        await using var harness = await CreateHarnessAsync();
-        var tenantId = Guid.NewGuid();
-        var workspaceId = Guid.NewGuid();
-        var userA = Guid.NewGuid();
-        var tenantAdminId = Guid.NewGuid();
-
-        harness.SeedContext.Tenants.Add(
-            new Tenant
-            {
-                Id = tenantId,
-                Name = "Menu Club",
-                Code = "MENU",
-                IsActive = true,
-            }
-        );
-        harness.SeedContext.Workspaces.Add(
-            new Workspace
-            {
-                Id = workspaceId,
-                Key = "admin",
-                NameEn = "Admin",
-                NameAr = "إدارة",
-                IsActive = true,
-            }
-        );
-
-        // 34-level base acyclic chain: level[0] (root) <- level[1] <- ... <- level[33]
-        var chain = new List<MenuItem>();
-        for (var i = 0; i < 34; i++)
-        {
-            var item = new MenuItem
-            {
-                Id = Guid.NewGuid(),
-                WorkspaceId = workspaceId,
-                Slug = $"lvl-{i}",
-                NameEn = $"Lvl {i}",
-                NameAr = $"م {i}",
-                ParentMenuItemId = i == 0 ? null : chain[i - 1].Id,
-                IsActive = true,
-            };
-            chain.Add(item);
-        }
-        var extraItem = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = workspaceId,
-            Slug = "lvl-extra",
-            NameEn = "Extra",
-            NameAr = "إضافي",
-            IsActive = true,
-        };
-        harness.SeedContext.MenuItems.AddRange(chain);
-        harness.SeedContext.MenuItems.Add(extraItem);
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        var tenantCaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(tenantAdminId)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize_tenant", "menus.customize");
-        var userCaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(userA)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize");
-
-        // #4921703485: Reparenting extraItem under level 33 (35-deep acyclic chain) must succeed (no >32 depth cutoff)
-        await using (var deepDb = harness.CreateEnforcedContext(userCaller))
-        {
-            var deepRes = await new SaveMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(deepDb),
-                new MenuItemRepository(deepDb),
-                userCaller,
-                new IdentityUnitOfWork(deepDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope()
-            ).Handle(
-                new SaveMenuOverrideCommand(
-                    extraItem.Id,
-                    MenuOverrideScope.User,
-                    null,
-                    null,
-                    null,
-                    ParentMenuItemIdOverride: chain[^1].Id,
-                    false
-                ),
-                CancellationToken.None
-            );
-            deepRes.IsSuccess.Should().BeTrue();
-        }
-
-        // #4921703436: UserA sets chain[0].Parent = chain[1]? No, base has chain[1] -> chain[0].
-        // Set UserA: extraItem.Parent = chain[0] (now extraItem -> chain[0]). Next, Tenant sets chain[0].Parent = extraItem -> CYCLE for UserA!
-        await using (var tenantDb = harness.CreateEnforcedContext(tenantCaller))
-        {
-            var tenantCycle = await new SaveMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(tenantDb),
-                new MenuItemRepository(tenantDb),
-                tenantCaller,
-                new IdentityUnitOfWork(tenantDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope()
-            ).Handle(
-                new SaveMenuOverrideCommand(
-                    chain[0].Id,
-                    MenuOverrideScope.Tenant,
-                    null,
-                    null,
-                    null,
-                    ParentMenuItemIdOverride: extraItem.Id,
-                    false
-                ),
-                CancellationToken.None
-            );
-            tenantCycle.IsFailure.Should().BeTrue();
-            tenantCycle.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        }
-
-        // #4921703427: User override breaking a tenant-level parent cycle cannot be deleted to expose the cycle.
-        // Setup: Tenant sets chain[0].Parent = chain[2]. UserA has chain[0].Parent = Guid.Empty (breaks cycle) + chain[2].Parent = chain[0] (valid).
-        // Deleting UserA's chain[0] override would re-expose Tenant(chain[0] -> chain[2]) + User(chain[2] -> chain[0]).
-        var itemP = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = workspaceId,
-            Slug = "cyc-p",
-            NameEn = "P",
-            NameAr = "ب",
-            IsActive = true,
-        };
-        var itemQ = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = workspaceId,
-            Slug = "cyc-q",
-            NameEn = "Q",
-            NameAr = "ك",
-            IsActive = true,
-        };
-        var tenantPOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemP.Id,
-            TenantId = tenantId,
-            Scope = MenuOverrideScope.Tenant,
-            ParentMenuItemIdOverride = itemQ.Id,
-        };
-        var userPBreakOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemP.Id,
-            TenantId = tenantId,
-            AdminId = userA,
-            Scope = MenuOverrideScope.User,
-            ParentMenuItemIdOverride = Guid.Empty,
-        };
-        var userQOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemQ.Id,
-            TenantId = tenantId,
-            AdminId = userA,
-            Scope = MenuOverrideScope.User,
-            ParentMenuItemIdOverride = itemP.Id,
-        };
-        harness.SeedContext.MenuItems.AddRange(itemP, itemQ);
-        harness.SeedContext.TenantMenuOverrides.AddRange(tenantPOv, userPBreakOv, userQOv);
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        await using (var delDb = harness.CreateEnforcedContext(userCaller))
-        {
-            var deleteCycleRes = await new DeleteMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(delDb),
-                userCaller,
-                new IdentityUnitOfWork(delDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope(),
-                menuItemRepository: new MenuItemRepository(delDb)
-            ).Handle(new DeleteMenuOverrideCommand(userPBreakOv.Id), CancellationToken.None);
-            deleteCycleRes.IsFailure.Should().BeTrue();
-            deleteCycleRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        }
-
-        // Tenant-scope delete exposing User cycle via fallback to Base:
-        // Base: itemX.Parent = itemY; Tenant: itemX.Parent = Guid.Empty (root); User: itemY.Parent = itemX.
-        // Deleting Tenant(itemX -> root) drops itemX back to Base(itemX -> itemY), cycling with User(itemY -> itemX).
-        var itemX = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = workspaceId,
-            Slug = "tx",
-            NameEn = "TX",
-            NameAr = "س",
-            IsActive = true,
-        };
-        var itemY = new MenuItem
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = workspaceId,
-            Slug = "ty",
-            NameEn = "TY",
-            NameAr = "ص",
-            IsActive = true,
-        };
-        itemX.ParentMenuItemId = itemY.Id;
-        var tenantXOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemX.Id,
-            TenantId = tenantId,
-            Scope = MenuOverrideScope.Tenant,
-            ParentMenuItemIdOverride = Guid.Empty,
-        };
-        var userYOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemY.Id,
-            TenantId = tenantId,
-            AdminId = userA,
-            Scope = MenuOverrideScope.User,
-            ParentMenuItemIdOverride = itemX.Id,
-        };
-        harness.SeedContext.MenuItems.AddRange(itemX, itemY);
-        harness.SeedContext.TenantMenuOverrides.AddRange(tenantXOv, userYOv);
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        await using (var tenantDelDb = harness.CreateEnforcedContext(tenantCaller))
-        {
-            var tenantDelRes = await new DeleteMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(tenantDelDb),
-                tenantCaller,
-                new IdentityUnitOfWork(tenantDelDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope(),
-                menuItemRepository: new MenuItemRepository(tenantDelDb)
-            ).Handle(new DeleteMenuOverrideCommand(tenantXOv.Id), CancellationToken.None);
-            tenantDelRes.IsFailure.Should().BeTrue();
-            tenantDelRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         }
     }
 
@@ -2731,20 +1735,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        var presetId = Guid.NewGuid();
-        harness.SeedContext.DashboardPresets.Add(
-            new DashboardPreset
-            {
-                Id = presetId,
-                Name = "Clean Slate",
-                Slug = "clean-slate",
-                TenantId = tenantId,
-                CreatedByAdminId = adminId,
-                IsSystem = false,
-                IsActive = true,
-                ThemeDataJson = """{"colorTheme":"slate"}""",
-            }
-        );
         // Record a real publish snapshot at version 1 whose PreviousValueJson was null (fresh publish),
         // then simulate preset-apply bumping version to 2 and ToggleSafeMode logging version 2 with null PreviousValueJson.
         harness.SeedContext.SettingsAuditLogs.Add(
@@ -2773,37 +1763,26 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .WithId(sysAdminId)
             .WithPermissions("system_settings.update", "tenants.update");
 
-        var fc = Substitute.For<IFeatureChecker>();
-        fc.IsEnabledAsync(
-                tenantId,
-                "Identity.DashboardBuilder.Presets.Enabled",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(true);
-
-        // Step 1: Preset apply increments SettingsVersion to 2 with "preset-apply"
-        await using (var db = harness.CreateEnforcedContext(tenantCaller))
-        {
-            var presetRes = await new ApplyDashboardPresetCommandHandler(
-                new CustomizationRepository(db),
-                new TenantRepository(db),
-                idEnc,
-                new IdentityUnitOfWork(db),
-                tenantCaller,
-                CreateLocalizer(),
-                fc
-            ).Handle(
-                new ApplyDashboardPresetCommand(idEnc.Encrypt(presetId)),
-                CancellationToken.None
-            );
-            presetRes
-                .IsSuccess.Should()
-                .BeTrue(
-                    presetRes.IsFailure
-                        ? $"{presetRes.Error.Code}: {presetRes.Error.Message}"
-                        : string.Empty
-                );
-        }
+        // Step 1: Historical "preset-apply" audit row at version 2 (preserves S-1 SettingsAuditLogs continuity after DashboardPresets retirement).
+        await harness
+            .SeedContext.TenantSettings.IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenantId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.SettingsVersion, 2));
+        harness.SeedContext.SettingsAuditLogs.Add(
+            new SettingsAuditLog
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ChangedByAdminId = adminId,
+                ChangeType = "preset-apply",
+                PreviousValueJson = """{"colorTheme":"blue"}""",
+                NewValueJson = """{"colorTheme":"slate"}""",
+                VersionNumber = 2,
+                ChangedAt = DateTime.UtcNow.AddMinutes(-2),
+            }
+        );
+        await harness.SeedContext.SaveChangesAsync();
+        harness.SeedContext.ChangeTracker.Clear();
 
         // Step 2: Platform admin toggles safe mode at the same SettingsVersion (2) -> writes "safe-mode-on" with PreviousValueJson = null
         await using (var sysDb = harness.CreateEnforcedContext(platformCaller))
@@ -2878,143 +1857,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AsNoTracking()
             .SingleAsync(s => s.TenantId == tenantId);
         rolledBack.LoginBrandingJson.Should().Be(originalLiveBranding);
-    }
-
-    [Fact]
-    public async Task BuiltInPhosphorGreenTheme_SeedAndBackfillNormalizeCustomCss_AndApplyCleanly()
-    {
-        await using var harness = await CreateHarnessAsync();
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-
-        harness.SeedContext.Tenants.Add(
-            new Tenant
-            {
-                Id = tenantId,
-                Name = "CRT Club",
-                Code = "CRT",
-                IsActive = true,
-                Settings = new TenantSettings { TenantId = tenantId },
-            }
-        );
-        harness.SeedContext.Admins.Add(
-            new Admin
-            {
-                Id = adminId,
-                TenantId = tenantId,
-                Username = "crt_admin",
-                Email = "crt@test.local",
-                PasswordHash = "H",
-                IsActive = true,
-            }
-        );
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        using (SeedingScope.Begin())
-        {
-            await LoginThemeSeeder.SeedIfEmptyAsync(
-                harness.SeedContext,
-                NullLogger.Instance,
-                CancellationToken.None
-            );
-        }
-
-        var builtInThemes = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(t => t.IsSystem)
-            .ToListAsync();
-        builtInThemes.Should().NotBeEmpty();
-        builtInThemes
-            .Should()
-            .OnlyContain(t =>
-                t.ThemeDataJson != null
-                && !t.ThemeDataJson.Contains("customCss", StringComparison.OrdinalIgnoreCase)
-                && !t.ThemeDataJson.Contains("custom_css", StringComparison.OrdinalIgnoreCase)
-            );
-
-        var phosphor = builtInThemes.Single(t => t.Slug == "phosphor-green");
-        harness.SeedContext.LoginThemePurchases.Add(
-            new LoginThemePurchase
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                LoginThemeId = phosphor.Id,
-                PurchasedByAdminId = adminId,
-                PaidAmount = phosphor.Price ?? 39m,
-                Currency = "USD",
-                TransactionRef = "manual-grant",
-                PurchasedAt = DateTime.UtcNow,
-            }
-        );
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(adminId)
-            .ForTenant(tenantId)
-            .WithPermissions("branding.manage", "tenant_settings.update");
-        var themeFc = Substitute.For<IFeatureChecker>();
-        themeFc.GetTenantTierLevelAsync(tenantId, Arg.Any<CancellationToken>()).Returns(1);
-
-        // Fresh seeded phosphor-green applies cleanly under ApplyThemeCommandHandler
-        await using (var applyDb = harness.CreateEnforcedContext(caller))
-        {
-            var freshApply = await new ApplyThemeCommandHandler(
-                new LoginThemeRepository(applyDb),
-                new TenantRepository(applyDb),
-                caller,
-                new IdentityUnitOfWork(applyDb),
-                themeFc,
-                new RlsElevationScope()
-            ).Handle(new ApplyThemeCommand("phosphor-green"), CancellationToken.None);
-            freshApply
-                .IsSuccess.Should()
-                .BeTrue(
-                    freshApply.IsFailure
-                        ? $"{freshApply.Error.Code}: {freshApply.Error.Message}"
-                        : string.Empty
-                );
-        }
-
-        // Legacy DB row carrying pre-remediation phosphor-green customCss is repaired by IdentityTenantBackfillSeeder
-        var trackedPhosphor = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .SingleAsync(t => t.Id == phosphor.Id);
-        trackedPhosphor.ThemeDataJson =
-            """{"headline":"> LOGIN_","customCss":"input { font-family: VT323, monospace !important; text-transform: uppercase; } button { font-family: VT323, monospace !important; text-transform: uppercase; letter-spacing: 2px; }","tokens":{"font.body":"VT323"}}""";
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        using (SeedingScope.Begin())
-        {
-            await IdentityTenantBackfillSeeder.EnsureAsync(
-                harness.SeedContext,
-                NullLogger.Instance,
-                CancellationToken.None
-            );
-        }
-
-        var repairedPhosphor = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(t => t.Id == phosphor.Id);
-        repairedPhosphor.ThemeDataJson.Should().NotContain("customCss");
-
-        await using (var applyDb2 = harness.CreateEnforcedContext(caller))
-        {
-            var repairedApply = await new ApplyThemeCommandHandler(
-                new LoginThemeRepository(applyDb2),
-                new TenantRepository(applyDb2),
-                caller,
-                new IdentityUnitOfWork(applyDb2),
-                themeFc,
-                new RlsElevationScope()
-            ).Handle(new ApplyThemeCommand("phosphor-green"), CancellationToken.None);
-            repairedApply.IsSuccess.Should().BeTrue();
-        }
     }
 
     [Fact]
@@ -3243,173 +2085,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     }
 
     [Fact]
-    public async Task MenuOverrides_NullParentPersonalMaskingAndMaskDeletion_DetectExposedCycles()
-    {
-        await using var harness = await CreateHarnessAsync();
-        var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var workspaceId = Guid.NewGuid();
-        var itemA = Guid.NewGuid();
-        var itemB = Guid.NewGuid();
-
-        harness.SeedContext.Tenants.Add(
-            new Tenant
-            {
-                Id = tenantId,
-                Name = "Mask Cycle Club",
-                Code = "MCC",
-                IsActive = true,
-            }
-        );
-        harness.SeedContext.Workspaces.Add(
-            new Workspace
-            {
-                Id = workspaceId,
-                Key = "mcc-admin",
-                NameEn = "Admin",
-                NameAr = "إدارة",
-                IsActive = true,
-            }
-        );
-        // Base graph: A -> B, B -> root
-        harness.SeedContext.MenuItems.AddRange(
-            new MenuItem
-            {
-                Id = itemB,
-                WorkspaceId = workspaceId,
-                Slug = "b",
-                NameEn = "B",
-                NameAr = "ب",
-                ParentMenuItemId = null,
-                IsActive = true,
-            },
-            new MenuItem
-            {
-                Id = itemA,
-                WorkspaceId = workspaceId,
-                Slug = "a",
-                NameEn = "A",
-                NameAr = "أ",
-                ParentMenuItemId = itemB,
-                IsActive = true,
-            }
-        );
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        var tenantAdmin = FakeCurrentUser
-            .Authenticated()
-            .WithId(adminId)
-            .ForTenant(tenantId)
-            .WithPermissions("menus.customize", "menus.customize_tenant");
-
-        // Save tenant override: A -> root (Guid.Empty), then personal override: B -> A
-        Guid personalRenameId;
-        await using (var setupDb = harness.CreateEnforcedContext(tenantAdmin))
-        {
-            var saveHandler = new SaveMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(setupDb),
-                new MenuItemRepository(setupDb),
-                tenantAdmin,
-                new IdentityUnitOfWork(setupDb),
-                CreateLocalizer()
-            );
-            var tenantSave = await saveHandler.Handle(
-                new SaveMenuOverrideCommand(
-                    itemA,
-                    MenuOverrideScope.Tenant,
-                    "Tenant A",
-                    null,
-                    null,
-                    Guid.Empty,
-                    false
-                ),
-                CancellationToken.None
-            );
-            tenantSave.IsSuccess.Should().BeTrue();
-
-            var personalB = await saveHandler.Handle(
-                new SaveMenuOverrideCommand(
-                    itemB,
-                    MenuOverrideScope.User,
-                    "Personal B",
-                    null,
-                    null,
-                    itemA,
-                    false
-                ),
-                CancellationToken.None
-            );
-            personalB.IsSuccess.Should().BeTrue();
-
-            // #4933207355: Saving personal A with ParentMenuItemIdOverride = null masks Tenant A -> root, exposing base A -> B (A <-> B cycle)
-            var maskingSave = await saveHandler.Handle(
-                new SaveMenuOverrideCommand(
-                    itemA,
-                    MenuOverrideScope.User,
-                    "Masked A Rename",
-                    null,
-                    null,
-                    null,
-                    false
-                ),
-                CancellationToken.None
-            );
-            maskingSave.IsFailure.Should().BeTrue();
-            maskingSave.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        }
-
-        // Arch Minor #2 (delete masking):
-        // Suppose personal A(Parent=Guid.Empty) cleanly masks a tenant A(Parent=itemB) override while personal B(Parent=itemA) is active.
-        // Deleting personal A (or removing a null-parent masking row) exposes tenant A -> B -> A and must be refused!
-        await using (var delSetupDb = harness.CreateEnforcedContext(tenantAdmin))
-        {
-            var tenantAOv = await delSetupDb.TenantMenuOverrides.SingleAsync(o =>
-                o.TenantId == tenantId
-                && o.Scope == MenuOverrideScope.Tenant
-                && o.MenuItemId == itemA
-            );
-            tenantAOv.ParentMenuItemIdOverride = itemB;
-
-            // Create personal A(Parent=null) masking the tenant cycle ONLY if base A were root:
-            // Set base A -> null first while tenant A -> B is masked by personal A(Parent=Guid.Empty), then swap tenant A vs personal rename
-            var personalRename = new TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                AdminId = adminId,
-                MenuItemId = itemA,
-                Scope = MenuOverrideScope.User,
-                NameEnOverride = "Safe Root Mask",
-                ParentMenuItemIdOverride = null,
-            };
-            delSetupDb.TenantMenuOverrides.Add(personalRename);
-            await delSetupDb.SaveChangesAsync();
-            personalRenameId = personalRename.Id;
-        }
-
-        // Adjust base item A parent to null so personal A(Parent=null) yields acyclic root (masking cyclic tenant A -> B with personal B -> A)
-        var baseItemA = await harness.SeedContext.MenuItems.SingleAsync(m => m.Id == itemA);
-        baseItemA.ParentMenuItemId = null;
-        await harness.SeedContext.SaveChangesAsync();
-        harness.SeedContext.ChangeTracker.Clear();
-
-        await using (var deleteDb = harness.CreateEnforcedContext(tenantAdmin))
-        {
-            var delRes = await new DeleteMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(deleteDb),
-                tenantAdmin,
-                new IdentityUnitOfWork(deleteDb),
-                CreateLocalizer(),
-                menuItemRepository: new MenuItemRepository(deleteDb)
-            ).Handle(new DeleteMenuOverrideCommand(personalRenameId), CancellationToken.None);
-
-            delRes.IsFailure.Should().BeTrue();
-            delRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        }
-    }
-
-    [Fact]
     public async Task EscapedLegacyCustomCssKey_NormalizesWhenEmpty_AndStillRejectsUnsafeCssValues()
     {
         // #4933207381: \u0043ss escapes must not bypass empty customCss cleanup in BrandingJsonSanitizer or IdentityTenantBackfillSeeder
@@ -3437,7 +2112,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var emptyThemeId = Guid.NewGuid();
         harness.SeedContext.Tenants.Add(
             new Tenant
             {
@@ -3463,18 +2137,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 IsActive = true,
             }
         );
-        harness.SeedContext.LoginThemes.Add(
-            new LoginTheme
-            {
-                Id = emptyThemeId,
-                Name = "Escaped Theme",
-                Slug = "escaped-theme",
-                IsFree = true,
-                IsActive = true,
-                IsSystem = true,
-                ThemeDataJson = escapedEmptyJson,
-            }
-        );
         await harness.SeedContext.SaveChangesAsync();
         harness.SeedContext.ChangeTracker.Clear();
 
@@ -3494,26 +2156,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             ).Handle(new PublishTenantBrandingCommand(0), CancellationToken.None);
             pubRes.IsSuccess.Should().BeTrue();
         }
-
-        using (SeedingScope.Begin())
-        {
-            await IdentityTenantBackfillSeeder.EnsureAsync(
-                harness.SeedContext,
-                NullLogger.Instance,
-                CancellationToken.None
-            );
-        }
-
-        var repairedEscapedTheme = await harness
-            .SeedContext.LoginThemes.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(t => t.Id == emptyThemeId);
-        repairedEscapedTheme.ThemeDataJson.Should().NotContain("customCss");
-        repairedEscapedTheme.ThemeDataJson.Should().NotContain("\\u0043");
     }
 
     [Fact]
-    public async Task IdempotencyOuterTransaction_HoldsPresetQuotaLockUntilCommit_AndDefersSecurityPolicyAuditUntilCommit()
+    public async Task IdempotencyOuterTransaction_DefersSecurityPolicyAuditUntilCommit()
     {
         // Part 1 (#4933207301 / #60cc86e7): Security policy immediate audit must NOT execute if outer IdempotencyBehavior tx rolls back,
         // and MUST execute after outer IdempotencyBehavior tx commits cleanly.
@@ -3732,167 +2378,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 Arg.Is<AuditLog>(a => a.TenantId == tenantId && a.IsSuccess),
                 Arg.Any<CancellationToken>()
             );
-
-        // Part 2 (#4933207290 / #2811729a): SaveDashboardPreset must retain its distributed quota lock until outer IdempotencyBehavior tx commits
-        var distLock = new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance);
-        var commitPauseInterceptor = new PauseModifiedReceiptSaveChangesInterceptor();
-
-        var fc = Substitute.For<IFeatureChecker>();
-        fc.IsEnabledAsync(
-                tenantId,
-                "Identity.DashboardBuilder.Presets.Enabled",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(true);
-        fc.GetLimitAsync(
-                tenantId,
-                "Identity.DashboardBuilder.Presets.MaxSaved",
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(1);
-
-        var txDb1Options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
-            .UseSqlite(conn)
-            .AddInterceptors(commitPauseInterceptor)
-            .Options;
-        await using (
-            var txDb1 = new SqlServerIdentityDbContext(
-                txDb1Options,
-                new DatabaseOptions { Provider = "Sqlite" },
-                caller
-            )
-        )
-        {
-            var services1 = new ServiceCollection();
-            services1.AddSingleton(txDb1);
-            services1.AddModuleReceiptContext<SqlServerIdentityDbContext>("Identity");
-            services1.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
-            services1.AddSingleton(caller);
-            services1.AddSingleton<IRlsElevationScope>(new RlsElevationScope());
-            services1.AddSingleton<IIdempotencyContext>(new IdempotencyContext());
-            services1.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
-            services1.AddSingleton<ICacheService>(new ConfigurableTestCacheService());
-            services1.AddLogging();
-            await using var sp1 = services1.BuildServiceProvider();
-
-            var presetBehavior1 = new IdempotencyBehavior<
-                SaveDashboardPresetCommand,
-                Result<string>
-            >(
-                sp1,
-                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
-            );
-            var presetCmd1 = new SaveDashboardPresetCommand("First Preset")
-            {
-                IdempotencyKey = "preset-key-1",
-            };
-            var presetHandler1 = new SaveDashboardPresetCommandHandler(
-                new CustomizationRepository(txDb1),
-                new TenantRepository(txDb1),
-                CreatePassthroughEncryption(),
-                new IdentityUnitOfWork(txDb1),
-                caller,
-                CreateLocalizer(),
-                fc,
-                distLock
-            );
-
-            var firstPresetTask = presetBehavior1.Handle(
-                presetCmd1,
-                () => presetHandler1.Handle(presetCmd1, CancellationToken.None),
-                CancellationToken.None
-            );
-
-            // Handler has returned and SaveChangesAsync ran, but IdempotencyBehavior has NOT committed tx1 yet
-            using var safetyCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            Task<Result<string>> secondPresetTask = Task.FromResult(
-                Result.Failure<string>(Error.Problem("UNSET", "Unset"))
-            );
-            try
-            {
-                var reachedPause = await Task.WhenAny(
-                        commitPauseInterceptor.PausedBeforeCommit,
-                        firstPresetTask
-                    )
-                    .WaitAsync(safetyCts.Token);
-                if (reachedPause == firstPresetTask)
-                {
-                    var earlyRes = await firstPresetTask;
-                    throw new InvalidOperationException(
-                        $"Expected commit pause before early completion (IsSuccess={earlyRes.IsSuccess}, Error={earlyRes.Error?.Code}:{earlyRes.Error?.Message})."
-                    );
-                }
-
-                await commitPauseInterceptor.PausedBeforeCommit.WaitAsync(safetyCts.Token);
-
-                var lockResource = $"dashboard-preset:quota-lock:{tenantId:N}";
-                var probeLease = await distLock.TryAcquireAsync(
-                    lockResource,
-                    TimeSpan.FromSeconds(5),
-                    safetyCts.Token
-                );
-                probeLease
-                    .Should()
-                    .BeNull("quota lease must remain held until outer transaction commits");
-
-                await using var db2 = new SqlServerIdentityDbContext(
-                    schemaOptions,
-                    new DatabaseOptions { Provider = "Sqlite" },
-                    caller
-                );
-                var secondHandler = new SaveDashboardPresetCommandHandler(
-                    new CustomizationRepository(db2),
-                    new TenantRepository(db2),
-                    CreatePassthroughEncryption(),
-                    new IdentityUnitOfWork(db2),
-                    caller,
-                    CreateLocalizer(),
-                    fc,
-                    distLock
-                );
-                secondPresetTask = secondHandler.Handle(
-                    new SaveDashboardPresetCommand("Second Preset"),
-                    safetyCts.Token
-                );
-                await Task.Delay(35, safetyCts.Token);
-                secondPresetTask.IsCompleted.Should().BeFalse();
-
-                commitPauseInterceptor.ReleaseCommit();
-                var res1 = await firstPresetTask.WaitAsync(safetyCts.Token);
-                var res2 = await secondPresetTask.WaitAsync(safetyCts.Token);
-                res1.IsSuccess.Should().BeTrue();
-                res2.IsFailure.Should().BeTrue();
-                res2.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-            }
-            finally
-            {
-                commitPauseInterceptor.ReleaseCommit();
-                if (!firstPresetTask.IsCompleted || !secondPresetTask.IsCompleted)
-                {
-                    try
-                    {
-                        await Task.WhenAll(firstPresetTask, secondPresetTask)
-                            .WaitAsync(TimeSpan.FromSeconds(2));
-                    }
-                    catch
-                    {
-                        // Bounded cleanup drain before fixture disposal.
-                    }
-                }
-            }
-        }
-
-        // Lock must now be cleanly released after outer commit completes
-        var releasedLease = await distLock.TryAcquireAsync(
-            $"dashboard-preset:quota-lock:{tenantId:N}",
-            TimeSpan.FromSeconds(5),
-            CancellationToken.None
-        );
-        releasedLease.Should().NotBeNull();
-        if (releasedLease is not null)
-        {
-            await releasedLease.DisposeAsync();
-        }
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
@@ -4220,184 +2705,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     }
 
     [Fact]
-    public async Task MenuOverrideResolution_AllowsIncrementalRepairWithUnrelatedCycles_AndStillRejectsExposedCycles()
-    {
-        var tenantId = Guid.NewGuid();
-        var itemA = Guid.NewGuid();
-        var itemB = Guid.NewGuid();
-        var itemC = Guid.NewGuid();
-        var itemD = Guid.NewGuid();
-        var workspaceId = Guid.NewGuid();
-
-        var menuRepo = Substitute.For<IMenuItemRepository>();
-        menuRepo
-            .GetAllActiveAsync(Arg.Any<CancellationToken>())
-            .Returns([
-                new MenuItem
-                {
-                    Id = itemA,
-                    WorkspaceId = workspaceId,
-                    Slug = "a",
-                    NameEn = "A",
-                    NameAr = "أ",
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemB,
-                    WorkspaceId = workspaceId,
-                    Slug = "b",
-                    NameEn = "B",
-                    NameAr = "ب",
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemC,
-                    WorkspaceId = workspaceId,
-                    Slug = "c",
-                    NameEn = "C",
-                    NameAr = "ج",
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemD,
-                    WorkspaceId = workspaceId,
-                    Slug = "d",
-                    NameEn = "D",
-                    NameAr = "د",
-                    IsActive = true,
-                },
-            ]);
-
-        var ovA = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemA,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = itemB,
-        };
-        var ovB = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemB,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = itemA,
-        };
-        var ovC = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemC,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = itemD,
-        };
-        var ovD = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemD,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = itemC,
-        };
-
-        var ovRepo = Substitute.For<ITenantMenuOverrideRepository>();
-        ovRepo
-            .GetResolvedOverridesAsync(null, tenantId, Arg.Any<CancellationToken>())
-            .Returns([ovA, ovB, ovC, ovD]);
-        ovRepo
-            .GetActiveUserOverridesForTenantAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns([]);
-
-        // Incremental repair: deleting or rooting A succeeds even though unrelated cycle C<->D still exists
-        var deleteBreaksA = await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
-            menuRepo,
-            ovRepo,
-            ovA,
-            CancellationToken.None
-        );
-        deleteBreaksA.Should().BeFalse();
-
-        var rootSaveBreaksA = await MenuOverrideResolutionHelper.WouldCreateParentCycleAsync(
-            menuRepo,
-            ovRepo,
-            itemA,
-            Guid.Empty,
-            MenuOverrideScope.Tenant,
-            null,
-            tenantId,
-            CancellationToken.None
-        );
-        rootSaveBreaksA.Should().BeFalse();
-
-        // Deleting an override that exposes a cycle through fallback base parentage is still rejected
-        menuRepo
-            .GetAllActiveAsync(Arg.Any<CancellationToken>())
-            .Returns([
-                new MenuItem
-                {
-                    Id = itemA,
-                    WorkspaceId = workspaceId,
-                    Slug = "a",
-                    NameEn = "A",
-                    NameAr = "أ",
-                    ParentMenuItemId = itemB,
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemB,
-                    WorkspaceId = workspaceId,
-                    Slug = "b",
-                    NameEn = "B",
-                    NameAr = "ب",
-                    ParentMenuItemId = null,
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemC,
-                    WorkspaceId = workspaceId,
-                    Slug = "c",
-                    NameEn = "C",
-                    NameAr = "ج",
-                    IsActive = true,
-                },
-                new MenuItem
-                {
-                    Id = itemD,
-                    WorkspaceId = workspaceId,
-                    Slug = "d",
-                    NameEn = "D",
-                    NameAr = "د",
-                    IsActive = true,
-                },
-            ]);
-        var ovABreaks = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = itemA,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = tenantId,
-            ParentMenuItemIdOverride = Guid.Empty,
-        };
-        ovRepo
-            .GetResolvedOverridesAsync(null, tenantId, Arg.Any<CancellationToken>())
-            .Returns([ovABreaks, ovB, ovC, ovD]);
-        var deleteExposesFallbackCycle =
-            await MenuOverrideResolutionHelper.WouldCreateParentCycleOnDeleteAsync(
-                menuRepo,
-                ovRepo,
-                ovABreaks,
-                CancellationToken.None
-            );
-        deleteExposesFallbackCycle.Should().BeTrue();
-    }
-
-    [Fact]
     public async Task TransactionCompletionRegistry_IsolatesSavepoints_IgnoresNonterminalFailedHook_AndResistsDisposalAndActionThrows()
     {
         await using var conn = new SqliteConnection("DataSource=:memory:");
@@ -4605,16 +2912,16 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             services.AddLogging();
             await using var sp = services.BuildServiceProvider();
 
-            var behavior = new IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>(
+            var behavior = new IdempotencyBehavior<TestIdempotentWriteCommand, Result<string>>(
                 sp,
-                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
+                NullLogger<IdempotencyBehavior<TestIdempotentWriteCommand, Result<string>>>.Instance
             );
 
             var failingLeaseOnThrow = Substitute.For<IAsyncDisposable>();
             failingLeaseOnThrow
                 .When(l => l.DisposeAsync())
                 .Throw(new InvalidOperationException("Simulated lease release error on rollback."));
-            var throwCmd = new SaveDashboardPresetCommand("Throw After Lease")
+            var throwCmd = new TestIdempotentWriteCommand("Throw After Lease")
             {
                 IdempotencyKey = "throw-lease-release-key",
             };
@@ -4636,7 +2943,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 await idemDb
                     .Set<ModuleIdempotencyReceipt>()
                     .AsNoTracking()
-                    .AnyAsync(r => r.Operation == nameof(SaveDashboardPresetCommand))
+                    .AnyAsync(r => r.Operation == nameof(TestIdempotentWriteCommand))
             )
                 .Should()
                 .BeFalse(
@@ -4651,7 +2958,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                         "Simulated lease release error on Result.Failure."
                     )
                 );
-            var failCmd = new SaveDashboardPresetCommand("Fail After Lease")
+            var failCmd = new TestIdempotentWriteCommand("Fail After Lease")
             {
                 IdempotencyKey = "fail-lease-release-key",
             };
@@ -4672,7 +2979,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 await idemDb
                     .Set<ModuleIdempotencyReceipt>()
                     .AsNoTracking()
-                    .AnyAsync(r => r.Operation == nameof(SaveDashboardPresetCommand))
+                    .AnyAsync(r => r.Operation == nameof(TestIdempotentWriteCommand))
             )
                 .Should()
                 .BeFalse("claim must also be released cleanly after Result.Failure rollback");
@@ -5205,7 +3512,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     }
 
     [Fact]
-    public async Task RollbackRetry_UnicodeThemeBackfill_PresetLockIsolation_AndLegacyMenuRetirementCycle()
+    public async Task IdempotencyBehavior_ReleasesClaimWhenFirstRollbackFails_AllowingRetry()
     {
         // 1. IdempotencyBehavior recovers when first RollbackAsync fails -> releases claim so identical key succeeds on retry
         await using var conn = new SqliteConnection("DataSource=:memory:");
@@ -5269,11 +3576,11 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             services.AddLogging();
             await using var sp = services.BuildServiceProvider();
 
-            var behavior = new IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>(
+            var behavior = new IdempotencyBehavior<TestIdempotentWriteCommand, Result<string>>(
                 sp,
-                NullLogger<IdempotencyBehavior<SaveDashboardPresetCommand, Result<string>>>.Instance
+                NullLogger<IdempotencyBehavior<TestIdempotentWriteCommand, Result<string>>>.Instance
             );
-            var cmd = new SaveDashboardPresetCommand("Retry Key")
+            var cmd = new TestIdempotentWriteCommand("Retry Key")
             {
                 IdempotencyKey = "rollback-retry-key",
             };
@@ -5299,243 +3606,6 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             );
             retryRes.IsSuccess.Should().BeTrue();
             retryRes.Value.Should().Be("preset-ok");
-        }
-
-        // 2. IdentityTenantBackfillSeeder preserves 4,000-char Arabic LoginTheme without escaping past 20,000 limit
-        var arabicHeadline = new string('ع', 4000);
-        await using (
-            var themeDb = new SqlServerIdentityDbContext(
-                opts,
-                new DatabaseOptions { Provider = "Sqlite" },
-                FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
-            )
-        )
-        {
-            themeDb.LoginThemes.Add(
-                new LoginTheme
-                {
-                    Id = Guid.NewGuid(),
-                    Name = "Arabic Unicode BuiltIn",
-                    Slug = "arabic-unicode-builtin",
-                    IsSystem = true,
-                    IsActive = true,
-                    ThemeDataJson = $$$"""{"headline":"{{{arabicHeadline}}}","customCss":""}""",
-                }
-            );
-            await themeDb.SaveChangesAsync();
-
-            using (SeedingScope.Begin())
-            {
-                await IdentityTenantBackfillSeeder.EnsureAsync(themeDb, NullLogger.Instance);
-            }
-
-            var savedTheme = await themeDb
-                .LoginThemes.AsNoTracking()
-                .SingleAsync(t => t.Slug == "arabic-unicode-builtin");
-            savedTheme.ThemeDataJson.Should().NotContain("customCss");
-            savedTheme.ThemeDataJson.Should().Contain(arabicHeadline);
-            savedTheme.ThemeDataJson.Length.Should().BeLessThan(5000);
-        }
-
-        // 3. SaveDashboardPreset acquires tenant DB lock in active tx and ignores Redis unlock failure post-save
-        var throwingLease = Substitute.For<IAsyncDisposable>();
-        throwingLease
-            .When(l => l.DisposeAsync())
-            .Throw(new InvalidOperationException("Simulated Redis release disconnect."));
-        var throwingLock = Substitute.For<IDistributedLock>();
-        throwingLock
-            .AcquireAsync(
-                Arg.Any<string>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<TimeSpan>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(throwingLease);
-        var spyTenantRepo = Substitute.For<ITenantRepository>();
-        spyTenantRepo
-            .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
-            .Returns(
-                new Tenant
-                {
-                    Id = tenantId,
-                    Code = "RB2",
-                    Name = "Preset",
-                    Settings = new TenantSettings
-                    {
-                        TenantId = tenantId,
-                        DashboardThemeJson = """{"colorTheme":"blue"}""",
-                    },
-                }
-            );
-        var noTxUow = Substitute.For<IIdentityUnitOfWork>();
-        noTxUow.HasActiveTransaction.Returns(false);
-        noTxUow
-            .ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
-            );
-        var customRepo = Substitute.For<ICustomizationRepository>();
-        var presetWithoutTxRes = await new SaveDashboardPresetCommandHandler(
-            customRepo,
-            spyTenantRepo,
-            CreatePassthroughEncryption(),
-            noTxUow,
-            FakeCurrentUser
-                .Authenticated()
-                .WithId(adminId)
-                .ForTenant(tenantId)
-                .WithPermissions("tenant_settings.update"),
-            CreateLocalizer(),
-            distributedLock: throwingLock
-        ).Handle(new SaveDashboardPresetCommand("Resilient Preset"), CancellationToken.None);
-        presetWithoutTxRes.IsSuccess.Should().BeTrue();
-        await spyTenantRepo
-            .Received(1)
-            .LockTenantForQuotaAsync(tenantId, Arg.Any<CancellationToken>());
-        spyTenantRepo.ClearReceivedCalls();
-
-        var activeTxUow = Substitute.For<IIdentityUnitOfWork>();
-        activeTxUow.HasActiveTransaction.Returns(true);
-        activeTxUow.TryDeferDisposalUntilTransactionEnd(Arg.Any<IAsyncDisposable>()).Returns(true);
-        var presetWithTxRes = await new SaveDashboardPresetCommandHandler(
-            customRepo,
-            spyTenantRepo,
-            CreatePassthroughEncryption(),
-            activeTxUow,
-            FakeCurrentUser
-                .Authenticated()
-                .WithId(adminId)
-                .ForTenant(tenantId)
-                .WithPermissions("tenant_settings.update"),
-            CreateLocalizer(),
-            distributedLock: throwingLock
-        ).Handle(new SaveDashboardPresetCommand("Locked Preset"), CancellationToken.None);
-        presetWithTxRes.IsSuccess.Should().BeTrue();
-        await spyTenantRepo
-            .Received(1)
-            .LockTenantForQuotaAsync(tenantId, Arg.Any<CancellationToken>());
-
-        // 4. SaveMenuOverride acquires tenant row lock in transaction and rejects retiring a legacy override that exposes a cycle
-        await using (
-            var menuDb = new SqlServerIdentityDbContext(
-                opts,
-                new DatabaseOptions { Provider = "Sqlite" },
-                FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
-            )
-        )
-        {
-            var wsId = Guid.NewGuid();
-            menuDb.Workspaces.Add(
-                new Workspace
-                {
-                    Id = wsId,
-                    Key = "admin",
-                    NameEn = "Admin",
-                    NameAr = "إدارة",
-                    IsActive = true,
-                }
-            );
-            var itemA = new MenuItem
-            {
-                Id = Guid.NewGuid(),
-                WorkspaceId = wsId,
-                Slug = "menu-a",
-                NameEn = "Menu A",
-                NameAr = "أ",
-                Order = 1,
-                ParentMenuItemId = null,
-            };
-            var itemB = new MenuItem
-            {
-                Id = Guid.NewGuid(),
-                WorkspaceId = wsId,
-                Slug = "menu-b",
-                NameEn = "Menu B",
-                NameAr = "ب",
-                Order = 2,
-                ParentMenuItemId = null,
-            };
-            // Base: A -> B, B -> root; Legacy personal overrides: A -> root, B -> A (retiring legacy A exposes A -> B -> A)
-            itemA.ParentMenuItemId = itemB.Id;
-            menuDb.MenuItems.AddRange(itemA, itemB);
-            var legacyOverrideA = new TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                MenuItemId = itemA.Id,
-                TenantId = null,
-                AdminId = adminId,
-                Scope = MenuOverrideScope.User,
-                ParentMenuItemIdOverride = Guid.Empty,
-                CreatedAt = DateTime.UtcNow,
-            };
-            var legacyOverrideB = new TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                MenuItemId = itemB.Id,
-                TenantId = null,
-                AdminId = adminId,
-                Scope = MenuOverrideScope.User,
-                ParentMenuItemIdOverride = itemA.Id,
-                CreatedAt = DateTime.UtcNow,
-            };
-            menuDb.TenantMenuOverrides.AddRange(legacyOverrideA, legacyOverrideB);
-            await menuDb.SaveChangesAsync();
-
-            var menuSaveHandler = new SaveMenuOverrideCommandHandler(
-                new TenantMenuOverrideRepository(menuDb),
-                new MenuItemRepository(menuDb),
-                caller,
-                new IdentityUnitOfWork(menuDb),
-                CreateLocalizer(),
-                rlsElevation: new RlsElevationScope(),
-                tenantRepository: new TenantRepository(menuDb)
-            );
-            var cycleOnRetireRes = await menuSaveHandler.Handle(
-                new SaveMenuOverrideCommand(
-                    itemA.Id,
-                    MenuOverrideScope.User,
-                    NameEnOverride: null,
-                    NameArOverride: null,
-                    OrderOverride: null,
-                    ParentMenuItemIdOverride: Guid.Empty,
-                    IsHidden: false
-                ),
-                CancellationToken.None
-            );
-            cycleOnRetireRes.IsFailure.Should().BeTrue();
-            cycleOnRetireRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-            (
-                await menuDb
-                    .TenantMenuOverrides.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .AnyAsync(o => o.Id == legacyOverrideA.Id && !o.IsDeleted)
-            )
-                .Should()
-                .BeTrue("legacy override must NOT be deleted when retirement exposes a cycle");
-
-            // Valid non-cyclic override persists cleanly through ExecuteInTransactionAsync + LockTenantForQuotaAsync
-            var validSaveRes = await menuSaveHandler.Handle(
-                new SaveMenuOverrideCommand(
-                    itemA.Id,
-                    MenuOverrideScope.Tenant,
-                    NameEnOverride: "Tenant A",
-                    NameArOverride: null,
-                    OrderOverride: 5,
-                    ParentMenuItemIdOverride: Guid.Empty,
-                    IsHidden: false
-                ),
-                CancellationToken.None
-            );
-            validSaveRes
-                .IsSuccess.Should()
-                .BeTrue(
-                    validSaveRes.IsFailure
-                        ? $"{validSaveRes.Error.Code}: {validSaveRes.Error.Message}"
-                        : string.Empty
-                );
         }
     }
 
@@ -5841,302 +3911,30 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             raceRes.IsFailure.Should().BeTrue();
             raceRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
 
-            // R6-03 + R6-04 + R6-05 + R6-07 + R6-15: Menu hierarchy locking, platform-user locking,
-            // multi-legacy unscoped retirement, duplicate tenant override determinism, & unkeyed preset lock.
-            var wsId = Guid.NewGuid();
-            var mA = Guid.NewGuid();
-            var mB = Guid.NewGuid();
-            var mC = Guid.NewGuid();
+            // PostgreSQL & SQL Server transaction locks fail closed without active DB transaction (R6-06)
             await using (
-                var menuSeedDb = new SqlServerIdentityDbContext(
+                var lockCheckDb = new SqlServerIdentityDbContext(
                     opts,
                     new DatabaseOptions { Provider = "Sqlite" },
                     FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
                 )
             )
             {
-                menuSeedDb.Workspaces.Add(
-                    new Workspace
-                    {
-                        Id = wsId,
-                        Key = "r6ws",
-                        NameEn = "R6",
-                        NameAr = "٦",
-                        IsActive = true,
-                    }
-                );
-                menuSeedDb.MenuItems.AddRange(
-                    new MenuItem
-                    {
-                        Id = mA,
-                        WorkspaceId = wsId,
-                        Slug = "m-a",
-                        NameEn = "MA",
-                        NameAr = "أ",
-                        Order = 1,
-                    },
-                    new MenuItem
-                    {
-                        Id = mB,
-                        WorkspaceId = wsId,
-                        Slug = "m-b",
-                        NameEn = "MB",
-                        NameAr = "ب",
-                        Order = 2,
-                    },
-                    new MenuItem
-                    {
-                        Id = mC,
-                        WorkspaceId = wsId,
-                        Slug = "m-c",
-                        NameEn = "MC",
-                        NameAr = "ج",
-                        Order = 3,
-                    }
-                );
-                // Two duplicate legacy unscoped personal overrides + two duplicate tenant overrides
-                var older = DateTime.UtcNow.AddMinutes(-10);
-                var newer = DateTime.UtcNow.AddMinutes(-1);
-                menuSeedDb.TenantMenuOverrides.AddRange(
-                    new TenantMenuOverride
-                    {
-                        Id = Guid.NewGuid(),
-                        MenuItemId = mA,
-                        TenantId = null,
-                        AdminId = adminId,
-                        Scope = MenuOverrideScope.User,
-                        NameEnOverride = "Legacy1",
-                        CreatedAt = older,
-                    },
-                    new TenantMenuOverride
-                    {
-                        Id = Guid.NewGuid(),
-                        MenuItemId = mA,
-                        TenantId = null,
-                        AdminId = adminId,
-                        Scope = MenuOverrideScope.User,
-                        NameEnOverride = "Legacy2",
-                        CreatedAt = newer,
-                    },
-                    new TenantMenuOverride
-                    {
-                        Id = Guid.NewGuid(),
-                        MenuItemId = mC,
-                        TenantId = childId,
-                        AdminId = null,
-                        Scope = MenuOverrideScope.Tenant,
-                        NameEnOverride = "OldTenantC",
-                        ParentMenuItemIdOverride = mB,
-                        CreatedAt = older,
-                    },
-                    new TenantMenuOverride
-                    {
-                        Id = Guid.NewGuid(),
-                        MenuItemId = mC,
-                        TenantId = childId,
-                        AdminId = null,
-                        Scope = MenuOverrideScope.Tenant,
-                        NameEnOverride = "NewTenantC",
-                        ParentMenuItemIdOverride = Guid.Empty,
-                        CreatedAt = newer,
-                    }
-                );
-                await menuSeedDb.SaveChangesAsync();
-            }
-
-            await using (
-                var menuWorkDb = new SqlServerIdentityDbContext(
-                    opts,
-                    new DatabaseOptions { Provider = "Sqlite" },
-                    childAdmin
-                )
-            )
-            {
-                var ovRepo = new TenantMenuOverrideRepository(menuWorkDb);
-                var resolved = await ovRepo.GetResolvedOverridesAsync(adminId, childId);
-                var effective = MenuOverrideResolutionHelper.ResolveEffectiveByMenuItem(resolved);
-                effective[mC].NameEnOverride.Should().Be("NewTenantC");
-
-                // SaveMenuOverride retires BOTH duplicate legacy unscoped rows and cleans duplicate tenant rows
-                var saveHandler = new SaveMenuOverrideCommandHandler(
-                    ovRepo,
-                    new MenuItemRepository(menuWorkDb),
-                    childAdmin,
-                    new IdentityUnitOfWork(menuWorkDb),
-                    CreateLocalizer(),
-                    rlsElevation: new RlsElevationScope()
-                );
-                var retireBoth = await saveHandler.Handle(
-                    new SaveMenuOverrideCommand(
-                        mA,
-                        MenuOverrideScope.User,
-                        "ScopedA",
-                        null,
-                        1,
-                        null,
-                        false
-                    ),
-                    CancellationToken.None
-                );
-                retireBoth.IsSuccess.Should().BeTrue();
-                (
-                    await menuWorkDb
-                        .TenantMenuOverrides.IgnoreQueryFilters()
-                        .CountAsync(o =>
-                            o.MenuItemId == mA
-                            && o.TenantId == null
-                            && o.AdminId == adminId
-                            && !o.IsDeleted
-                        )
-                )
-                    .Should()
-                    .Be(0, "all duplicate legacy unscoped overrides must retire atomically");
-
-                // Concurrent platform-user saves (tenantId=null) & delete serialization prevent A <-> B cycles
-                var platAdmin = FakeCurrentUser
-                    .SystemProtectedAdmin()
-                    .WithId(adminId)
-                    .WithPermissions("menus.customize", "menus.customize_tenant");
-                await using (
-                    var platWorkDb = new SqlServerIdentityDbContext(
-                        opts,
-                        new DatabaseOptions { Provider = "Sqlite" },
-                        platAdmin
-                    )
-                )
-                {
-                    var platSave = new SaveMenuOverrideCommandHandler(
-                        new TenantMenuOverrideRepository(platWorkDb),
-                        new MenuItemRepository(platWorkDb),
-                        platAdmin,
-                        new IdentityUnitOfWork(platWorkDb),
-                        CreateLocalizer(),
-                        rlsElevation: new RlsElevationScope()
-                    );
-                    (
-                        await platSave.Handle(
-                            new SaveMenuOverrideCommand(
-                                mB,
-                                MenuOverrideScope.User,
-                                null,
-                                null,
-                                null,
-                                mC,
-                                false
-                            ),
-                            CancellationToken.None
-                        )
-                    )
-                        .IsSuccess.Should()
-                        .BeTrue();
-                    var platCycle = await platSave.Handle(
-                        new SaveMenuOverrideCommand(
-                            mC,
-                            MenuOverrideScope.User,
-                            null,
-                            null,
-                            null,
-                            mB,
-                            false
-                        ),
-                        CancellationToken.None
-                    );
-                    platCycle.IsFailure.Should().BeTrue();
-                }
-
-                // Save + Delete via DeleteMenuOverrideCommandHandler acquires hierarchy lock inside transaction
-                var delId = await menuWorkDb
-                    .TenantMenuOverrides.Where(o =>
-                        o.TenantId == childId && o.MenuItemId == mA && !o.IsDeleted
-                    )
-                    .Select(o => o.Id)
-                    .SingleAsync();
-                var delRes = await new DeleteMenuOverrideCommandHandler(
-                    ovRepo,
-                    childAdmin,
-                    new IdentityUnitOfWork(menuWorkDb),
-                    CreateLocalizer(),
-                    rlsElevation: new RlsElevationScope(),
-                    menuItemRepository: new MenuItemRepository(menuWorkDb)
-                ).Handle(new DeleteMenuOverrideCommand(delId), CancellationToken.None);
-                delRes.IsSuccess.Should().BeTrue();
-
-                // PostgreSQL & SQL Server transaction locks fail closed without active DB transaction (R6-06)
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     TenantRepository.AcquirePostgresAdvisoryXactLockAsync(
-                        menuWorkDb,
+                        lockCheckDb,
                         "menu-hierarchy:test",
                         CancellationToken.None
                     )
                 );
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     TenantRepository.AcquireSqlServerAppLockAsync(
-                        menuWorkDb,
+                        lockCheckDb,
                         "menu-hierarchy:test",
                         CancellationToken.None
                     )
                 );
             }
-
-            // R6-03: Two concurrent unkeyed SaveDashboardPreset commands with MaxSaved=1 allow only 1 save
-            var presetFc = Substitute.For<IFeatureChecker>();
-            presetFc
-                .IsEnabledAsync(
-                    rootId,
-                    "Identity.DashboardBuilder.Presets.Enabled",
-                    Arg.Any<CancellationToken>()
-                )
-                .Returns(true);
-            presetFc
-                .GetLimitAsync(
-                    rootId,
-                    "Identity.DashboardBuilder.Presets.MaxSaved",
-                    Arg.Any<CancellationToken>()
-                )
-                .Returns(1);
-            var rootCaller = FakeCurrentUser
-                .Authenticated()
-                .WithId(adminId)
-                .ForTenant(rootId)
-                .WithPermissions("tenant_settings.update");
-
-            await using var pDb1 = new SqlServerIdentityDbContext(
-                opts,
-                new DatabaseOptions { Provider = "Sqlite" },
-                rootCaller
-            );
-            await using var pDb2 = new SqlServerIdentityDbContext(
-                opts,
-                new DatabaseOptions { Provider = "Sqlite" },
-                rootCaller
-            );
-            var h1 = new SaveDashboardPresetCommandHandler(
-                new CustomizationRepository(pDb1),
-                new TenantRepository(pDb1),
-                idEnc,
-                new IdentityUnitOfWork(pDb1),
-                rootCaller,
-                CreateLocalizer(),
-                presetFc
-            );
-            var h2 = new SaveDashboardPresetCommandHandler(
-                new CustomizationRepository(pDb2),
-                new TenantRepository(pDb2),
-                idEnc,
-                new IdentityUnitOfWork(pDb2),
-                rootCaller,
-                CreateLocalizer(),
-                presetFc
-            );
-            var presetRace = await Task.WhenAll(
-                h1.Handle(new SaveDashboardPresetCommand("Concurrent A"), CancellationToken.None),
-                h2.Handle(new SaveDashboardPresetCommand("Concurrent B"), CancellationToken.None)
-            );
-            presetRace.Count(r => r.IsSuccess).Should().Be(1);
-            presetRace
-                .Count(r => r.IsFailure && r.Error.Code == ErrorCodes.QuotaExceeded)
-                .Should()
-                .Be(1);
         }
         finally
         {
@@ -6427,5 +4225,12 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     {
         public string SqlState { get; } = sqlState;
         public string ConstraintName { get; } = constraintName;
+    }
+
+    private sealed record TestIdempotentWriteCommand(string Name)
+        : ICommand<Result<string>>,
+            IIdempotentCommand
+    {
+        public string? IdempotencyKey { get; init; }
     }
 }

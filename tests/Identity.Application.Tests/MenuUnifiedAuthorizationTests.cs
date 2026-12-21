@@ -16,8 +16,6 @@ public sealed class MenuUnifiedAuthorizationTests
 {
     private readonly IMenuItemRepository _menus = Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenus = Substitute.For<IRoleMenuItemRepository>();
-    private readonly ITenantMenuOverrideRepository _overrides =
-        Substitute.For<ITenantMenuOverrideRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
     private readonly IWorkspaceRepository _workspaces = Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -32,13 +30,6 @@ public sealed class MenuUnifiedAuthorizationTests
         _roleMenus
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<RoleMenuItem>());
-        _overrides
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(Array.Empty<TenantMenuOverride>());
         _pins
             .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<AdminWorkspacePin>());
@@ -340,7 +331,7 @@ public sealed class MenuUnifiedAuthorizationTests
     }
 
     [Fact]
-    public async Task TenantMenuOverride_WorkspaceIdNull_AndPlatformHomeRouteSuppressionWorkConsistently()
+    public async Task RetiredMenuOverrides_AndPlatformHomeRouteSuppressionWorkConsistently()
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -359,25 +350,13 @@ public sealed class MenuUnifiedAuthorizationTests
         );
 
         var visibleItem = CreateItem(adminWs.Id, "overview", "/overview");
-        var hiddenByOverrideItem = CreateItem(adminWs.Id, "reports", "/reports");
+        var reportsItem = CreateItem(adminWs.Id, "reports", "/reports");
         var orphanNoWorkspaceItem = CreateItem(null, "standalone", "/standalone");
 
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([adminWs, crmWs]);
         _menus
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
-            .Returns([visibleItem, hiddenByOverrideItem, orphanNoWorkspaceItem]);
-        _overrides
-            .GetResolvedOverridesAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns([
-                new TenantMenuOverride
-                {
-                    Id = Guid.NewGuid(),
-                    MenuItemId = hiddenByOverrideItem.Id,
-                    TenantId = tenantId,
-                    Scope = MenuOverrideScope.Tenant,
-                    IsHidden = true,
-                },
-            ]);
+            .Returns([visibleItem, reportsItem, orphanNoWorkspaceItem]);
 
         _currentUser.Id.Returns(adminId);
         _currentUser.IsSuperAdmin.Returns(true);
@@ -390,9 +369,6 @@ public sealed class MenuUnifiedAuthorizationTests
         var wsResult = await CreateWorkspacesHandler()
             .Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
 
-        // Deferred TenantMenuOverride rows are ignored by runtime handlers (VETO-825-04 / F-SEC-003)
-        // so stale hidden overrides (including legacy unscoped TenantId=NULL rows) cannot permanently
-        // suppress authorized navigation while override mutations return 410 Gone.
         navResult.Value.MenuItems.Should().Contain(m => m.Slug == "overview");
         navResult.Value.MenuItems.Should().Contain(m => m.Slug == "reports");
         navResult.Value.MenuItems.Should().NotContain(m => m.Slug == "standalone");
@@ -407,45 +383,8 @@ public sealed class MenuUnifiedAuthorizationTests
                 && w.PlatformHomeRoute == null
             );
 
-        // Evaluator seam remains intact when overrides are passed directly.
-        var directEval = await new MenuAccessEvaluator().EvaluateAsync(
-            new MenuAccessEvaluationContext(
-                AdminId: adminId,
-                EffectiveTenantId: tenantId,
-                ClaimTenantId: tenantId,
-                IsSuperAdmin: true,
-                IsSystemProtectedAdmin: false,
-                EnabledWorkspaces: [adminWs, crmWs],
-                ActiveMenuItems: [visibleItem, hiddenByOverrideItem, orphanNoWorkspaceItem],
-                AdminPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-                PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-                ExplicitlyHiddenByRole: new HashSet<Guid>(),
-                OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>
-                {
-                    [hiddenByOverrideItem.Id] = new TenantMenuOverride
-                    {
-                        Id = Guid.NewGuid(),
-                        MenuItemId = hiddenByOverrideItem.Id,
-                        TenantId = tenantId,
-                        Scope = MenuOverrideScope.Tenant,
-                        IsHidden = true,
-                    },
-                },
-                FeatureChecker: _features
-            ),
-            CancellationToken.None
-        );
-        directEval
-            .Workspaces.Single(w => w.Workspace.Key == "admin")
-            .SidebarVisibleItems.Should()
-            .ContainSingle(i => i.Item.Slug == "overview");
-
-        // Deferred override read handlers also return empty without querying the repository.
-        var activeOverridesHandler = new GetActiveMenuOverridesQueryHandler(
-            _overrides,
-            _currentUser,
-            _ids
-        );
+        // Retired override read handlers return empty.
+        var activeOverridesHandler = new GetActiveMenuOverridesQueryHandler();
         var activeRes = await activeOverridesHandler.Handle(
             new GetActiveMenuOverridesQuery(),
             CancellationToken.None
@@ -455,13 +394,8 @@ public sealed class MenuUnifiedAuthorizationTests
 
         _menus
             .GetAllIncludingInactiveAsync(Arg.Any<CancellationToken>())
-            .Returns([visibleItem, hiddenByOverrideItem]);
-        var allItemsHandler = new GetAllMenuItemsQueryHandler(
-            _menus,
-            _overrides,
-            _currentUser,
-            _ids
-        );
+            .Returns([visibleItem, reportsItem]);
+        var allItemsHandler = new GetAllMenuItemsQueryHandler(_menus, _ids);
         var allRes = await allItemsHandler.Handle(
             new GetAllMenuItemsQuery(),
             CancellationToken.None
@@ -473,30 +407,9 @@ public sealed class MenuUnifiedAuthorizationTests
             item.UserOverride.Should().BeNull();
             item.TenantOverride.Should().BeNull();
         }
-        await _overrides
-            .DidNotReceive()
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            );
 
-        // Legacy unscoped platform-user override (TenantId=null, IsHidden=true) also ignored.
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
-        _overrides
-            .GetResolvedOverridesAsync(adminId, null, Arg.Any<CancellationToken>())
-            .Returns([
-                new TenantMenuOverride
-                {
-                    Id = Guid.NewGuid(),
-                    MenuItemId = hiddenByOverrideItem.Id,
-                    AdminId = adminId,
-                    TenantId = null,
-                    Scope = MenuOverrideScope.User,
-                    IsHidden = true,
-                },
-            ]);
         var platformNavRes = await CreateNavHandler()
             .Handle(new GetAuthorizedNavigationQuery(), CancellationToken.None);
         platformNavRes.Value.MenuItems.Should().Contain(m => m.Slug == "reports");
@@ -506,7 +419,6 @@ public sealed class MenuUnifiedAuthorizationTests
         new(
             _menus,
             _roleMenus,
-            _overrides,
             _admins,
             _workspaces,
             _currentUser,
@@ -522,7 +434,6 @@ public sealed class MenuUnifiedAuthorizationTests
             _roleMenus,
             _admins,
             _workspaces,
-            _overrides,
             _currentUser,
             _features,
             _permCache
@@ -537,7 +448,6 @@ public sealed class MenuUnifiedAuthorizationTests
             _ids,
             _pins,
             _roleMenus,
-            _overrides,
             _admins,
             _permCache
         );

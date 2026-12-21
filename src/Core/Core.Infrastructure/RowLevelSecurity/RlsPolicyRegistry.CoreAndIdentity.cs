@@ -21,16 +21,13 @@ internal static class RlsCoreAndIdentityManifest
             )
         );
 
-        // IDENTITY (55 domain entities + 3 shared = 58)
+        // IDENTITY (49 domain entities + 3 shared = 52)
         builder.Strict(
             "Identity",
-            "LoginThemePurchase",
             "OperationalScopeGrant",
             "TenantDomain",
             "TenantPermission",
             "TenantSettings",
-            "TenantThemeFavorite",
-            "ThemeApplyLog",
             "User"
         );
         builder.HybridSovereign(
@@ -57,12 +54,10 @@ internal static class RlsCoreAndIdentityManifest
             "UserNotification",
             "QrLoginSession",
             "SettingsAuditLog",
-            "SignupSession",
-            "TenantMenuOverride"
+            "SignupSession"
         );
         builder.InheritedRead("Identity", "Role");
         builder.InheritedRead("Identity", "UserGroup");
-        builder.InheritedRead("Identity", "DashboardPreset");
 
         builder.Add(
             new RlsEntityPolicySpec(
@@ -131,7 +126,6 @@ internal static class RlsCoreAndIdentityManifest
         builder.PlatformGlobalWriteFenced(
             "Identity",
             "Tenant",
-            "LoginTheme",
             "MenuItem",
             "Permission",
             "SystemSettings",

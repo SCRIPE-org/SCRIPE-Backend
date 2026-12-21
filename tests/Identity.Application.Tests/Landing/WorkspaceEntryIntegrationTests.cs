@@ -132,7 +132,6 @@ public sealed class WorkspaceEntryIntegrationTests
         var navHandler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
             Substitute.For<IRoleMenuItemRepository>(),
-            Substitute.For<ITenantMenuOverrideRepository>(),
             adminRepo,
             workspacesRepo,
             cu,
@@ -187,7 +186,6 @@ public sealed class WorkspaceEntryIntegrationTests
             idEnc,
             pinRepo,
             Substitute.For<IRoleMenuItemRepository>(),
-            Substitute.For<ITenantMenuOverrideRepository>(),
             adminRepo,
             Substitute.For<IAdminPermissionCache>(),
             new MenuAccessEvaluator(),
@@ -501,7 +499,6 @@ public sealed class WorkspaceEntryIntegrationTests
             sec,
             menuRepo,
             Substitute.For<IRoleMenuItemRepository>(),
-            Substitute.For<ITenantMenuOverrideRepository>(),
             wsRepo,
             CreateFeatureChecker("CRM.Enabled", "Venue.Enabled"),
             sovRepo,

@@ -78,18 +78,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 "Quotas",
                 183
             ),
-            // ── Menu & Dashboard ──
-            new(
-                "Identity.MenuCustomization.Enabled",
-                "Menu Customization",
-                "تخصيص القوائم",
-                "Allow customizing navigation menu items",
-                null,
-                "Boolean",
-                "false",
-                "Modules",
-                185
-            ),
+            // ── Dashboard ──
             new(
                 "Identity.Dashboard.Enabled",
                 "Dashboard",
@@ -111,18 +100,6 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 "false",
                 "Modules",
                 191
-            ),
-            // ── Theme Marketplace ──
-            new(
-                "Identity.ThemeMarketplace.Enabled",
-                "Theme Marketplace",
-                "سوق السمات",
-                "Enable theme marketplace and theme bundle management",
-                null,
-                "Boolean",
-                "false",
-                "Modules",
-                195
             ),
         ];
 }

@@ -695,8 +695,7 @@ public sealed class LandingTargetAndSlugTests
             ["/crm/leads"],
             new Dictionary<string, IReadOnlyList<string>> { ["crm"] = ["/crm/leads"] },
             [],
-            new HashSet<string>(),
-            new Dictionary<Guid, TenantMenuOverride>()
+            new HashSet<string>()
         );
 
         var l = CreateLocalizer();

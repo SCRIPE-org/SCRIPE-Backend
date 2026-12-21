@@ -199,7 +199,6 @@ public sealed class AdminWorkspaceEntryCommandsTests
             WorkspaceRouteMap: new Dictionary<string, IReadOnlyList<string>>(),
             RouteDescriptors: [],
             UnlockedFeatureFlags: new HashSet<string>(),
-            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
             ScopedRoles: scopedRoles ?? []
         );
     }
@@ -600,8 +599,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             ["/crm/leads", "/crm/deals"],
             new Dictionary<string, IReadOnlyList<string>>(),
             [],
-            new HashSet<string>(),
-            new Dictionary<Guid, TenantMenuOverride>()
+            new HashSet<string>()
         );
         var evalSvc = Substitute.For<IMenuAccessEvaluationService>();
         evalSvc.EvaluateForCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(eval);

@@ -17,7 +17,6 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
-    private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
@@ -41,7 +40,6 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     public GetAuthorizedNavigationQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
-        ITenantMenuOverrideRepository overrideRepository,
         IAdminRepository adminRepository,
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
@@ -62,7 +60,6 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     {
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _overrideRepository = overrideRepository;
         _adminRepository = adminRepository;
         _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
@@ -104,7 +101,6 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            overrideRepository: _overrideRepository,
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,

@@ -145,17 +145,6 @@ public sealed class MenuItemSeederTests
         };
         await context.RoleMenuItems.AddAsync(roleMenuItem);
 
-        var tenantId = Guid.NewGuid();
-        var tenantOverride = new Identity.Domain.Entities.TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            MenuItemId = dashboardItem.Id,
-            Scope = Identity.Domain.Entities.MenuOverrideScope.Tenant,
-            NameEnOverride = "System Dashboard",
-            IsHidden = true,
-        };
-        await context.TenantMenuOverrides.AddAsync(tenantOverride);
         await context.SaveChangesAsync();
 
         // Act
@@ -175,11 +164,6 @@ public sealed class MenuItemSeederTests
         var migratedRoleItem = await context.RoleMenuItems.IgnoreQueryFilters().SingleAsync();
         migratedRoleItem.MenuItemId.Should().Be(overviewItem.Id);
         migratedRoleItem.RoleId.Should().Be(roleId);
-
-        var migratedOverride = await context.TenantMenuOverrides.IgnoreQueryFilters().SingleAsync();
-        migratedOverride.MenuItemId.Should().Be(overviewItem.Id);
-        migratedOverride.NameEnOverride.Should().BeNull();
-        migratedOverride.IsHidden.Should().BeFalse();
     }
 
     [Fact]
@@ -382,18 +366,6 @@ public sealed class MenuItemSeederTests
         );
 
         var originalItem = await context.MenuItems.SingleAsync(m => m.Slug == "work-items");
-        var tenantId = Guid.NewGuid();
-        await context.TenantMenuOverrides.AddAsync(
-            new Identity.Domain.Entities.TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                MenuItemId = originalItem.Id,
-                Scope = Identity.Domain.Entities.MenuOverrideScope.Tenant,
-                NameEnOverride = "Tasks",
-            }
-        );
-        await context.SaveChangesAsync();
 
         var decoupledProvider = new NamedFakeMenuProvider("WorkManagement", wmWs, [groupDef]);
         await WorkspaceSeeder.SyncAsync(
@@ -413,12 +385,6 @@ public sealed class MenuItemSeederTests
         var movedItem = await context.MenuItems.SingleAsync(m => m.Slug == "work-items");
         movedItem.Id.Should().Be(originalItem.Id);
         movedItem.WorkspaceId.Should().Be(movedWs.Id);
-
-        var preservedOverride = await context
-            .TenantMenuOverrides.IgnoreQueryFilters()
-            .SingleAsync(o => o.TenantId == tenantId);
-        preservedOverride.MenuItemId.Should().Be(originalItem.Id);
-        preservedOverride.NameEnOverride.Should().Be("Tasks");
     }
 
     [Fact]

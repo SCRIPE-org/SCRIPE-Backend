@@ -14,7 +14,7 @@ namespace Identity.Application.Tests.Persistence;
 
 /// <summary>
 /// End-to-end EF Core persistence tests for <see cref="AdminWorkspacePinRepository"/>,
-/// <see cref="ToggleWorkspacePinCommandHandler"/>, and <see cref="BootstrapAdminPinsCommandHandler"/>
+/// <see cref="ToggleWorkspacePinCommandHandler"/>
 /// exercising <c>BaseDbContext.HandleAuditableEntities</c> soft-delete and reactivation semantics.
 /// </summary>
 public sealed class AdminWorkspacePinPersistenceTests
@@ -187,26 +187,11 @@ public sealed class AdminWorkspacePinPersistenceTests
             (await repo.GetAsync(adminId, tenantId, adminWs.Id)).Should().BeNull();
             (await repo.GetAsync(adminId, tenantId, crmWs.Id)).Should().BeNull();
 
-            // HasAnyPinsAsync must STILL return true so BootstrapAdminPinsCommandHandler respects unpin history
+            // HasAnyPinsAsync must STILL return true so explicit unpin history is preserved
             (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
 
             // GetNextSortOrderAsync ignores all deleted pins -> starts cleanly back at 0
             (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(0);
-
-            var bootstrapHandler = new BootstrapAdminPinsCommandHandler(
-                currentUser,
-                new WorkspaceRepository(verifyDb),
-                new MenuItemRepository(verifyDb),
-                repo,
-                new IdentityUnitOfWork(verifyDb),
-                Substitute.For<IFeatureChecker>()
-            );
-            var bootstrapResult = await bootstrapHandler.Handle(
-                new BootstrapAdminPinsCommand(),
-                CancellationToken.None
-            );
-            bootstrapResult.IsSuccess.Should().BeTrue();
-            bootstrapResult.Value.Should().BeFalse();
             (await repo.GetByAdminIdAsync(adminId, tenantId)).Should().BeEmpty();
         }
 
@@ -495,7 +480,6 @@ public sealed class AdminWorkspacePinPersistenceTests
         return new GetAuthorizedNavigationQueryHandler(
             new MenuItemRepository(db),
             new RoleMenuItemRepository(db),
-            new TenantMenuOverrideRepository(db),
             new AdminRepository(db, currentUser),
             new WorkspaceRepository(db),
             currentUser,

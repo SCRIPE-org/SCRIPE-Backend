@@ -17,8 +17,6 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
-    private readonly ITenantMenuOverrideRepository _overrideRepository =
-        Substitute.For<ITenantMenuOverrideRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly GetAuthorizedRoutesQueryHandler _handler;
@@ -28,13 +26,6 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _roleMenuItemRepository
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        _overrideRepository
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(new List<TenantMenuOverride>());
         _featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
@@ -46,7 +37,6 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
             _roleMenuItemRepository,
             _adminRepository,
             _workspaceRepository,
-            _overrideRepository,
             _currentUser,
             _featureChecker
         );

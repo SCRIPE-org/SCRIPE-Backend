@@ -4,7 +4,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// In-process synchronization gate helper paired with database transaction-scoped locks
-/// across <see cref="TenantRepository"/> and <see cref="TenantMenuOverrideRepository"/>.
+/// for <see cref="TenantRepository"/>.
 /// </summary>
 internal static class TransactionLockHelper
 {

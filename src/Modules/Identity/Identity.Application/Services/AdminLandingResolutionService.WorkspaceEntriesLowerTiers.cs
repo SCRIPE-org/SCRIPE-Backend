@@ -46,10 +46,7 @@ public sealed partial class AdminLandingResolutionService
 
         if (defaultWinner is not null)
         {
-            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(
-                defaultWinner.Leaf.Item,
-                evaluation.OverridesByMenuItemId
-            );
+            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(defaultWinner.Leaf.Item);
             var hadFallback = enforcedInvalid || prefFallback || defaultInvalid;
             var fallbackReason = enforcedFailureReason ?? prefFailureReason ?? defaultFailureReason;
             var attempted = enforcedAttempted ?? prefAttempted ?? defaultAttempted;
@@ -80,7 +77,6 @@ public sealed partial class AdminLandingResolutionService
 
         var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(
             wsEval.SidebarVisibleItems,
-            overrides: evaluation.OverridesByMenuItemId,
             ancestorLookup: wsEval.AllEvaluatedItems
         );
 
@@ -101,10 +97,7 @@ public sealed partial class AdminLandingResolutionService
             );
             if (homeLeaf is not null)
             {
-                var (labelEn, labelAr) = ResolveEffectiveLeafLabels(
-                    homeLeaf.Item,
-                    evaluation.OverridesByMenuItemId
-                );
+                var (labelEn, labelAr) = ResolveEffectiveLeafLabels(homeLeaf.Item);
                 return new WorkspaceEntryResolutionResult(
                     wsEval.Workspace.Key,
                     normalizedConfigured,
@@ -128,10 +121,7 @@ public sealed partial class AdminLandingResolutionService
         );
         if (firstLeaf is not null)
         {
-            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(
-                firstLeaf.Item,
-                evaluation.OverridesByMenuItemId
-            );
+            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(firstLeaf.Item);
             return new WorkspaceEntryResolutionResult(
                 wsEval.Workspace.Key,
                 firstLeaf.NormalizedRoute,

@@ -83,14 +83,6 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)tenantPermQ.Where(tp => !internalIds.Contains(tp.TenantId));
         }
 
-        if (query is IQueryable<TenantMenuOverride> menuOverrideQ)
-        {
-            return (IQueryable<TEntity>)
-                menuOverrideQ.Where(tmo =>
-                    !tmo.TenantId.HasValue || !internalIds.Contains(tmo.TenantId.Value)
-                );
-        }
-
         if (query is IQueryable<AdminRole> adminRoleQ)
         {
             return (IQueryable<TEntity>)

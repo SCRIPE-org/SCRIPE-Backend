@@ -101,7 +101,6 @@ public sealed class DataExchangeNavigationAlignmentTests
             ),
             PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ExplicitlyHiddenByRole: new HashSet<Guid>(),
-            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
             FeatureChecker: featureChecker
         );
 

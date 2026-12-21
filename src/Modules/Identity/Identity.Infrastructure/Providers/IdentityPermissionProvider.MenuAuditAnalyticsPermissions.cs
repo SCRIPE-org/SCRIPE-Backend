@@ -28,7 +28,7 @@ public sealed partial class IdentityPermissionProvider
                 "Create Menu",
                 "إنشاء قائمة",
                 "Menu Management",
-                RequiredFeature: "Identity.MenuCustomization.Enabled"
+                RequiredFeature: "Identity.Dashboard.Enabled"
             ),
             new PermissionDefinition(
                 "menus",
@@ -38,7 +38,7 @@ public sealed partial class IdentityPermissionProvider
                 "Update Menu",
                 "تعديل القائمة",
                 "Menu Management",
-                RequiredFeature: "Identity.MenuCustomization.Enabled"
+                RequiredFeature: "Identity.Dashboard.Enabled"
             ),
             new PermissionDefinition(
                 "menus",
@@ -48,7 +48,7 @@ public sealed partial class IdentityPermissionProvider
                 "Delete Menu",
                 "حذف القائمة",
                 "Menu Management",
-                RequiredFeature: "Identity.MenuCustomization.Enabled"
+                RequiredFeature: "Identity.Dashboard.Enabled"
             ),
             new PermissionDefinition(
                 "menus",
@@ -58,7 +58,7 @@ public sealed partial class IdentityPermissionProvider
                 "Manage Link Pages",
                 "إدارة صفحات الروابط",
                 "Menu Management",
-                RequiredFeature: "Identity.MenuCustomization.Enabled"
+                RequiredFeature: "Identity.Dashboard.Enabled"
             ),
             new PermissionDefinition(
                 "menus",
@@ -78,7 +78,7 @@ public sealed partial class IdentityPermissionProvider
                 "Customize Tenant Menu",
                 "تخصيص قائمة المستأجر",
                 "Menu Management",
-                RequiredFeature: "Identity.MenuCustomization.Enabled"
+                RequiredFeature: "Identity.Dashboard.Enabled"
             ),
             // ═══ AUDIT MANAGEMENT (4 permissions) ═══
             new PermissionDefinition(

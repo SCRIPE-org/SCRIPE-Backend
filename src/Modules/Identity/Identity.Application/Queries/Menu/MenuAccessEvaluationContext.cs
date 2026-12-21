@@ -18,6 +18,5 @@ public sealed record MenuAccessEvaluationContext(
     IReadOnlySet<string> AdminPermissions,
     IReadOnlySet<string> PlatformOnlyPermissions,
     IReadOnlySet<Guid> ExplicitlyHiddenByRole,
-    IReadOnlyDictionary<Guid, TenantMenuOverride> OverridesByMenuItemId,
     IFeatureChecker FeatureChecker
 );

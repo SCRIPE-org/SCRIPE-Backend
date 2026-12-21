@@ -188,12 +188,6 @@ public sealed class CustomizationAndMenuContainmentControllerTests
 
         await mediator
             .DidNotReceive()
-            .Send(Arg.Any<SaveMenuOverrideCommand>(), Arg.Any<CancellationToken>());
-        await mediator
-            .DidNotReceive()
-            .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>());
-        await mediator
-            .DidNotReceive()
             .Send(Arg.Any<ReorderMenuItemsCommand>(), Arg.Any<CancellationToken>());
         await mediator
             .DidNotReceive()

@@ -68,8 +68,8 @@ public static partial class BrandingJsonSanitizer
     };
 
     /// <summary>
-    /// Governed local/bundled font allowlist aligned with Studio Typography options,
-    /// DemoBundles, and LoginThemeSeeder records (blocks arbitrary external fonts / CSS injection).
+    /// Governed local/bundled font allowlist aligned with Studio Typography options and
+    /// DemoBundles (blocks arbitrary external fonts / CSS injection).
     /// </summary>
     private static readonly HashSet<string> AllowedFontFamilies = new(
         StringComparer.OrdinalIgnoreCase

@@ -6,7 +6,7 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Shared read-only projection helpers for persisted admin workspace pins and virtual default
-/// workspace selection (retained for <c>BootstrapAdminPinsCommandHandler</c>).
+/// workspace selection.
 /// </summary>
 internal static class DefaultPinnedWorkspaceSelector
 {
@@ -70,7 +70,6 @@ internal static class DefaultPinnedWorkspaceSelector
                 workspaceRepository: workspaceRepository,
                 featureChecker: featureChecker,
                 roleMenuItemRepository: null,
-                overrideRepository: null,
                 adminRepository: null,
                 permissionCache: null,
                 evaluator: null,

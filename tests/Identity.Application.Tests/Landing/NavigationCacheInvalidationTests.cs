@@ -27,7 +27,7 @@ namespace Identity.Application.Tests.Landing;
 
 /// <summary>
 /// Regression tests for AuthorizedNavigation cache invalidation, DrillDown vs MembershipMode
-/// cache key isolation, and conditional BootstrapAdminPins invalidation.
+/// cache key isolation, and per-user navigation stamp invalidation.
 /// </summary>
 public sealed class NavigationCacheInvalidationTests
 {
@@ -102,16 +102,6 @@ public sealed class NavigationCacheInvalidationTests
             Array.Empty<PermissionAssignment>()
         );
         IInvalidatesCache changePwd = new ChangeAdminPasswordCommand("a-1", "old", "NewPass1!");
-        IInvalidatesCache saveOverride = new SaveMenuOverrideCommand(
-            Guid.NewGuid(),
-            MenuOverrideScope.Tenant,
-            null,
-            null,
-            null,
-            null,
-            true
-        );
-        IInvalidatesCache deleteOverride = new DeleteMenuOverrideCommand(Guid.NewGuid());
         IInvalidatesCache togglePin = new ToggleWorkspacePinCommand("crm");
         IInvalidatesCache updatePrefs = new UpdateAccountPreferencesCommand(
             new UpdateAccountPreferencesRequest()
@@ -121,124 +111,9 @@ public sealed class NavigationCacheInvalidationTests
         assignPerms.CachePrefixesToInvalidate.Should().Contain("AuthorizedNavigation:");
         changePwd.CachePrefixesToInvalidate.Should().Contain("AuthorizedNavigation:");
 
-        // Personal & override commands use direct per-user / per-tenant stamp bumps, never global prefix wipes
-        saveOverride.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
-        deleteOverride.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
+        // Personal commands use direct per-user / per-tenant stamp bumps, never global prefix wipes
         togglePin.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
         updatePrefs.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
-    }
-
-    [Fact]
-    public async Task BootstrapAdminPinsCommand_DoesNotFlushCacheOnNoOps_AndBumpsPerUserStampOnlyWhenPinInserted()
-    {
-        typeof(BootstrapAdminPinsCommand)
-            .IsAssignableTo(typeof(IInvalidatesCache))
-            .Should()
-            .BeFalse();
-
-        var adminId = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        var wsId = Guid.NewGuid();
-
-        var currentUser = Substitute.For<ICurrentUser>();
-        var workspaceRepo = Substitute.For<IWorkspaceRepository>();
-        var menuRepo = Substitute.For<IMenuItemRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-        var features = Substitute.For<IFeatureChecker>();
-        var cache = Substitute.For<ICacheService>();
-
-        currentUser.Id.Returns(adminId);
-        currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(true);
-        currentUser.Permissions.Returns(Array.Empty<string>());
-
-        var handler = new BootstrapAdminPinsCommandHandler(
-            currentUser,
-            workspaceRepo,
-            menuRepo,
-            pinRepo,
-            uow,
-            features,
-            cache
-        );
-
-        // 1. Impersonation no-op -> returns false, zero stamp bump or prefix flush
-        currentUser.IsImpersonating.Returns(true);
-        var impResult = await handler.Handle(
-            new BootstrapAdminPinsCommand(),
-            CancellationToken.None
-        );
-        impResult.IsSuccess.Should().BeTrue();
-        impResult.Value.Should().BeFalse();
-        await cache
-            .DidNotReceive()
-            .SetMaxAsync(
-                Arg.Any<string>(),
-                Arg.Any<long>(),
-                Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>()
-            );
-        await cache
-            .DidNotReceive()
-            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-
-        // 2. Existing pins no-op -> returns false, zero stamp bump or prefix flush
-        currentUser.IsImpersonating.Returns(false);
-        pinRepo.HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(true);
-        var existingResult = await handler.Handle(
-            new BootstrapAdminPinsCommand(),
-            CancellationToken.None
-        );
-        existingResult.IsSuccess.Should().BeTrue();
-        existingResult.Value.Should().BeFalse();
-        await cache
-            .DidNotReceive()
-            .SetMaxAsync(
-                Arg.Any<string>(),
-                Arg.Any<long>(),
-                Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>()
-            );
-        await cache
-            .DidNotReceive()
-            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-
-        // 3. New pin persisted -> bumps per-user nav stamp, never wipes global AuthorizedNavigation prefix
-        pinRepo.HasAnyPinsAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns(false);
-        workspaceRepo
-            .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns([
-                new Workspace
-                {
-                    Id = wsId,
-                    Key = "admin",
-                    NameEn = "Admin",
-                    NameAr = "الإدارة",
-                    Type = WorkspaceType.Admin,
-                    ContextScope = WorkspaceContextScope.Both,
-                    SortOrder = 1,
-                    IsEnabled = true,
-                },
-            ]);
-
-        var insertedResult = await handler.Handle(
-            new BootstrapAdminPinsCommand(),
-            CancellationToken.None
-        );
-        insertedResult.IsSuccess.Should().BeTrue();
-        insertedResult.Value.Should().BeTrue();
-        await cache
-            .Received(1)
-            .SetMaxAsync(
-                $"nav:v:u:{adminId:N}",
-                Arg.Any<long>(),
-                Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>()
-            );
-        await cache
-            .DidNotReceive()
-            .RemoveByPrefixAsync("AuthorizedNavigation:", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -581,105 +456,10 @@ public sealed class NavigationCacheInvalidationTests
         currentUser.IsAdmin.Returns(true);
         currentUser.HasPermission(Arg.Any<string>()).Returns(true);
 
-        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
+        // ToggleWorkspacePin bumps per-user nav stamp on pin without wiping global caches
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        uow.ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
-            );
-        uow.ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
-            );
         var localizer = Substitute.For<ILocalizer>();
-        localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-
-        menuRepo
-            .GetByIdAsync(menuItemId, Arg.Any<CancellationToken>())
-            .Returns(
-                new MenuItem
-                {
-                    Id = menuItemId,
-                    Slug = "leads",
-                    NameEn = "Leads",
-                    NameAr = "العملاء",
-                    Order = 1,
-                }
-            );
-
-        var saveHandler = new SaveMenuOverrideCommandHandler(
-            overrideRepo,
-            menuRepo,
-            currentUser,
-            uow,
-            localizer,
-            stampService
-        );
-
-        await saveHandler.Handle(
-            new SaveMenuOverrideCommand(
-                menuItemId,
-                MenuOverrideScope.User,
-                null,
-                null,
-                null,
-                null,
-                true
-            ),
-            CancellationToken.None
-        );
-        cache.LongBumps.Should().Contain(k => k == $"nav:v:u:{adminId:N}");
-
-        cache.LongBumps.Clear();
-        await saveHandler.Handle(
-            new SaveMenuOverrideCommand(
-                menuItemId,
-                MenuOverrideScope.Tenant,
-                null,
-                null,
-                null,
-                null,
-                true
-            ),
-            CancellationToken.None
-        );
-        cache.LongBumps.Should().Contain(k => k == $"nav:v:t:{tenantId:N}");
-        cache.RemovedPrefixes.Should().NotContain("AuthorizedNavigation:");
-
-        var deleteHandler = new DeleteMenuOverrideCommandHandler(
-            overrideRepo,
-            currentUser,
-            uow,
-            localizer,
-            stampService
-        );
-        overrideRepo
-            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(
-                new TenantMenuOverride
-                {
-                    Id = Guid.NewGuid(),
-                    MenuItemId = menuItemId,
-                    Scope = MenuOverrideScope.User,
-                    AdminId = adminId,
-                    TenantId = tenantId,
-                }
-            );
-        cache.LongBumps.Clear();
-        await deleteHandler.Handle(
-            new DeleteMenuOverrideCommand(Guid.NewGuid()),
-            CancellationToken.None
-        );
-        cache.LongBumps.Should().Contain(k => k == $"nav:v:u:{adminId:N}");
-
-        // ToggleWorkspacePin bumps per-user nav stamp on pin without wiping global caches
         var wsRepo = Substitute.For<IWorkspaceRepository>();
         var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
         var features = Substitute.For<IFeatureChecker>();

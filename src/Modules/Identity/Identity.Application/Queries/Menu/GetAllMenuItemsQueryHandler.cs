@@ -2,7 +2,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.DTOs.Menu;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Menu;
@@ -11,34 +10,24 @@ namespace Identity.Application.Queries.Menu;
 /// Handler for GetAllMenuItemsQuery.
 /// Returns all non-deleted menu items as a tree (including inactive).
 /// Used by the admin menu management page.
-/// Now embeds per-item override info (User + Tenant scope) so the
-/// frontend does not need a separate /navigation/overrides call.
 /// </summary>
 public sealed class GetAllMenuItemsQueryHandler
     : IRequestHandler<GetAllMenuItemsQuery, Result<IReadOnlyList<MenuItemResponse>>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
-    private readonly ITenantMenuOverrideRepository _overrideRepository;
-    private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAllMenuItemsQueryHandler"/>.
     /// </summary>
     /// <param name="menuItemRepository">Repository for retrieving menu item definitions.</param>
-    /// <param name="overrideRepository">Repository for resolving tenant and user menu overrides.</param>
-    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     public GetAllMenuItemsQueryHandler(
         IMenuItemRepository menuItemRepository,
-        ITenantMenuOverrideRepository overrideRepository,
-        ICurrentUser currentUser,
         IIdEncryptionService idEncryption
     )
     {
         _menuItemRepository = menuItemRepository;
-        _overrideRepository = overrideRepository;
-        _currentUser = currentUser;
         _idEncryption = idEncryption;
     }
 
@@ -55,11 +44,6 @@ public sealed class GetAllMenuItemsQueryHandler
     {
         var allItems = await _menuItemRepository.GetAllIncludingInactiveAsync(ct);
 
-        // ── Pre-build a stable Guid → encrypted-ID map ──────────────────
-        // Because IdEncryptionService uses random IV, calling Encrypt(sameGuid)
-        // twice produces DIFFERENT strings. We must encrypt each GUID exactly
-        // once and reuse the same string for both node IDs and override
-        // parentMenuItemIdOverride so the frontend can match them.
         var idMap = new Dictionary<Guid, string>();
         foreach (var item in allItems)
         {
@@ -67,14 +51,7 @@ public sealed class GetAllMenuItemsQueryHandler
                 idMap[item.Id] = _idEncryption.Encrypt(item.Id);
         }
 
-        // Deferred runtime menu overrides (VETO-825-04 / F-SEC-003): keep override maps empty
-        // so stale persisted rows cannot be surfaced or applied while mutations return 410 Gone.
-        _ = _overrideRepository;
-        _ = _currentUser;
-        var userOverrides = new Dictionary<Guid, TenantMenuOverride>();
-        var tenantOverrides = new Dictionary<Guid, TenantMenuOverride>();
-
-        var tree = BuildTree(allItems, null, userOverrides, tenantOverrides, idMap);
+        var tree = BuildTree(allItems, null, idMap);
 
         return tree;
     }
@@ -82,8 +59,6 @@ public sealed class GetAllMenuItemsQueryHandler
     private List<MenuItemResponse> BuildTree(
         IReadOnlyList<Identity.Domain.Entities.MenuItem> items,
         Guid? parentId,
-        Dictionary<Guid, TenantMenuOverride> userOverrides,
-        Dictionary<Guid, TenantMenuOverride> tenantOverrides,
         Dictionary<Guid, string> idMap
     )
     {
@@ -91,36 +66,7 @@ public sealed class GetAllMenuItemsQueryHandler
             .Where(m => m.ParentMenuItemId == parentId)
             .OrderBy(m => m.Order)
             .Select(m =>
-            {
-                // Look up overrides for this menu item
-                MenuItemOverrideInfo? userOv = null;
-                MenuItemOverrideInfo? tenantOv = null;
-
-                if (userOverrides.TryGetValue(m.Id, out var uov))
-                {
-                    userOv = new MenuItemOverrideInfo(
-                        idMap[uov.Id],
-                        uov.NameEnOverride,
-                        uov.NameArOverride,
-                        uov.OrderOverride,
-                        LookupParentOverride(uov.ParentMenuItemIdOverride, idMap),
-                        uov.IsHidden
-                    );
-                }
-
-                if (tenantOverrides.TryGetValue(m.Id, out var tov))
-                {
-                    tenantOv = new MenuItemOverrideInfo(
-                        idMap[tov.Id],
-                        tov.NameEnOverride,
-                        tov.NameArOverride,
-                        tov.OrderOverride,
-                        LookupParentOverride(tov.ParentMenuItemIdOverride, idMap),
-                        tov.IsHidden
-                    );
-                }
-
-                return new MenuItemResponse(
+                new MenuItemResponse(
                     idMap[m.Id],
                     m.Slug,
                     m.NameEn,
@@ -130,38 +76,17 @@ public sealed class GetAllMenuItemsQueryHandler
                     m.Order,
                     m.Resource,
                     null, // No per-user actions in admin view
-                    BuildTree(items, m.Id, userOverrides, tenantOverrides, idMap),
+                    BuildTree(items, m.Id, idMap),
                     m.IsActive,
                     m.RequiresTenantContext,
-                    userOv,
-                    tenantOv,
+                    null,
+                    null,
                     WorkspaceId: m.WorkspaceId.HasValue
                         ? _idEncryption.Encrypt(m.WorkspaceId.Value)
                         : null,
                     IsSystem: m.IsSystem
-                );
-            })
+                )
+            )
             .ToList();
-    }
-
-    /// <summary>
-    /// Looks up the parent override GUID in the pre-built idMap.
-    /// This ensures the encrypted string matches the target node's ID exactly.
-    /// null = no override, Guid.Empty = root, valid Guid = use idMap lookup.
-    /// </summary>
-    private static string? LookupParentOverride(
-        Guid? parentOverride,
-        Dictionary<Guid, string> idMap
-    )
-    {
-        if (parentOverride == null)
-            return null;
-        if (parentOverride == Guid.Empty)
-            return ""; // Root sentinel
-        // Use the pre-built map so the encrypted string matches the node's ID
-        if (idMap.TryGetValue(parentOverride.Value, out var encrypted))
-            return encrypted;
-        // Fallback: should not happen, but just in case
-        return null;
     }
 }

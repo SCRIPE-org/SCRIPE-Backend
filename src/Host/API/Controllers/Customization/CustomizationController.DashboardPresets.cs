@@ -32,7 +32,7 @@ public sealed partial class CustomizationController
     public Task<IActionResult> GetDashboardPresets() =>
         Task.FromResult(
             DashboardPresetsGone(
-                "Dashboard presets are retired (UX-DEC-07-D). Database tables remain intact pending coordinated cleanup."
+                "Dashboard presets and backing tables are retired (UX-DEC-07-D / SCRIPE-834)."
             )
         );
 

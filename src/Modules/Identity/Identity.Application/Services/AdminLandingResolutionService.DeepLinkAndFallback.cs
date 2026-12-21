@@ -29,12 +29,10 @@ public sealed partial class AdminLandingResolutionService
     /// </summary>
     /// <param name="wsEval">Evaluated workspace access projection.</param>
     /// <param name="hasTenantContext">Whether a tenant context is currently active.</param>
-    /// <param name="overrides">Optional active tenant/user menu overrides controlling sort order and parent grouping.</param>
     /// <returns>Normalized effective home route, or <c>null</c> when locked or no valid leaf exists.</returns>
     public static string? ComputeEffectiveHomeRoute(
         EvaluatedWorkspace wsEval,
-        bool hasTenantContext,
-        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides = null
+        bool hasTenantContext
     )
     {
         if (wsEval.IsLocked)
@@ -44,7 +42,6 @@ public sealed partial class AdminLandingResolutionService
 
         var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(
             wsEval.SidebarVisibleItems,
-            overrides: overrides,
             ancestorLookup: wsEval.AllEvaluatedItems
         );
 

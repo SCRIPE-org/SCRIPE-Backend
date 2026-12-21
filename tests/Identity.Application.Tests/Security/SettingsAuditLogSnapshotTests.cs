@@ -221,7 +221,6 @@ public sealed class SettingsAuditLogSnapshotTests
                     DraftBrandingJson = "{\"primaryColor\":\"#aa00ff\"}",
                 }
             );
-        var themeRepo = Substitute.For<ILoginThemeRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
 
@@ -233,7 +232,6 @@ public sealed class SettingsAuditLogSnapshotTests
         var handler = new ResetBrandingToDefaultCommandHandler(
             tenantRepo,
             customRepo,
-            themeRepo,
             uow,
             tenantCaller,
             CreateLocalizer()
@@ -253,7 +251,6 @@ public sealed class SettingsAuditLogSnapshotTests
         var systemHandler = new ResetBrandingToDefaultCommandHandler(
             tenantRepo,
             customRepo,
-            themeRepo,
             uow,
             systemCaller,
             CreateLocalizer()

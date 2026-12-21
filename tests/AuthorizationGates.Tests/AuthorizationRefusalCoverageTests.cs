@@ -709,8 +709,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
 
         // ── Menu and navigation projection ──────────────────────────────────────
-        [typeof(Identity.Application.Commands.Menu.BootstrapAdminPinsCommandHandler)] =
-            "IsSuperAdmin selects which default pins a new admin receives.",
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedNavigationQueryHandler)] =
             "IsSuperAdmin decides which menu items are projected for the caller.",
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedRoutesQueryHandler)] =

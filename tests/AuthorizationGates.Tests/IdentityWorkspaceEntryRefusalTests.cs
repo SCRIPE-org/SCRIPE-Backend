@@ -98,7 +98,6 @@ public sealed class IdentityWorkspaceEntryRefusalTests
             WorkspaceRouteMap: new Dictionary<string, IReadOnlyList<string>>(),
             RouteDescriptors: [],
             UnlockedFeatureFlags: new HashSet<string>(),
-            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
             ScopedRoles: [role]
         );
         return (ws, mi, evaluation);

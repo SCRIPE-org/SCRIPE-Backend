@@ -51,8 +51,5 @@ public sealed class MenusControllerNavigationZeroWriteTests
         await sender
             .Received(1)
             .Send(Arg.Any<GetAuthorizedWorkspacesQuery>(), Arg.Any<CancellationToken>());
-        await sender
-            .DidNotReceive()
-            .Send(Arg.Any<BootstrapAdminPinsCommand>(), Arg.Any<CancellationToken>());
     }
 }

@@ -124,8 +124,6 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Identity.IdentityProviders.MaxPerTenant",
             "Identity.OAuthApps.MaxPerTenant",
             "Identity.Notifications.MaxPerDay",
-            "Identity.DashboardBuilder.MaxLayouts",
-            "Identity.DashboardBuilder.Presets.MaxSaved",
             "Tenancy.MaxDirectChildren",
             "Tenancy.MaxCustomDomains",
             "Tenancy.MaxRetailEditions",

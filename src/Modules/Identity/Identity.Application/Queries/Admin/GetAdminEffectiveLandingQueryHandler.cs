@@ -23,7 +23,6 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
-    private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly ISovereignAccountRepository _sovereignRepository;
@@ -50,7 +49,6 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         IAdminSecurityService adminSecurityService,
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
-        ITenantMenuOverrideRepository overrideRepository,
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         ISovereignAccountRepository sovereignRepository,
@@ -74,7 +72,6 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
         _adminSecurityService = adminSecurityService;
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _overrideRepository = overrideRepository;
         _workspaceRepository = workspaceRepository;
         _featureChecker = featureChecker;
         _sovereignRepository = sovereignRepository;
@@ -135,7 +132,6 @@ public sealed partial class GetAdminEffectiveLandingQueryHandler
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            overrideRepository: _overrideRepository,
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,

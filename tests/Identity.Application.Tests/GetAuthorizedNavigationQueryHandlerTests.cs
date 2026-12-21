@@ -14,8 +14,6 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItemRepository =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly ITenantMenuOverrideRepository _overrideRepository =
-        Substitute.For<ITenantMenuOverrideRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
@@ -34,13 +32,6 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _roleMenuItemRepository
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        _overrideRepository
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(new List<TenantMenuOverride>());
         _adminRepository
             .GetRoleIdsForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
@@ -57,7 +48,6 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _handler = new GetAuthorizedNavigationQueryHandler(
             _menuItemRepository,
             _roleMenuItemRepository,
-            _overrideRepository,
             _adminRepository,
             _workspaceRepository,
             _currentUser,

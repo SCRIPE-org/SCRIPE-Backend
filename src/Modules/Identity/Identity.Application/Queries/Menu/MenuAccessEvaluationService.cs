@@ -13,7 +13,6 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly ITenantMenuOverrideRepository? _overrideRepository;
     private readonly IAdminRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
@@ -32,7 +31,6 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        ITenantMenuOverrideRepository? overrideRepository = null,
         IAdminRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
@@ -48,7 +46,6 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         _workspaceRepository = workspaceRepository;
         _featureChecker = featureChecker;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _overrideRepository = overrideRepository;
         _adminRepository = adminRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
@@ -79,7 +76,6 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            overrideRepository: _overrideRepository,
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,

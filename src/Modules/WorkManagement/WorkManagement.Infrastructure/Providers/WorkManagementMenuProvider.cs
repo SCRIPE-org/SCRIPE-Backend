@@ -9,8 +9,7 @@ namespace WorkManagement.Infrastructure.Providers;
 /// "WorkManagement.Access" so Work Management can be packaged and enabled
 /// independently of HRMS (UX-DEC-09). Existing "work-management-group" and
 /// "work-items" slugs remain unchanged so MenuItemSeeder smart-sync moves
-/// existing rows to the new workspace while preserving RoleMenuItem grants
-/// and TenantMenuOverride records.
+/// existing rows to the new workspace while preserving RoleMenuItem grants.
 /// </summary>
 public sealed class WorkManagementMenuProvider : IModuleMenuProvider
 {
