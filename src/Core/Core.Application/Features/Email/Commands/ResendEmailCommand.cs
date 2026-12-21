@@ -78,6 +78,9 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
             return Error.NotFound("Original email not found.");
         }
 
+        if (!Enum.IsDefined(original.RecipientType))
+            return Error.Validation("Cannot resend an email with an unknown recipient type.");
+
         // Single-use token and auth emails must never be resent from history
         if (
             original.SenderRole == EmailSenderRole.Auth

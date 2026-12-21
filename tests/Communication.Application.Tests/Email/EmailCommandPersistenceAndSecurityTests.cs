@@ -93,9 +93,11 @@ public sealed class EmailCommandPersistenceAndSecurityTests
     [InlineData("password-reset", EmailSenderRole.Default)]
     [InlineData("MagicLinkLogin", EmailSenderRole.Default)]
     [InlineData(null, EmailSenderRole.Auth)]
-    public async Task ResendEmail_RefusesOneTimeTokenAndAuthRoleEmails(
+    [InlineData(null, EmailSenderRole.Default, (RecipientType)99)]
+    public async Task ResendEmail_RejectsSensitiveMessagesAndUnknownRecipients(
         string? templateKey,
-        EmailSenderRole senderRole
+        EmailSenderRole senderRole,
+        RecipientType recipientType = RecipientType.CustomerAccount
     )
     {
         var tenantId = Guid.NewGuid();
@@ -113,6 +115,7 @@ public sealed class EmailCommandPersistenceAndSecurityTests
                     Body = "Code",
                     TemplateKey = templateKey,
                     SenderRole = senderRole,
+                    RecipientType = recipientType,
                 }
             );
         var currentUser = Substitute.For<ICurrentUser>();
@@ -122,6 +125,10 @@ public sealed class EmailCommandPersistenceAndSecurityTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc-orig").Returns(emailId);
         var featureChecker = Substitute.For<IFeatureChecker>();
+
+        featureChecker
+            .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var handler = new ResendEmailCommandHandler(
             logRepo,
@@ -156,6 +163,8 @@ public sealed class EmailCommandPersistenceAndSecurityTests
             Body = "<p>Paid</p>",
             Attachments = "/api/files/email-attachments/12345678_inv.pdf",
             SenderRole = EmailSenderRole.Billing,
+            RecipientType = RecipientType.CustomerAccount,
+            RecipientId = Guid.NewGuid(),
             RetryCount = 0,
         };
 
@@ -211,6 +220,8 @@ public sealed class EmailCommandPersistenceAndSecurityTests
         okResult.IsSuccess.Should().BeTrue();
         resent.Should().NotBeNull();
         resent!.Attachments.Should().Be(original.Attachments);
+        resent.RecipientType.Should().Be(RecipientType.CustomerAccount);
+        resent.RecipientId.Should().Be(original.RecipientId);
         resent.SenderRole.Should().Be(EmailSenderRole.Billing);
         await logRepo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
