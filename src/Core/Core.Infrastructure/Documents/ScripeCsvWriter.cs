@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using Core.Application.DataExchange;
 using CsvHelper;
-using CsvHelper.Configuration;
 
 namespace Core.Infrastructure.Documents;
 
@@ -33,6 +32,9 @@ public static class ScripeCsvWriter
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(rows);
 
+        if (delimiter is not ("," or "\t"))
+            throw new ArgumentException("Expected comma or tab.", nameof(delimiter));
+
         if (headers.Count != keys.Count)
         {
             throw new ArgumentException(
@@ -43,14 +45,17 @@ public static class ScripeCsvWriter
 
         await output.WriteAsync(Encoding.UTF8.GetPreamble(), ct);
         await using var sw = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
-        await using var csv = new CsvWriter(
+        await using var csv = CsvWriter.Create(
             sw,
-            new CsvConfiguration(CultureInfo.InvariantCulture)
+            new CsvWriterOptions
             {
-                Delimiter = delimiter,
-                HasHeaderRecord = true,
-                ShouldQuote = _ => true,
-            }
+                Separator = delimiter[0],
+                Quoting = CsvQuoting.Always,
+                HasHeader = false,
+                NewLine = "\r\n",
+                FormatProvider = CultureInfo.InvariantCulture,
+            },
+            leaveOpen: true
         );
 
         foreach (var header in headers)
@@ -58,7 +63,7 @@ public static class ScripeCsvWriter
             csv.WriteField(CsvFormulaGuard.Neutralize(header));
         }
 
-        await csv.NextRecordAsync();
+        await csv.EndRecordAsync(ct);
 
         var count = 0;
         await foreach (var row in rows.WithCancellation(ct))
@@ -76,10 +81,10 @@ public static class ScripeCsvWriter
                 csv.WriteField(CsvFormulaGuard.Neutralize(value));
             }
 
-            await csv.NextRecordAsync();
+            await csv.EndRecordAsync(ct);
         }
 
-        await csv.FlushAsync();
+        await csv.FlushAsync(ct);
     }
 
     /// <summary>

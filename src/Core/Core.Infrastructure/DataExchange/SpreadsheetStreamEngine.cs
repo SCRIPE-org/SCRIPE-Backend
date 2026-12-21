@@ -6,7 +6,6 @@ using Core.Application.DataExchange;
 using Core.Application.Documents;
 using Core.Infrastructure.Documents;
 using CsvHelper;
-using CsvHelper.Configuration;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -80,7 +79,8 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         {
             stream.Position = 0;
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
-            var workbookPart = doc.WorkbookPart
+            var workbookPart =
+                doc.WorkbookPart
                 ?? throw new SpreadsheetValidationException(
                     "Invalid workbook: missing WorkbookPart."
                 );
@@ -124,7 +124,6 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         }
         else
         {
-            var delimiter = format == SpreadsheetFormat.Tsv ? "\t" : ",";
             stream.Position = 0;
             using var reader = new StreamReader(
                 stream,
@@ -132,28 +131,20 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true
             );
-            using var csv = new CsvReader(
-                reader,
-                new CsvConfiguration(CultureInfo.InvariantCulture)
-                {
-                    Delimiter = delimiter,
-                    HasHeaderRecord = true,
-                    TrimOptions = TrimOptions.None,
-                    MissingFieldFound = null,
-                    BadDataFound = null,
-                }
-            );
-
-            if (!await csv.ReadAsync() || !csv.ReadHeader() || csv.HeaderRecord is null)
+            using var csv = OpenDelimitedReader(reader, format);
+            await csv.ReadHeaderAsync(ct);
+            if (csv.Headers.Count == 0)
             {
                 sheets.Add(new SpreadsheetSheetMetadata("Data", [], [], 0, true));
             }
             else
             {
-                var headers = csv
-                    .HeaderRecord.Select(h =>
+                var columns = csv
+                    .Headers.Select(h =>
                         OwaspSpreadsheetSecurityValidator.SanitizeCellText(h).Trim()
                     )
+                    .ToArray();
+                var headers = columns
                     .Where(h => !string.IsNullOrEmpty(h))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
@@ -161,7 +152,7 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 var samples = new List<IReadOnlyDictionary<string, string?>>();
                 var rowCount = 0;
 
-                while (await csv.ReadAsync())
+                while (await csv.ReadAsync(ct))
                 {
                     ct.ThrowIfCancellationRequested();
                     rowCount++;
@@ -177,11 +168,17 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                         var dict = new Dictionary<string, string?>(
                             StringComparer.OrdinalIgnoreCase
                         );
-                        for (var i = 0; i < headers.Count; i++)
+                        for (var i = 0; i < columns.Length; i++)
                         {
-                            dict[headers[i]] = csv.TryGetField<string>(i, out var val)
-                                ? OwaspSpreadsheetSecurityValidator.SanitizeCellText(val)
-                                : null;
+                            // Filter display names without shifting source column positions.
+                            if (string.IsNullOrWhiteSpace(columns[i]))
+                                continue;
+                            dict[columns[i]] =
+                                i < csv.FieldCount
+                                    ? OwaspSpreadsheetSecurityValidator.SanitizeCellText(
+                                        csv.GetString(i)
+                                    )
+                                    : null;
                         }
                         samples.Add(dict);
                     }
@@ -215,7 +212,8 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         {
             stream.Position = 0;
             using var doc = SpreadsheetDocument.Open(stream, isEditable: false);
-            var workbookPart = doc.WorkbookPart
+            var workbookPart =
+                doc.WorkbookPart
                 ?? throw new SpreadsheetValidationException(
                     "Invalid workbook: missing WorkbookPart."
                 );
@@ -314,7 +312,6 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
         }
         else
         {
-            var delimiter = format == SpreadsheetFormat.Tsv ? "\t" : ",";
             stream.Position = 0;
             using var reader = new StreamReader(
                 stream,
@@ -322,32 +319,20 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                 detectEncodingFromByteOrderMarks: true,
                 leaveOpen: true
             );
-            using var csv = new CsvReader(
-                reader,
-                new CsvConfiguration(CultureInfo.InvariantCulture)
-                {
-                    Delimiter = delimiter,
-                    HasHeaderRecord = true,
-                    TrimOptions = TrimOptions.None,
-                    MissingFieldFound = null,
-                    BadDataFound = null,
-                }
-            );
-
-            if (!await csv.ReadAsync() || !csv.ReadHeader() || csv.HeaderRecord is null)
+            using var csv = OpenDelimitedReader(reader, format);
+            await csv.ReadHeaderAsync(ct);
+            if (csv.Headers.Count == 0)
             {
                 yield break;
             }
 
             var headers = csv
-                .HeaderRecord.Select(h =>
-                    OwaspSpreadsheetSecurityValidator.SanitizeCellText(h).Trim()
-                )
+                .Headers.Select(h => OwaspSpreadsheetSecurityValidator.SanitizeCellText(h).Trim())
                 .ToArray();
 
             var rowNumber = 1;
             var dataRowCount = 0;
-            while (await csv.ReadAsync())
+            while (await csv.ReadAsync(ct))
             {
                 ct.ThrowIfCancellationRequested();
                 rowNumber++;
@@ -361,9 +346,10 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
                         continue;
                     }
 
-                    var val = csv.TryGetField<string>(i, out var raw)
-                        ? OwaspSpreadsheetSecurityValidator.SanitizeCellText(raw)
-                        : null;
+                    var val =
+                        i < csv.FieldCount
+                            ? OwaspSpreadsheetSecurityValidator.SanitizeCellText(csv.GetString(i))
+                            : null;
                     if (!string.IsNullOrWhiteSpace(val))
                     {
                         anyNonEmpty = true;
@@ -436,6 +422,21 @@ public sealed partial class SpreadsheetStreamEngine : ISpreadsheetStreamEngine
             ct
         );
     }
+
+    private static CsvReader OpenDelimitedReader(TextReader reader, SpreadsheetFormat format) =>
+        CsvReader.Create(
+            reader,
+            new CsvReaderOptions
+            {
+                Separator = format == SpreadsheetFormat.Tsv ? '\t' : ',',
+                HasHeader = true,
+                TrimWhitespace = false,
+                FieldCountMismatch = CsvFieldCountHandling.Allow,
+                MalformedData = CsvMalformedDataHandling.Recover,
+                FormatProvider = CultureInfo.InvariantCulture,
+            },
+            leaveOpen: true
+        );
 
     private static List<DataExchangeColumnDescriptor> FilterExportableColumns(
         IReadOnlyList<DataExchangeColumnDescriptor> columns
