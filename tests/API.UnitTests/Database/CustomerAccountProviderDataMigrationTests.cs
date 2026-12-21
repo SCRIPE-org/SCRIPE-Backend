@@ -123,25 +123,109 @@ public sealed class CustomerAccountProviderDataMigrationTests
             if (!oracle)
                 Assert.Contains("@@TRANCOUNT", guards);
             if (type.Name == "PreserveCustomerAccountIntegrationsKeys")
-            {
-                Assert.Contains(
-                    oracle ? "BITAND(v_seen, v_bit)" : "selected_count <> distinct_keys",
-                    guards
-                );
-                Assert.Contains(oracle ? "IF v_changed THEN" : "f.is_account = 0", sql);
-                Assert.Contains("customer_account.", guards);
-            }
+                VerifySubscriptionGuards(sql, oracle);
             if (type.Name == "PreserveCustomerAccountEntitlementsKeys")
-            {
-                Assert.Contains("UNION ALL", guards);
-                Assert.Contains("SUM(is_counter) > 1", guards);
-                Assert.Contains("COUNT(DISTINCT", guards);
-                Assert.Contains(oracle ? "GROUP BY \"TENANT_ID\"" : "GROUP BY [TenantId]", guards);
-            }
+                VerifyQuotaTransition(sql, oracle, reverse: sql == reverse);
             Assert.DoesNotContain("DELETE FROM", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("TRUNCATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    // These EF operations use line comments only. Reject block comments so a disabled
+    // guard cannot pass as executable SQL. No supported literal contains "--".
+    private static string ExecutableSql(string sql)
+    {
+        Assert.DoesNotContain("/*", sql);
+        return string.Join(
+            " ",
+            sql.ReplaceLineEndings("\n")
+                .Split('\n')
+                .Select(line => line.Split("--", 2, StringSplitOptions.None)[0].Trim())
+                .Where(line => line.Length != 0)
+        );
+    }
+
+    private static void VerifySubscriptionGuards(string sql, bool oracle)
+    {
+        var executable = ExecutableSql(sql);
+        if (oracle)
+        {
+            Assert.Contains(
+                "IF BITAND(v_seen, v_bit) <> 0 THEN RAISE_APPLICATION_ERROR(-20004, 'Duplicate webhook action'); END IF; v_seen := v_seen + v_bit;",
+                executable
+            );
+            Assert.Contains(
+                "ELSIF UTL_RAW.CAST_TO_RAW(v_value) <> UTL_RAW.CAST_TO_RAW('customer_account.' || v_action) THEN RAISE_APPLICATION_ERROR(-20004, 'Occupied or noncanonical webhook selector');",
+                executable
+            );
+            Assert.Contains(
+                "IF v_changed THEN v_result := TO_NCLOB(v_array.to_clob());",
+                executable
+            );
+            return;
+        }
+
+        Assert.Contains("COUNT(k.action_name), COUNT(DISTINCT k.action_name)", executable);
+        Assert.Contains(
+            "OR (k.action_name IS NOT NULL AND f.is_source = 0 AND f.is_account = 0) THEN 1 ELSE 0 END)",
+            executable
+        );
+        Assert.Contains(
+            "IF EXISTS ( SELECT 1 FROM @candidates WHERE invalid <> 0 OR selected_count <> distinct_keys OR (matched > 0 AND (moved IS NULL OR DATALENGTH(moved) > 8000)) ) THROW 51002, 'Occupied, duplicate, malformed or oversized webhook selection', 1;",
+            executable
+        );
+    }
+
+    private static void VerifyQuotaTransition(string sql, bool oracle, bool reverse)
+    {
+        var executable = ExecutableSql(sql);
+        var oldFeature = reverse ? "Identity.CustomerAccounts" : "Identity.Users";
+        var newFeature = reverse ? "Identity.Users" : "Identity.CustomerAccounts";
+        foreach (var suffix in new[] { "Enabled", "MaxPerTenant", "Unlock.Enabled" })
+        {
+            var source = $"{oldFeature}.{suffix}";
+            var target = $"{newFeature}.{suffix}";
+            var expected = oracle
+                ? $"UPDATE \"ENTITLEMENTS\".\"FEATURES\" SET \"NAME\" = '{target}' WHERE NLSSORT(\"NAME\", 'NLS_SORT=BINARY') = NLSSORT('{source}', 'NLS_SORT=BINARY');"
+                : $"UPDATE [entitlements].[Features] SET [Name] = '{target}' WHERE ([Name] COLLATE Latin1_General_100_BIN2 = N'{source}' AND DATALENGTH([Name]) = DATALENGTH(N'{source}'));";
+            Assert.Contains(expected, executable);
+        }
+
+        var sourceKey = reverse ? "customer_account" : "user";
+        var destination = reverse ? "user" : "customer_account";
+        var normalized = oracle
+            ? "LOWER(REGEXP_REPLACE(\"RESOURCE_TYPE\", '^[[:space:]]+|[[:space:]]+$', ''))"
+            : "LOWER(TRIM(@whitespace FROM [ResourceType]) COLLATE Latin1_General_100_BIN2)";
+        string Lower(string key) =>
+            oracle ? $"LOWER('{key}')" : $"LOWER(N'{key}' COLLATE Latin1_General_100_BIN2)";
+        string Exact(string key) =>
+            oracle
+                ? $"(NLSSORT(\"RESOURCE_TYPE\", 'NLS_SORT=BINARY') = NLSSORT('{key}', 'NLS_SORT=BINARY'))"
+                : $"([ResourceType] COLLATE Latin1_General_100_BIN2 = N'{key}' AND DATALENGTH([ResourceType]) = DATALENGTH(N'{key}'))";
+        var predicate =
+            $"WHERE ({normalized} = {Lower(destination)} OR ({normalized} = {Lower(sourceKey)} AND NOT {Exact(sourceKey)}))";
+        if (!reverse)
+            predicate += $" AND NOT {Exact(destination)}";
+        foreach (
+            var table in new[]
+            {
+                oracle ? "QUOTA_COUNTERS" : "QuotaCounters",
+                "quota_reservation_leases",
+            }
+        )
+        {
+            var check = oracle
+                ? $"SELECT COUNT(*) INTO conflicts FROM \"ENTITLEMENTS\".\"{table}\" {predicate}; IF conflicts > 0 THEN RAISE_APPLICATION_ERROR(-20002,"
+                : $"SELECT 1 FROM [entitlements].[{table}] {predicate} ) THROW 51002,";
+            Assert.Contains(check, executable);
+        }
+        Assert.Contains(
+            oracle
+                ? "GROUP BY \"TENANT_ID\" HAVING \"TENANT_ID\" IS NULL OR COUNT(DISTINCT \"RESOURCE_TYPE\") > 1 OR SUM(is_counter) > 1"
+                : "GROUP BY [TenantId] HAVING [TenantId] IS NULL OR COUNT(DISTINCT [ResourceType]) > 1 OR SUM(is_counter) > 1",
+            executable
+        );
     }
 
     private static string Read(IReadOnlyList<MigrationOperation> operations)
