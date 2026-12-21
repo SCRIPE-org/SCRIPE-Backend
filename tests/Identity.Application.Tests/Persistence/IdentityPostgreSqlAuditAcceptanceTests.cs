@@ -19,6 +19,7 @@ namespace Identity.Application.Tests.Persistence;
 /// Exercises central Identity audit capture on the real PostgreSQL provider using only an explicitly
 /// approved local scratch database. The test migrates Identity alone and writes synthetic rows.
 /// </summary>
+[Collection("IdentityPostgreSqlApi")]
 public sealed class IdentityPostgreSqlAuditAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_IDENTITY_POSTGRESQL_TEST";
