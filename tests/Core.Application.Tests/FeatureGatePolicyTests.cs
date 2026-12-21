@@ -147,6 +147,8 @@ public sealed class FeatureGatePolicyTests
         // Scan for all numeric feature keys in the providers
         var providerTypes = AppDomain
             .CurrentDomain.GetAssemblies()
+            // Parallel tests can still be emitting mock proxy types during discovery.
+            .Where(assembly => !assembly.IsDynamic)
             .SelectMany(a => a.GetTypes())
             .Where(t =>
                 typeof(IModuleFeatureProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
