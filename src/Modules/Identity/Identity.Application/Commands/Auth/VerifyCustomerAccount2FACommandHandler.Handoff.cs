@@ -104,7 +104,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         return null;
     }
 
-    private static void SyncFreshCustomerAccountState(CustomerAccountEntity user, CustomerAccountEntity? freshUser)
+    private static void SyncFreshCustomerAccountState(
+        CustomerAccountEntity user,
+        CustomerAccountEntity? freshUser
+    )
     {
         if (freshUser is null || ReferenceEquals(freshUser, user))
             return;

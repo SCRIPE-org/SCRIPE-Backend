@@ -87,7 +87,13 @@ public sealed class ReferenceTargetPinTests
     public ReferenceTargetPinTests()
     {
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        _entityTypes.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
+        _entityTypes.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
         _entityTypes.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
         _entityTypes.Register(
             FacilityKey,

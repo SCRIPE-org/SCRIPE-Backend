@@ -1054,7 +1054,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .Be(1);
-        (await db.CustomerAccounts.IgnoreQueryFilters().CountAsync(u => u.TenantId == scripeTenant.Id))
+        (
+            await db
+                .CustomerAccounts.IgnoreQueryFilters()
+                .CountAsync(u => u.TenantId == scripeTenant.Id)
+        )
             .Should()
             .Be(1);
         (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId))

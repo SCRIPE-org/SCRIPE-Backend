@@ -34,25 +34,29 @@ public sealed class NotificationRecipientOwnershipTests
         var id = Guid.NewGuid();
         if (hasAdmin)
         {
-            db.Admins.Add(new Admin
-            {
-                Id = id,
-                TenantId = Guid.NewGuid(),
-                Username = "operator",
-                Email = adminEmail,
-                PasswordHash = "unused",
-            });
+            db.Admins.Add(
+                new Admin
+                {
+                    Id = id,
+                    TenantId = Guid.NewGuid(),
+                    Username = "operator",
+                    Email = adminEmail,
+                    PasswordHash = "unused",
+                }
+            );
         }
         if (hasCustomer)
         {
-            db.CustomerAccounts.Add(new CustomerAccount
-            {
-                Id = id,
-                TenantId = Guid.NewGuid(),
-                Username = "customer",
-                Email = "customer@example.test",
-                PasswordHash = "unused",
-            });
+            db.CustomerAccounts.Add(
+                new CustomerAccount
+                {
+                    Id = id,
+                    TenantId = Guid.NewGuid(),
+                    Username = "customer",
+                    Email = "customer@example.test",
+                    PasswordHash = "unused",
+                }
+            );
         }
         await db.SaveChangesAsync();
 

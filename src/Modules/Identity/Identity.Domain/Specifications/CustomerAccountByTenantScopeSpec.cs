@@ -15,7 +15,8 @@ public sealed class CustomerAccountByTenantScopeSpec : Specification<CustomerAcc
     /// Initializes a new instance of <see cref="CustomerAccountByTenantScopeSpec"/>.
     /// </summary>
     /// <param name="tenantIds">The collection of accessible tenant identifiers.</param>
-    public CustomerAccountByTenantScopeSpec(IEnumerable<Guid> tenantIds) => _tenantIds = tenantIds.ToHashSet();
+    public CustomerAccountByTenantScopeSpec(IEnumerable<Guid> tenantIds) =>
+        _tenantIds = tenantIds.ToHashSet();
 
     /// <summary>
     /// Builds the predicate expression matching users belonging to any accessible tenant.

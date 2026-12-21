@@ -212,7 +212,11 @@ public partial class CustomerAccountRepository
             return 0;
 
         return await AsQueryable()
-            .Where(new NotDeletedSpec<CustomerAccount>().And(new CustomerAccountByTenantScopeSpec(tenantIdList)))
+            .Where(
+                new NotDeletedSpec<CustomerAccount>().And(
+                    new CustomerAccountByTenantScopeSpec(tenantIdList)
+                )
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters

@@ -9,7 +9,13 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("identity.customer-account", "Identity", "Customer Account", "حساب العميل", "customer-accounts");
+        registry.Register(
+            "identity.customer-account",
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
 
         // Admin: confirmed real and distinct from User -- its own DbSet/table
         // (Identity.Domain/Entities/Admin.cs), same credential surface as User

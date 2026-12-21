@@ -121,7 +121,11 @@ public sealed partial class CustomerAccountAuthController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return this.ToIdempotentCreatedResult(result, "/api/v1/customer-accounts/current", result.Value);
+        return this.ToIdempotentCreatedResult(
+            result,
+            "/api/v1/customer-accounts/current",
+            result.Value
+        );
     }
 
     /// <summary>

@@ -147,11 +147,12 @@ public sealed partial class ExternalLoginCommandHandler
             user = matchingUsers[0];
 
             // Subject-swap guard: never silently re-bind a user already linked to this provider with a different subject
-            var existingProviderLink = await _externalLoginRepository.GetByCustomerAccountAndProviderAsync(
-                user.Id,
-                providerName,
-                ct
-            );
+            var existingProviderLink =
+                await _externalLoginRepository.GetByCustomerAccountAndProviderAsync(
+                    user.Id,
+                    providerName,
+                    ct
+                );
             if (
                 existingProviderLink is not null
                 && !string.Equals(

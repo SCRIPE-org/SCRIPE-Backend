@@ -743,7 +743,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var efCounter = await entitlementsDb
             .QuotaCounters.AsNoTracking()
             .IgnoreQueryFilters()
-            .SingleAsync(c => c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.CustomerAccount);
+            .SingleAsync(c =>
+                c.TenantId == tenantId && c.ResourceType == QuotaResourceTypes.CustomerAccount
+            );
         efCounter.Max.Should().Be(25);
         efCounter.Used.Should().Be(99);
         efCounter.Reserved.Should().Be(0);

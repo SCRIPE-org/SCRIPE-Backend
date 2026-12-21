@@ -94,7 +94,13 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        if (!string.Equals(request.EntityTypeKey, CustomerAccountKey, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.Equals(
+                request.EntityTypeKey,
+                CustomerAccountKey,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
             // second key added to HandledKeys without a branch here fails closed rather than

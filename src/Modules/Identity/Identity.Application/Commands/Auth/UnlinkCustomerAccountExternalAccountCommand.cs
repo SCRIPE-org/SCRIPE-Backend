@@ -7,10 +7,10 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Command to unlink an external identity provider from a user account.
 /// </summary>
-public sealed record UnlinkCustomerAccountExternalAccountCommand(Guid CustomerAccountId, Guid ExternalLoginId)
-    : ICommand,
-        IInvalidatesCache,
-        IIdempotentCommand
+public sealed record UnlinkCustomerAccountExternalAccountCommand(
+    Guid CustomerAccountId,
+    Guid ExternalLoginId
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

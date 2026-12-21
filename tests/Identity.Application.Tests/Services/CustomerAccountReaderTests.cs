@@ -10,7 +10,8 @@ namespace Identity.Application.Tests.Services;
 
 public sealed class CustomerAccountReaderTests
 {
-    private readonly ICustomerAccountRepository _repository = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _repository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly CustomerAccountReader _reader;
 
     public CustomerAccountReaderTests()
@@ -45,7 +46,9 @@ public sealed class CustomerAccountReaderTests
     {
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-        _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns((CustomerAccount?)null);
+        _repository
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
+            .Returns((CustomerAccount?)null);
 
         var result = await _reader.GetByIdAsync(tenantId, userId, CancellationToken.None);
 
@@ -67,7 +70,9 @@ public sealed class CustomerAccountReaderTests
             Email = "foreign@example.com",
         };
         _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(foreignUser);
-        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((CustomerAccount?)null);
+        _repository
+            .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((CustomerAccount?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
             callerTenantId,

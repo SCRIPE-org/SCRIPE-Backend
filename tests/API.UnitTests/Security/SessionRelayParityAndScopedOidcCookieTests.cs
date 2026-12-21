@@ -150,7 +150,10 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                 else
                 {
                     mediator
-                        .Send(Arg.Any<VerifyCustomerAccount2FACommand>(), Arg.Any<CancellationToken>())
+                        .Send(
+                            Arg.Any<VerifyCustomerAccount2FACommand>(),
+                            Arg.Any<CancellationToken>()
+                        )
                         .Returns(
                             Result.Success(
                                 new TokenResponse(

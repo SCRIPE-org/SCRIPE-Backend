@@ -60,14 +60,15 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await CustomerAccountAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
@@ -177,23 +178,24 @@ public sealed class ResetPasswordWithOtpCommandHandler
                     );
                 }
 
-                var mutationResult = await _passwordMutationService.MutateCustomerAccountPasswordAsync(
-                    user,
-                    request.NewPassword,
-                    new PasswordMutationOptions(
-                        Kind: PasswordMutationKind.PasswordResetOtp,
-                        RevokeAllSessions: true,
-                        MarkRevocationCache: false,
-                        ClearMustChangePassword: true,
-                        UnlockAccount: true,
-                        CommitUnitOfWork: false,
-                        SendNotificationEmail: false,
-                        RecordHistory: true,
-                        ValidationContext: context,
-                        AuditDetailJson: auditDetail
-                    ),
-                    txCt
-                );
+                var mutationResult =
+                    await _passwordMutationService.MutateCustomerAccountPasswordAsync(
+                        user,
+                        request.NewPassword,
+                        new PasswordMutationOptions(
+                            Kind: PasswordMutationKind.PasswordResetOtp,
+                            RevokeAllSessions: true,
+                            MarkRevocationCache: false,
+                            ClearMustChangePassword: true,
+                            UnlockAccount: true,
+                            CommitUnitOfWork: false,
+                            SendNotificationEmail: false,
+                            RecordHistory: true,
+                            ValidationContext: context,
+                            AuditDetailJson: auditDetail
+                        ),
+                        txCt
+                    );
                 if (mutationResult.IsFailure)
                 {
                     return mutationResult.Error;

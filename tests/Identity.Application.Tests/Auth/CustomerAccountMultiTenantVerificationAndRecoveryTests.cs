@@ -97,7 +97,9 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
         await using (var seedDb = CreateDb(conn, seedUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";");
+            await seedDb.Database.ExecuteSqlRawAsync(
+                "DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";"
+            );
             seedDb.Tenants.AddRange(
                 new Tenant
                 {
@@ -230,8 +232,12 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
         await using (var verifyDb = CreateDb(conn, seedUser))
         {
-            var userA = await verifyDb.CustomerAccounts.IgnoreQueryFilters().SingleAsync(u => u.Id == userAId);
-            var userB = await verifyDb.CustomerAccounts.IgnoreQueryFilters().SingleAsync(u => u.Id == userBId);
+            var userA = await verifyDb
+                .CustomerAccounts.IgnoreQueryFilters()
+                .SingleAsync(u => u.Id == userAId);
+            var userB = await verifyDb
+                .CustomerAccounts.IgnoreQueryFilters()
+                .SingleAsync(u => u.Id == userBId);
             userA.PasswordHash.Should().Be("hash-a");
             userB.IsEmailVerified.Should().BeTrue();
             userB.IsPhoneVerified.Should().BeTrue();
@@ -256,7 +262,9 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
         await using (var seedDb = CreateDb(conn, anonUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";");
+            await seedDb.Database.ExecuteSqlRawAsync(
+                "DROP INDEX IF EXISTS \"IX_CustomerAccounts_Email\";"
+            );
             seedDb.Tenants.AddRange(
                 new Tenant
                 {
@@ -445,8 +453,12 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
         await using (var checkDb = CreateDb(conn, anonUser))
         {
-            var userA = await checkDb.CustomerAccounts.IgnoreQueryFilters().SingleAsync(u => u.Id == userAId);
-            var userB = await checkDb.CustomerAccounts.IgnoreQueryFilters().SingleAsync(u => u.Id == userBId);
+            var userA = await checkDb
+                .CustomerAccounts.IgnoreQueryFilters()
+                .SingleAsync(u => u.Id == userAId);
+            var userB = await checkDb
+                .CustomerAccounts.IgnoreQueryFilters()
+                .SingleAsync(u => u.Id == userBId);
             var userC = await checkDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userSuspendedId);

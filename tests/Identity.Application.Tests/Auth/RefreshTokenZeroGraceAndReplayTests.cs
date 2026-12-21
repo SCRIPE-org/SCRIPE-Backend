@@ -42,7 +42,8 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSec = Substitute.For<IAdminSecurityService>();
@@ -291,10 +292,16 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         };
         _refreshRepo.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
 
-        var result = await CreateSut().Handle(
-            new RefreshTokenCommand(token.Token, "UA", "192.0.2.1", ExpectedPrincipalType: expectedType),
-            CancellationToken.None
-        );
+        var result = await CreateSut()
+            .Handle(
+                new RefreshTokenCommand(
+                    token.Token,
+                    "UA",
+                    "192.0.2.1",
+                    ExpectedPrincipalType: expectedType
+                ),
+                CancellationToken.None
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("CROSS_PORTAL_PRINCIPAL_MISMATCH");
@@ -342,7 +349,10 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             .Returns(userToken);
         _userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _sessionIssuer
-            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(
+                Arg.Any<CustomerAccountSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(

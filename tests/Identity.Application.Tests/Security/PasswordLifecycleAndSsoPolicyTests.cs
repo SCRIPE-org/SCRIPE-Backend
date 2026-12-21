@@ -11,9 +11,9 @@ using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -27,8 +27,8 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using TenantEntity = Identity.Domain.Entities.Tenant;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Tests.Security;
 
@@ -629,7 +629,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             l
         );
         var forceRes = await forceUserChange.Handle(
-            new ForceCustomerAccountChangePasswordCommand("NewPass!1234", "NewPass!1234", null, null, null),
+            new ForceCustomerAccountChangePasswordCommand(
+                "NewPass!1234",
+                "NewPass!1234",
+                null,
+                null,
+                null
+            ),
             CancellationToken.None
         );
         forceRes.IsFailure.Should().BeTrue();

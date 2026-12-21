@@ -23,7 +23,8 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IEntityExistenceRegistry _entityExistence =
         Substitute.For<IEntityExistenceRegistry>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly ICustomerAccountReader _customerAccountReader = Substitute.For<ICustomerAccountReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();

@@ -83,7 +83,11 @@ public sealed class CreateOrganizationCommandHandler
             return linkedAdminError;
         }
 
-        var linkedUserError = await ValidateLinkedUserAsync(tenantId, request.LinkedCustomerAccountId, ct);
+        var linkedUserError = await ValidateLinkedUserAsync(
+            tenantId,
+            request.LinkedCustomerAccountId,
+            ct
+        );
         if (linkedUserError is not null)
         {
             return linkedUserError;

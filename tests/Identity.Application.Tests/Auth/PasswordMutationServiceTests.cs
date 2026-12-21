@@ -31,7 +31,8 @@ public sealed class PasswordMutationServiceTests
     private readonly IPasswordHistoryRepository _historyRepo =
         Substitute.For<IPasswordHistoryRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo = Substitute.For<ICustomerAccountRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();

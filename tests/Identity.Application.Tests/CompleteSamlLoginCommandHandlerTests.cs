@@ -130,13 +130,15 @@ public sealed class CompleteSamlLoginCommandHandlerTests
         const string state = "matching-state";
         _cache
             .GetAsync<SamlPendingLoginData>(CacheKeyFor(code), Arg.Any<CancellationToken>())
-            .Returns(new SamlPendingLoginData
-            {
-                State = state,
-                AccessToken = "test-access",
-                RefreshToken = "test-refresh",
-                Type = family,
-            });
+            .Returns(
+                new SamlPendingLoginData
+                {
+                    State = state,
+                    AccessToken = "test-access",
+                    RefreshToken = "test-refresh",
+                    Type = family,
+                }
+            );
 
         var result = await _handler.Handle(
             new CompleteSamlLoginCommand(code, state),

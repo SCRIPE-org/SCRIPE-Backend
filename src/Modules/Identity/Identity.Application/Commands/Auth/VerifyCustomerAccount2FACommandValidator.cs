@@ -7,7 +7,8 @@ namespace Identity.Application.Commands.Auth;
 /// Supports password-authenticated 2FA (<c>Username</c> + <c>Password</c>) and passwordless
 /// pending-ticket 2FA (<c>TwoFactorPendingToken</c>, mutually exclusive with <c>Password</c>).
 /// </summary>
-public sealed class VerifyCustomerAccount2FACommandValidator : AbstractValidator<VerifyCustomerAccount2FACommand>
+public sealed class VerifyCustomerAccount2FACommandValidator
+    : AbstractValidator<VerifyCustomerAccount2FACommand>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyCustomerAccount2FACommandValidator"/> class.

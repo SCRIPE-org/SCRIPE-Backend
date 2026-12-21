@@ -160,9 +160,17 @@ public sealed class RestoreDeletedItemCommandHandler
         return Result.Success();
     }
 
-    private async Task<Result> RestoreCustomerAccountAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
+    private async Task<Result> RestoreCustomerAccountAsync(
+        Guid id,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
     {
-        var entity = await _recycleBinRepository.RestoreCustomerAccountAsync(id, callerTenantId, ct);
+        var entity = await _recycleBinRepository.RestoreCustomerAccountAsync(
+            id,
+            callerTenantId,
+            ct
+        );
         return entity != null
             ? Result.Success()
             : Error.NotFound(

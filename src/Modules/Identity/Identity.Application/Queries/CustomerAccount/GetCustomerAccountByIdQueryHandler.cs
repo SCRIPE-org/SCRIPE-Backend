@@ -49,7 +49,10 @@ public sealed class GetCustomerAccountByIdQueryHandler
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
-    public async Task<Result<CustomerAccountResponse>> Handle(GetCustomerAccountByIdQuery request, CancellationToken ct)
+    public async Task<Result<CustomerAccountResponse>> Handle(
+        GetCustomerAccountByIdQuery request,
+        CancellationToken ct
+    )
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
         if (idDecrypted is null || idDecrypted == Guid.Empty)

@@ -62,7 +62,16 @@ public sealed partial class OtpService : IOtpService
         OtpPurpose purpose,
         CancellationToken ct = default
     ) =>
-        (await GenerateOtpWithMetadataAsync(customerAccountId, adminId, email, phoneNumber, purpose, ct)).Code;
+        (
+            await GenerateOtpWithMetadataAsync(
+                customerAccountId,
+                adminId,
+                email,
+                phoneNumber,
+                purpose,
+                ct
+            )
+        ).Code;
 
     /// <inheritdoc />
     public async Task<OtpIssueResult> GenerateOtpWithMetadataAsync(

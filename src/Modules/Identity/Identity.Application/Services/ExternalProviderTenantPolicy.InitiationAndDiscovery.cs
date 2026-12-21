@@ -1,9 +1,9 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Services;
 
@@ -17,7 +17,10 @@ public static partial class ExternalProviderTenantPolicy
     /// Resolves an end user for verified-email auto-linking within explicit tenant scope or safely
     /// across <c>"inherit"</c>-mode tenants when the identity provider is global.
     /// </summary>
-    public static async Task<(CustomerAccountEntity? CustomerAccount, Error? Failure)> ResolveCustomerAccountForAutoLinkAsync(
+    public static async Task<(
+        CustomerAccountEntity? CustomerAccount,
+        Error? Failure
+    )> ResolveCustomerAccountForAutoLinkAsync(
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository? tenantRepository,
         string email,
@@ -44,7 +47,10 @@ public static partial class ExternalProviderTenantPolicy
         }
         else
         {
-            var crossTenant = await customerAccountRepository.FindByEmailAcrossTenantsAsync(email, ct);
+            var crossTenant = await customerAccountRepository.FindByEmailAcrossTenantsAsync(
+                email,
+                ct
+            );
             var allowed = new List<CustomerAccountEntity>();
             foreach (var user in crossTenant)
             {

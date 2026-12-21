@@ -77,12 +77,19 @@ public partial class TenantQuotaService : ITenantQuotaService
         );
 
     /// <inheritdoc />
-    public Task<Result> CanCreateCustomerAccountAsync(Guid tenantId, CancellationToken ct = default) =>
+    public Task<Result> CanCreateCustomerAccountAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) =>
         CheckQuotaAsync(
             tenantId,
             "Identity.CustomerAccounts.MaxPerTenant",
             _ => -1,
-            token => _customerAccountRepository.CountAsync(u => u.TenantId == tenantId && !u.IsDeleted, token),
+            token =>
+                _customerAccountRepository.CountAsync(
+                    u => u.TenantId == tenantId && !u.IsDeleted,
+                    token
+                ),
             _l.Entity("customerAccount"),
             ct
         );

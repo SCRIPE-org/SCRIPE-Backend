@@ -129,7 +129,11 @@ public sealed class CreateUserSubscriptionCommandHandler
         }
 
         // Block duplicate active subscriptions for same user+tenant
-        var existing = await _subs.GetActiveForCustomerAccountAsync(customerAccountId, tenantId, ct);
+        var existing = await _subs.GetActiveForCustomerAccountAsync(
+            customerAccountId,
+            tenantId,
+            ct
+        );
         if (existing != null)
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,

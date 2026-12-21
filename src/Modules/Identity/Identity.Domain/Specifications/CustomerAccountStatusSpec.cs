@@ -21,5 +21,6 @@ public sealed class CustomerAccountStatusSpec : Specification<CustomerAccount>
     /// Builds the predicate expression matching users by active status.
     /// </summary>
     /// <returns>An expression matching <see cref="User"/> entities with the requested active state.</returns>
-    public override Expression<Func<CustomerAccount, bool>> ToExpression() => u => u.IsActive == _isActive;
+    public override Expression<Func<CustomerAccount, bool>> ToExpression() =>
+        u => u.IsActive == _isActive;
 }

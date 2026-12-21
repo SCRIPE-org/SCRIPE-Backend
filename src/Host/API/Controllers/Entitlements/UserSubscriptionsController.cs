@@ -81,8 +81,10 @@ public class UserSubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (_currentUser.EffectiveTenantId is not Guid tenantId
-            || _currentUser.Id is not Guid customerAccountId)
+        if (
+            _currentUser.EffectiveTenantId is not Guid tenantId
+            || _currentUser.Id is not Guid customerAccountId
+        )
             return Unauthorized();
 
         var command = new SelfServiceSubscribeCommand(

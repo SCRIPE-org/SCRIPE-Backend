@@ -67,9 +67,13 @@ public sealed class CustomerAccountRouteContractTests
     {
         var prefix = controller.GetCustomAttributes<RouteAttribute>().Single().Template;
         var path = prefix.Replace("{version:apiVersion}", "1", StringComparison.Ordinal);
-        return controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        return controller
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .SelectMany(method => method.GetCustomAttributes<HttpMethodAttribute>())
-            .SelectMany(attribute => attribute.HttpMethods.Select(verb =>
-                $"{verb} /{path}/{attribute.Template}".TrimEnd('/')));
+            .SelectMany(attribute =>
+                attribute.HttpMethods.Select(verb =>
+                    $"{verb} /{path}/{attribute.Template}".TrimEnd('/')
+                )
+            );
     }
 }

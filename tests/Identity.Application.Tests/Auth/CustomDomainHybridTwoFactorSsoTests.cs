@@ -15,8 +15,8 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using MsOptions = Microsoft.Extensions.Options.Options;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
 
@@ -809,7 +809,10 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(
+                Arg.Any<CustomerAccountSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(

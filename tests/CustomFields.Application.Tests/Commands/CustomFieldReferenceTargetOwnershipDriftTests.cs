@@ -65,7 +65,13 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             "party-people"
         );
         registry.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        registry.Register(UserKey, "Identity", "Customer Account", "حساب العميل", "customer-accounts");
+        registry.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
         registry.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
         return registry;
     }

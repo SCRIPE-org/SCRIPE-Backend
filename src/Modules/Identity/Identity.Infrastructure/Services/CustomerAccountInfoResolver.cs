@@ -22,7 +22,10 @@ public sealed class CustomerAccountInfoResolver : ICustomerAccountInfoResolver
     }
 
     /// <inheritdoc />
-    public async Task<CustomerAccountBasicInfo?> GetByIdAsync(Guid customerAccountId, CancellationToken ct = default)
+    public async Task<CustomerAccountBasicInfo?> GetByIdAsync(
+        Guid customerAccountId,
+        CancellationToken ct = default
+    )
     {
         var user = await _accountRepo.GetByIdAsync(customerAccountId, ct);
         if (user == null)

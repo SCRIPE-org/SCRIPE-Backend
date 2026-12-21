@@ -16,8 +16,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
-using MsOptions = Microsoft.Extensions.Options.Options;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace API.UnitTests.Security;
 
@@ -215,7 +215,11 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         };
 
         var pendingToken = ticketSource is not null
-            ? await pendingTickets.IssueForCustomerAccountAsync(user.Id, ticketSource, staySignedIn: false)
+            ? await pendingTickets.IssueForCustomerAccountAsync(
+                user.Id,
+                ticketSource,
+                staySignedIn: false
+            )
             : null;
 
         var userRepo = Substitute.For<ICustomerAccountRepository>();
@@ -236,7 +240,10 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueCustomerAccountSessionAsync(Arg.Any<CustomerAccountSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(
+                Arg.Any<CustomerAccountSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(

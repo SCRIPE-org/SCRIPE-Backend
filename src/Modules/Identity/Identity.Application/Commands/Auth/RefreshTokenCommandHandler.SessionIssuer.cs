@@ -103,7 +103,10 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.CustomerAccountId.HasValue)
         {
-            var userResult = await LoadEligibleCustomerAccountAsync(token.CustomerAccountId.Value, ct);
+            var userResult = await LoadEligibleCustomerAccountAsync(
+                token.CustomerAccountId.Value,
+                ct
+            );
             if (userResult.IsFailure)
                 return userResult.Error;
 
@@ -198,10 +201,9 @@ public sealed partial class RefreshTokenCommandHandler
         return fallbackError;
     }
 
-    private async Task<Result<Identity.Domain.Entities.CustomerAccount>> LoadEligibleCustomerAccountAsync(
-        Guid userId,
-        CancellationToken ct
-    )
+    private async Task<
+        Result<Identity.Domain.Entities.CustomerAccount>
+    > LoadEligibleCustomerAccountAsync(Guid userId, CancellationToken ct)
     {
         var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
             ?? await _customerAccountRepository.GetByIdAsync(userId, ct);

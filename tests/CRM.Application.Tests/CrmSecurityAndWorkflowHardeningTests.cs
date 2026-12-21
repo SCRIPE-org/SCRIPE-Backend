@@ -338,7 +338,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.leads.read");
 
-        var handler = new LookupCrmAssigneesQueryHandler(customerAccountReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: "ali", Kind: "all"),
@@ -374,7 +380,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .ForTenant(_tenantId)
             .WithId(_callerUserId);
 
-        var handler = new LookupCrmAssigneesQueryHandler(customerAccountReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(new LookupCrmAssigneesQuery(), CancellationToken.None);
 
@@ -409,7 +421,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.records.assign");
 
-        var handler = new LookupCrmAssigneesQueryHandler(customerAccountReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: null, Kind: "team"),

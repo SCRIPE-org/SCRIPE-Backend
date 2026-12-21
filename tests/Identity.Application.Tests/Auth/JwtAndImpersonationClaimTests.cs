@@ -150,7 +150,11 @@ public sealed class JwtAndImpersonationClaimTests
         currentAdmin.IsImpersonating.Should().BeFalse();
         currentAdmin.ImpersonatorAdminId.Should().BeNull();
 
-        var userToken = jwtService.GenerateCustomerAccountToken(userId, "portal.user", Guid.NewGuid());
+        var userToken = jwtService.GenerateCustomerAccountToken(
+            userId,
+            "portal.user",
+            Guid.NewGuid()
+        );
         var userPrincipal = ValidateJwt(userToken);
         userPrincipal.FindFirst("imp").Should().BeNull();
         userPrincipal.FindFirst("admin")?.Value.Should().Be("false");

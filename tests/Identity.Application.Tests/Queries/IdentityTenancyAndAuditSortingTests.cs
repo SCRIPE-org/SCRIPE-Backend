@@ -6,9 +6,9 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Infrastructure.Persistence.Repositories;
 using Identity.Application.Queries.Audit;
+using Identity.Application.Queries.CustomerAccount;
 using Identity.Application.Queries.Role;
 using Identity.Application.Queries.Tenant;
-using Identity.Application.Queries.CustomerAccount;
 using Identity.Application.Tests.Account;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
@@ -260,16 +260,17 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .Options;
         await using var db = new InMemoryAuditDbContext(options);
 
-        AuditLog Entry(string entity, Guid scope, string action) => new()
-        {
-            Id = Guid.NewGuid(),
-            TenantId = scope,
-            EventType = action,
-            EntityType = entity,
-            Username = "audit-test",
-            IsSuccess = true,
-            Timestamp = start,
-        };
+        AuditLog Entry(string entity, Guid scope, string action) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = scope,
+                EventType = action,
+                EntityType = entity,
+                Username = "audit-test",
+                IsSuccess = true,
+                Timestamp = start,
+            };
         db.AuditLogs.AddRange(
             Entry("CustomerAccount", tenant, AuditEventTypes.Update),
             Entry("User", tenant, AuditEventTypes.Request),
@@ -281,12 +282,18 @@ public sealed class IdentityTenancyAndAuditSortingTests
         await db.SaveChangesAsync();
 
         var result = await new AuditLogRepository(db).GetComplianceReportAsync(
-            ComplianceReportType.PIIAccessLog, [tenant], start, start.AddHours(1)
+            ComplianceReportType.PIIAccessLog,
+            [tenant],
+            start,
+            start.AddHours(1)
         );
 
         result.Entries.Count.Should().Be(3);
-        result.Entries.Select(e => e.EntityType).OrderBy(x => x, StringComparer.Ordinal)
-            .Should().ContainInOrder("Admin", "CustomerAccount", "User");
+        result
+            .Entries.Select(e => e.EntityType)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .Should()
+            .ContainInOrder("Admin", "CustomerAccount", "User");
     }
 
     [Fact]
@@ -407,7 +414,9 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .Returns([tenantId]);
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<List<Identity.Application.DTOs.CustomerAccount.CustomerAccountListResponse>>(Arg.Any<object>())
+            .Map<List<Identity.Application.DTOs.CustomerAccount.CustomerAccountListResponse>>(
+                Arg.Any<object>()
+            )
             .Returns([]);
         mapper
             .Map<List<Identity.Application.DTOs.Role.RoleListItemResponse>>(Arg.Any<object>())

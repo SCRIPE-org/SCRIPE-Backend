@@ -13,13 +13,17 @@ public static partial class IdentityCustomerAccountMaps
     /// Maps a <see cref="CustomerAccountDetailMapModel"/> to a <see cref="CustomerAccountDetailMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial CustomerAccountDetailMapDto ToDto(this CustomerAccountDetailMapModel model);
+    public static partial CustomerAccountDetailMapDto ToDto(
+        this CustomerAccountDetailMapModel model
+    );
 
     /// <summary>
     /// Maps a <see cref="CustomerAccountListMapModel"/> to a <see cref="CustomerAccountListMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial CustomerAccountListMapDto ToListDto(this CustomerAccountListMapModel model);
+    public static partial CustomerAccountListMapDto ToListDto(
+        this CustomerAccountListMapModel model
+    );
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -39,7 +43,10 @@ public static partial class IdentityCustomerAccountMaps
     /// <summary>
     /// Converts a domain <see cref="CustomerAccountEntity"/> into a flat <see cref="CustomerAccountDetailMapModel"/>.
     /// </summary>
-    public static CustomerAccountDetailMapModel ToDetailModel(this CustomerAccountEntity entity, SecureIdMapper ids)
+    public static CustomerAccountDetailMapModel ToDetailModel(
+        this CustomerAccountEntity entity,
+        SecureIdMapper ids
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -70,7 +77,10 @@ public static partial class IdentityCustomerAccountMaps
     /// <summary>
     /// Converts a domain <see cref="CustomerAccountEntity"/> into a flat <see cref="CustomerAccountListMapModel"/>.
     /// </summary>
-    public static CustomerAccountListMapModel ToListModel(this CustomerAccountEntity entity, SecureIdMapper ids)
+    public static CustomerAccountListMapModel ToListModel(
+        this CustomerAccountEntity entity,
+        SecureIdMapper ids
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -89,7 +99,10 @@ public static partial class IdentityCustomerAccountMaps
     /// <summary>
     /// Maps a domain <see cref="CustomerAccountEntity"/> to <see cref="CustomerAccountResponse"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static CustomerAccountResponse ToResponse(this CustomerAccountEntity entity, SecureIdMapper ids)
+    public static CustomerAccountResponse ToResponse(
+        this CustomerAccountEntity entity,
+        SecureIdMapper ids
+    )
     {
         var dto = entity.ToDetailModel(ids).ToDto();
         return new CustomerAccountResponse(
@@ -118,7 +131,10 @@ public static partial class IdentityCustomerAccountMaps
     /// <summary>
     /// Maps a domain <see cref="CustomerAccountEntity"/> to <see cref="CustomerAccountListResponse"/> via <see cref="ToListDto"/>.
     /// </summary>
-    public static CustomerAccountListResponse ToListResponse(this CustomerAccountEntity entity, SecureIdMapper ids)
+    public static CustomerAccountListResponse ToListResponse(
+        this CustomerAccountEntity entity,
+        SecureIdMapper ids
+    )
     {
         var dto = entity.ToListModel(ids).ToListDto();
         return new CustomerAccountListResponse(

@@ -258,7 +258,11 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
-        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
 
         return accessToken;
     }

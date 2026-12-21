@@ -149,7 +149,10 @@ public class IdentityUserDataAnonymizer(
                         e.CustomerAccountId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (e.CustomerAccount != null && e.CustomerAccount.TenantId == tenantId.Value)
+                            || (
+                                e.CustomerAccount != null
+                                && e.CustomerAccount.TenantId == tenantId.Value
+                            )
                         )
                     )
                     .ExecuteDeleteAsync(ct);

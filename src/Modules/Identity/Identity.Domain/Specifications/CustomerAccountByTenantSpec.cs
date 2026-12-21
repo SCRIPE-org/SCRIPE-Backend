@@ -21,5 +21,6 @@ public sealed class CustomerAccountByTenantSpec : Specification<CustomerAccount>
     /// Builds the predicate expression matching users assigned to the specified tenant.
     /// </summary>
     /// <returns>An expression matching <see cref="User"/> entities by tenant ID.</returns>
-    public override Expression<Func<CustomerAccount, bool>> ToExpression() => u => u.TenantId == _tenantId;
+    public override Expression<Func<CustomerAccount, bool>> ToExpression() =>
+        u => u.TenantId == _tenantId;
 }

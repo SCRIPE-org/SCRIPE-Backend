@@ -61,7 +61,10 @@ public sealed class GetUserSubscriptionByIdQueryHandler
         return MapToResponse(sub, userBasicInfo);
     }
 
-    private UserSubscriptionResponse MapToResponse(UserSubscription sub, CustomerAccountBasicInfo? userInfo) =>
+    private UserSubscriptionResponse MapToResponse(
+        UserSubscription sub,
+        CustomerAccountBasicInfo? userInfo
+    ) =>
         new(
             Id: _enc.Encrypt(sub.Id),
             UserId: _enc.Encrypt(sub.UserId),

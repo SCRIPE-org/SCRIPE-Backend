@@ -16,7 +16,8 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// Handler for <see cref="UnlockCustomerAccountCommand"/> — clears lockout counters within tenant data scope,
 /// records a security audit trail entry, and notifies the unlocked user.
 /// </summary>
-public sealed class UnlockCustomerAccountCommandHandler : IRequestHandler<UnlockCustomerAccountCommand, Result>
+public sealed class UnlockCustomerAccountCommandHandler
+    : IRequestHandler<UnlockCustomerAccountCommand, Result>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;

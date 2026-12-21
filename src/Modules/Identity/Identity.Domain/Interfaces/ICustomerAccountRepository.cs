@@ -9,7 +9,10 @@ namespace Identity.Domain.Interfaces;
 public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
 {
     /// <summary>Gets a user by username or email.</summary>
-    Task<CustomerAccount?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
+    Task<CustomerAccount?> GetByUsernameOrEmailAsync(
+        string identifier,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Records a successful interactive session with a set-based update so parallel sign-ins do not
@@ -99,7 +102,10 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     Task<CustomerAccount?> GetByPhoneAsync(string phone, CancellationToken ct = default);
 
     /// <summary>Gets a user matching the specified normalized phone number.</summary>
-    Task<CustomerAccount?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
+    Task<CustomerAccount?> GetByPhoneNumberAsync(
+        string phoneNumber,
+        CancellationToken ct = default
+    );
 
     /// <summary>Checks whether a username is already taken by another user.</summary>
     Task<bool> UsernameExistsAsync(

@@ -17,7 +17,10 @@ public sealed class UnlinkCustomerAccountExternalAccountCommandHandler(
 ) : IRequestHandler<UnlinkCustomerAccountExternalAccountCommand, Result>
 {
     /// <inheritdoc />
-    public async Task<Result> Handle(UnlinkCustomerAccountExternalAccountCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UnlinkCustomerAccountExternalAccountCommand request,
+        CancellationToken ct
+    )
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
         if (login is null || login.CustomerAccountId != request.CustomerAccountId)
@@ -29,7 +32,10 @@ public sealed class UnlinkCustomerAccountExternalAccountCommandHandler(
 
         var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
         var hasPhoneOtp = user.IsPhoneVerified && !string.IsNullOrWhiteSpace(user.PhoneNumber);
-        var linkCount = await externalLoginRepo.CountByCustomerAccountIdAsync(request.CustomerAccountId, ct);
+        var linkCount = await externalLoginRepo.CountByCustomerAccountIdAsync(
+            request.CustomerAccountId,
+            ct
+        );
         if (!hasPassword && !hasPhoneOtp && linkCount <= 1)
         {
             return Error.Validation(

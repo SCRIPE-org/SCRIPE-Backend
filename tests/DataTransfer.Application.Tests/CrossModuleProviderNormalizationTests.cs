@@ -1002,7 +1002,13 @@ public sealed class CrossModuleProviderNormalizationTests
                     "نقطة الاتصال",
                     "contact-points"
                 ),
-                new EntityTypeItem("identity.customer-account", "Identity", "Customer Account", "حساب العميل", "customer-accounts"),
+                new EntityTypeItem(
+                    "identity.customer-account",
+                    "Identity",
+                    "Customer Account",
+                    "حساب العميل",
+                    "customer-accounts"
+                ),
             ],
             currentUser
         );

@@ -544,7 +544,12 @@ public sealed class HrmsOperationalScopeNegativeTests
         customerAccountReader
             .GetByIdAsync(_tenantId, nextIdentityId, Arg.Any<CancellationToken>())
             .Returns(
-                new CustomerAccountSummary(nextIdentityId, _tenantId, "linked.user", "linked@scripe.test")
+                new CustomerAccountSummary(
+                    nextIdentityId,
+                    _tenantId,
+                    "linked.user",
+                    "linked@scripe.test"
+                )
             );
         adminReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())

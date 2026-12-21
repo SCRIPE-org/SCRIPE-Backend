@@ -101,7 +101,12 @@ public class IdentityEntityTypeCatalogTests
     {
         var checker = new IdentityEntityExistenceChecker(null!, null!, null!, null!);
         Assert.Equal(
-            ["identity.customer-account", "identity.user-group", "identity.theme", "identity.admin"],
+            [
+                "identity.customer-account",
+                "identity.user-group",
+                "identity.theme",
+                "identity.admin",
+            ],
             checker.HandledKeys
         );
     }

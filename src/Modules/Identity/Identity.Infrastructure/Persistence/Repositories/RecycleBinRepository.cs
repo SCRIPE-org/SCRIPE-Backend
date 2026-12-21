@@ -56,7 +56,9 @@ public partial class RecycleBinRepository : IRecycleBinRepository
         CancellationToken ct = default
     )
     {
-        var query = _context.CustomerAccounts.IgnoreQueryFilters().Where(new IsDeletedSpec<CustomerAccount>());
+        var query = _context
+            .CustomerAccounts.IgnoreQueryFilters()
+            .Where(new IsDeletedSpec<CustomerAccount>());
         if (tenantId.HasValue)
         {
             query = query.Where(u => u.TenantId == tenantId.Value);

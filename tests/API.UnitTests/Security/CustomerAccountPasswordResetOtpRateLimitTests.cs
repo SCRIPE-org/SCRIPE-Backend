@@ -16,7 +16,9 @@ public sealed class CustomerAccountPasswordResetOtpRateLimitTests
     [Fact]
     public void UserResetPassword_UsesPasswordResetRateLimit()
     {
-        var method = typeof(CustomerAccountAuthController).GetMethod(nameof(CustomerAccountAuthController.ResetPassword));
+        var method = typeof(CustomerAccountAuthController).GetMethod(
+            nameof(CustomerAccountAuthController.ResetPassword)
+        );
 
         var limit = method?.GetCustomAttribute<EnableRateLimitingAttribute>();
 

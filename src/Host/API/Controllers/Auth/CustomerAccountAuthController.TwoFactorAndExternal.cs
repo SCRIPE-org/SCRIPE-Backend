@@ -118,7 +118,11 @@ public sealed partial class CustomerAccountAuthController
         if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
-        var command = new DisableCustomerAccount2FACommand(id, request.Password, request.TwoFactorCode);
+        var command = new DisableCustomerAccount2FACommand(
+            id,
+            request.Password,
+            request.TwoFactorCode
+        );
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

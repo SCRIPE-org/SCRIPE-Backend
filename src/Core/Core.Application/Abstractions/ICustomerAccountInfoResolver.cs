@@ -16,7 +16,10 @@ public interface ICustomerAccountInfoResolver
     /// Resolves basic info for a single customer account.
     /// Returns null if the account does not exist.
     /// </summary>
-    Task<CustomerAccountBasicInfo?> GetByIdAsync(Guid customerAccountId, CancellationToken ct = default);
+    Task<CustomerAccountBasicInfo?> GetByIdAsync(
+        Guid customerAccountId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Batch resolves basic info for multiple customer accounts.

@@ -94,7 +94,13 @@ public sealed class RegisterCustomerAccountCommandHandler
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<TokenResponse>>(
             async txCt =>
             {
-                if (await _customerAccountRepository.UsernameExistsAsync(request.Username, null, txCt))
+                if (
+                    await _customerAccountRepository.UsernameExistsAsync(
+                        request.Username,
+                        null,
+                        txCt
+                    )
+                )
                 {
                     return Error.Conflict(
                         ErrorCodes.AlreadyExists,
@@ -181,7 +187,11 @@ public sealed class RegisterCustomerAccountCommandHandler
                         : session.Value.Tokens;
                 }
 
-                var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, tenant.Id);
+                var accessToken = _jwtService.GenerateCustomerAccountToken(
+                    user.Id,
+                    user.Username,
+                    tenant.Id
+                );
                 var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
                 var refreshToken = new RefreshToken

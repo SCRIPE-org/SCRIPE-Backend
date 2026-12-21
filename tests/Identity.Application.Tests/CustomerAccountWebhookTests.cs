@@ -26,7 +26,16 @@ public sealed class CustomerAccountWebhookTests
     {
         var register = new RegisterCustomerAccountCommand("customer", "unused", null, null, "club");
         var update = new UpdateCustomerAccountCommand(
-            "account", null, null, null, null, null, null, null, null, null
+            "account",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
         );
         var delete = new DeleteCustomerAccountCommand("account");
         var blocked = new SetCustomerAccountActiveCommand("account", false);

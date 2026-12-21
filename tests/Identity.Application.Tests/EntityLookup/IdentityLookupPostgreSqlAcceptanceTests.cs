@@ -102,7 +102,12 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                 var scope = EntityLookupScope.ForTenants([tenantId]);
 
                 var userPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );
@@ -139,7 +144,12 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     );
 
                 var hiddenUserPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityCustomerAccountLookupProvider.CustomerAccountKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );

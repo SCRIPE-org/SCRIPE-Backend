@@ -40,8 +40,12 @@ public partial class PreserveCustomerAccountIdentity : Migration
 
         string[] indexes =
         [
-            "email", "is_deleted", "phone_number", "tenant_id",
-            "tenant_id_is_active_is_deleted", "username"
+            "email",
+            "is_deleted",
+            "phone_number",
+            "tenant_id",
+            "tenant_id_is_active_is_deleted",
+            "username",
         ];
         foreach (var suffix in indexes)
             migrationBuilder.RenameIndex(
@@ -51,7 +55,13 @@ public partial class PreserveCustomerAccountIdentity : Migration
                 newName: $"IX_{target}_{suffix}"
             );
 
-        string[] dependents = ["device_registrations", "external_logins", "otp_codes", "refresh_tokens"];
+        string[] dependents =
+        [
+            "device_registrations",
+            "external_logins",
+            "otp_codes",
+            "refresh_tokens",
+        ];
         foreach (var table in dependents)
         {
             RenameIndexedColumn(table, oldId, newId);

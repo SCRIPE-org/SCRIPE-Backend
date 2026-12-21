@@ -17,10 +17,12 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     private readonly Guid _tenant = Guid.NewGuid();
     private readonly Guid _account = Guid.NewGuid();
     private readonly ICurrentUser _actor = Substitute.For<ICurrentUser>();
-    private readonly IUserSubscriptionRepository _subscriptions = Substitute.For<IUserSubscriptionRepository>();
+    private readonly IUserSubscriptionRepository _subscriptions =
+        Substitute.For<IUserSubscriptionRepository>();
     private readonly ITenantPlanRepository _plans = Substitute.For<ITenantPlanRepository>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomerAccountInfoResolver _accounts = Substitute.For<ICustomerAccountInfoResolver>();
+    private readonly ICustomerAccountInfoResolver _accounts =
+        Substitute.For<ICustomerAccountInfoResolver>();
 
     public CustomerAccountSubscriptionOwnershipTests()
     {
@@ -83,7 +85,8 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
         }
 
         var current = await Current().Handle(new("tenant"), default);
-        var subscribe = await Subscribe().Handle(new(_tenant, _account, "Plan", "Monthly"), default);
+        var subscribe = await Subscribe()
+            .Handle(new(_tenant, _account, "Plan", "Monthly"), default);
 
         Assert.True(current.IsFailure);
         Assert.True(subscribe.IsFailure);
@@ -94,7 +97,8 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     [Fact]
     public async Task CannotSubscribeAnotherCustomerInSameTenant()
     {
-        var result = await Subscribe().Handle(new(_tenant, Guid.NewGuid(), "Plan", "Monthly"), default);
+        var result = await Subscribe()
+            .Handle(new(_tenant, Guid.NewGuid(), "Plan", "Monthly"), default);
         Assert.True(result.IsFailure);
         Assert.Empty(_plans.ReceivedCalls());
     }
@@ -104,12 +108,15 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     [InlineData(false)]
     public async Task CurrentCannotExposeAnotherOwnersSubscription(bool foreignTenant)
     {
-        _subscriptions.GetActiveForCustomerAccountAsync(_account, _tenant, default)
-            .Returns(new UserSubscription
-            {
-                UserId = foreignTenant ? _account : Guid.NewGuid(),
-                TenantId = foreignTenant ? Guid.NewGuid() : _tenant,
-            });
+        _subscriptions
+            .GetActiveForCustomerAccountAsync(_account, _tenant, default)
+            .Returns(
+                new UserSubscription
+                {
+                    UserId = foreignTenant ? _account : Guid.NewGuid(),
+                    TenantId = foreignTenant ? Guid.NewGuid() : _tenant,
+                }
+            );
 
         var current = await Current().Handle(new("tenant"), default);
         Assert.True(current.IsFailure);
@@ -119,17 +126,29 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     [Fact]
     public async Task CheckoutNeverReturnsAnotherCustomersPendingId()
     {
-        _plans.GetByNameAndTenantAsync("Plan", _tenant, default)
-            .Returns(new TenantPlan { TenantId = _tenant, Name = "Plan", AllowMonthly = true });
-        _subscriptions.GetActiveForCustomerAccountAsync(_account, _tenant, default)
+        _plans
+            .GetByNameAndTenantAsync("Plan", _tenant, default)
+            .Returns(
+                new TenantPlan
+                {
+                    TenantId = _tenant,
+                    Name = "Plan",
+                    AllowMonthly = true,
+                }
+            );
+        _subscriptions
+            .GetActiveForCustomerAccountAsync(_account, _tenant, default)
             .Returns((UserSubscription?)null);
-        _subscriptions.GetPendingForCustomerAccountAsync(_account, _tenant, default)
-            .Returns(new UserSubscription
-            {
-                TenantId = _tenant,
-                UserId = Guid.NewGuid(),
-                Status = UserSubscriptionStatus.PendingPayment,
-            });
+        _subscriptions
+            .GetPendingForCustomerAccountAsync(_account, _tenant, default)
+            .Returns(
+                new UserSubscription
+                {
+                    TenantId = _tenant,
+                    UserId = Guid.NewGuid(),
+                    Status = UserSubscriptionStatus.PendingPayment,
+                }
+            );
 
         var result = await Subscribe().Handle(new(_tenant, _account, "Plan", "Monthly"), default);
 
@@ -147,15 +166,27 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
             UserId = _account,
             Status = UserSubscriptionStatus.PendingPayment,
         };
-        _plans.GetByNameAndTenantAsync("Plan", _tenant, default)
-            .Returns(new TenantPlan { TenantId = _tenant, Name = "Plan", AllowMonthly = true });
-        _subscriptions.GetActiveForCustomerAccountAsync(_account, _tenant, default)
+        _plans
+            .GetByNameAndTenantAsync("Plan", _tenant, default)
+            .Returns(
+                new TenantPlan
+                {
+                    TenantId = _tenant,
+                    Name = "Plan",
+                    AllowMonthly = true,
+                }
+            );
+        _subscriptions
+            .GetActiveForCustomerAccountAsync(_account, _tenant, default)
             .Returns((UserSubscription?)null);
-        _subscriptions.GetPendingForCustomerAccountAsync(_account, _tenant, default).Returns(pending);
+        _subscriptions
+            .GetPendingForCustomerAccountAsync(_account, _tenant, default)
+            .Returns(pending);
         _ids.Encrypt(pending.Id).Returns("pending");
 
         var current = await Current().Handle(new("tenant"), default);
-        var subscribe = await Subscribe().Handle(new(_tenant, _account, "Plan", "Monthly"), default);
+        var subscribe = await Subscribe()
+            .Handle(new(_tenant, _account, "Plan", "Monthly"), default);
 
         Assert.True(current.IsSuccess);
         Assert.Equal("customer", current.Value!.UserId);

@@ -14,9 +14,9 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace AuthorizationGates.Tests;
 

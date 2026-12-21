@@ -7,9 +7,9 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Signup;
 using Identity.Application.Tests.Architecture;
@@ -312,13 +312,21 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var result = await handler.Handle(
-            new RegisterCustomerAccountCommand("attacker", "P@ssw0rd!2026", "atk@example.com", null, "SCRIPE"),
+            new RegisterCustomerAccountCommand(
+                "attacker",
+                "P@ssw0rd!2026",
+                "atk@example.com",
+                null,
+                "SCRIPE"
+            ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await userRepo.DidNotReceive().AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -350,19 +358,33 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var missingResult = await handler.Handle(
-            new RegisterCustomerAccountCommand("user1", "P@ssw0rd!2026", "user1@example.com", null, "MISSING"),
+            new RegisterCustomerAccountCommand(
+                "user1",
+                "P@ssw0rd!2026",
+                "user1@example.com",
+                null,
+                "MISSING"
+            ),
             CancellationToken.None
         );
 
         var targetResult = await handler.Handle(
-            new RegisterCustomerAccountCommand("user2", "P@ssw0rd!2026", "user2@example.com", null, "ALAHLY"),
+            new RegisterCustomerAccountCommand(
+                "user2",
+                "P@ssw0rd!2026",
+                "user2@example.com",
+                null,
+                "ALAHLY"
+            ),
             CancellationToken.None
         );
 
         targetResult.IsFailure.Should().BeTrue();
         targetResult.Error.Code.Should().Be(ErrorCodes.InvalidId);
         targetResult.Error.Message.Should().Be(missingResult.Error.Message);
-        await userRepo.DidNotReceive().AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -387,12 +409,20 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var result = await handler.Handle(
-            new RegisterCustomerAccountCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "ALAHLY"),
+            new RegisterCustomerAccountCommand(
+                "fan1",
+                "P@ssw0rd!2026",
+                "fan1@example.com",
+                null,
+                "ALAHLY"
+            ),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
-        await userRepo.Received(1).AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .Received(1)
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

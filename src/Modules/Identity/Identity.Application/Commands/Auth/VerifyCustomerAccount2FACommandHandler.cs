@@ -147,7 +147,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
                 );
             }
 
-            user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(ticket.CustomerAccountId.Value, ct);
+            user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+                ticket.CustomerAccountId.Value,
+                ct
+            );
             if (
                 user is not null
                 && !string.IsNullOrWhiteSpace(request.Username)
@@ -183,7 +186,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             ct
         );
         user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(user.Id, ct) ?? user;
-        SyncFreshCustomerAccountState(user, await _customerAccountRepository.GetByIdIgnoreFiltersAsync(user.Id, ct));
+        SyncFreshCustomerAccountState(
+            user,
+            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(user.Id, ct)
+        );
 
         var eligibilityError = ValidateCustomerAccountEligibility(user);
         if (eligibilityError is not null)
@@ -232,7 +238,12 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         );
         if (totpStatus == TotpVerificationStatus.Replayed)
         {
-            await LogCustomerAccountLoginAttemptAsync(user.Username, false, "2FA TOTP replay rejected", ct);
+            await LogCustomerAccountLoginAttemptAsync(
+                user.Username,
+                false,
+                "2FA TOTP replay rejected",
+                ct
+            );
             return Result.Failure<TokenResponse>(
                 Error.Validation(
                     ErrorCodes.TwoFactorCodeAlreadyUsed,

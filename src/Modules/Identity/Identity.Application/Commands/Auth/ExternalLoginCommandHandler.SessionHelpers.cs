@@ -105,7 +105,11 @@ public sealed partial class ExternalLoginCommandHandler
         }
 
         user.LastLoginAt = now;
-        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         await _refreshTokenRepository.AddAsync(

@@ -62,7 +62,9 @@ public sealed class IdentityEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "identity.customer-account" => (await users.FindAsync(e => entityIds.Contains(e.Id), ct))
+            "identity.customer-account" => (
+                await users.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
                 .Select(e => e.Id)
                 .ToList(),
             "identity.user-group" => (await userGroups.FindAsync(e => entityIds.Contains(e.Id), ct))

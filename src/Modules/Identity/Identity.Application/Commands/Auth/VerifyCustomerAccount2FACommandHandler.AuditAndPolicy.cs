@@ -17,7 +17,11 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
     )
     {
         var now = DateTime.UtcNow;
-        var accessToken = _jwtService.GenerateCustomerAccountToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken

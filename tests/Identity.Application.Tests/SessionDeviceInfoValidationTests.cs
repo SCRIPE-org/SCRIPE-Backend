@@ -1,8 +1,8 @@
 using AstraFlow.Assertions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.QrLogin;
 using Identity.Application.Commands.Signup;
-using Identity.Application.Commands.CustomerAccount;
 using Identity.Domain.Entities;
 using Xunit;
 

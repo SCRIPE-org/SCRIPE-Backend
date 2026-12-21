@@ -88,7 +88,10 @@ public partial class ExternalLoginRepository
     {
         // No dedicated spec for user+provider combo (rare query) — inline is acceptable
         return await AsNoTracking()
-            .FirstOrDefaultAsync(e => e.CustomerAccountId == userId && e.ProviderName == providerName, ct);
+            .FirstOrDefaultAsync(
+                e => e.CustomerAccountId == userId && e.ProviderName == providerName,
+                ct
+            );
     }
 
     /// <inheritdoc />
@@ -98,9 +101,14 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> CountByCustomerAccountIdAsync(Guid userId, CancellationToken ct = default)
+    public async Task<int> CountByCustomerAccountIdAsync(
+        Guid userId,
+        CancellationToken ct = default
+    )
     {
-        return await AsNoTracking().Where(new ExternalLoginByCustomerAccountSpec(userId)).CountAsync(ct);
+        return await AsNoTracking()
+            .Where(new ExternalLoginByCustomerAccountSpec(userId))
+            .CountAsync(ct);
     }
 
     private static IDisposable BeginPreAuth(string operation) =>

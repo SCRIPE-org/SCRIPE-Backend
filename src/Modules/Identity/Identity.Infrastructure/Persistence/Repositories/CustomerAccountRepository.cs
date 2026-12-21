@@ -12,7 +12,9 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core repository for managing <see cref="User"/> accounts and authentication queries.
 /// </summary>
-public partial class CustomerAccountRepository : Repository<CustomerAccount, Guid>, ICustomerAccountRepository
+public partial class CustomerAccountRepository
+    : Repository<CustomerAccount, Guid>,
+        ICustomerAccountRepository
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="CustomerAccountRepository"/> class.
@@ -101,7 +103,10 @@ public partial class CustomerAccountRepository : Repository<CustomerAccount, Gui
     }
 
     /// <inheritdoc />
-    public async Task<CustomerAccount?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
+    public async Task<CustomerAccount?> GetByIdIgnoreFiltersAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -111,7 +116,10 @@ public partial class CustomerAccountRepository : Repository<CustomerAccount, Gui
     }
 
     /// <inheritdoc />
-    public async Task<CustomerAccount?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
+    public async Task<CustomerAccount?> GetByIdTrackedWithTenantAsync(
+        Guid id,
+        CancellationToken ct = default
+    )
     {
         using var _ = BeginPreAuthLookup("CustomerAccountRepository.GetByIdTrackedWithTenant");
         return await AsQueryableIgnoreFilters()
@@ -137,7 +145,10 @@ public partial class CustomerAccountRepository : Repository<CustomerAccount, Gui
     /// <summary>
     /// Retrieves a user by phone number without tracking, bypassing ambient tenant filters.
     /// </summary>
-    public async Task<CustomerAccount?> GetByPhoneAsync(string phone, CancellationToken ct = default)
+    public async Task<CustomerAccount?> GetByPhoneAsync(
+        string phone,
+        CancellationToken ct = default
+    )
     {
         using var _ = BeginPreAuthLookup("CustomerAccountRepository.GetByPhone");
         return await AsNoTracking()
@@ -148,7 +159,10 @@ public partial class CustomerAccountRepository : Repository<CustomerAccount, Gui
     /// <summary>
     /// Retrieves a user by phone number without tracking (alias for <see cref="GetByPhoneAsync"/>).
     /// </summary>
-    public Task<CustomerAccount?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default)
+    public Task<CustomerAccount?> GetByPhoneNumberAsync(
+        string phoneNumber,
+        CancellationToken ct = default
+    )
     {
         return GetByPhoneAsync(phoneNumber, ct);
     }
@@ -224,7 +238,9 @@ public partial class CustomerAccountRepository : Repository<CustomerAccount, Gui
     /// <inheritdoc />
     public void MarkPasswordCredentialsUpdated(CustomerAccount user)
     {
-        var trackedLocal = Context.Set<CustomerAccount>().Local.FirstOrDefault(u => u.Id == user.Id);
+        var trackedLocal = Context
+            .Set<CustomerAccount>()
+            .Local.FirstOrDefault(u => u.Id == user.Id);
         if (trackedLocal is not null && !ReferenceEquals(trackedLocal, user))
         {
             trackedLocal.PasswordHash = user.PasswordHash;

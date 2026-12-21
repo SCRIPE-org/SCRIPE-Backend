@@ -283,7 +283,12 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// </param>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
         AddDomainEvent(
-            new Core.Domain.Events.EntityDeletedEvent("identity.customer-account", Id, TenantId, wasSoftDeleted)
+            new Core.Domain.Events.EntityDeletedEvent(
+                "identity.customer-account",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
         );
 
     /// <summary>Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.</summary>

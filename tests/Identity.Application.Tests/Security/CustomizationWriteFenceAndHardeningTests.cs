@@ -25,6 +25,7 @@ using Core.Infrastructure.Persistence.Repositories;
 using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.Menu;
@@ -32,7 +33,6 @@ using Identity.Application.Commands.OAuthApplication;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.Theme;
-using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Menu;
@@ -1174,7 +1174,11 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .GetEnabledForAdminsAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([]);
         idpRepo
-            .GetEnabledForCustomerAccountsAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetEnabledForCustomerAccountsAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
 
         // #4907313979: Existing SsoOnly + switching IdentityProviderMode to "custom" fails when no active tenant SSO provider exists
@@ -6412,7 +6416,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Substitute.For<IAuditService>(),
             CreateLocalizer()
         ).Handle(
-            new RegisterCustomerAccountCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "CLUB"),
+            new RegisterCustomerAccountCommand(
+                "fan1",
+                "P@ssw0rd!2026",
+                "fan1@example.com",
+                null,
+                "CLUB"
+            ),
             CancellationToken.None
         );
         userRes.IsFailure.Should().BeTrue();
