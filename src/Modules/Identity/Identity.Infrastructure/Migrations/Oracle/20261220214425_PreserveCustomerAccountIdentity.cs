@@ -38,8 +38,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropPrimaryKey(
                 name: "PK_USERS", schema: "IDENTITY", table: "USERS");
 
-            migrationBuilder.RenameTable(
-                name: "USERS", schema: "IDENTITY", newName: "CUSTOMER_ACCOUNTS");
+            // The provider omits the owner from RenameTable even with both schemas specified.
+            // Qualify the source so a migration login cannot rename a different schema's table.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"IDENTITY\".\"USERS\" RENAME TO \"CUSTOMER_ACCOUNTS\"");
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_CUSTOMER_ACCOUNTS", schema: "IDENTITY", table: "CUSTOMER_ACCOUNTS", column: "ID");
@@ -222,8 +224,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropPrimaryKey(
                 name: "PK_CUSTOMER_ACCOUNTS", schema: "IDENTITY", table: "CUSTOMER_ACCOUNTS");
 
-            migrationBuilder.RenameTable(
-                name: "CUSTOMER_ACCOUNTS", schema: "IDENTITY", newName: "USERS");
+            // The provider omits the owner from RenameTable even with both schemas specified.
+            // Qualify the source so a migration login cannot rename a different schema's table.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"IDENTITY\".\"CUSTOMER_ACCOUNTS\" RENAME TO \"USERS\"");
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_USERS", schema: "IDENTITY", table: "USERS", column: "ID");
