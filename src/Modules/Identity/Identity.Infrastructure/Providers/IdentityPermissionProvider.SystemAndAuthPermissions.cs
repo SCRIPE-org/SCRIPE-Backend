@@ -199,7 +199,8 @@ public sealed partial class IdentityPermissionProvider
             ),
             // ═══ THEMES (4 permissions — retained for ThemesController 410 stubs & RBAC matrix) ═══
             // Feature gate Identity.ThemeMarketplace.Enabled retired in SCRIPE-834;
-            // explicitly marked IsGloballyAvailable within PlatformOnly scope.
+            // bound to Identity.Dashboard.Enabled (consistent with menus.*) within PlatformOnly scope
+            // to avoid widening the globally-available permission allowlist.
             new PermissionDefinition(
                 "themes",
                 "view",
@@ -208,8 +209,8 @@ public sealed partial class IdentityPermissionProvider
                 "View Themes",
                 "عرض السمات",
                 "Customization",
-                PlatformOnly: true,
-                IsGloballyAvailable: true
+                RequiredFeature: "Identity.Dashboard.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -219,8 +220,8 @@ public sealed partial class IdentityPermissionProvider
                 "Create Theme",
                 "إنشاء سمة",
                 "Customization",
-                PlatformOnly: true,
-                IsGloballyAvailable: true
+                RequiredFeature: "Identity.Dashboard.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -230,8 +231,8 @@ public sealed partial class IdentityPermissionProvider
                 "Update Theme",
                 "تعديل السمة",
                 "Customization",
-                PlatformOnly: true,
-                IsGloballyAvailable: true
+                RequiredFeature: "Identity.Dashboard.Enabled",
+                PlatformOnly: true
             ),
             new PermissionDefinition(
                 "themes",
@@ -241,8 +242,8 @@ public sealed partial class IdentityPermissionProvider
                 "Delete Theme",
                 "حذف السمة",
                 "Customization",
-                PlatformOnly: true,
-                IsGloballyAvailable: true
+                RequiredFeature: "Identity.Dashboard.Enabled",
+                PlatformOnly: true
             ),
         ];
 }
