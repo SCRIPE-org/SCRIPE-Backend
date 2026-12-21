@@ -30,6 +30,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
     private readonly ITenantRepository? _tenantRepository;
     private readonly IExternalLoginRepository? _externalLoginRepository;
     private readonly IIdentityUnitOfWork? _unitOfWork;
+    private readonly IDateTimeProvider _clock;
 
     /// <summary>Initializes a new instance of <see cref="RedeemExternalAuthHandoffCommandHandler"/>.</summary>
     public RedeemExternalAuthHandoffCommandHandler(
@@ -43,7 +44,8 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         IAccountRevocationCache? accountRevocationCache = null,
         ITenantRepository? tenantRepository = null,
         IExternalLoginRepository? externalLoginRepository = null,
-        IIdentityUnitOfWork? unitOfWork = null
+        IIdentityUnitOfWork? unitOfWork = null,
+        IDateTimeProvider? clock = null
     )
     {
         _handoffStore = handoffStore;
@@ -57,6 +59,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         _tenantRepository = tenantRepository;
         _externalLoginRepository = externalLoginRepository;
         _unitOfWork = unitOfWork;
+        _clock = clock ?? new DateTimeProvider();
     }
 
     /// <inheritdoc />
@@ -179,6 +182,16 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             var eligibilityError = await ValidateLivePrincipalEligibilityAsync(ticket, ct);
             if (eligibilityError is not null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(eligibilityError);
+
+            // Eligibility checks can outlast the pre-issued access token. Compare at JWT precision.
+            if (
+                ticket.ExpiresAt is not { } expiry
+                || expiry.Ticks / TimeSpan.TicksPerSecond
+                    <= _clock.UtcNow.Ticks / TimeSpan.TicksPerSecond
+            )
+                return Result.Failure<ExternalAuthHandoffResultDto>(
+                    Error.Unauthorized("SSO_HANDOFF_INVALID", _l["auth.ssoHandoffInvalid"])
+                );
         }
 
         return new ExternalAuthHandoffResultDto(

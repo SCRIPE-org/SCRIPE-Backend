@@ -5,7 +5,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Distributed-cache-backed single-use store for <see cref="ExternalAuthHandoffTicket"/>.
-/// Indexes tickets under <c>auth:ext-handoff:{sha256(code)}</c> with 120-second TTL,
+/// Indexes tickets under <c>auth:ext-handoff:{sha256(code)}</c> for at most 120 seconds,
 /// enforces constant-time <c>State</c> verification, burns the ticket if state mismatches,
 /// and claims single-use atomically via <see cref="ICacheService.TryAddAsync{T}"/> before
 /// returning any ticket payload (<c>GAP-04</c>).
@@ -85,8 +85,10 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
             CreatedAtUtc = now,
         };
 
-        await _cache.SetAsync(KeyPrefix + hash, storedTicket, TicketTtl, ct);
-        return new IssuedHandoffHandle(rawCode, state, now.Add(TicketTtl));
+        var deadline = GetDeadline(storedTicket);
+        if (deadline > now)
+            await _cache.SetAsync(KeyPrefix + hash, storedTicket, deadline - now, ct);
+        return new IssuedHandoffHandle(rawCode, state, deadline);
     }
 
     /// <inheritdoc />
@@ -106,7 +108,7 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
         var usedKey = UsedPrefix + hash;
 
         var ticket = await _cache.GetAsync<ExternalAuthHandoffTicket>(cacheKey, ct);
-        if (ticket is null)
+        if (ticket is null || GetDeadline(ticket) <= _clock.UtcNow)
             return new ExternalAuthHandoffConsumeResult(
                 ExternalAuthHandoffConsumeStatus.NotFoundOrExpired
             );
@@ -131,6 +133,24 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
             ExternalAuthHandoffConsumeStatus.Succeeded,
             ticket
         );
+    }
+
+    private static DateTime GetDeadline(ExternalAuthHandoffTicket ticket)
+    {
+        var deadline = ticket.CreatedAtUtc.Add(TicketTtl);
+        if (
+            ticket.Purpose == ExternalAuthPurposes.Login
+            && !ticket.Requires2FA
+            && !ticket.RequiresWorkspaceSelection
+            && ticket.ExpiresAt is { } expiry
+        )
+        {
+            // The issuer's UTC expiry includes fractional seconds. JWT exp is whole seconds.
+            var jwtExpiry = expiry.AddTicks(-(expiry.Ticks % TimeSpan.TicksPerSecond));
+            if (jwtExpiry < deadline)
+                return jwtExpiry;
+        }
+        return deadline;
     }
 
     private sealed class ConsumedMarker
