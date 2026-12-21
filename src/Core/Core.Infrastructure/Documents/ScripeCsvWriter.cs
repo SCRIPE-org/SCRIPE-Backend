@@ -44,6 +44,13 @@ public static class ScripeCsvWriter
         }
 
         await output.WriteAsync(Encoding.UTF8.GetPreamble(), ct);
+        if (headers.Count == 0)
+        {
+            // Reports without a primary section still emit the empty header line.
+            await output.WriteAsync("\r\n"u8.ToArray(), ct);
+            return;
+        }
+
         await using var sw = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
         await using var csv = CsvWriter.Create(
             sw,
