@@ -88,7 +88,7 @@ public sealed class ToggleWorkspacePinCommandHandler
 
             // Without tenant context (platform admin before drill-down), all module workspaces
             // are locked — unconditional on FeatureFlag, matching Gate 3 in the other Menu
-            // handlers (GetAuthorizedNavigationQueryHandler, BootstrapAdminPinsCommandHandler).
+            // handlers (GetAuthorizedNavigationQueryHandler).
             if (!tenantId.HasValue)
                 return Error.Forbidden(
                     "workspace.locked",

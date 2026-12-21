@@ -59,7 +59,7 @@ public sealed class WorkspaceEntryResolutionTests
     };
 
     [Fact]
-    public void SixTierPrecedence_FollowsStrictHierarchy_AndIncludesLocalizedLabelsAndOverrides()
+    public void SixTierPrecedence_FollowsStrictHierarchy_AndIncludesLocalizedLabels()
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
@@ -90,16 +90,6 @@ public sealed class WorkspaceEntryResolutionTests
             leads.Id
         );
 
-        var nameOv = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = leads.Id,
-            TenantId = tenantId,
-            Scope = MenuOverrideScope.Tenant,
-            NameEnOverride = "VIP Leads",
-            NameArOverride = "عملاء كبار",
-        };
-
         // Tier 1 beats Tier 2, Tier 3, Tier 4
         var t1Eval = BuildEval(
             [CrmWs],
@@ -115,8 +105,7 @@ public sealed class WorkspaceEntryResolutionTests
                 "crm.pipelines.view",
             ],
             rolePolicies: [enforcedPolicy, defaultPolicy],
-            adminPrefs: [personalPref],
-            overrides: [nameOv]
+            adminPrefs: [personalPref]
         );
         var crmEval1 = t1Eval.Workspaces.Single();
         var r1 = AdminLandingResolutionService.ComputeWorkspaceEntry(
@@ -144,8 +133,8 @@ public sealed class WorkspaceEntryResolutionTests
         r2.EffectiveHomeRoute.Should().Be("/crm/leads");
         r2.EffectiveHomeSource.Should().Be("PersonalOverride");
         r2.EffectiveHomeMenuSlug.Should().Be("crm-leads");
-        r2.EffectiveHomeLabelEn.Should().Be("VIP Leads");
-        r2.EffectiveHomeLabelAr.Should().Be("عملاء كبار");
+        r2.EffectiveHomeLabelEn.Should().Be("crm-leads");
+        r2.EffectiveHomeLabelAr.Should().Be("crm-leads");
         r2.IsEnforced.Should().BeFalse();
 
         // Tier 3 beats Tier 4 when no Tier 2 personal preference matches current context
@@ -554,7 +543,7 @@ public sealed class WorkspaceEntryResolutionTests
     }
 
     [Fact]
-    public void PlatformContext_And_HiddenTenantMenuOverride_FollowContextKey_AndRecoverOnUnhide()
+    public void PlatformContext_PersonalPreference_FollowsContextKey()
     {
         var adminId = Guid.NewGuid();
         var platOverview = Leaf(
@@ -585,14 +574,6 @@ public sealed class WorkspaceEntryResolutionTests
             AdminWs.Id,
             platTenants.Id
         );
-        var hiddenOverride = new TenantMenuOverride
-        {
-            Id = Guid.NewGuid(),
-            MenuItemId = platTenants.Id,
-            AdminId = adminId,
-            Scope = MenuOverrideScope.User,
-            IsHidden = true,
-        };
 
         // Visible PersonalOverride in platform context selects platTenants
         var evalVisible = BuildEval(
@@ -613,29 +594,6 @@ public sealed class WorkspaceEntryResolutionTests
         );
         visibleRes.EffectiveHomeRoute.Should().Be("/platform/tenants");
         visibleRes.EffectiveHomeSource.Should().Be("PersonalOverride");
-
-        // When TenantMenuOverride hides preferred leaf, non-destructive suspension falls back to PlatformHomeRoute Tier 4
-        var evalHidden = BuildEval(
-            [AdminWs],
-            [platOverview, platTenants, platBilling],
-            [],
-            adminId,
-            effectiveTenantId: null,
-            permissions: ["plat.overview.view", "tenants.view", "billing.view"],
-            adminPrefs: [platformPref],
-            overrides: [hiddenOverride]
-        );
-        var hiddenRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
-            evalHidden.Workspaces.Single(),
-            evalHidden,
-            hasTenantContext: false,
-            isSuperAdminImmune: false,
-            effectiveTenantId: null
-        );
-        hiddenRes.EffectiveHomeRoute.Should().Be("/platform/overview");
-        hiddenRes.EffectiveHomeSource.Should().Be("WorkspaceHome");
-        hiddenRes.WasFallbackApplied.Should().BeTrue();
-        hiddenRes.FallbackReason.Should().Be("target_unavailable");
     }
 
     private static Role CreateRole(string code, string name, int priority, Guid? tenantId) =>
@@ -696,7 +654,6 @@ public sealed class WorkspaceEntryResolutionTests
         string[] permissions,
         RoleWorkspaceEntryPolicy[]? rolePolicies = null,
         AdminWorkspaceEntryPreference[]? adminPrefs = null,
-        TenantMenuOverride[]? overrides = null,
         bool isSuperAdmin = false,
         Guid? claimTenantId = null
     )
@@ -714,7 +671,6 @@ public sealed class WorkspaceEntryResolutionTests
                 )
             );
 
-        var overrideDict = (overrides ?? []).ToDictionary(o => o.MenuItemId);
         var evaluator = new MenuAccessEvaluator();
         var evaluated = evaluator
             .EvaluateAsync(
@@ -732,7 +688,6 @@ public sealed class WorkspaceEntryResolutionTests
                     ),
                     PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                     ExplicitlyHiddenByRole: new HashSet<Guid>(),
-                    OverridesByMenuItemId: overrideDict,
                     FeatureChecker: fc
                 ),
                 CancellationToken.None

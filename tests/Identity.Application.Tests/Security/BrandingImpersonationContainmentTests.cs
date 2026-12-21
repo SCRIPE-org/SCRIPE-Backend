@@ -197,7 +197,6 @@ public sealed class BrandingImpersonationContainmentTests
     {
         var tenantRepo = Substitute.For<ITenantRepository>();
         var customRepo = Substitute.For<ICustomizationRepository>();
-        var themeRepo = Substitute.For<ILoginThemeRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
@@ -207,7 +206,6 @@ public sealed class BrandingImpersonationContainmentTests
         var result = await new ResetBrandingToDefaultCommandHandler(
             tenantRepo,
             customRepo,
-            themeRepo,
             uow,
             caller,
             CreateLocalizer()
@@ -216,9 +214,6 @@ public sealed class BrandingImpersonationContainmentTests
         AssertImpersonationForbidden(result);
         await tenantRepo.DidNotReceiveWithAnyArgs().GetByIdAsync(default, null!, default);
         await customRepo.DidNotReceive().GetSystemSettingsAsync(Arg.Any<CancellationToken>());
-        await themeRepo
-            .DidNotReceive()
-            .GetBySlugAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

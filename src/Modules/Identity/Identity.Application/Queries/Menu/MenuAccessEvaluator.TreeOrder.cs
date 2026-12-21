@@ -4,8 +4,7 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Canonical sidebar tree ordering helpers for <see cref="MenuAccessEvaluator"/>.
-/// Orders evaluated menu items by parent group SortOrder -> child SortOrder -> Slug -> Id,
-/// honoring active <see cref="TenantMenuOverride"/> order and parent overrides.
+/// Orders evaluated menu items by parent group SortOrder -> child SortOrder -> Slug -> Id.
 /// </summary>
 public sealed partial class MenuAccessEvaluator
 {
@@ -24,7 +23,6 @@ public sealed partial class MenuAccessEvaluator
     /// </summary>
     internal static IReadOnlyList<EvaluatedMenuItem> OrderItemsInCanonicalTreeOrder(
         IReadOnlyList<EvaluatedMenuItem> items,
-        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides = null,
         IReadOnlyList<EvaluatedMenuItem>? ancestorLookup = null
     )
     {
@@ -41,11 +39,11 @@ public sealed partial class MenuAccessEvaluator
                 continue;
             }
 
-            nodesById[evaluated.Item.Id] = CreateTreeSortNode(evaluated.Item, evaluated, overrides);
+            nodesById[evaluated.Item.Id] = CreateTreeSortNode(evaluated.Item, evaluated);
         }
 
         var ancestorItemsById = BuildAncestorItemPool(items, ancestorLookup);
-        EnsureStructuralAncestors(nodesById, ancestorItemsById, overrides);
+        EnsureStructuralAncestors(nodesById, ancestorItemsById);
 
         var roots = new List<TreeSortNode>();
         foreach (var node in nodesById.Values)
@@ -98,24 +96,15 @@ public sealed partial class MenuAccessEvaluator
 
     private static TreeSortNode CreateTreeSortNode(
         MenuItem item,
-        EvaluatedMenuItem? evaluated,
-        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides
+        EvaluatedMenuItem? evaluated
     )
     {
-        TenantMenuOverride? ov = null;
-        overrides?.TryGetValue(item.Id, out ov);
-
-        var effectiveOrder = ov?.OrderOverride ?? item.Order;
-        var effectiveParentId = ov?.ParentMenuItemIdOverride is Guid parentOverride
-            ? (parentOverride == Guid.Empty ? (Guid?)null : parentOverride)
-            : item.ParentMenuItemId;
-
         return new TreeSortNode
         {
             Item = item,
             Evaluated = evaluated,
-            EffectiveOrder = effectiveOrder,
-            EffectiveParentId = effectiveParentId,
+            EffectiveOrder = item.Order,
+            EffectiveParentId = item.ParentMenuItemId,
         };
     }
 
@@ -157,8 +146,7 @@ public sealed partial class MenuAccessEvaluator
 
     private static void EnsureStructuralAncestors(
         Dictionary<Guid, TreeSortNode> nodesById,
-        Dictionary<Guid, MenuItem> ancestorItemsById,
-        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides
+        Dictionary<Guid, MenuItem> ancestorItemsById
     )
     {
         if (ancestorItemsById.Count == 0)
@@ -177,7 +165,7 @@ public sealed partial class MenuAccessEvaluator
 
             if (ancestorItemsById.TryGetValue(parentId, out var parentItem))
             {
-                var ancestorNode = CreateTreeSortNode(parentItem, evaluated: null, overrides);
+                var ancestorNode = CreateTreeSortNode(parentItem, evaluated: null);
                 nodesById[parentId] = ancestorNode;
                 queue.Enqueue(ancestorNode);
             }

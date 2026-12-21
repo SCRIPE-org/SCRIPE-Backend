@@ -99,7 +99,6 @@ public sealed partial class GetLandingTargetsQueryHandler
             var ws = wsEval.Workspace;
             var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(
                 wsEval.SidebarVisibleItems,
-                evaluation.OverridesByMenuItemId,
                 wsEval.AllEvaluatedItems
             );
 
@@ -129,8 +128,7 @@ public sealed partial class GetLandingTargetsQueryHandler
             var effectiveHomeRoute = ResolveScopedEffectiveHomeRoute(
                 wsEval,
                 hasTenantContext,
-                scopedVisibleLeaves,
-                evaluation.OverridesByMenuItemId
+                scopedVisibleLeaves
             );
 
             if (scopedVisibleLeaves.Count == 0 && string.IsNullOrEmpty(effectiveHomeRoute))
@@ -157,15 +155,7 @@ public sealed partial class GetLandingTargetsQueryHandler
             {
                 var route = leaf.NormalizedRoute!;
 
-                var (nameEn, nameAr) = ResolveEffectiveNames(
-                    leaf.Item,
-                    evaluation.OverridesByMenuItemId
-                );
-                var (breadcrumbEn, breadcrumbAr) = BuildBreadcrumbs(
-                    leaf.Item,
-                    itemLookup,
-                    evaluation.OverridesByMenuItemId
-                );
+                var (breadcrumbEn, breadcrumbAr) = BuildBreadcrumbs(leaf.Item, itemLookup);
 
                 items.Add(
                     new LandingTargetMenuItemDto(
@@ -174,8 +164,8 @@ public sealed partial class GetLandingTargetsQueryHandler
                         WorkspaceNameAr: ws.NameAr,
                         ContextScope: contextScope,
                         Slug: leaf.Item.Slug,
-                        NameEn: nameEn,
-                        NameAr: nameAr,
+                        NameEn: leaf.Item.NameEn,
+                        NameAr: leaf.Item.NameAr,
                         Route: route,
                         BreadcrumbEn: breadcrumbEn,
                         BreadcrumbAr: breadcrumbAr

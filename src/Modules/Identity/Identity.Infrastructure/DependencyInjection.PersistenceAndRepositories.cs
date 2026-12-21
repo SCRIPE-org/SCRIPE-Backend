@@ -89,10 +89,8 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantPermissionRepository, TenantPermissionRepository>();
         services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
         services.AddScoped<IRecycleBinRepository, RecycleBinRepository>();
-        services.AddScoped<ITenantMenuOverrideRepository, TenantMenuOverrideRepository>();
         services.AddScoped<IUserGroupRepository, UserGroupRepository>();
         services.AddScoped<ICustomizationRepository, CustomizationRepository>();
-        services.AddScoped<ILoginThemeRepository, LoginThemeRepository>();
         services.AddScoped<IAdminWorkspacePinRepository, AdminWorkspacePinRepository>();
         services.AddScoped<
             IRoleWorkspaceEntryPolicyRepository,

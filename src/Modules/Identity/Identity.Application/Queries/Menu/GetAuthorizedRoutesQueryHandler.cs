@@ -15,7 +15,6 @@ public sealed class GetAuthorizedRoutesQueryHandler
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
-    private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IAdminPermissionCache? _permissionCache;
@@ -32,7 +31,6 @@ public sealed class GetAuthorizedRoutesQueryHandler
         IRoleMenuItemRepository roleMenuItemRepository,
         IAdminRepository adminRepository,
         IWorkspaceRepository workspaceRepository,
-        ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IAdminPermissionCache? permissionCache = null,
@@ -46,7 +44,6 @@ public sealed class GetAuthorizedRoutesQueryHandler
         _roleMenuItemRepository = roleMenuItemRepository;
         _adminRepository = adminRepository;
         _workspaceRepository = workspaceRepository;
-        _overrideRepository = overrideRepository;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
         _permissionCache = permissionCache;
@@ -76,7 +73,6 @@ public sealed class GetAuthorizedRoutesQueryHandler
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            overrideRepository: _overrideRepository,
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,

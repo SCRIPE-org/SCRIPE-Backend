@@ -11,13 +11,12 @@ public sealed class IdentityEntityExistenceCheckerTests
     private readonly ICustomerAccountRepository _users =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IUserGroupRepository _userGroups = Substitute.For<IUserGroupRepository>();
-    private readonly ILoginThemeRepository _themes = Substitute.For<ILoginThemeRepository>();
     private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
     private readonly IdentityEntityExistenceChecker _checker;
 
     public IdentityEntityExistenceCheckerTests()
     {
-        _checker = new IdentityEntityExistenceChecker(_users, _userGroups, _themes, _admins);
+        _checker = new IdentityEntityExistenceChecker(_users, _userGroups, _admins);
     }
 
     [Fact]

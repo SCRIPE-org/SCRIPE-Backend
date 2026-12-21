@@ -117,6 +117,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["plugins_data_store.manage"] =
             UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
         ["menus.manage_links"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        // TenantMenuOverrides endpoints retired in SCRIPE-834; permission retained for RBAC matrix continuity.
+        ["menus.customize_tenant"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
         ["sports-core.sports.manage"] =
             UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
 
@@ -215,7 +218,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         var providers = CreateAllPermissionProviders();
         var cache = new PermissionCatalogCache(providers);
 
-        features.Count.Should().BeGreaterThanOrEqualTo(190);
+        // Floor guard against silent provider loss. Lowered from 190 when 13 retired
+        // DashboardBuilder, MenuCustomization, and ThemeMarketplace flags were removed (SCRIPE-834).
+        features.Count.Should().BeGreaterThanOrEqualTo(178);
         cache.GetAll().Count.Should().BeGreaterThanOrEqualTo(490);
     }
 

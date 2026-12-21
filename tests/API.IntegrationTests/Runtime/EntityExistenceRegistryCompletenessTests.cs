@@ -114,7 +114,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
                 null!,
                 null!
             ),
-            new IdentityEntityExistenceChecker(null!, null!, null!, null!),
+            new IdentityEntityExistenceChecker(null!, null!, null!),
             new ComplianceEntityExistenceChecker(null!, null!, null!),
             new IntegrationsEntityExistenceChecker(null!, null!),
             new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),

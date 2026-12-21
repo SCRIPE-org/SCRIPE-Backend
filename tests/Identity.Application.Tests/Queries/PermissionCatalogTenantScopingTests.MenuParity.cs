@@ -144,7 +144,6 @@ public sealed partial class PermissionCatalogTenantScopingTests
                     StringComparer.OrdinalIgnoreCase
                 ),
                 ExplicitlyHiddenByRole: new HashSet<Guid>(),
-                OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
                 FeatureChecker: enabledFeatureChecker
             ),
             CancellationToken.None
@@ -179,7 +178,6 @@ public sealed partial class PermissionCatalogTenantScopingTests
                 AdminPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 ExplicitlyHiddenByRole: new HashSet<Guid>(),
-                OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
                 FeatureChecker: disabledFeatureChecker
             ),
             CancellationToken.None

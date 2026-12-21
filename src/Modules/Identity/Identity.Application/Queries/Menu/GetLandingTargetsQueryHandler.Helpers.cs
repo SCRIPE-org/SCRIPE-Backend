@@ -80,14 +80,12 @@ public sealed partial class GetLandingTargetsQueryHandler
     private static string? ResolveScopedEffectiveHomeRoute(
         EvaluatedWorkspace wsEval,
         bool hasTenantContext,
-        IReadOnlyList<EvaluatedMenuItem> scopedVisibleLeaves,
-        IReadOnlyDictionary<Guid, TenantMenuOverride> overrides
+        IReadOnlyList<EvaluatedMenuItem> scopedVisibleLeaves
     )
     {
         var candidate = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
             wsEval,
-            hasTenantContext,
-            overrides
+            hasTenantContext
         );
 
         if (
@@ -123,54 +121,16 @@ public sealed partial class GetLandingTargetsQueryHandler
         return lookup;
     }
 
-    private static (string NameEn, string NameAr) ResolveEffectiveNames(
-        MenuItem item,
-        IReadOnlyDictionary<Guid, TenantMenuOverride> overrides
-    )
-    {
-        if (!overrides.TryGetValue(item.Id, out var ov))
-        {
-            return (item.NameEn, item.NameAr);
-        }
-
-        var nameEn = !string.IsNullOrWhiteSpace(ov.NameEnOverride)
-            ? ov.NameEnOverride!
-            : item.NameEn;
-        var nameAr = !string.IsNullOrWhiteSpace(ov.NameArOverride)
-            ? ov.NameArOverride!
-            : item.NameAr;
-        return (nameEn, nameAr);
-    }
-
-    private static Guid? ResolveEffectiveParentId(
-        MenuItem item,
-        IReadOnlyDictionary<Guid, TenantMenuOverride> overrides
-    )
-    {
-        if (overrides.TryGetValue(item.Id, out var ov) && ov.ParentMenuItemIdOverride.HasValue)
-        {
-            return ov.ParentMenuItemIdOverride.Value == Guid.Empty
-                ? null
-                : ov.ParentMenuItemIdOverride.Value;
-        }
-
-        return item.ParentMenuItemId;
-    }
-
     private static (
         IReadOnlyList<string> BreadcrumbEn,
         IReadOnlyList<string> BreadcrumbAr
-    ) BuildBreadcrumbs(
-        MenuItem leafItem,
-        IReadOnlyDictionary<Guid, MenuItem> itemLookup,
-        IReadOnlyDictionary<Guid, TenantMenuOverride> overrides
-    )
+    ) BuildBreadcrumbs(MenuItem leafItem, IReadOnlyDictionary<Guid, MenuItem> itemLookup)
     {
         var chainEn = new List<string>();
         var chainAr = new List<string>();
         var visited = new HashSet<Guid> { leafItem.Id };
 
-        var parentId = ResolveEffectiveParentId(leafItem, overrides);
+        var parentId = leafItem.ParentMenuItemId;
         while (parentId is Guid currentParentId && visited.Add(currentParentId))
         {
             if (!itemLookup.TryGetValue(currentParentId, out var parentItem))
@@ -178,10 +138,9 @@ public sealed partial class GetLandingTargetsQueryHandler
                 break;
             }
 
-            var (parentNameEn, parentNameAr) = ResolveEffectiveNames(parentItem, overrides);
-            chainEn.Add(parentNameEn);
-            chainAr.Add(parentNameAr);
-            parentId = ResolveEffectiveParentId(parentItem, overrides);
+            chainEn.Add(parentItem.NameEn);
+            chainAr.Add(parentItem.NameAr);
+            parentId = parentItem.ParentMenuItemId;
         }
 
         if (chainEn.Count <= 1)

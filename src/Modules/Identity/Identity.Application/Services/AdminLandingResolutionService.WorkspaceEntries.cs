@@ -132,10 +132,7 @@ public sealed partial class AdminLandingResolutionService
 
         if (enforcedWinner is not null)
         {
-            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(
-                enforcedWinner.Leaf.Item,
-                evaluation.OverridesByMenuItemId
-            );
+            var (labelEn, labelAr) = ResolveEffectiveLeafLabels(enforcedWinner.Leaf.Item);
             var combinedTraces = includeCandidateTrace
                 ? BuildTrailingRoleEntryTraces(
                     wsPolicies,
@@ -193,10 +190,7 @@ public sealed partial class AdminLandingResolutionService
                 )
             )
             {
-                var (labelEn, labelAr) = ResolveEffectiveLeafLabels(
-                    prefLeaf.Item,
-                    evaluation.OverridesByMenuItemId
-                );
+                var (labelEn, labelAr) = ResolveEffectiveLeafLabels(prefLeaf.Item);
                 var personalTraces = includeCandidateTrace
                     ? BuildTrailingRoleEntryTraces(
                         wsPolicies,

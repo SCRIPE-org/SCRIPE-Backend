@@ -5,7 +5,7 @@ namespace Identity.Application.Queries.Menu;
 /// <summary>
 /// Unified menu, workspace, and route authorization evaluator implementing strict
 /// ancestor cascade, RoleMenuItem non-escalation, FeatureCheckBehavior parity,
-/// TenantMenuOverride sidebar separation, and complete AuthorizedRouteDescriptor emission.
+/// and complete AuthorizedRouteDescriptor emission.
 /// </summary>
 public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
 {
@@ -68,8 +68,7 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
             authorizedRoutes,
             workspaceRouteMap,
             routeDescriptors,
-            unlockedFlags,
-            context.OverridesByMenuItemId
+            unlockedFlags
         );
     }
 
@@ -138,7 +137,6 @@ public sealed partial class MenuAccessEvaluator : IMenuAccessEvaluator
                         && !string.IsNullOrEmpty(e.NormalizedRoute)
                     )
                     .ToList(),
-                context.OverridesByMenuItemId,
                 wsEval.AllEvaluatedItems
             );
 

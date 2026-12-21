@@ -98,7 +98,6 @@ public sealed partial class MenuAccessEvaluator
                 wsAllItems
                     .Where(e => e.AccessState == MenuAccessState.Authorized && !e.IsHiddenInSidebar)
                     .ToList(),
-                context.OverridesByMenuItemId,
                 wsAllItems
             );
 

@@ -675,14 +675,6 @@ public sealed class AdminLandingSecurityAndScopingTests
                 },
             ]);
         var roleMenuRepo = Substitute.For<IRoleMenuItemRepository>();
-        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
-        overrideRepo
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(new List<TenantMenuOverride>());
         var wsRepo = Substitute.For<IWorkspaceRepository>();
         wsRepo.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         var features = Substitute.For<IFeatureChecker>();
@@ -707,7 +699,6 @@ public sealed class AdminLandingSecurityAndScopingTests
             adminSec,
             menuRepo,
             roleMenuRepo,
-            overrideRepo,
             wsRepo,
             features,
             sovereignRepo,
@@ -816,7 +807,6 @@ public sealed class AdminLandingSecurityAndScopingTests
                 new AuthorizedRouteDescriptor("/crm/leads", "accessible", "crm", null, true),
             ],
             UnlockedFeatureFlags: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            OverridesByMenuItemId: new Dictionary<Guid, TenantMenuOverride>(),
             ScopedRoles:
             [
                 new Role
@@ -940,14 +930,6 @@ public sealed class AdminLandingSecurityAndScopingTests
         roleMenuRepo
             .GetByRoleIdsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        var overrideRepo = Substitute.For<ITenantMenuOverrideRepository>();
-        overrideRepo
-            .GetResolvedOverridesAsync(
-                Arg.Any<Guid?>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(new List<TenantMenuOverride>());
         var wsRepo = Substitute.For<IWorkspaceRepository>();
         wsRepo.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         var features = Substitute.For<IFeatureChecker>();
@@ -978,7 +960,6 @@ public sealed class AdminLandingSecurityAndScopingTests
         var handler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
             roleMenuRepo,
-            overrideRepo,
             adminRepo,
             wsRepo,
             currentUser,
@@ -1023,7 +1004,6 @@ public sealed class AdminLandingSecurityAndScopingTests
         var platformHandler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
             roleMenuRepo,
-            overrideRepo,
             adminRepo,
             wsRepo,
             platformUser,

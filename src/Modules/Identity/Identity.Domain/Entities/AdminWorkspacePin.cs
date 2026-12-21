@@ -10,9 +10,6 @@ namespace Identity.Domain.Entities;
 /// Platform admins pin Admin and Module workspaces they care about.
 /// Tenant admins pin Module workspaces they actively use.
 ///
-/// Default seeding: when an admin first fetches workspaces, their admin workspace is auto-pinned
-/// via BootstrapAdminPinsCommand (idempotent, race-condition safe).
-///
 /// ── Architecture Note ──────────────────────────────────────────────────────────
 /// This entity extends <see cref="AuditableEntity{TId}"/> (<see cref="Core.Domain.Primitives.ISoftDeletable"/>),
 /// so <c>DbContext.Remove(pin)</c> is converted to a soft delete (<c>IsDeleted = true</c>,
@@ -20,8 +17,8 @@ namespace Identity.Domain.Entities;
 ///
 /// Because <c>(AdminId, TenantId, WorkspaceId)</c> carries an unfiltered unique index:
 ///   • Active-pin reads filter <c>!p.IsDeleted</c> at the repository level.
-///   • <c>HasAnyPinsAsync</c> checks all rows (including soft-deleted) so unpinning the
-///     last workspace does not trigger <c>BootstrapAdminPinsCommand</c> on the next login.
+///   • <c>HasAnyPinsAsync</c> checks all rows (including soft-deleted) to track whether an admin
+///     has ever explicitly configured workspace pins.
 ///   • Re-pinning a previously unpinned workspace loads the row via
 ///     <c>GetIncludingDeletedAsync</c> and restores it in place via <see cref="Reactivate(int)"/>.
 /// ───────────────────────────────────────────────────────────────────────────────

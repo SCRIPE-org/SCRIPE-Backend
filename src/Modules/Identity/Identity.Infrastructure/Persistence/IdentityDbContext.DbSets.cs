@@ -56,35 +56,15 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the custom tenant domains set.</summary>
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
 
-    /// <summary>Gets the tenant and admin menu overrides set.</summary>
-    public DbSet<TenantMenuOverride> TenantMenuOverrides => Set<TenantMenuOverride>();
-
     // Customization System
 
     /// <summary>Gets the platform-wide system settings set.</summary>
     public DbSet<SystemSettings> SystemSettings => Set<SystemSettings>();
 
-    /// <summary>Gets the login themes marketplace catalog set.</summary>
-    public DbSet<LoginTheme> LoginThemes => Set<LoginTheme>();
-
     /// <summary>Gets the settings change audit log set.</summary>
     public DbSet<SettingsAuditLog> SettingsAuditLogs => Set<SettingsAuditLog>();
 
-    // Theme Marketplace
-
-    /// <summary>Gets the administrator login theme favorites set.</summary>
-    public DbSet<TenantThemeFavorite> TenantThemeFavorites => Set<TenantThemeFavorite>();
-
-    /// <summary>Gets the login theme application history log set.</summary>
-    public DbSet<ThemeApplyLog> ThemeApplyLogs => Set<ThemeApplyLog>();
-
-    /// <summary>Gets the login theme purchases set.</summary>
-    public DbSet<LoginThemePurchase> LoginThemePurchases => Set<LoginThemePurchase>();
-
-    // Dashboard Builder & Workspace Pinning
-
-    /// <summary>Gets the dashboard layout presets set.</summary>
-    public DbSet<DashboardPreset> DashboardPresets => Set<DashboardPreset>();
+    // Workspace Pinning & Entry Policies
 
     /// <summary>Gets the pinned workspaces per administrator set.</summary>
     public DbSet<AdminWorkspacePin> AdminWorkspacePins => Set<AdminWorkspacePin>();

@@ -98,7 +98,6 @@ public sealed partial class MenuAccessEvaluator
             return null;
         }
 
-        var isHiddenInSidebar = IsHiddenByMenuOverride(chain, context);
         var normalizedRoute = NormalizeRoute(item.Href);
         var actions = ResolveActions(
             item.Resource,
@@ -115,7 +114,7 @@ public sealed partial class MenuAccessEvaluator
             RequiredFeature: requiredFeature,
             EffectiveRequiresTenantContext: effectiveRequiresTenantContext,
             EffectiveRequiresPlatformContext: effectiveRequiresPlatformContext,
-            IsHiddenInSidebar: isHiddenInSidebar,
+            IsHiddenInSidebar: false,
             Actions: actions
         );
     }

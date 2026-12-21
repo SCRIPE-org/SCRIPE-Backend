@@ -151,37 +151,6 @@ public sealed partial class MenuAccessEvaluator
         return null;
     }
 
-    private static bool IsHiddenByMenuOverride(
-        IReadOnlyList<MenuItem> chain,
-        MenuAccessEvaluationContext context
-    )
-    {
-        foreach (var node in chain)
-        {
-            if (context.OverridesByMenuItemId.TryGetValue(node.Id, out var ov) && ov.IsHidden)
-            {
-                return true;
-            }
-        }
-
-        var leaf = chain[^1];
-        if (
-            context.OverridesByMenuItemId.TryGetValue(leaf.Id, out var leafOv)
-            && leafOv.ParentMenuItemIdOverride.HasValue
-            && leafOv.ParentMenuItemIdOverride.Value != Guid.Empty
-            && context.OverridesByMenuItemId.TryGetValue(
-                leafOv.ParentMenuItemIdOverride.Value,
-                out var targetParentOv
-            )
-            && targetParentOv.IsHidden
-        )
-        {
-            return true;
-        }
-
-        return false;
-    }
-
     private static bool RequiresPlatformOnlyPermission(
         string? resource,
         IReadOnlySet<string> heldPermissions,

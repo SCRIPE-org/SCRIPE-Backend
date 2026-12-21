@@ -144,7 +144,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.Equal(383, totalProtectedTables);
+        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
+        Assert.Equal(377, totalProtectedTables);
     }
 
     [Fact]
@@ -386,7 +387,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.Equal(383, boundTableCount);
+        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
+        Assert.Equal(377, boundTableCount);
     }
 
     [Fact]
@@ -546,7 +548,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        Assert.True(verifiedPolicies >= 383);
+        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
+        Assert.True(verifiedPolicies >= 377);
 
         // Verify ODP.NET mixed-endian RAW(16) GUID hex conversion differs from RFC 4122 big-endian Guid.ToString("N")
         var sampleGuid = Guid.Parse("01020304-0506-0708-090a-0b0c0d0e0f10");

@@ -27,7 +27,6 @@ public static class FeatureGatePolicyRegistry
         "AuthenticateExternalSamlUserCommand",
         "BeginPasskeyAuthenticationCommand",
         "BeginPasskeyRegistrationCommand",
-        "BootstrapAdminPinsCommand",
         "CancelPendingSignupCheckoutCommand",
         "ChangeAdminPasswordCommand",
         "ChangeCustomerAccountPasswordCommand",
@@ -230,15 +229,6 @@ public static class FeatureGatePolicyRegistry
         "DeleteTenantPlanCommand",
         "PublishTenantPlanCommand",
         "ArchiveTenantPlanCommand",
-        // Theme & Branding Management
-        "CreateThemeCommand",
-        "UpdateThemeCommand",
-        "DeleteThemeCommand",
-        "DeprecateThemeCommand",
-        "ApplyThemeCommand",
-        "ToggleThemeFavoriteCommand",
-        "DuplicateThemeCommand",
-        "ReorderThemesCommand",
         // Workspace Management
         "CreateWorkspaceCommand",
         "UpdateWorkspaceCommand",

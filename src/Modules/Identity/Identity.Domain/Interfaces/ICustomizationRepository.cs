@@ -54,35 +54,4 @@ public interface ICustomizationRepository
     /// Create or update the singleton system settings.
     /// </summary>
     Task UpsertSystemSettingsAsync(SystemSettings settings, CancellationToken ct = default);
-
-    // ─── Dashboard Presets ──────────────────────────────
-
-    /// <summary>
-    /// Get all active dashboard presets visible to the given tenant
-    /// (system presets + tenant-owned presets).
-    /// </summary>
-    Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
-        Guid? tenantId,
-        CancellationToken ct = default
-    );
-
-    /// <summary>
-    /// Get a dashboard preset by ID.
-    /// </summary>
-    Task<DashboardPreset?> GetDashboardPresetByIdAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
-    /// Add a new dashboard preset.
-    /// </summary>
-    Task AddDashboardPresetAsync(DashboardPreset preset, CancellationToken ct = default);
-
-    /// <summary>
-    /// Delete a dashboard preset.
-    /// </summary>
-    void DeleteDashboardPreset(DashboardPreset preset);
-
-    /// <summary>
-    /// Count the tenant-owned presets (for quota check).
-    /// </summary>
-    Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default);
 }

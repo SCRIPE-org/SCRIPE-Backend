@@ -190,9 +190,6 @@ public sealed class TenantSettingsSecurityPolicyControllerTests
         var okRes = await controller.DeleteOverride("enc-override-id");
         okRes.Should().BeOfType<ObjectResult>();
         ((ObjectResult)okRes).StatusCode.Should().Be(StatusCodes.Status410Gone);
-
-        await mediator
-            .DidNotReceive()
-            .Send(Arg.Any<DeleteMenuOverrideCommand>(), Arg.Any<CancellationToken>());
+        mediator.ReceivedCalls().Should().BeEmpty();
     }
 }

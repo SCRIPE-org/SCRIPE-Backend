@@ -6,7 +6,7 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Shared data loader that gathers workspace, menu item, role-menu visibility,
-/// override, scoped active roles, and platform-only permission metadata and invokes <see cref="IMenuAccessEvaluator"/>.
+/// scoped active roles, and platform-only permission metadata and invokes <see cref="IMenuAccessEvaluator"/>.
 /// </summary>
 internal static partial class MenuAccessEvaluationLoader
 {
@@ -21,7 +21,6 @@ internal static partial class MenuAccessEvaluationLoader
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository,
-        ITenantMenuOverrideRepository? overrideRepository,
         IAdminRepository? adminRepository,
         IAdminPermissionCache? permissionCache,
         IMenuAccessEvaluator? evaluator,
@@ -63,12 +62,6 @@ internal static partial class MenuAccessEvaluationLoader
                 ct
             );
 
-        // Deferred runtime menu overrides (VETO-825-04 / F-SEC-003): do not read or apply
-        // persisted TenantMenuOverride rows (including legacy unscoped TenantId = NULL rows)
-        // because override mutation/delete endpoints are disabled with 410 Gone.
-        _ = overrideRepository;
-        var overridesByMenuItemId = new Dictionary<Guid, TenantMenuOverride>();
-
         var context = new MenuAccessEvaluationContext(
             AdminId: adminId,
             EffectiveTenantId: effectiveTenantId,
@@ -80,7 +73,6 @@ internal static partial class MenuAccessEvaluationLoader
             AdminPermissions: adminPermissions,
             PlatformOnlyPermissions: platformOnlyPermissions,
             ExplicitlyHiddenByRole: explicitlyHiddenByRole,
-            OverridesByMenuItemId: overridesByMenuItemId,
             FeatureChecker: featureChecker
         );
 

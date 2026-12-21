@@ -979,27 +979,6 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             }
         );
 
-        db.TenantMenuOverrides.AddRange(
-            new TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                TenantId = scripeTenant.Id,
-                MenuItemId = menuItemId,
-                Scope = MenuOverrideScope.Tenant,
-                IsDeleted = true,
-                DeletedAt = staleDeletedAt,
-            },
-            new TenantMenuOverride
-            {
-                Id = Guid.NewGuid(),
-                TenantId = customerTenantId,
-                MenuItemId = menuItemId,
-                Scope = MenuOverrideScope.Tenant,
-                IsDeleted = true,
-                DeletedAt = staleDeletedAt,
-            }
-        );
-
         await db.SaveChangesAsync();
 
         var job = new IdentitySoftDeleteCleanupJob(
@@ -1065,13 +1044,6 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .Should()
             .Be(1);
         (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.AdminId == scripeAdminId))
-            .Should()
-            .Be(1);
-        (
-            await db
-                .TenantMenuOverrides.IgnoreQueryFilters()
-                .CountAsync(o => o.TenantId == scripeTenant.Id)
-        )
             .Should()
             .Be(1);
 

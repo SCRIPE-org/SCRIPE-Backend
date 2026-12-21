@@ -16,7 +16,6 @@ public sealed class ResetBrandingToDefaultCommandHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ICustomizationRepository _customizationRepo;
-    private readonly ILoginThemeRepository _themeRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -27,7 +26,6 @@ public sealed class ResetBrandingToDefaultCommandHandler
     public ResetBrandingToDefaultCommandHandler(
         ITenantRepository tenantRepository,
         ICustomizationRepository customizationRepo,
-        ILoginThemeRepository themeRepo,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer
@@ -35,7 +33,6 @@ public sealed class ResetBrandingToDefaultCommandHandler
     {
         _tenantRepository = tenantRepository;
         _customizationRepo = customizationRepo;
-        _themeRepo = themeRepo;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
@@ -95,9 +92,8 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             case ResetType.FactoryDefault:
-                // Load the factory default theme (scripe-default slug)
-                var defaultTheme = await _themeRepo.GetBySlugAsync("scripe-default", ct);
-                sys.DraftBrandingJson = defaultTheme?.ThemeDataJson;
+                // LoginTheme marketplace catalog is retired (SCRIPE-834); clearing draft falls back to platform defaults.
+                sys.DraftBrandingJson = null;
                 break;
 
             case ResetType.GlobalDefault:
@@ -176,9 +172,8 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             case ResetType.FactoryDefault:
-                // Load factory theme
-                var defaultTheme = await _themeRepo.GetBySlugAsync("scripe-default", ct);
-                settings.DraftBrandingJson = defaultTheme?.ThemeDataJson;
+                // LoginTheme marketplace catalog is retired (SCRIPE-834); clearing draft falls back to platform defaults.
+                settings.DraftBrandingJson = null;
                 settings.DraftAuthPagesBrandingJson = null;
                 break;
 

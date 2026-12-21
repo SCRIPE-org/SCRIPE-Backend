@@ -21,7 +21,6 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly ITenantMenuOverrideRepository? _overrideRepository;
     private readonly IAdminRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
@@ -43,7 +42,6 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         IIdEncryptionService idEncryption,
         IAdminWorkspacePinRepository pinRepository,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        ITenantMenuOverrideRepository? overrideRepository = null,
         IAdminRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
@@ -62,7 +60,6 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         _idEncryption = idEncryption;
         _pinRepository = pinRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _overrideRepository = overrideRepository;
         _adminRepository = adminRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
@@ -94,7 +91,6 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            overrideRepository: _overrideRepository,
             adminRepository: _adminRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,

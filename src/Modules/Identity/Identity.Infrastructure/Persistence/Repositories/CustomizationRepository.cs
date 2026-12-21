@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Repository for customization system operations.
-/// Handles SettingsAuditLog, SystemSettings, and DashboardPreset queries.
+/// Handles SettingsAuditLog and SystemSettings queries.
 /// </summary>
 public class CustomizationRepository : ICustomizationRepository
 {
@@ -138,62 +138,5 @@ public class CustomizationRepository : ICustomizationRepository
             existing.SlotRegistryJson = settings.SlotRegistryJson;
             _dbContext.SystemSettings.Update(existing);
         }
-    }
-
-    // ─── Dashboard Presets ──────────────────────────────
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
-        Guid? tenantId,
-        CancellationToken ct = default
-    )
-    {
-        // Return system presets + tenant-owned presets (if tenant is specified)
-        return await _dbContext
-            .DashboardPresets.Where(p =>
-                !p.IsDeleted && p.IsActive && (p.IsSystem || p.TenantId == tenantId)
-            )
-            .OrderBy(p => p.DisplayOrder)
-            .ThenBy(p => p.Name)
-            .AsNoTracking()
-            .ToListAsync(ct);
-    }
-
-    /// <inheritdoc />
-    public async Task<DashboardPreset?> GetDashboardPresetByIdAsync(
-        Guid id,
-        CancellationToken ct = default
-    )
-    {
-        return await _dbContext.DashboardPresets.FirstOrDefaultAsync(
-            p => p.Id == id && !p.IsDeleted,
-            ct
-        );
-    }
-
-    /// <inheritdoc />
-    public async Task AddDashboardPresetAsync(
-        DashboardPreset preset,
-        CancellationToken ct = default
-    )
-    {
-        await _dbContext.DashboardPresets.AddAsync(preset, ct);
-    }
-
-    /// <inheritdoc />
-    public void DeleteDashboardPreset(DashboardPreset preset)
-    {
-        // Soft delete via AuditableEntity
-        preset.IsDeleted = true;
-        preset.DeletedAt = DateTime.UtcNow;
-        _dbContext.DashboardPresets.Update(preset);
-    }
-
-    /// <inheritdoc />
-    public async Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default)
-    {
-        return await _dbContext
-            .DashboardPresets.AsNoTracking()
-            .CountAsync(p => p.TenantId == tenantId && !p.IsDeleted && !p.IsSystem, ct);
     }
 }

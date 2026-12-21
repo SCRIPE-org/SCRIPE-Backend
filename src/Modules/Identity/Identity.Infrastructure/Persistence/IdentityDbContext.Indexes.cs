@@ -56,24 +56,6 @@ public abstract partial class IdentityDbContext
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        modelBuilder
-            .Entity<TenantMenuOverride>()
-            .HasIndex(o => new
-            {
-                o.MenuItemId,
-                o.TenantId,
-                o.AdminId,
-            })
-            .IsUnique();
-        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.Scope);
-        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.TenantId);
-        modelBuilder.Entity<TenantMenuOverride>().HasIndex(o => o.AdminId);
-        modelBuilder
-            .Entity<TenantMenuOverride>()
-            .Property(o => o.Scope)
-            .HasConversion<string>()
-            .HasMaxLength(50);
-
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             entity.HasIndex(e => new { e.ProviderName, e.ProviderKey });
@@ -94,88 +76,6 @@ public abstract partial class IdentityDbContext
         {
             entity.HasIndex(oa => oa.ClientId).IsUnique();
             entity.HasIndex(oa => oa.TenantId);
-        });
-
-        modelBuilder.Entity<LoginTheme>(entity =>
-        {
-            entity.HasIndex(t => t.Slug).IsUnique();
-            entity.HasIndex(t => t.IsActive);
-            entity.HasIndex(t => t.Category);
-            entity.HasIndex(t => t.PricingType);
-            entity.HasIndex(t => t.MinTierLevel);
-            entity.HasIndex(t => t.TargetIndustry);
-            entity.HasIndex(t => t.IsFeatured);
-            entity.HasIndex(t => t.IsNew);
-            entity.HasIndex(t => new { t.IsActive, t.UsageCount });
-            entity.HasIndex(t => new { t.IsActive, t.LikeCount });
-
-            entity.Property(t => t.PricingType).HasConversion<string>().HasMaxLength(20);
-            entity.Property(t => t.Price).HasPrecision(18, 2);
-        });
-
-        modelBuilder.Entity<LoginThemePurchase>(entity =>
-        {
-            entity.HasIndex(p => new { p.TenantId, p.LoginThemeId }).IsUnique();
-            entity.HasIndex(p => p.TenantId);
-            entity.HasIndex(p => p.LoginThemeId);
-            entity.Property(p => p.PaidAmount).HasPrecision(18, 2);
-
-            entity
-                .HasOne(p => p.LoginTheme)
-                .WithMany()
-                .HasForeignKey(p => p.LoginThemeId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<TenantThemeFavorite>(entity =>
-        {
-            entity.HasIndex(f => new { f.AdminId, f.LoginThemeId }).IsUnique();
-            entity.HasIndex(f => f.TenantId);
-            entity.HasIndex(f => f.AdminId);
-
-            entity
-                .HasOne(f => f.Tenant)
-                .WithMany()
-                .HasForeignKey(f => f.TenantId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            entity
-                .HasOne(f => f.Admin)
-                .WithMany()
-                .HasForeignKey(f => f.AdminId)
-                .OnDelete(DeleteBehavior.NoAction);
-
-            entity
-                .HasOne(f => f.LoginTheme)
-                .WithMany()
-                .HasForeignKey(f => f.LoginThemeId)
-                .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ThemeApplyLog>(entity =>
-        {
-            entity.HasIndex(l => l.TenantId);
-            entity.HasIndex(l => l.LoginThemeId);
-            entity.HasIndex(l => new { l.TenantId, l.AppliedAt });
-            entity.HasIndex(l => l.ThemeSlug);
-
-            entity
-                .HasOne(l => l.Tenant)
-                .WithMany()
-                .HasForeignKey(l => l.TenantId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            entity
-                .HasOne(l => l.Admin)
-                .WithMany()
-                .HasForeignKey(l => l.AdminId)
-                .OnDelete(DeleteBehavior.NoAction);
-
-            entity
-                .HasOne(l => l.LoginTheme)
-                .WithMany()
-                .HasForeignKey(l => l.LoginThemeId)
-                .OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<SettingsAuditLog>(entity =>

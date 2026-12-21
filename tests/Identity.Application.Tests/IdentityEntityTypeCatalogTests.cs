@@ -81,7 +81,7 @@ public class IdentityEntityTypeCatalogTests
     }
 
     [Fact]
-    public void Register_AddsTheme_WithNonEmptyPermissionResource()
+    public void Register_DoesNotRegisterTheme_RetiredMarketplaceCatalog()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -90,23 +90,15 @@ public class IdentityEntityTypeCatalogTests
 
         new IdentityEntityTypeCatalog().Register(registry);
 
-        var item = registry.Get("identity.theme");
-        Assert.NotNull(item);
-        Assert.Equal("Identity", item!.OwningModule);
-        Assert.Equal("themes", item.PermissionResource);
+        registry.Get("identity.theme").Should().BeNull();
     }
 
     [Fact]
     public void HandledKeys_MatchesCatalogRegistration()
     {
-        var checker = new IdentityEntityExistenceChecker(null!, null!, null!, null!);
+        var checker = new IdentityEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
-            [
-                "identity.customer-account",
-                "identity.user-group",
-                "identity.theme",
-                "identity.admin",
-            ],
+            ["identity.customer-account", "identity.user-group", "identity.admin"],
             checker.HandledKeys
         );
     }

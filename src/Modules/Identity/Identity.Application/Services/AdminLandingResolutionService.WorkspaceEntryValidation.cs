@@ -68,24 +68,8 @@ public sealed partial class AdminLandingResolutionService
         && !e.NormalizedRoute.Contains('}')
         && LandingTargetValidator.IsValidStaticLeafHref(e.Item.Href);
 
-    private static (string NameEn, string NameAr) ResolveEffectiveLeafLabels(
-        MenuItem item,
-        IReadOnlyDictionary<Guid, TenantMenuOverride>? overrides
-    )
-    {
-        if (overrides is not null && overrides.TryGetValue(item.Id, out var ov))
-        {
-            var en = !string.IsNullOrWhiteSpace(ov.NameEnOverride)
-                ? ov.NameEnOverride!
-                : item.NameEn;
-            var ar = !string.IsNullOrWhiteSpace(ov.NameArOverride)
-                ? ov.NameArOverride!
-                : item.NameAr;
-            return (en, ar);
-        }
-
-        return (item.NameEn, item.NameAr);
-    }
+    private static (string NameEn, string NameAr) ResolveEffectiveLeafLabels(MenuItem item) =>
+        (item.NameEn, item.NameAr);
 
     private static string? ResolveTraceSlug(
         Guid menuItemId,

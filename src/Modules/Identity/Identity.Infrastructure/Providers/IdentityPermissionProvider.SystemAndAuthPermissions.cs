@@ -197,19 +197,10 @@ public sealed partial class IdentityPermissionProvider
                 "SSO & Identity",
                 RequiredFeature: "Identity.OAuthApps.Enabled"
             ),
-            // ═══ THEMES (4 permissions) ═══
-            // Was dead code (commented out, and gated on "Customization.Themes.Enabled" --
-            // a feature key that was never seeded anywhere; the real flag is
-            // "Identity.ThemeMarketplace.Enabled" in IdentityFeatureProvider.cs). Left
-            // permission checks in ThemesController ([PermissionRequired("themes.create")]
-            // etc. on Create/Update/Delete/Deprecate/Duplicate/Reorder) permanently
-            // unsatisfiable -- nobody, including platform admins, could ever pass them.
-            // Re-enabled here with the corrected feature key. All four are PlatformOnly:
-            // ThemeManagementView is explicitly a system-admin-only screen (route comment:
-            // "/settings/themes (system admin only)") that curates the shared theme
-            // marketplace catalog, not a tenant's own data -- tenants only browse/apply
-            // themes (ThemesController's marketplace GET endpoints and POST .../apply,
-            // gated on tenant_settings.update) which carry no themes.* permission check.
+            // ═══ THEMES (4 permissions — retained for ThemesController 410 stubs & RBAC matrix) ═══
+            // Feature gate Identity.ThemeMarketplace.Enabled retired in SCRIPE-834;
+            // bound to Identity.Dashboard.Enabled (consistent with menus.*) within PlatformOnly scope
+            // to avoid widening the globally-available permission allowlist.
             new PermissionDefinition(
                 "themes",
                 "view",
@@ -218,7 +209,7 @@ public sealed partial class IdentityPermissionProvider
                 "View Themes",
                 "عرض السمات",
                 "Customization",
-                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                RequiredFeature: "Identity.Dashboard.Enabled",
                 PlatformOnly: true
             ),
             new PermissionDefinition(
@@ -229,7 +220,7 @@ public sealed partial class IdentityPermissionProvider
                 "Create Theme",
                 "إنشاء سمة",
                 "Customization",
-                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                RequiredFeature: "Identity.Dashboard.Enabled",
                 PlatformOnly: true
             ),
             new PermissionDefinition(
@@ -240,7 +231,7 @@ public sealed partial class IdentityPermissionProvider
                 "Update Theme",
                 "تعديل السمة",
                 "Customization",
-                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                RequiredFeature: "Identity.Dashboard.Enabled",
                 PlatformOnly: true
             ),
             new PermissionDefinition(
@@ -251,7 +242,7 @@ public sealed partial class IdentityPermissionProvider
                 "Delete Theme",
                 "حذف السمة",
                 "Customization",
-                RequiredFeature: "Identity.ThemeMarketplace.Enabled",
+                RequiredFeature: "Identity.Dashboard.Enabled",
                 PlatformOnly: true
             ),
         ];

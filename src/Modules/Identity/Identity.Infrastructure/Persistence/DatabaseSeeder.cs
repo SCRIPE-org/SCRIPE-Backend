@@ -248,12 +248,6 @@ public partial class DatabaseSeeder : IHostedService
                 "No IModuleMenuProvider registrations found. Menu items will not be seeded."
             );
         }
-
-        // ── 5. Login Themes — seed once ─────────────────────────────────────
-        await LoginThemeSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
-
-        // ── 6. Dashboard Presets — seed once ────────────────────────────────
-        await DashboardPresetSeeder.SeedIfEmptyAsync(context, _logger, cancellationToken);
     }
 
     /// <summary>

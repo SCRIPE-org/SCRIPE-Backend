@@ -157,7 +157,6 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
             typeof(TenantPermission), // Junction: Tenant ↔ Permission
             typeof(RoleMenuItem), // Junction: Role ↔ MenuItem
             // 2. Dependent records (FK to principals)
-            typeof(TenantMenuOverride), // FK → Tenant, Admin, MenuItem
             typeof(TenantSettings), // FK → Tenant (one-to-one)
             typeof(RefreshToken), // FK → Admin/User
             typeof(OtpCode), // FK → Admin/User

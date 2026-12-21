@@ -111,8 +111,7 @@ public sealed class AccountStartupPreferencesTests
             ["/crm/leads"],
             new Dictionary<string, IReadOnlyList<string>> { ["crm"] = ["/crm/leads"] },
             [],
-            new HashSet<string>(),
-            new Dictionary<Guid, TenantMenuOverride>()
+            new HashSet<string>()
         );
     }
 

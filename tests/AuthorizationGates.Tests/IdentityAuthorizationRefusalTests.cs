@@ -5,11 +5,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.DashboardPreset;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Queries.DashboardPreset;
 using Identity.Application.Queries.Tenant;
 using Identity.Application.Queries.Workspace;
 using Identity.Application.Services;
@@ -23,11 +21,10 @@ namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Refusal coverage for the Identity surfaces where an authority mistake is most expensive:
-/// destroying a tenant hierarchy, revoking another admin's device, and rewriting what a tenant's
-/// admins can navigate to.
+/// destroying a tenant hierarchy and revoking another admin's device.
 ///
 /// <para>
-/// <b>Why these three and not others.</b> Each one is irreversible or privilege-shaped, and each
+/// <b>Why these two and not others.</b> Each one is irreversible or privilege-shaped, and each
 /// re-checks authority in its own handler rather than relying only on the controller attribute --
 /// so each has a guard that could be deleted with every existing test still green:
 /// </para>
@@ -43,19 +40,12 @@ namespace AuthorizationGates.Tests;
 ///     primitive; the ownership gate is the only thing standing between any authenticated caller
 ///     and every registered device in the system, since the device id is the only input.
 ///   </description></item>
-///   <item><description>
-///     <c>SaveMenuOverrideCommandHandler</c> and <c>DeleteMenuOverrideCommandHandler</c> decide
-///     what an entire tenant's admins can see and reach. Their gates are per-scope -- a personal
-///     override and a tenant-wide one need different permissions -- which is exactly the kind of
-///     distinction a blanket-permissive caller erases.
-///   </description></item>
 /// </list>
 ///
 /// <para>
-/// <b>Two of these handlers are the vacuous-assertion trap in the flesh</b>, and the tests are
-/// written around it. <c>DeleteTenantCommandHandler</c> returns
-/// <c>ErrorCodes.Forbidden</c> from <i>two</i> different refusals -- a plan feature gate and the
-/// permission gate -- and <c>DeleteMenuOverrideCommandHandler</c> returns it from <i>three</i>.
+/// <b><c>DeleteTenantCommandHandler</c> is the vacuous-assertion trap in the flesh</b>, and the
+/// tests are written around it: it returns <c>ErrorCodes.Forbidden</c> from <i>two</i> different
+/// refusals -- a plan feature gate and the permission gate.
 /// Asserting only <c>Error.Code == Forbidden</c> would pass if the permission gate were deleted
 /// and any other refusal happened to fire, certifying a bypass. So every assertion below pins the
 /// localization key as well, which is unique per refusal, and the positive controls assert the
@@ -228,173 +218,6 @@ public sealed class IdentityAuthorizationRefusalTests
         device.IsRevoked.Should().BeTrue();
     }
 
-    // ── Menu overrides, per scope ───────────────────────────────────────────────
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(SaveMenuOverrideCommandHandler),
-        "menus.customize_tenant gates a tenant-wide menu override; menus.customize only covers a personal one"
-    )]
-    public async Task SaveTenantMenuOverride_ShouldRefuse_WhenCallerHoldsOnlyThePersonalScopePermission()
-    {
-        // The exact confusion a permissive caller hides: two similarly-named permissions guarding
-        // two different blast radii. This caller may customize its own menu and is asking to
-        // rewrite the menu for the whole tenant.
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("menus.customize");
-
-        var result = await BuildSaveMenuOverrideHandler(caller)
-            .Handle(
-                new SaveMenuOverrideCommand(
-                    MenuItemId: Guid.NewGuid(),
-                    Scope: MenuOverrideScope.Tenant,
-                    NameEnOverride: "Renamed",
-                    NameArOverride: null,
-                    OrderOverride: null,
-                    ParentMenuItemIdOverride: null,
-                    IsHidden: false
-                ),
-                CancellationToken.None
-            );
-
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        result.Error.Message.Should().Be("menu.permissionRequired");
-    }
-
-    [Fact]
-    public async Task SavePersonalMenuOverride_ShouldReachPastTheGate_WithThePersonalScopePermission()
-    {
-        // Same caller, same permission, same handler -- only the scope changes. Together with the
-        // test above this pins the gate to the scope rather than to the permission's mere presence.
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("menus.customize");
-
-        var result = await BuildSaveMenuOverrideHandler(caller)
-            .Handle(
-                new SaveMenuOverrideCommand(
-                    MenuItemId: Guid.NewGuid(),
-                    Scope: MenuOverrideScope.User,
-                    NameEnOverride: "Renamed",
-                    NameArOverride: null,
-                    OrderOverride: null,
-                    ParentMenuItemIdOverride: null,
-                    IsHidden: false
-                ),
-                CancellationToken.None
-            );
-
-        result.Error?.Message.Should().NotBe("menu.permissionRequired");
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(DeleteMenuOverrideCommandHandler),
-        "a personal menu override may only be deleted by the admin it belongs to"
-    )]
-    public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherAdminsPersonalOverride()
-    {
-        var overrideId = Guid.NewGuid();
-        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
-        overrides
-            .GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
-            .Returns(
-                new TenantMenuOverride
-                {
-                    Id = overrideId,
-                    Scope = MenuOverrideScope.User,
-                    AdminId = OtherAdminId,
-                    TenantId = TenantA,
-                }
-            );
-
-        // Holds the permission the scope requires. The refusal must come from ownership.
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("menus.customize", "menus.customize_tenant");
-
-        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
-            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
-
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        // This handler has three distinct Forbidden returns. The key is the only thing that says
-        // which one fired, and therefore the only thing that says the ownership check exists.
-        result.Error.Message.Should().Be("menu.deleteOwnOverrides");
-        overrides.DidNotReceive().Delete(Arg.Any<TenantMenuOverride>());
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(DeleteMenuOverrideCommandHandler),
-        "a tenant-scoped menu override may only be deleted from within its own tenant"
-    )]
-    public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherTenantsTenantScopedOverride()
-    {
-        var overrideId = Guid.NewGuid();
-        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
-        overrides
-            .GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
-            .Returns(
-                new TenantMenuOverride
-                {
-                    Id = overrideId,
-                    Scope = MenuOverrideScope.Tenant,
-                    TenantId = TenantB,
-                }
-            );
-
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("menus.customize", "menus.customize_tenant");
-
-        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
-            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
-
-        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        result.Error.Message.Should().Be("menu.deleteOwnTenantOverrides");
-        overrides.DidNotReceive().Delete(Arg.Any<TenantMenuOverride>());
-    }
-
-    [Fact]
-    public async Task DeleteMenuOverride_ShouldSucceed_ForTheCallersOwnTenantScopedOverride()
-    {
-        // Positive control for both menu-delete refusals above: the same caller, permission and
-        // scope, differing only in whose tenant the row belongs to.
-        var overrideId = Guid.NewGuid();
-        var row = new TenantMenuOverride
-        {
-            Id = overrideId,
-            Scope = MenuOverrideScope.Tenant,
-            TenantId = TenantA,
-        };
-        var overrides = Substitute.For<ITenantMenuOverrideRepository>();
-        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>()).Returns(row);
-
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("menus.customize_tenant");
-
-        var result = await BuildDeleteMenuOverrideHandler(caller, overrides)
-            .Handle(new DeleteMenuOverrideCommand(overrideId), CancellationToken.None);
-
-        result.IsSuccess.Should().BeTrue();
-        overrides.Received(1).Delete(row);
-    }
-
     // ── Handler construction ────────────────────────────────────────────────────
     //
     // Substitutes throughout, except for the localizer and the id encryption, which are the
@@ -472,49 +295,6 @@ public sealed class IdentityAuthorizationRefusalTests
             Substitute.For<AstraFlow.Mediator.IPublisher>(),
             _l
         );
-
-    private SaveMenuOverrideCommandHandler BuildSaveMenuOverrideHandler(ICurrentUser caller)
-    {
-        var menuItems = Substitute.For<IMenuItemRepository>();
-        // The handler resolves the menu item before it checks authority, so an unfound item would
-        // short-circuit to NotFound and the gate would never be reached.
-        menuItems
-            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new MenuItem { Id = callInfo.Arg<Guid>() });
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-        uow.ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
-            );
-
-        return new SaveMenuOverrideCommandHandler(
-            Substitute.For<ITenantMenuOverrideRepository>(),
-            menuItems,
-            caller,
-            uow,
-            _l
-        );
-    }
-
-    private DeleteMenuOverrideCommandHandler BuildDeleteMenuOverrideHandler(
-        ICurrentUser caller,
-        ITenantMenuOverrideRepository overrides
-    )
-    {
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-        uow.ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<Result>>>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(ci =>
-                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
-            );
-
-        return new(overrides, caller, uow, _l);
-    }
 
     // ── Workspace enumeration ──────────────────────────────────────────────────
 
@@ -1108,255 +888,6 @@ public sealed class IdentityAuthorizationRefusalTests
         noPermResult.IsSuccess.Should().BeFalse();
         noPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(ApplyDashboardPresetCommandHandler),
-        "system_settings.update / IsSystemProtectedAdmin gates platform default preset application and tenant_settings.update / tenant visibility gates tenant preset application"
-    )]
-    public async Task ApplyDashboardPreset_ShouldRefuse_UnauthorizedSystemOrTenantCallers()
-    {
-        var tenantAPresetId = Guid.NewGuid();
-        var tenantAPreset = new DashboardPreset
-        {
-            Id = tenantAPresetId,
-            Name = "Owned",
-            Slug = "owned",
-            ThemeDataJson = """{"colorTheme":"blue"}""",
-            IsSystem = false,
-            TenantId = TenantA,
-        };
-        var presetId = Guid.NewGuid();
-        var preset = new DashboardPreset
-        {
-            Id = presetId,
-            Name = "Other",
-            Slug = "other",
-            ThemeDataJson = """{"colorTheme":"blue"}""",
-            IsSystem = false,
-            TenantId = TenantB,
-        };
-        var customizationRepo = Substitute.For<ICustomizationRepository>();
-        customizationRepo
-            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
-            .Returns(tenantAPreset);
-        customizationRepo
-            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
-            .Returns(preset);
-        var tenants = Substitute.For<ITenantRepository>();
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-
-        // 1. Non-protected platform caller without system_settings.update is refused
-        var nonProtected = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .WithPermissions("system_settings.update");
-        var sysResult = await new ApplyDashboardPresetCommandHandler(
-            customizationRepo,
-            tenants,
-            _enc,
-            uow,
-            nonProtected,
-            _l
-        ).Handle(new ApplyDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
-        sysResult.IsSuccess.Should().BeFalse();
-        sysResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        // 2. Tenant caller without tenant_settings.update is refused even on its own TenantA preset
-        var noPermTenant = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
-        var noPermResult = await new ApplyDashboardPresetCommandHandler(
-            customizationRepo,
-            tenants,
-            _enc,
-            uow,
-            noPermTenant,
-            _l
-        ).Handle(
-            new ApplyDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
-            CancellationToken.None
-        );
-        noPermResult.IsSuccess.Should().BeFalse();
-        noPermResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        // 3. TenantA caller with tenant_settings.update cannot apply TenantB private preset
-        var tenantACaller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("tenant_settings.update");
-        var crossPresetResult = await new ApplyDashboardPresetCommandHandler(
-            customizationRepo,
-            tenants,
-            _enc,
-            uow,
-            tenantACaller,
-            _l
-        ).Handle(new ApplyDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
-        crossPresetResult.IsSuccess.Should().BeFalse();
-        crossPresetResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(SaveDashboardPresetCommandHandler),
-        "tenant_settings.update and system_settings.update gate saving dashboard presets"
-    )]
-    public async Task SaveDashboardPreset_ShouldRefuse_WithoutSettingsUpdatePermission()
-    {
-        var customizationRepo = Substitute.For<ICustomizationRepository>();
-        var tenants = Substitute.For<ITenantRepository>();
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-
-        var tenantNoPerm = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
-        var tenantRes = await new SaveDashboardPresetCommandHandler(
-            customizationRepo,
-            tenants,
-            _enc,
-            uow,
-            tenantNoPerm,
-            _l
-        ).Handle(new SaveDashboardPresetCommand("NoPerm"), CancellationToken.None);
-        tenantRes.IsSuccess.Should().BeFalse();
-        tenantRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        var platformNoProtected = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .WithPermissions("system_settings.update");
-        var platformRes = await new SaveDashboardPresetCommandHandler(
-            customizationRepo,
-            tenants,
-            _enc,
-            uow,
-            platformNoProtected,
-            _l
-        ).Handle(new SaveDashboardPresetCommand("NoPerm"), CancellationToken.None);
-        platformRes.IsSuccess.Should().BeFalse();
-        platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(DeleteDashboardPresetCommandHandler),
-        "tenant_settings.update, system_settings.update, and preset tenant ownership gate deleting dashboard presets"
-    )]
-    public async Task DeleteDashboardPreset_ShouldRefuse_WithoutPermissionOrOwnership()
-    {
-        var tenantAPresetId = Guid.NewGuid();
-        var presetId = Guid.NewGuid();
-        var customizationRepo = Substitute.For<ICustomizationRepository>();
-        customizationRepo
-            .GetDashboardPresetByIdAsync(tenantAPresetId, Arg.Any<CancellationToken>())
-            .Returns(
-                new DashboardPreset
-                {
-                    Id = tenantAPresetId,
-                    Name = "Mine",
-                    Slug = "mine",
-                    ThemeDataJson = """{"colorTheme":"blue"}""",
-                    IsSystem = false,
-                    TenantId = TenantA,
-                }
-            );
-        customizationRepo
-            .GetDashboardPresetByIdAsync(presetId, Arg.Any<CancellationToken>())
-            .Returns(
-                new DashboardPreset
-                {
-                    Id = presetId,
-                    Name = "Theirs",
-                    Slug = "theirs",
-                    ThemeDataJson = """{"colorTheme":"blue"}""",
-                    IsSystem = false,
-                    TenantId = TenantB,
-                }
-            );
-        var uow = Substitute.For<IIdentityUnitOfWork>();
-
-        var noPerm = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
-        var noPermRes = await new DeleteDashboardPresetCommandHandler(
-            customizationRepo,
-            _enc,
-            uow,
-            noPerm,
-            _l
-        ).Handle(
-            new DeleteDashboardPresetCommand(_enc.Encrypt(tenantAPresetId)),
-            CancellationToken.None
-        );
-        noPermRes.IsSuccess.Should().BeFalse();
-        noPermRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        var crossTenant = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("tenant_settings.update");
-        var crossRes = await new DeleteDashboardPresetCommandHandler(
-            customizationRepo,
-            _enc,
-            uow,
-            crossTenant,
-            _l
-        ).Handle(new DeleteDashboardPresetCommand(_enc.Encrypt(presetId)), CancellationToken.None);
-        crossRes.IsSuccess.Should().BeFalse();
-        crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-    }
-
-    [Fact]
-    [AuthorizationRefusal(
-        typeof(GetDashboardPresetsQueryHandler),
-        "tenant_settings.view or system_settings.view gates dashboard preset listing"
-    )]
-    public async Task GetDashboardPresets_ShouldRefuse_UnauthorizedTenantOrPlatformCallers()
-    {
-        var customizationRepo = Substitute.For<ICustomizationRepository>();
-
-        var tenantNoPerm = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantA)
-            .WithPermissions("roles.view");
-        var tenantRes = await new GetDashboardPresetsQueryHandler(
-            customizationRepo,
-            _enc,
-            tenantNoPerm,
-            _l
-        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
-        tenantRes.IsSuccess.Should().BeFalse();
-        tenantRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        var platformNoPerm = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .WithPermissions("system_settings.view");
-
-        var protectedNoPerm = FakeCurrentUser
-            .SystemProtectedAdmin()
-            .WithId(CallerId)
-            .WithPermissions("tenant_settings.view");
-        var platformRes = await new GetDashboardPresetsQueryHandler(
-            customizationRepo,
-            _enc,
-            platformNoPerm,
-            _l
-        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
-        platformRes.IsSuccess.Should().BeFalse();
-        platformRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-
-        var protectedRes = await new GetDashboardPresetsQueryHandler(
-            customizationRepo,
-            _enc,
-            protectedNoPerm,
-            _l
-        ).Handle(new GetDashboardPresetsQuery(), CancellationToken.None);
-        protectedRes.IsSuccess.Should().BeFalse();
-        protectedRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await customizationRepo
-            .DidNotReceive()
-            .GetDashboardPresetsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

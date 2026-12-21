@@ -48,12 +48,5 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
             "مجموعة المستخدمين",
             "user_groups"
         );
-
-        // Theme: shared marketplace catalog row (LoginTheme), curated by platform
-        // admins via the system-admin-only ThemeManagementView/SaveAsThemeModal/
-        // ThemeDetailModal screens. Registered so those screens can attach custom
-        // fields to a theme the same way other admin catalogs do; the "themes.*"
-        // permissions guarding it are PlatformOnly (see IdentityPermissionProvider).
-        registry.Register("identity.theme", "Identity", "Theme", "السمة", "themes");
     }
 }
