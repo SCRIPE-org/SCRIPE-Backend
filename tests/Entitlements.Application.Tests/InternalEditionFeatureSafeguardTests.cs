@@ -86,10 +86,12 @@ public sealed partial class InternalEditionFeatureSafeguardTests
     }
 
     [Fact]
-    public void InternalSovereignFeatureMatrix_CoversAll190Features_PreservesSafeguards_AndIsolatesPlatformDeferredFlags()
+    public void InternalSovereignFeatureMatrix_CoversAllProviderFeatures_PreservesSafeguards_AndIsolatesPlatformDeferredFlags()
     {
         var allFeatures = BuildAllProviderFeatureCatalog();
-        allFeatures.Count.Should().BeGreaterThanOrEqualTo(190);
+        // Floor guard against silent provider loss. Lowered from 190 when the retired
+        // DashboardBuilder, MenuCustomization and ThemeMarketplace flags were removed (SCRIPE-834).
+        allFeatures.Count.Should().BeGreaterThanOrEqualTo(178);
 
         var result = EditionSeeder.GetInternalSovereignFeatureValues(allFeatures);
 
