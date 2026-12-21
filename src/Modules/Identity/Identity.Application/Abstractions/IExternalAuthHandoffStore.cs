@@ -6,7 +6,7 @@ namespace Identity.Application.Abstractions;
 public interface IExternalAuthHandoffStore
 {
     /// <summary>
-    /// Stores <paramref name="ticket"/> keyed by <c>SHA256(code)</c> for 120 seconds and returns
+    /// Stores <paramref name="ticket"/> keyed by <c>SHA256(code)</c> for up to 120 seconds and returns
     /// the raw <c>(code, state)</c> handle for redirect delivery.
     /// </summary>
     Task<IssuedHandoffHandle> CreateAsync(

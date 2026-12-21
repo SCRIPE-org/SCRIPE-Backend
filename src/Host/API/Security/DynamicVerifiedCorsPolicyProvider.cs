@@ -82,7 +82,7 @@ public sealed class DynamicVerifiedCorsPolicyProvider : ICorsPolicyProvider
 
         var exposedHeaders = basePolicy
             .ExposedHeaders.Where(h =>
-                !h.StartsWith("X-Scripe-Relay-Refresh-", StringComparison.OrdinalIgnoreCase)
+                !h.StartsWith("X-Scripe-Relay-", StringComparison.OrdinalIgnoreCase)
             )
             .ToArray();
 

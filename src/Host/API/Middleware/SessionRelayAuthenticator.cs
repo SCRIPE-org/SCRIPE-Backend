@@ -29,6 +29,9 @@ public sealed partial class SessionRelayAuthenticator
     /// <summary>Header carrying lowercase hex HMAC-SHA256 signature over the canonical string.</summary>
     public const string SignatureHeader = "X-Scripe-Session-Relay-Sig";
 
+    /// <summary>Account family of the validated outgoing token, for signed relays only.</summary>
+    public const string ResponsePrincipalTypeHeader = "X-Scripe-Relay-Principal-Type";
+
     /// <summary>Header emitted by <see cref="CookieAuthMiddleware"/> carrying extracted refresh token for S2S relay.</summary>
     public const string ResponseRefreshTokenHeader = "X-Scripe-Relay-Refresh-Token";
 
@@ -199,6 +202,7 @@ public sealed partial class SessionRelayAuthenticator
         if (nonceOutcome is not null)
             return nonceOutcome;
 
+        context.Features.Set(new Identity.Application.Abstractions.SessionRelayDelivery());
         context.Items[AuthenticatedContextKey] = true;
         return SessionRelayValidationOutcome.Authenticated();
     }

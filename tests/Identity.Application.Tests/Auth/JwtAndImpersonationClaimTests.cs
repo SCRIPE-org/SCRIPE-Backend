@@ -33,7 +33,7 @@ public sealed class JwtAndImpersonationClaimTests
     private const string SigningSecret =
         "scripe-test-signing-key-at-least-64-chars-long-0123456789abcdef";
 
-    private static JwtService CreateJwtService() =>
+    private static JwtService CreateJwtService(IHttpContextAccessor? accessor = null) =>
         new(
             Microsoft.Extensions.Options.Options.Create(
                 new JwtOptions
@@ -43,8 +43,45 @@ public sealed class JwtAndImpersonationClaimTests
                     Audience = "SCRIPE",
                     ExpiryMinutes = 60,
                 }
-            )
+            ),
+            accessor
         );
+
+    [Fact]
+    public void RelayDelivery_BindsOnlyTheIssuedTokenInTheAuthenticatedRequest()
+    {
+        var accessor = Substitute.For<IHttpContextAccessor>();
+        var context = new DefaultHttpContext();
+        accessor.HttpContext.Returns(context);
+        var service = CreateJwtService(accessor);
+        var delivery = new SessionRelayDelivery();
+        context.Features.Set(delivery);
+        var customer = service.GenerateCustomerAccountToken(
+            Guid.NewGuid(),
+            "portal.user",
+            Guid.NewGuid()
+        );
+        delivery.Match(customer).Should().Be("customer_account");
+        delivery.Match(customer + "x").Should().BeNull();
+        service.GetRelayResponsePrincipalType(customer + "x").Should().BeNull();
+        var admin = service.GenerateAdminToken(Guid.NewGuid(), "admin", null);
+        delivery.Match(customer).Should().BeNull();
+        delivery.Match(admin).Should().Be("admin");
+        var other = new DefaultHttpContext();
+        accessor.HttpContext.Returns(other);
+        var later = new SessionRelayDelivery();
+        other.Features.Set(later);
+        later.Match(admin).Should().BeNull();
+        var stale = service.GenerateAdminToken(
+            Guid.NewGuid(),
+            "expired",
+            null,
+            issuedAtUtc: DateTimeOffset.UtcNow.AddDays(-1)
+        );
+        later.Match(stale).Should().BeNull();
+        service.GetRelayResponsePrincipalType(stale).Should().BeNull();
+        service.ValidateToken(stale).isValid.Should().BeFalse();
+    }
 
     private static ClaimsPrincipal ValidateJwt(string token)
     {
@@ -155,6 +192,9 @@ public sealed class JwtAndImpersonationClaimTests
             "portal.user",
             Guid.NewGuid()
         );
+        jwtService.GetRelayResponsePrincipalType(adminToken).Should().Be("admin");
+        jwtService.GetRelayResponsePrincipalType(userToken).Should().Be("customer_account");
+        jwtService.GetRelayResponsePrincipalType("invalid").Should().BeNull();
         var userPrincipal = ValidateJwt(userToken);
         userPrincipal.FindFirst("imp").Should().BeNull();
         userPrincipal.FindFirst("admin")?.Value.Should().Be("false");

@@ -168,6 +168,117 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         outcomes.Count(r => r.IsFailure).Should().Be(9);
     }
 
+    [Theory]
+    [InlineData(60, 60)]
+    [InlineData(900, 120)]
+    public async Task LoginHandoff_CapsCacheAndHandleAtJwtOrTicketExpiry(
+        int tokenSeconds,
+        int expectedSeconds
+    )
+    {
+        var (cache, _) = CreateSpyCache();
+        var clock = Substitute.For<IDateTimeProvider>();
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        clock.UtcNow.Returns(now);
+        var store = new ExternalAuthHandoffStore(cache, clock);
+        var handle = await store.CreateAsync(
+            new ExternalAuthHandoffTicket
+            {
+                State = "state",
+                Protocol = "oidc",
+                Purpose = ExternalAuthPurposes.Login,
+                AccessToken = "access",
+                RefreshToken = "refresh",
+                ExpiresAt = now.AddSeconds(tokenSeconds).AddMilliseconds(750),
+            }
+        );
+
+        handle.ExpiresAtUtc.Should().Be(now.AddSeconds(expectedSeconds));
+        await cache
+            .Received(1)
+            .SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<ExternalAuthHandoffTicket>(),
+                TimeSpan.FromSeconds(expectedSeconds),
+                Arg.Any<CancellationToken>()
+            );
+
+        // The memory cache uses wall time, so advancing the injected clock leaves a stale entry.
+        clock.UtcNow.Returns(handle.ExpiresAtUtc);
+        var expired = await store.ConsumeAsync(handle.Code, handle.State);
+        expired.Status.Should().Be(ExternalAuthHandoffConsumeStatus.NotFoundOrExpired);
+        expired.Ticket.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RedeemExternalAuthHandoff_ExpiryAtDelivery_OnlyRejectsCompletedLogin(
+        bool requires2FA,
+        bool requiresWorkspaceSelection
+    )
+    {
+        var (cache, _) = CreateSpyCache();
+        var clock = Substitute.For<IDateTimeProvider>();
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        clock.UtcNow.Returns(now);
+        var store = new ExternalAuthHandoffStore(cache, clock);
+        var nonce = ExternalAuthTokenHash.NewToken();
+        var continuation = requires2FA || requiresWorkspaceSelection;
+        var handle = await store.CreateAsync(
+            new ExternalAuthHandoffTicket
+            {
+                State = "state",
+                Protocol = "saml",
+                Purpose = ExternalAuthPurposes.Login,
+                BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(nonce),
+                Requires2FA = requires2FA,
+                RequiresWorkspaceSelection = requiresWorkspaceSelection,
+                AccessToken = continuation ? null : "access",
+                RefreshToken = continuation ? null : "refresh",
+                ExpiresAt = continuation ? DateTime.MinValue : now.AddSeconds(60.75),
+            }
+        );
+
+        // The cache claim succeeds just before the JWT expires during eligibility checks.
+        clock.UtcNow.Returns(now.AddSeconds(59));
+        var deliveryClock = Substitute.For<IDateTimeProvider>();
+        deliveryClock.UtcNow.Returns(now.AddSeconds(60));
+        var handler = new RedeemExternalAuthHandoffCommandHandler(
+            store,
+            Substitute.For<ICurrentUser>(),
+            CreateIdEncryption(),
+            MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
+            CreateLocalizer(),
+            clock: deliveryClock
+        );
+        var result = await handler.Handle(
+            new RedeemExternalAuthHandoffCommand(
+                handle.Code,
+                handle.State,
+                BrowserBindingNonce: nonce
+            ),
+            CancellationToken.None
+        );
+
+        if (!continuation)
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Code.Should().Be("SSO_HANDOFF_INVALID");
+            return;
+        }
+
+        handle.ExpiresAtUtc.Should().Be(now.AddSeconds(120));
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Requires2FA.Should().Be(requires2FA);
+        result.Value.RequiresWorkspaceSelection.Should().Be(requiresWorkspaceSelection);
+        result.Value.AccessToken.Should().BeNull();
+        result.Value.RefreshToken.Should().BeNull();
+    }
+
     [Fact]
     public async Task RedeemExternalAuthHandoff_InvalidState_BurnsTicketAgainstSubsequentValidState()
     {

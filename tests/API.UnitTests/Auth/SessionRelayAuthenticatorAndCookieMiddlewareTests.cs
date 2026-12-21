@@ -132,7 +132,17 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             """{"code":"c1","state":"s1"}""",
             clock.Current
         );
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetRelayResponsePrincipalType("jwt-1").Returns("admin");
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        relayCtx.RequestServices = services;
         await middleware.InvokeAsync(relayCtx);
+        relayCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
+            .ToString()
+            .Should()
+            .Be("admin");
 
         relayCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         relayCtx
@@ -301,6 +311,105 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             .BeFalse();
     }
 
+    [Theory]
+    [InlineData(
+        null,
+        "admin",
+        true,
+        "/api/v1/auth/admin/refresh",
+        "SESSION_ROTATED_SIGN_IN_REQUIRED"
+    )]
+    [InlineData(
+        null,
+        "customer_account",
+        true,
+        "/api/v1/auth/customer-account/refresh",
+        "SESSION_ROTATED_SIGN_IN_REQUIRED"
+    )]
+    [InlineData(
+        null,
+        "customer_account",
+        true,
+        "/api/v1/auth/customer-account/force-change-password",
+        "PASSWORD_CHANGED_SIGN_IN_REQUIRED"
+    )]
+    [InlineData(
+        null,
+        "admin",
+        true,
+        "/api/v1/admins/enc-admin-1/change-password",
+        "PASSWORD_CHANGED_SIGN_IN_REQUIRED"
+    )]
+    [InlineData(null, "admin")]
+    [InlineData("invalid", "admin")]
+    [InlineData("customer_account", "Customer_Account")]
+    [InlineData("admin", "admin", false)]
+    [InlineData("customer_account", "admin")]
+    [InlineData("admin", "customer_account")]
+    public async Task Relay_RejectsInvalidOrConflictingFamilyWithoutReturningTokens(
+        string? validatedFamily,
+        string declaredFamily,
+        bool includeAccess = true,
+        string path = "/api/v1/auth/sso/handoff",
+        string expectedCode = "INVALID_RELAY_PRINCIPAL"
+    )
+    {
+        var (auth, _, clock) = CreateAuthenticator();
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetRelayResponsePrincipalType("issued-access").Returns(validatedFamily);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        var context = CreateSignedRequest("POST", path, "{}", clock.Current);
+        context.RequestServices = services;
+        context.Request.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] =
+            declaredFamily;
+        var middleware = new CookieAuthMiddleware(
+            async ctx =>
+            {
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync(
+                    System.Text.Json.JsonSerializer.Serialize(
+                        new
+                        {
+                            type = declaredFamily,
+                            accessToken = includeAccess ? "issued-access" : null,
+                            refreshToken = "issued-refresh",
+                        }
+                    )
+                );
+            },
+            Substitute.For<IWebHostEnvironment>(),
+            NullLogger<CookieAuthMiddleware>.Instance,
+            MsOptions.Create(new CookieAuthOptions()),
+            MsOptions.Create(new BrandingSettings()),
+            auth
+        );
+
+        await middleware.InvokeAsync(context);
+
+        context
+            .Response.StatusCode.Should()
+            .Be(
+                expectedCode == "INVALID_RELAY_PRINCIPAL"
+                    ? StatusCodes.Status502BadGateway
+                    : StatusCodes.Status401Unauthorized
+            );
+        context.Response.Headers.CacheControl.ToString().Should().Be("no-store");
+        context
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader)
+            .Should()
+            .BeFalse();
+        context
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponsePrincipalTypeHeader)
+            .Should()
+            .BeFalse();
+        context.Response.Headers.SetCookie.Count.Should().Be(0);
+        context.Response.Body.Position = 0;
+        var json = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        json.Should()
+            .Be(System.Text.Json.JsonSerializer.Serialize(new { errorCode = expectedCode }));
+    }
+
     [Fact]
     public async Task CookieAuthMiddleware_RelayRefreshRequest_PreservesJsonBodyRefreshTokenAndEmitsNewRelayHeaders()
     {
@@ -340,7 +449,17 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         );
         relayRefresh.Request.Headers.Cookie = "scr_refresh_token=stale-browser-cookie";
 
+        var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
+        jwt.GetRelayResponsePrincipalType("jwt-rotated").Returns("customer_account");
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
+        relayRefresh.RequestServices = services;
         await middleware.InvokeAsync(relayRefresh);
+        relayRefresh
+            .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
+            .ToString()
+            .Should()
+            .Be("customer_account");
 
         observedRequestBody.Should().Be("""{"refreshToken":"rt-from-relay-json"}""");
         relayRefresh

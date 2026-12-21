@@ -143,16 +143,30 @@ public sealed class QrLoginController : ControllerBase
         // Set-Cookie headers) when relay-authenticated, or move it into the httpOnly cookie for direct browser calls.
         if (!string.IsNullOrEmpty(status.RefreshToken))
         {
-            var cookieMaxAge = (
-                _cookieAuthOptions
-                ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
-            )
-                ?.Value
-                ?.CookieMaxAge
+            var cookieMaxAge =
+                (
+                    _cookieAuthOptions
+                    ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
+                )
+                    ?.Value
+                    ?.CookieMaxAge
                 ?? TimeSpan.FromDays(7);
 
             if (relayAuthenticated)
             {
+                // QR approval is restricted to an authenticated admin session.
+                if (
+                    status.Status != "approved"
+                    || string.IsNullOrWhiteSpace(status.AccessToken)
+                    || HttpContext!
+                        .RequestServices.GetRequiredService<Identity.Application.Abstractions.IJwtService>()
+                        .GetRelayResponsePrincipalType(status.AccessToken) != "admin"
+                )
+                    return StatusCode(
+                        StatusCodes.Status502BadGateway,
+                        new { errorCode = "INVALID_RELAY_PRINCIPAL" }
+                    );
+                Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] = "admin";
                 var maxAgeSeconds = status.StaySignedIn
                     ? Math.Max(1L, (long)cookieMaxAge.TotalSeconds)
                     : 0L;
@@ -174,8 +188,8 @@ public sealed class QrLoginController : ControllerBase
                     cookieMaxAge
                 );
 
-                var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie
-                    ?? "scr.oidc.session";
+                var oidcCookieName =
+                    _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
                 if (!string.IsNullOrWhiteSpace(oidcCookieName) && !Response.HasStarted)
                 {
                     Response.Cookies.Delete(
@@ -200,11 +214,13 @@ public sealed class QrLoginController : ControllerBase
         CancellationToken ct
     )
     {
-        var authenticator = _relayAuthenticator
+        var authenticator =
+            _relayAuthenticator
             ?? HttpContext.RequestServices?.GetService<SessionRelayAuthenticator>();
         if (authenticator is null)
         {
-            var fedOpts = _federationOptions
+            var fedOpts =
+                _federationOptions
                 ?? HttpContext.RequestServices?.GetService<IOptions<CentralFederationOptions>>();
             if (
                 fedOpts is null

@@ -61,6 +61,13 @@ public interface IJwtService
     string GenerateRefreshToken();
 
     /// <summary>
+    /// Identifies the outgoing relay response only. Same-request issuance uses the family
+    /// validated at minting. Preissued tokens must still pass all current checks.
+    /// Never use this method for inbound authentication or authorization.
+    /// </summary>
+    string? GetRelayResponsePrincipalType(string token);
+
+    /// <summary>
     /// Validate and extract claims from token.
     /// </summary>
     (bool isValid, Guid? userId, string? username) ValidateToken(string token);

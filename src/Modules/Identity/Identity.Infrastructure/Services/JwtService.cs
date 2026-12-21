@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Security;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -14,6 +15,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class JwtService : IJwtService
 {
+    private readonly IHttpContextAccessor? _contextAccessor;
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _key;
 
@@ -21,8 +23,10 @@ public sealed class JwtService : IJwtService
     /// Initializes a new instance of the <see cref="JwtService"/> class.
     /// </summary>
     /// <param name="options">Bound JWT signing and lifetime configuration options.</param>
-    public JwtService(IOptions<JwtOptions> options)
+    /// <param name="contextAccessor">Optional request scope for authenticated relay issuance.</param>
+    public JwtService(IOptions<JwtOptions> options, IHttpContextAccessor? contextAccessor = null)
     {
+        _contextAccessor = contextAccessor;
         _options = options.Value;
         if (string.IsNullOrWhiteSpace(_options.Secret))
         {
@@ -175,8 +179,26 @@ public sealed class JwtService : IJwtService
     /// </summary>
     /// <param name="token">Serialized JWT access token string.</param>
     /// <returns>Validation result containing validity flag, parsed user ID, and username when valid.</returns>
-    public (bool isValid, Guid? userId, string? username) ValidateToken(string token)
+    public (bool isValid, Guid? userId, string? username) ValidateToken(string token) =>
+        ValidateAccountToken(token, out _);
+
+    /// <inheritdoc />
+    public string? GetRelayResponsePrincipalType(string token)
     {
+        var delivery = _contextAccessor?.HttpContext?.Features.Get<SessionRelayDelivery>();
+        if (delivery?.Match(token) is { } issuedFamily)
+            return issuedFamily;
+
+        ValidateAccountToken(token, out var family);
+        return family;
+    }
+
+    private (bool isValid, Guid? userId, string? username) ValidateAccountToken(
+        string token,
+        out string? family
+    )
+    {
+        family = null;
         try
         {
             var tokenHandler = new JwtSecurityTokenHandler();
@@ -202,11 +224,14 @@ public sealed class JwtService : IJwtService
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 
             if (
-                AccountPrincipalClaims.TryRead(principal, out _)
+                AccountPrincipalClaims.TryRead(principal, out var isAdmin)
                 && Guid.TryParse(userIdClaim, out var userId)
                 && userId != Guid.Empty
             )
             {
+                family = isAdmin
+                    ? AccountPrincipalClaims.Admin
+                    : AccountPrincipalClaims.CustomerAccount;
                 return (true, userId, username);
             }
 
@@ -259,6 +284,14 @@ public sealed class JwtService : IJwtService
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var encoded = new JwtSecurityTokenHandler().WriteToken(token);
+        if (_contextAccessor?.HttpContext?.Features.Get<SessionRelayDelivery>() is { } delivery)
+        {
+            // Bind the decision before the issuer commits a rotation or password change.
+            ValidateAccountToken(encoded, out var family);
+            if (family is not null)
+                delivery.Bind(encoded, family);
+        }
+        return encoded;
     }
 }
