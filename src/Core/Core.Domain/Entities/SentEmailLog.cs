@@ -72,12 +72,12 @@ public class SentEmailLog : AuditableEntity<Guid>
     public string? TemplateKey { get; set; }
 
     /// <summary>
-    /// Recipient type: Admin, User, or Custom email.
+    /// Recipient type for an administrator, a customer account, or a custom address.
     /// </summary>
     public RecipientType RecipientType { get; set; }
 
     /// <summary>
-    /// ID of the recipient admin/user (null if custom email).
+    /// ID of the administrator or customer account, or null for a custom address.
     /// </summary>
     public Guid? RecipientId { get; set; }
 
@@ -130,11 +130,11 @@ public enum EmailDeliveryStatus
 }
 
 /// <summary>
-/// Type of email recipient.
+/// Type of email recipient. The numeric values are persisted in sent email history.
 /// </summary>
 public enum RecipientType
 {
     Admin = 0,
-    User = 1,
+    CustomerAccount = 1,
     Custom = 2,
 }

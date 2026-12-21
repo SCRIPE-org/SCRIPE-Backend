@@ -121,7 +121,7 @@ public sealed partial class EmailsController : ControllerBase
     }
 
     /// <summary>
-    /// Searches admins and users for recipient autocomplete suggestions.
+    /// Searches administrators by username for recipient autocomplete suggestions.
     /// </summary>
     /// <param name="search">The search text prefix.</param>
     /// <returns>A list of matching recipient candidates.</returns>
