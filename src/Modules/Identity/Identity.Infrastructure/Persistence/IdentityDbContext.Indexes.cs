@@ -78,7 +78,7 @@ public abstract partial class IdentityDbContext
         {
             entity.HasIndex(e => new { e.ProviderName, e.ProviderKey });
             entity.HasIndex(e => e.AdminId);
-            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.CustomerAccountId);
             entity.HasIndex(e => e.IdentityProviderId);
         });
 
@@ -87,7 +87,7 @@ public abstract partial class IdentityDbContext
             entity.HasIndex(ip => new { ip.Slug, ip.TenantId }).IsUnique();
             entity.HasIndex(ip => ip.TenantId);
             entity.HasIndex(ip => ip.EnabledForAdmins);
-            entity.HasIndex(ip => ip.EnabledForUsers);
+            entity.HasIndex(ip => ip.EnabledForCustomerAccounts);
         });
 
         modelBuilder.Entity<OAuthApplication>(entity =>

@@ -445,7 +445,7 @@ public sealed class IdentityAuthorizationRefusalTests
             tenants,
             Substitute.For<IAdminRepository>(),
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             _enc,
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,

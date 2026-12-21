@@ -6,7 +6,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 
 /// <summary>
 /// Wave 4. UserReference INHERITS <see cref="EntityReferenceValueTypeHandlerTests"/> and re-runs every
-/// one of its cases against the derived handler, retargeted at <c>identity.user</c>. That is the point
+/// one of its cases against the derived handler, retargeted at <c>identity.customer-account</c>. That is the point
 /// rather than an economy: <see cref="UserReferenceValueTypeHandler"/> overrides three members and
 /// inherits the rest, so the risk is not that its allowlist is wrong but that an override silently
 /// breaks a shared behaviour — the encrypted round trip, the dangling-target projection, or the
@@ -29,14 +29,14 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
     [Fact]
     public void AllowedTargetKeys_ShouldBeExactlyIdentityUser()
     {
-        // Pinned as a LIST, not just "contains identity.user". Every key admitted here is a key whose
+        // Pinned as a LIST, not just "contains identity.customer-account". Every key admitted here is a key whose
         // tenant-scoping guarantees have to have been checked, and the three deliberately excluded
         // ones each fail that check for a documented reason -- identity.admin most sharply, because
         // Admin.TenantId is nullable and a super admin sits outside every tenant filter. A one-line
         // addition to this list is exactly the change that must not pass unnoticed.
         UserReferenceValueTypeHandler
             .AllowedTargetKeys.Should()
-            .BeEquivalentTo(["identity.user"]);
+            .BeEquivalentTo(["identity.customer-account"]);
     }
 
     [Fact]

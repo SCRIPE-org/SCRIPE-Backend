@@ -108,13 +108,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
         );
 
-        // Read active pins and pin history from one snapshot to keep virtual default pin
-        // projection atomic with concurrent writes without issuing writes on HTTP GET.
-        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsWithVirtualDefaultAsync(
-            evaluation,
+        // Read only explicit persisted active pins without injecting a synthetic default pin.
+        var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsAsync(
             _currentUser.Id,
             adminTenantId,
-            _currentUser.IsImpersonating,
             _pinRepository,
             ct
         );

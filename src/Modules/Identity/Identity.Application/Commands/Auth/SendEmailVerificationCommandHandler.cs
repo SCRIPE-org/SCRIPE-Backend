@@ -22,7 +22,7 @@ public sealed class SendEmailVerificationCommandHandler
 {
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
     private readonly ICurrentUser? _currentUser;
@@ -35,7 +35,7 @@ public sealed class SendEmailVerificationCommandHandler
     public SendEmailVerificationCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ILocalizer localizer,
         ISecurityPolicyService securityPolicyService,
         ILogger<SendEmailVerificationCommandHandler>? logger = null,
@@ -46,7 +46,7 @@ public sealed class SendEmailVerificationCommandHandler
     {
         _otpService = otpService;
         _emailSender = emailSender;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _ = localizer;
         _securityPolicyService = securityPolicyService;
         _logger = logger;
@@ -63,27 +63,28 @@ public sealed class SendEmailVerificationCommandHandler
         CancellationToken ct
     )
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return new OtpSendResponse(true, null, null);
         }
 
-        var user = await _userRepository.GetByEmailForVerificationAsync(
+        var user = await _customerAccountRepository.GetByEmailForVerificationAsync(
             request.Email,
             activeTenantId,
             ct
-        ) ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+        ) ?? await _customerAccountRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
-            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct

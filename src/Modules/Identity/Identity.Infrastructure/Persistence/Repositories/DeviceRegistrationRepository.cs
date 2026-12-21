@@ -46,12 +46,12 @@ public class DeviceRegistrationRepository
             .ToListAsync(ct);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(
+    public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForCustomerAccountAsync(
         Guid userId,
         CancellationToken ct = default
     ) =>
         await AsNoTracking()
-            .Where(d => d.UserId == userId && !d.IsRevoked)
+            .Where(d => d.CustomerAccountId == userId && !d.IsRevoked)
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 }

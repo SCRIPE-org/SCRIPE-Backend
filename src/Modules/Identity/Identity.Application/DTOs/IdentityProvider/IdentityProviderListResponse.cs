@@ -9,7 +9,7 @@ public sealed record IdentityProviderListResponse(
     string Slug,
     string Protocol,
     bool EnabledForAdmins,
-    bool EnabledForUsers,
+    bool EnabledForCustomerAccounts,
     bool IsActive,
     int DisplayOrder,
     string? IconUrl,

@@ -51,6 +51,7 @@ public sealed class CompleteSamlLoginCommandHandler
 
         if (
             pending == null
+            || pending.Type is not ("admin" or "customer_account")
             || !string.Equals(pending.State, request.State, StringComparison.Ordinal)
         )
         {

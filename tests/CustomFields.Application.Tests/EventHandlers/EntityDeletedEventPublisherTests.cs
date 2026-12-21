@@ -58,7 +58,7 @@ public class EntityDeletedEventPublisherTests
     {
         var registry = Registry();
 
-        var user = new Identity.Domain.Entities.User
+        var user = new Identity.Domain.Entities.CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -123,7 +123,7 @@ public class EntityDeletedEventPublisherTests
     }
 
     [Theory]
-    [InlineData("identity.user")]
+    [InlineData("identity.customer-account")]
     [InlineData("identity.admin")]
     [InlineData("hrms.staff-member")]
     [InlineData("party.person")]
@@ -142,7 +142,9 @@ public class EntityDeletedEventPublisherTests
         // references dangling forever -- see Team.RaiseDeletedEvent / Branch.RaiseDeletedEvent.
         var publishers = new Dictionary<string, EntityDeletedEvent>
         {
-            ["identity.user"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
+            ["identity.customer-account"] = Raise(
+                new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }
+            ),
             ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
@@ -162,7 +164,7 @@ public class EntityDeletedEventPublisherTests
         publishers[key].EntityTypeKey.Should().Be(key);
     }
 
-    private static EntityDeletedEvent Raise(Identity.Domain.Entities.User u)
+    private static EntityDeletedEvent Raise(Identity.Domain.Entities.CustomerAccount u)
     {
         u.RaiseDeletedEvent();
         return SoleEventOf(u);
@@ -228,7 +230,7 @@ public class EntityDeletedEventPublisherTests
     [Fact]
     public void RaiseDeletedEvent_HardDelete_RecordsThatItWasNotSoftDeleted()
     {
-        var user = new Identity.Domain.Entities.User { Id = Guid.NewGuid() };
+        var user = new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() };
 
         user.RaiseDeletedEvent(wasSoftDeleted: false);
 
@@ -245,7 +247,7 @@ public class EntityDeletedEventPublisherTests
         // codebase) or the event would sit on the entity and never reach the outbox at all.
         var raisers = new[]
         {
-            typeof(Identity.Domain.Entities.User),
+            typeof(Identity.Domain.Entities.CustomerAccount),
             typeof(Identity.Domain.Entities.Admin),
             typeof(Hrms.Domain.Entities.StaffMember),
             typeof(PartyKernel.Domain.Entities.PartyPerson),

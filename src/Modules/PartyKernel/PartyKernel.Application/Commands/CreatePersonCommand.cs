@@ -16,7 +16,7 @@ public sealed record CreatePersonCommand(
     string? FamilyName,
     string? IdempotencyKey = null,
     Guid? LinkedAdminId = null,
-    Guid? LinkedUserId = null,
+    Guid? LinkedCustomerAccountId = null,
     DateTime? DateOfBirth = null,
     bool IsMinor = false
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -41,7 +41,7 @@ public sealed record CreatePersonCommand(
                     MiddleNames,
                     FamilyName,
                     LinkedAdminId,
-                    LinkedUserId,
+                    LinkedCustomerAccountId,
                     DateOfBirth,
                     IsMinor,
                 }

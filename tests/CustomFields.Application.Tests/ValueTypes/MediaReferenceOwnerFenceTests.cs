@@ -183,7 +183,7 @@ public sealed class MediaReferenceOwnerFenceTests
         MediaReferenceHandlerKind kind
     )
     {
-        // The type half of the pair, isolated: the SAME Guid, owned by identity.user rather than by the
+        // The type half of the pair, isolated: the SAME Guid, owned by identity.customer-account rather than by the
         // staff member being written. A check that compared only the id would wave this through, and
         // ids are not namespaced -- nothing prevents the same Guid existing as a row in two tables, and
         // an attacker who learns one id has learned the other for free.
@@ -505,7 +505,7 @@ internal sealed class MediaReferenceHarness
 {
     internal const string MediaKey = "media.file";
     internal const string StaffKey = "hrms.staff-member";
-    internal const string UserKey = "identity.user";
+    internal const string UserKey = "identity.customer-account";
 
     /// <summary>
     /// The record being written — a staff member with a "medical certificate" field, the shape this
@@ -540,7 +540,13 @@ internal sealed class MediaReferenceHarness
             hasFrontendScreen: false
         );
         EntityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        EntityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
+        EntityTypes.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
 
         // Permissive by default, so a test has to opt IN to the denial it is about. The ordering test
         // is the one that opts out, and it is the one that matters.

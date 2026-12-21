@@ -60,8 +60,8 @@ public sealed class AuthHostSecurityHardeningTests
             ?.PolicyName.Should()
             .Be("passkey-auth");
 
-        var confirm2Fa = typeof(UserAuthController).GetMethod(
-            nameof(UserAuthController.Confirm2FA)
+        var confirm2Fa = typeof(CustomerAccountAuthController).GetMethod(
+            nameof(CustomerAccountAuthController.Confirm2FA)
         );
         confirm2Fa.Should().NotBeNull();
         confirm2Fa!
@@ -69,8 +69,8 @@ public sealed class AuthHostSecurityHardeningTests
             ?.PolicyName.Should()
             .Be("Login");
 
-        var disable2Fa = typeof(UserAuthController).GetMethod(
-            nameof(UserAuthController.Disable2FA)
+        var disable2Fa = typeof(CustomerAccountAuthController).GetMethod(
+            nameof(CustomerAccountAuthController.Disable2FA)
         );
         disable2Fa.Should().NotBeNull();
         disable2Fa!
@@ -80,14 +80,14 @@ public sealed class AuthHostSecurityHardeningTests
     }
 
     [Fact]
-    public async Task UserAuthController_RequestPasswordReset_ShouldAlwaysReturn202WhenThrottled()
+    public async Task CustomerAccountAuthController_RequestPasswordReset_ShouldAlwaysReturn202WhenThrottled()
     {
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<RequestPasswordResetCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new OtpSendResponse(false, "Rate limited", 45)));
 
-        var controller = new UserAuthController(mediator);
+        var controller = new CustomerAccountAuthController(mediator);
         var result = await controller.RequestPasswordReset(
             new RequestPasswordResetRequest("user@example.com")
         );

@@ -22,7 +22,8 @@ namespace Identity.Application.Tests;
 public sealed class OidcPrincipalAndVerificationSecurityTests
 {
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IOAuthApplicationRepository _oauthAppRepo =
         Substitute.For<IOAuthApplicationRepository>();
@@ -108,7 +109,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
     public async Task ValidateOidcTokenPrincipal_ShouldFail_WhenUserLockedOrTenantSuspended()
     {
         var tenantId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "user1",
@@ -267,7 +268,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var emailSender = Substitute.For<IEmailSender>();
         var smsSender = Substitute.For<ISmsSender>();
 
-        var verifiedUser = new User
+        var verifiedUser = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "u1",
@@ -280,13 +281,13 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
 
         _userRepo
             .GetByEmailAsync("missing@club.com", null, Arg.Any<CancellationToken>())
-            .Returns((User?)null);
+            .Returns((CustomerAccount?)null);
         _userRepo
             .GetByEmailAsync("verified@club.com", null, Arg.Any<CancellationToken>())
             .Returns(verifiedUser);
         _userRepo
             .GetByPhoneNumberAsync("+201999999999", Arg.Any<CancellationToken>())
-            .Returns((User?)null);
+            .Returns((CustomerAccount?)null);
         _userRepo
             .GetByPhoneNumberAsync("+201000000001", Arg.Any<CancellationToken>())
             .Returns(verifiedUser);
@@ -374,10 +375,10 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             .Returns(new OtpVerificationResult(true));
         _userRepo
             .GetByEmailAsync("ghost@club.com", null, Arg.Any<CancellationToken>())
-            .Returns((User?)null);
+            .Returns((CustomerAccount?)null);
         _userRepo
             .GetByPhoneNumberAsync("+201999999999", Arg.Any<CancellationToken>())
-            .Returns((User?)null);
+            .Returns((CustomerAccount?)null);
 
         var emailRes = await new VerifyEmailCommandHandler(
             otpService,
@@ -425,7 +426,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
                 )
             );
 
-        var pendingUser = new User
+        var pendingUser = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,

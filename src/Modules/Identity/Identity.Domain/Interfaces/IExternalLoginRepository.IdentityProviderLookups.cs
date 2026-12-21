@@ -43,7 +43,7 @@ public partial interface IExternalLoginRepository
     /// <summary>
     /// Finds the user's login for this provider (by <paramref name="identityProviderId"/>, or legacy slug match). Untracked.
     /// </summary>
-    Task<ExternalLogin?> GetByUserAndIdentityProviderAsync(
+    Task<ExternalLogin?> GetByCustomerAccountAndIdentityProviderAsync(
         Guid userId,
         Guid identityProviderId,
         string providerName,

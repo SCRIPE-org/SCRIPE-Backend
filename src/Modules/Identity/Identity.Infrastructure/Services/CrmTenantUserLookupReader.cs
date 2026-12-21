@@ -61,7 +61,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         if (results.Count < clampedLimit)
         {
             var remaining = clampedLimit - results.Count;
-            await AppendUserCandidatesAsync(
+            await AppendCustomerAccountCandidatesAsync(
                 tenantId,
                 searchTokens,
                 includeEmailInSearch,
@@ -117,7 +117,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
             return true;
 
         return await _dbContext
-            .Users.AsNoTracking()
+            .CustomerAccounts.AsNoTracking()
             .AnyAsync(
                 u => u.Id == actorId && u.TenantId == tenantId && !u.IsDeleted && u.IsActive,
                 ct
@@ -166,7 +166,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         if (missingIds.Count > 0)
         {
             var users = await _dbContext
-                .Users.AsNoTracking()
+                .CustomerAccounts.AsNoTracking()
                 .Where(u => u.TenantId == tenantId && !u.IsDeleted && missingIds.Contains(u.Id))
                 .Select(u => new
                 {

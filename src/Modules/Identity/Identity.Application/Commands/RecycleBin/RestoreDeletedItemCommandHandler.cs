@@ -101,7 +101,7 @@ public sealed class RestoreDeletedItemCommandHandler
         {
             "tenant" => await RestoreTenantAsync(id, callerTenantId, isProtected, ct),
             "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
-            "user" => await RestoreUserAsync(id, callerTenantId, ct),
+            "customeraccount" => await RestoreCustomerAccountAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
             "usergroup" => await RestoreUserGroupAsync(
                 id,
@@ -160,14 +160,22 @@ public sealed class RestoreDeletedItemCommandHandler
         return Result.Success();
     }
 
-    private async Task<Result> RestoreUserAsync(Guid id, Guid? callerTenantId, CancellationToken ct)
+    private async Task<Result> RestoreCustomerAccountAsync(
+        Guid id,
+        Guid? callerTenantId,
+        CancellationToken ct
+    )
     {
-        var entity = await _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct);
+        var entity = await _recycleBinRepository.RestoreCustomerAccountAsync(
+            id,
+            callerTenantId,
+            ct
+        );
         return entity != null
             ? Result.Success()
             : Error.NotFound(
                 ErrorCodes.NotFound,
-                _l["recycleBin.notFound", new { entity = _l.Entity("user") }]
+                _l["recycleBin.notFound", new { entity = _l.Entity("customerAccount") }]
             );
     }
 

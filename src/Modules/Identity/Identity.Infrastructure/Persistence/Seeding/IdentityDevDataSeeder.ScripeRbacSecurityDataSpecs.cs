@@ -40,9 +40,9 @@ public partial class IdentityDevDataSeeder
             tenants.manage_quotas tenants.manage_settings tenants.update tenants.view
             tenants.view_admins tenants.view_details tenants.view_roles
             tenants.view_subTenants user_groups.create user_groups.delete user_groups.update
-            user_groups.view users.assign_group users.create users.delete users.export
-            users.impersonate users.import users.reset_password users.unlock users.update
-            users.view webhooks.create webhooks.delete webhooks.update webhooks.view
+            user_groups.view customer-accounts.assign_group customer-accounts.create customer-accounts.delete customer-accounts.export
+            customer-accounts.impersonate customer-accounts.import customer-accounts.reset_password customer-accounts.unlock customer-accounts.update
+            customer-accounts.view webhooks.create webhooks.delete webhooks.update webhooks.view
             """,
             (
                 "own",

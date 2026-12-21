@@ -24,18 +24,18 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
     }
 
     public async Task<bool> HasFeatureAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default
     )
     {
-        var value = await GetFeatureValueAsync(userId, tenantId, featureKey, ct);
+        var value = await GetFeatureValueAsync(customerAccountId, tenantId, featureKey, ct);
         return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<string?> GetFeatureValueAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default
@@ -45,7 +45,7 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
         return await _db.Set<UserSubscription>()
             .AsNoTracking()
             .Where(s =>
-                s.UserId == userId
+                s.UserId == customerAccountId
                 && s.TenantId == tenantId
                 && !s.IsDeleted
                 && (
@@ -76,13 +76,13 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
     }
 
     public async Task<int> GetNumericLimitAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default
     )
     {
-        var value = await GetFeatureValueAsync(userId, tenantId, featureKey, ct);
+        var value = await GetFeatureValueAsync(customerAccountId, tenantId, featureKey, ct);
         if (string.IsNullOrWhiteSpace(value))
             return 0;
 

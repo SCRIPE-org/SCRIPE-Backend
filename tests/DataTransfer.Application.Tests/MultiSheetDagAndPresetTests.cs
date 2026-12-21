@@ -56,7 +56,7 @@ public sealed class MultiSheetDagAndPresetTests
             ),
             new StubDagProvider("party.person", "PartyKernel", [], "party.persons"),
             new StubDagProvider("party.organization", "PartyKernel", [], "party.organizations"),
-            new StubDagProvider("identity.user", "Identity", [], "users"),
+            new StubDagProvider("identity.customer-account", "Identity", [], "customer-accounts"),
             new StubDagProvider("identity.admin", "Identity", [], "admins"),
             new StubDagProvider("standalone.badge", "Badges", [], "badges"),
         };
@@ -77,7 +77,7 @@ public sealed class MultiSheetDagAndPresetTests
         byKey["party.contact-point"]
             .RelatedMultiSheetEntityKeys.Should()
             .Equal("party.organization", "party.person", "party.contact-point");
-        byKey["identity.user"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        byKey["identity.customer-account"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["identity.admin"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["standalone.badge"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
 

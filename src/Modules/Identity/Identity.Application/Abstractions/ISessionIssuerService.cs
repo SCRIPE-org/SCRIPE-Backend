@@ -25,8 +25,8 @@ public interface ISessionIssuerService
     /// Evaluates MFA challenge, password expiry, mandatory 2FA enrollment, and session limits
     /// for an end-user and issues an access/refresh pair (or 2FA pending challenge).
     /// </summary>
-    Task<Result<SessionIssueResult>> IssueUserSessionAsync(
-        UserSessionIssueRequest request,
+    Task<Result<SessionIssueResult>> IssueCustomerAccountSessionAsync(
+        CustomerAccountSessionIssueRequest request,
         CancellationToken ct = default
     );
 }

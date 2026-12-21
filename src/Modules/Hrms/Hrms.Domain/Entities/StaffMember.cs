@@ -24,8 +24,8 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// Optional stable link to an Identity Admin or User aggregate; null until access is
     /// needed. Identity is a different module, so this is a plain Guid reference only --
     /// never an EF navigation/FK (rule 9). Validated tenant-scoped via IAdminReader/
-    /// IUserReader before persistence (F-18 fold-in; see PartyKernel's LinkedAdminId/
-    /// LinkedUserId under F-18b for the identical pattern).
+    /// ICustomerAccountReader before persistence (F-18 fold-in; see PartyKernel's LinkedAdminId/
+    /// LinkedCustomerAccountId under F-18b for the identical pattern).
     /// </summary>
     public Guid? IdentityUserId { get; set; }
 
@@ -156,7 +156,7 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// Records that this staff member is being deleted, so modules holding a cross-module
     /// pointer at it — such as CustomFields, for <c>EntityReference</c> values — can clear that
     /// pointer. Call IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
-    /// <c>Identity.Domain.Entities.User.RaiseDeletedEvent</c> for why that ordering is what makes the
+    /// <c>Identity.Domain.Entities.CustomerAccount.RaiseDeletedEvent</c> for why that ordering is what makes the
     /// event atomic with the delete, and why the entity-type key lives on the entity.
     ///
     /// <para>

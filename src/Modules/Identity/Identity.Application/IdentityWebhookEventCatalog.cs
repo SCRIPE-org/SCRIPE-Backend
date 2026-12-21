@@ -38,13 +38,37 @@ internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
             "Tenant available permissions changed"
         );
 
-        // ─── User Lifecycle ────────────────────────────────────────
-        registry.Register("user.created", "User", "New user registered");
-        registry.Register("user.updated", "User", "User profile changed");
-        registry.Register("user.deleted", "User", "User soft-deleted");
-        registry.Register("user.blocked", "User", "User account blocked");
-        registry.Register("user.unblocked", "User", "User account unblocked");
-        registry.Register("user.invited", "User", "User invited to platform");
+        // ─── Customer Account Lifecycle ────────────────────────────────────────
+        registry.Register(
+            "customer_account.created",
+            "Customer Account",
+            "New customer account registered"
+        );
+        registry.Register(
+            "customer_account.updated",
+            "Customer Account",
+            "Customer account profile changed"
+        );
+        registry.Register(
+            "customer_account.deleted",
+            "Customer Account",
+            "Customer account soft-deleted"
+        );
+        registry.Register(
+            "customer_account.blocked",
+            "Customer Account",
+            "Customer account blocked"
+        );
+        registry.Register(
+            "customer_account.unblocked",
+            "Customer Account",
+            "Customer account unblocked"
+        );
+        registry.Register(
+            "customer_account.invited",
+            "Customer Account",
+            "Customer invited to the platform"
+        );
 
         // ─── Security Events ───────────────────────────────────────
         registry.Register("security.login_failed", "Security", "Failed login attempt");

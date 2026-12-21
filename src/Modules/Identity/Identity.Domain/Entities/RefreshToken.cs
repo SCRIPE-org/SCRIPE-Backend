@@ -9,12 +9,12 @@ namespace Identity.Domain.Entities;
 public class RefreshToken : AuditableEntity<Guid>
 {
     /// <summary>Identifier of the end user that owns this token, if user-scoped.</summary>
-    public Guid? UserId { get; set; }
+    public Guid? CustomerAccountId { get; set; }
 
     /// <summary>Identifier of the administrator that owns this token, if admin-scoped.</summary>
     public Guid? AdminId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors owning Admin/User TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors owning Admin/CustomerAccount TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>
@@ -91,7 +91,7 @@ public class RefreshToken : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the owning end user, if any.</summary>
-    public virtual User? User { get; set; }
+    public virtual CustomerAccount? CustomerAccount { get; set; }
 
     /// <summary>Navigation property to the owning administrator, if any.</summary>
     public virtual Admin? Admin { get; set; }

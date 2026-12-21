@@ -20,7 +20,8 @@ public sealed class ExternalAccountLinkingTests
         Substitute.For<IIdentityProviderRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _userRepo =
+        Substitute.For<ICustomerAccountRepository>();
 
     /// <summary>
     /// Verifies admins cannot link external identity providers owned by a different tenant.
@@ -194,7 +195,7 @@ public sealed class ExternalAccountLinkingTests
         var idpTenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "athlete",
@@ -208,20 +209,20 @@ public sealed class ExternalAccountLinkingTests
             Slug = "rival-club-azure",
             Protocol = "oidc",
             TenantId = idpTenantId,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
         _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
-        var handler = new LinkUserExternalAccountCommandHandler(
+        var handler = new LinkCustomerAccountExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
             _userRepo
         );
 
-        var command = new LinkUserExternalAccountCommand(
+        var command = new LinkCustomerAccountExternalAccountCommand(
             userId,
             idpId,
             "Rival Club Azure AD",
@@ -247,7 +248,7 @@ public sealed class ExternalAccountLinkingTests
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "athlete",
@@ -261,7 +262,7 @@ public sealed class ExternalAccountLinkingTests
             Slug = "academy-azure",
             Protocol = "oidc",
             TenantId = tenantId,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
@@ -270,14 +271,14 @@ public sealed class ExternalAccountLinkingTests
             .GetByProviderAsync("Academy Azure AD", "azure-sub-789", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
 
-        var handler = new LinkUserExternalAccountCommandHandler(
+        var handler = new LinkCustomerAccountExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
             _userRepo
         );
 
-        var command = new LinkUserExternalAccountCommand(
+        var command = new LinkCustomerAccountExternalAccountCommand(
             userId,
             idpId,
             "Academy Azure AD",

@@ -56,7 +56,7 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
         }
 
         var user = await context
-            .Users.AsNoTracking()
+            .CustomerAccounts.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(u => u.Id == subjectId && !u.IsDeleted)
             .Select(u => new { u.TenantId })

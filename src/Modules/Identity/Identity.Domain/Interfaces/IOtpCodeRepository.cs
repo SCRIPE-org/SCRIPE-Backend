@@ -55,7 +55,7 @@ public interface IOtpCodeRepository : IRepository<OtpCode, Guid>
     Task InvalidateAllAsync(string email, int purpose, CancellationToken ct = default);
 
     /// <summary>Invalidates all active OTP codes associated with a user.</summary>
-    Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default);
+    Task InvalidateAllForCustomerAccountAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Invalidates all active OTP codes associated with an administrator.</summary>
     Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default);

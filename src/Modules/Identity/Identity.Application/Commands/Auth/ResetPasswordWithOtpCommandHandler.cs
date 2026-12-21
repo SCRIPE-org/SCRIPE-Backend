@@ -20,7 +20,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     : IRequestHandler<ResetPasswordWithOtpCommand, Result>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -34,7 +34,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public ResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -45,7 +45,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     )
     {
         _otpService = otpService;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -60,14 +60,15 @@ public sealed class ResetPasswordWithOtpCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResetPasswordWithOtpCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
@@ -87,15 +88,15 @@ public sealed class ResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var user = await _userRepository.GetByEmailForPasswordResetAsync(
+        var user = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
             activeTenantId,
             ct
         );
         if (
             user is null
-            || !PasswordRecoveryHelpers.IsEligibleUser(user)
-            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(user)
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct
@@ -132,7 +133,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         );
 
         var candidateCheck = await _passwordMutationService.ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             request.NewPassword,
@@ -177,23 +178,24 @@ public sealed class ResetPasswordWithOtpCommandHandler
                     );
                 }
 
-                var mutationResult = await _passwordMutationService.MutateUserPasswordAsync(
-                    user,
-                    request.NewPassword,
-                    new PasswordMutationOptions(
-                        Kind: PasswordMutationKind.PasswordResetOtp,
-                        RevokeAllSessions: true,
-                        MarkRevocationCache: false,
-                        ClearMustChangePassword: true,
-                        UnlockAccount: true,
-                        CommitUnitOfWork: false,
-                        SendNotificationEmail: false,
-                        RecordHistory: true,
-                        ValidationContext: context,
-                        AuditDetailJson: auditDetail
-                    ),
-                    txCt
-                );
+                var mutationResult =
+                    await _passwordMutationService.MutateCustomerAccountPasswordAsync(
+                        user,
+                        request.NewPassword,
+                        new PasswordMutationOptions(
+                            Kind: PasswordMutationKind.PasswordResetOtp,
+                            RevokeAllSessions: true,
+                            MarkRevocationCache: false,
+                            ClearMustChangePassword: true,
+                            UnlockAccount: true,
+                            CommitUnitOfWork: false,
+                            SendNotificationEmail: false,
+                            RecordHistory: true,
+                            ValidationContext: context,
+                            AuditDetailJson: auditDetail
+                        ),
+                        txCt
+                    );
                 if (mutationResult.IsFailure)
                 {
                     return mutationResult.Error;
@@ -210,7 +212,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         }
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             normalizedEmail,
             displayName,

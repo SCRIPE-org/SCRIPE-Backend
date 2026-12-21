@@ -125,7 +125,7 @@ public class IdentityUserDataAnonymizer(
             else
             {
                 var updated = await context
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u =>
                         u.Id == subjectId
                         && (!tenantId.HasValue || u.TenantId == tenantId.Value)
@@ -146,10 +146,13 @@ public class IdentityUserDataAnonymizer(
                 var userExternalDeleted = await context
                     .ExternalLogins.IgnoreQueryFilters()
                     .Where(e =>
-                        e.UserId == subjectId
+                        e.CustomerAccountId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (e.User != null && e.User.TenantId == tenantId.Value)
+                            || (
+                                e.CustomerAccount != null
+                                && e.CustomerAccount.TenantId == tenantId.Value
+                            )
                         )
                     )
                     .ExecuteDeleteAsync(ct);
@@ -223,7 +226,7 @@ public class IdentityUserDataAnonymizer(
             {
                 // Soft deleted users past retention period
                 var deletedUsers = await context
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u =>
                         u.TenantId == tenantId
                         && u.IsDeleted

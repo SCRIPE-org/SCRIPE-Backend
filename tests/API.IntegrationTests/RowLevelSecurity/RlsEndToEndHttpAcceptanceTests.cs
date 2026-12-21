@@ -26,7 +26,7 @@ namespace API.IntegrationTests.RowLevelSecurity;
 /// </summary>
 [Collection(RlsPostgreSqlCollection.Name)]
 [Trait("Category", "RlsVerification")]
-public sealed class RlsEndToEndHttpAcceptanceTests
+public sealed partial class RlsEndToEndHttpAcceptanceTests
     : IClassFixture<RlsDualRoleHttpWebApplicationFactory>
 {
     private readonly RlsPostgreSqlFixture _dbFixture;

@@ -7,7 +7,7 @@ using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -21,9 +21,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Tests.Security;
 
@@ -345,7 +345,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         (await evaluator.ValidateAdminLoginOriginAsync(missingOrigin, TenantA, "ahly"))
             .Should()
             .BeNull();
-        (await evaluator.ValidateUserLoginOriginAsync(missingOrigin, TenantA, "ahly"))
+        (await evaluator.ValidateCustomerAccountLoginOriginAsync(missingOrigin, TenantA, "ahly"))
             .Should()
             .BeNull();
         (await evaluator.ValidateRefreshOriginAsync(missingOrigin, TenantA, "ahly", isAdmin: false))
@@ -475,12 +475,18 @@ public sealed class CentralAuthOriginCompatibilityTests
         );
 
         // Consumers (Users) cannot authenticate or refresh from Workforce/Platform Admin origins
-        (await evaluator.ValidateUserLoginOriginAsync("https://admin.scripe.org", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://admin.scripe.org",
+                TenantA,
+                "ahly"
+            )
+        )
             .ErrorCodeOrNull()
             .Should()
             .Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
         (
-            await evaluator.ValidateUserLoginOriginAsync(
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
                 "https://scripe.admin.scripe.org",
                 TenantA,
                 "ahly"
@@ -514,7 +520,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         // Consumers CAN refresh/login from their tenant domain, verified custom domain, or AuthBaseUrl
         (
-            await evaluator.ValidateUserLoginOriginAsync(
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
                 "https://ahly.admin.scripe.org",
                 TenantA,
                 "ahly"
@@ -522,10 +528,22 @@ public sealed class CentralAuthOriginCompatibilityTests
         )
             .Should()
             .BeNull();
-        (await evaluator.ValidateUserLoginOriginAsync("https://portal.ahly.com", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://portal.ahly.com",
+                TenantA,
+                "ahly"
+            )
+        )
             .Should()
             .BeNull();
-        (await evaluator.ValidateUserLoginOriginAsync("https://auth.scripe.org", TenantA, "ahly"))
+        (
+            await evaluator.ValidateCustomerAccountLoginOriginAsync(
+                "https://auth.scripe.org",
+                TenantA,
+                "ahly"
+            )
+        )
             .Should()
             .BeNull();
     }
@@ -742,7 +760,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    UserId = UserAId,
+                    CustomerAccountId = UserAId,
                     TenantId = TenantA,
                     Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -767,7 +785,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         var refreshHandler = new RefreshTokenCommandHandler(
             refreshRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             jwt,
             unitOfWork,
             adminSec,

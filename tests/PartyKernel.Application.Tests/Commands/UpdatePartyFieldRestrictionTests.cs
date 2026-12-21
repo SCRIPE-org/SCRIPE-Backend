@@ -26,7 +26,7 @@ using Entity = PartyKernel.Domain.Entities.Party;
 /// in front of the real <see cref="UpdatePartyCommandHandler.Handle"/> as the pipeline's
 /// <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own
 /// infra dependencies are mocked, so a rejection here means the handler genuinely never ran and
-/// <c>DisplayName</c> genuinely never changed. <c>LinkedAdminId</c>/<c>LinkedUserId</c> are left
+/// <c>DisplayName</c> genuinely never changed. <c>LinkedAdminId</c>/<c>LinkedCustomerAccountId</c> are left
 /// null throughout so the cross-module adapter validation branches are not exercised -- they are
 /// out of scope for this guard.
 /// </summary>
@@ -35,7 +35,8 @@ public sealed class UpdatePartyFieldRestrictionTests
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -67,7 +68,7 @@ public sealed class UpdatePartyFieldRestrictionTests
             _repository,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _localizer
         );
 

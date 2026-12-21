@@ -441,7 +441,7 @@ public sealed class UatRemediationTests
             staffRepo,
             _enc,
             Substitute.For<IAdminReader>(),
-            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),
             Substitute.For<IJobDefinitionRepository>(),

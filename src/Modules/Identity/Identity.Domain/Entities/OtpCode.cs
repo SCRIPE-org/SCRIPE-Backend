@@ -9,12 +9,12 @@ namespace Identity.Domain.Entities;
 public class OtpCode : AuditableEntity<Guid>
 {
     /// <summary>Identifier of the user associated with this OTP code, if user-scoped.</summary>
-    public Guid? UserId { get; set; }
+    public Guid? CustomerAccountId { get; set; }
 
     /// <summary>Identifier of the administrator associated with this OTP code, if admin-scoped.</summary>
     public Guid? AdminId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors associated Admin/User TenantId; null for platform-level/pre-tenant flows) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors associated Admin/CustomerAccount TenantId; null for platform-level/pre-tenant flows) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Generated one-time passcode value or hash.</summary>
@@ -52,7 +52,7 @@ public class OtpCode : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the associated end user, if any.</summary>
-    public virtual User? User { get; set; }
+    public virtual CustomerAccount? CustomerAccount { get; set; }
 
     /// <summary>Navigation property to the associated administrator, if any.</summary>
     public virtual Admin? Admin { get; set; }

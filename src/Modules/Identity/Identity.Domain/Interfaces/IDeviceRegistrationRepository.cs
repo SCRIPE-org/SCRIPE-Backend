@@ -23,7 +23,7 @@ public interface IDeviceRegistrationRepository : IRepository<DeviceRegistration,
     );
 
     /// <summary>Lists active device registrations for a user.</summary>
-    Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(
+    Task<IReadOnlyList<DeviceRegistration>> GetActiveForCustomerAccountAsync(
         Guid userId,
         CancellationToken ct = default
     );

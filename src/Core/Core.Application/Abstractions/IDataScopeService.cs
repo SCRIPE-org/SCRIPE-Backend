@@ -10,7 +10,7 @@ public interface IDataScopeService
     /// Get the effective scope for a permission.
     /// Checks for ScopeOverride from RolePermission, falls back to DefaultScope.
     /// </summary>
-    /// <param name="permissionCode">Permission code (e.g., "users.view")</param>
+    /// <param name="permissionCode">Permission code (e.g., "customer-accounts.view")</param>
     /// <returns>Effective scope: "own", "own_tenant", "hierarchy", "all_tenants"</returns>
     Task<string> GetEffectiveScopeAsync(string permissionCode, CancellationToken ct = default);
 

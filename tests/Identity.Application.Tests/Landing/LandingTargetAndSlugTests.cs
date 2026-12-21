@@ -606,10 +606,10 @@ public sealed class LandingTargetAndSlugTests
         var usersItem = new MenuItem
         {
             Id = Guid.NewGuid(),
-            Slug = "users",
+            Slug = "customer-accounts",
             NameEn = "Users",
             NameAr = "Users",
-            Href = "/users",
+            Href = "/customer-accounts",
             IsActive = true,
             RequiresTenantContext = true,
         };
@@ -625,7 +625,9 @@ public sealed class LandingTargetAndSlugTests
             IsActive = true,
         };
         wsRepo.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(crmWs);
-        menuRepo.GetBySlugAsync("users", Arg.Any<CancellationToken>()).Returns(usersItem);
+        menuRepo
+            .GetBySlugAsync("customer-accounts", Arg.Any<CancellationToken>())
+            .Returns(usersItem);
 
         var validator = new LandingTargetValidator(menuRepo, wsRepo, CreateLocalizer());
 
@@ -639,7 +641,7 @@ public sealed class LandingTargetAndSlugTests
             CancellationToken.None
         );
         var globalMenuRes = await validator.ValidateForRoleAsync(
-            "menu:users",
+            "menu:customer-accounts",
             false,
             roleTenantId: null,
             rolePermissionCodes: null,

@@ -13,8 +13,8 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class PasswordMutationService
 {
     /// <inheritdoc />
-    public async Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
-        User user,
+    public async Task<Result<PasswordMutationOutcome>> MutateCustomerAccountPasswordAsync(
+        CustomerAccount user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default
@@ -27,9 +27,12 @@ public sealed partial class PasswordMutationService
         }
 
         var effectiveTenantId = options.ValidationContext?.TenantId ?? user.TenantId;
-        var validationContext = BuildUserValidationContext(user, options.ValidationContext);
+        var validationContext = BuildCustomerAccountValidationContext(
+            user,
+            options.ValidationContext
+        );
         var candidateResult = await ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             user.Id,
             user.PasswordHash,
             newPassword,
@@ -67,12 +70,12 @@ public sealed partial class PasswordMutationService
             user.LockoutEnd = null;
         }
 
-        _userRepository.MarkPasswordCredentialsUpdated(user);
+        _customerAccountRepository.MarkPasswordCredentialsUpdated(user);
 
         if (options.RecordHistory)
         {
             await AppendPasswordHistoryAsync(
-                PasswordPrincipalType.User,
+                PasswordPrincipalType.CustomerAccount,
                 user.Id,
                 previousHash,
                 newHash,
@@ -83,11 +86,11 @@ public sealed partial class PasswordMutationService
         }
 
         using var rlsScope = BeginPreAuthScopeIfUnauthenticated(
-            "PasswordMutationService.MutateUserPasswordAsync"
+            "PasswordMutationService.MutateCustomerAccountPasswordAsync"
         );
         if (options.RevokeAllSessions)
         {
-            await _refreshTokenRepository.RevokeAllForUserAsync(
+            await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
                 user.Id,
                 ResolveRevocationReason(options),
                 ct
@@ -99,7 +102,7 @@ public sealed partial class PasswordMutationService
         {
             await _unitOfWork.SaveChangesAsync(ct);
             revocationCutoff = await PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.User,
+                PasswordPrincipalType.CustomerAccount,
                 user.Id,
                 recipientEmail,
                 displayName,
@@ -114,7 +117,7 @@ public sealed partial class PasswordMutationService
 
         return new PasswordMutationOutcome(
             user.Id,
-            PasswordPrincipalType.User,
+            PasswordPrincipalType.CustomerAccount,
             now,
             revocationCutoff
         );
@@ -203,8 +206,8 @@ public sealed partial class PasswordMutationService
                 operation
             );
 
-    private static PasswordValidationContext BuildUserValidationContext(
-        User user,
+    private static PasswordValidationContext BuildCustomerAccountValidationContext(
+        CustomerAccount user,
         PasswordValidationContext? overrideContext
     ) =>
         new(

@@ -20,7 +20,7 @@ internal static class PartyKernelPersonnelLookupHelper
         string? FirstName,
         string? LastName,
         bool IsActive,
-        Guid? LinkedUserId,
+        Guid? LinkedCustomerAccountId,
         Guid? LinkedAdminId
     );
 
@@ -47,7 +47,7 @@ internal static class PartyKernelPersonnelLookupHelper
             p.FirstName,
             p.LastName,
             p.PartyNavigation.IsActive,
-            p.PartyNavigation.LinkedUserId,
+            p.PartyNavigation.LinkedCustomerAccountId,
             p.PartyNavigation.LinkedAdminId
         ));
 
@@ -102,7 +102,7 @@ internal static class PartyKernelPersonnelLookupHelper
             email,
             row.IsActive,
             PersonnelSource.PartyKernel,
-            row.LinkedUserId ?? row.LinkedAdminId,
+            row.LinkedCustomerAccountId ?? row.LinkedAdminId,
             PartyId: row.PartyId,
             PrimaryBranchId: null
         );

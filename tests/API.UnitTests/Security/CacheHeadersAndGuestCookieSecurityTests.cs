@@ -56,7 +56,7 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
 
     [Theory]
     [InlineData("POST", "/api/v1/auth/admin/login", 200)]
-    [InlineData("POST", "/api/v1/auth/user/refresh", 200)]
+    [InlineData("POST", "/api/v1/auth/customer-account/refresh", 200)]
     [InlineData("POST", "/api/v1/auth/admin/2fa/verify", 401)]
     [InlineData("POST", "/api/v1/admins/enc-admin-id/change-password", 200)]
     [InlineData("POST", "/connect/token", 200)]

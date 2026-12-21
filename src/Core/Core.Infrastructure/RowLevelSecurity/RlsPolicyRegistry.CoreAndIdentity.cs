@@ -31,7 +31,7 @@ internal static class RlsCoreAndIdentityManifest
             "TenantSettings",
             "TenantThemeFavorite",
             "ThemeApplyLog",
-            "User"
+            "CustomerAccount"
         );
         builder.HybridSovereign(
             "Identity",
@@ -92,21 +92,21 @@ internal static class RlsCoreAndIdentityManifest
             "ExternalLogin",
             "Admin",
             "AdminId",
-            secondaryParent: new RlsParentHopSpec("User", "UserId")
+            secondaryParent: new RlsParentHopSpec("CustomerAccount", "CustomerAccountId")
         );
         builder.Child(
             "Identity",
             "NotificationPreference",
             "Admin",
             "UserId",
-            secondaryParent: new RlsParentHopSpec("User", "UserId")
+            secondaryParent: new RlsParentHopSpec("CustomerAccount", "UserId")
         );
         builder.Child(
             "Identity",
             "PasswordHistory",
             "Admin",
             "PrincipalId",
-            secondaryParent: new RlsParentHopSpec("User", "PrincipalId")
+            secondaryParent: new RlsParentHopSpec("CustomerAccount", "PrincipalId")
         );
         builder.Child("Identity", "RoleMenuItem", "Role", "RoleId");
         builder.Child("Identity", "RolePermission", "Role", "RoleId");

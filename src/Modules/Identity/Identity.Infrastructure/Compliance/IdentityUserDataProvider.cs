@@ -99,7 +99,7 @@ public class IdentityUserDataProvider(
         else
         {
             var user = await context
-                .Users.AsNoTracking()
+                .CustomerAccounts.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(u =>
                     u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)

@@ -6,9 +6,9 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Infrastructure.Persistence.Repositories;
 using Identity.Application.Queries.Audit;
+using Identity.Application.Queries.CustomerAccount;
 using Identity.Application.Queries.Role;
 using Identity.Application.Queries.Tenant;
-using Identity.Application.Queries.User;
 using Identity.Application.Tests.Account;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
@@ -37,7 +37,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
 
         await using (var seedDb = IdentityTestDbContextFactory.Create(tenantId, dbName))
         {
-            var userHigh = new User
+            var userHigh = new CustomerAccount
             {
                 Id = idHigh,
                 TenantId = tenantId,
@@ -48,7 +48,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = true,
             };
-            var userLow = new User
+            var userLow = new CustomerAccount
             {
                 Id = idLow,
                 TenantId = tenantId,
@@ -59,7 +59,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = false,
             };
-            var userMid = new User
+            var userMid = new CustomerAccount
             {
                 Id = idMid,
                 TenantId = tenantId,
@@ -70,7 +70,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = true,
             };
-            seedDb.Users.AddRange(userHigh, userLow, userMid);
+            seedDb.CustomerAccounts.AddRange(userHigh, userLow, userMid);
             await seedDb.SaveChangesAsync();
 
             userHigh.CreatedAt = baseTime.AddHours(1);
@@ -80,7 +80,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
         }
 
         await using var readDb = IdentityTestDbContextFactory.Create(tenantId, dbName);
-        var repo = new UserRepository(readDb);
+        var repo = new CustomerAccountRepository(readDb);
 
         var (ascUsers, _) = await repo.GetPagedAsync(1, 20, null, null, null, "username", "asc");
         ascUsers.Select(x => x.Username).Should().ContainInOrder("alpha", "bravo", "charlie");
@@ -251,6 +251,52 @@ public sealed class IdentityTenancyAndAuditSortingTests
     }
 
     [Fact]
+    public async Task PiiReportIncludesCustomerAccountsAndHistoricalUsersOnlyForScopedTenant()
+    {
+        var tenant = Guid.NewGuid();
+        var start = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+        var options = new DbContextOptionsBuilder<InMemoryAuditDbContext>()
+            .UseInMemoryDatabase($"customer-audit-{Guid.NewGuid():N}")
+            .Options;
+        await using var db = new InMemoryAuditDbContext(options);
+
+        AuditLog Entry(string entity, Guid scope, string action) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = scope,
+                EventType = action,
+                EntityType = entity,
+                Username = "audit-test",
+                IsSuccess = true,
+                Timestamp = start,
+            };
+        db.AuditLogs.AddRange(
+            Entry("CustomerAccount", tenant, AuditEventTypes.Update),
+            Entry("User", tenant, AuditEventTypes.Request),
+            Entry("Admin", tenant, AuditEventTypes.Request),
+            Entry("CustomerAccount", Guid.NewGuid(), AuditEventTypes.Update),
+            Entry("CustomerAccount", tenant, AuditEventTypes.Delete),
+            Entry("Lead", tenant, AuditEventTypes.Update)
+        );
+        await db.SaveChangesAsync();
+
+        var result = await new AuditLogRepository(db).GetComplianceReportAsync(
+            ComplianceReportType.PIIAccessLog,
+            [tenant],
+            start,
+            start.AddHours(1)
+        );
+
+        result.Entries.Count.Should().Be(3);
+        result
+            .Entries.Select(e => e.EntityType)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .Should()
+            .ContainInOrder("Admin", "CustomerAccount", "User");
+    }
+
+    [Fact]
     public async Task AuditLogRepository_SupportsAscDescTieBreakAndInvalidFallback()
     {
         var tenantId = Guid.NewGuid();
@@ -368,7 +414,9 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .Returns([tenantId]);
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<List<Identity.Application.DTOs.User.UserListResponse>>(Arg.Any<object>())
+            .Map<List<Identity.Application.DTOs.CustomerAccount.CustomerAccountListResponse>>(
+                Arg.Any<object>()
+            )
             .Returns([]);
         mapper
             .Map<List<Identity.Application.DTOs.Role.RoleListItemResponse>>(Arg.Any<object>())
@@ -377,7 +425,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .Map<List<Identity.Application.DTOs.Tenant.TenantListResponse>>(Arg.Any<object>())
             .Returns([]);
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo
             .GetPagedAsync(
                 1,
@@ -389,11 +437,11 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 "asc",
                 Arg.Any<CancellationToken>()
             )
-            .Returns((Array.Empty<User>(), 0));
-        var userHandler = new GetUsersQueryHandler(userRepo, dataScope, mapper);
+            .Returns((Array.Empty<CustomerAccount>(), 0));
+        var userHandler = new GetCustomerAccountsQueryHandler(userRepo, dataScope, mapper);
         (
             await userHandler.Handle(
-                new GetUsersQuery(1, 20, SortBy: "username", SortDirection: "asc"),
+                new GetCustomerAccountsQuery(1, 20, SortBy: "username", SortDirection: "asc"),
                 CancellationToken.None
             )
         )

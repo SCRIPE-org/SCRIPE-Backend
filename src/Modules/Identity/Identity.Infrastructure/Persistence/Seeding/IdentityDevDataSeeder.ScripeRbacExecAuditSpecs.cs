@@ -67,7 +67,7 @@ public partial class IdentityDevDataSeeder
             tenant_payment_gateways.view tenant_plan_promotions.view tenant_plans.view
             tenant_settings.view tenant_stripe_connect.view tenants.view tenants.view_admins
             tenants.view_details tenants.view_roles tenants.view_subTenants user_groups.view
-            user_subscriptions.view users.view venue-attention.view venue-dashboard.view
+            user_subscriptions.view customer-accounts.view venue-attention.view venue-dashboard.view
             venue-profiles.view venue-reports.view webhooks.view work-items.view
             """,
             (

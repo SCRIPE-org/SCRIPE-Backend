@@ -81,7 +81,7 @@ public sealed class HrmsMalformedIdTests
             _realIdEncryption,
             unitOfWork,
             Substitute.For<IAdminReader>(),
-            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),
             Substitute.For<IJobDefinitionRepository>(),

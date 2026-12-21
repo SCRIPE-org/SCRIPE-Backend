@@ -22,7 +22,7 @@ public sealed class PartyMapsTests
             Type = PartyType.Person,
             DisplayName = "Mina",
             LinkedAdminId = Guid.NewGuid(),
-            LinkedUserId = Guid.NewGuid(),
+            LinkedCustomerAccountId = Guid.NewGuid(),
         };
 
         var detail = entity.ToResponse(ids);
@@ -30,9 +30,9 @@ public sealed class PartyMapsTests
 
         detail.Id.Should().Be($"enc-{entity.Id}");
         detail.LinkedAdminId.Should().Be($"enc-{entity.LinkedAdminId}");
-        detail.LinkedUserId.Should().Be($"enc-{entity.LinkedUserId}");
+        detail.LinkedCustomerAccountId.Should().Be($"enc-{entity.LinkedCustomerAccountId}");
         list.LinkedAdminId.Should().Be(detail.LinkedAdminId);
-        list.LinkedUserId.Should().Be(detail.LinkedUserId);
+        list.LinkedCustomerAccountId.Should().Be(detail.LinkedCustomerAccountId);
     }
 
     [Fact]
@@ -51,8 +51,8 @@ public sealed class PartyMapsTests
         var list = entity.ToListResponse(ids);
 
         detail.LinkedAdminId.Should().BeNull();
-        detail.LinkedUserId.Should().BeNull();
+        detail.LinkedCustomerAccountId.Should().BeNull();
         list.LinkedAdminId.Should().BeNull();
-        list.LinkedUserId.Should().BeNull();
+        list.LinkedCustomerAccountId.Should().BeNull();
     }
 }

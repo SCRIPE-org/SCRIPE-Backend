@@ -18,7 +18,7 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("partykernel")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -437,9 +437,9 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("LinkedAdminId");
 
-                    b.Property<Guid?>("LinkedUserId")
+                    b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("LinkedUserId");
+                        .HasColumnName("LinkedCustomerAccountId");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")

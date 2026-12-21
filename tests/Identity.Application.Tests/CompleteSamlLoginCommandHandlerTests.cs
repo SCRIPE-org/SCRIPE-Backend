@@ -95,7 +95,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
             State = state,
             AccessToken = "at-secret",
             RefreshToken = "rt-secret",
-            Type = "user",
+            Type = "customer_account",
             SubscriptionStatus = "active",
             GracePhase = null,
             EditionName = "pro",
@@ -112,11 +112,40 @@ public sealed class CompleteSamlLoginCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.AccessToken.Should().Be("at-secret");
         result.Value.RefreshToken.Should().Be("rt-secret");
-        result.Value.Type.Should().Be("user");
+        result.Value.Type.Should().Be("customer_account");
         result.Value.SubscriptionStatus.Should().Be("active");
         result.Value.EditionName.Should().Be("pro");
         result.Value.Requires2FA.Should().BeFalse();
         result.Value.TwoFactorPendingToken.Should().BeNull();
+        await _cache.Received(1).RemoveAsync(CacheKeyFor(code), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("user")]
+    [InlineData("")]
+    [InlineData("unknown")]
+    public async Task Handle_ObsoleteOrMissingFamily_RejectsAndEvictsCode(string family)
+    {
+        const string code = "obsolete-family";
+        const string state = "matching-state";
+        _cache
+            .GetAsync<SamlPendingLoginData>(CacheKeyFor(code), Arg.Any<CancellationToken>())
+            .Returns(
+                new SamlPendingLoginData
+                {
+                    State = state,
+                    AccessToken = "test-access",
+                    RefreshToken = "test-refresh",
+                    Type = family,
+                }
+            );
+
+        var result = await _handler.Handle(
+            new CompleteSamlLoginCommand(code, state),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
         await _cache.Received(1).RemoveAsync(CacheKeyFor(code), Arg.Any<CancellationToken>());
     }
 

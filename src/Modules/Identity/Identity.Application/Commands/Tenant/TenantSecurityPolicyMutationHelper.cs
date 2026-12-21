@@ -177,7 +177,7 @@ internal static partial class TenantSecurityPolicyMutationHelper
                 resultingIdpMode,
                 ct
             );
-            var userProviders = await identityProviderRepository.GetEnabledForUsersAsync(
+            var userProviders = await identityProviderRepository.GetEnabledForCustomerAccountsAsync(
                 tenantId,
                 resultingIdpMode,
                 ct

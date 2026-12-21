@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Menu;
 /// Executes the business operations for processing the <see cref="ToggleWorkspacePinCommand"/>.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed partial class ToggleWorkspacePinCommandHandler
+public sealed class ToggleWorkspacePinCommandHandler
     : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
 {
     private readonly ICurrentUser _currentUser;
@@ -25,7 +25,6 @@ public sealed partial class ToggleWorkspacePinCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer? _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
-    private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
@@ -38,8 +37,7 @@ public sealed partial class ToggleWorkspacePinCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
         ILocalizer? localizer = null,
-        INavigationCacheStampService? navCacheStampService = null,
-        IMenuAccessEvaluationService? menuEvaluationService = null
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -50,7 +48,6 @@ public sealed partial class ToggleWorkspacePinCommandHandler
         _featureChecker = featureChecker;
         _l = localizer;
         _navCacheStampService = navCacheStampService;
-        _menuEvaluationService = menuEvaluationService;
     }
 
     /// <summary>
@@ -185,38 +182,6 @@ public sealed partial class ToggleWorkspacePinCommandHandler
             return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
-        if (
-            existingPin is null
-            && !await _pinRepository.HasAnyPinsAsync(adminId, tenantContext, ct)
-        )
-        {
-            var virtualDefault = await DefaultPinnedWorkspaceSelector.ResolveVirtualDefaultAsync(
-                _menuEvaluationService,
-                adminId,
-                tenantContext,
-                _currentUser.ClaimTenantId,
-                _currentUser.IsSuperAdmin,
-                _currentUser.IsSystemProtectedAdmin,
-                _currentUser.Permissions,
-                _currentUser.IsMembershipContext,
-                _workspaceRepository,
-                _menuItemRepository,
-                _featureChecker,
-                ct
-            );
-
-            if (virtualDefault is not null)
-            {
-                return await ReconcileVirtualDefaultToggleAsync(
-                    adminId,
-                    tenantContext,
-                    workspace,
-                    virtualDefault,
-                    ct
-                );
-            }
-        }
-
         // Pin — get next sort order and create the pin (scoped to tenant context)
         var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
         var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
@@ -243,5 +208,18 @@ public sealed partial class ToggleWorkspacePinCommandHandler
         }
 
         return new TogglePinResponse(IsPinned: true, PinSortOrder: nextSortOrder);
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        if (_l is null)
+            return fallback;
+
+        var localized = _l[key];
+        return
+            string.IsNullOrWhiteSpace(localized)
+            || string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
     }
 }

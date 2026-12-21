@@ -14,7 +14,7 @@ public interface IUserFeatureChecker
     /// Returns false if the user has no active subscription, or if the feature is not in their plan.
     /// </summary>
     Task<bool> HasFeatureAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default
@@ -25,7 +25,7 @@ public interface IUserFeatureChecker
     /// Returns null if the user has no active subscription or the feature key is not defined.
     /// </summary>
     Task<string?> GetFeatureValueAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default
@@ -36,7 +36,7 @@ public interface IUserFeatureChecker
     /// Returns -1 for unlimited. Returns 0 if not subscribed or key not found.
     /// </summary>
     Task<int> GetNumericLimitAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid tenantId,
         string featureKey,
         CancellationToken ct = default

@@ -12,7 +12,7 @@ public sealed record CreatePartyCommand(
     PartyType Type,
     string DisplayName,
     Guid? LinkedAdminId,
-    Guid? LinkedUserId,
+    Guid? LinkedCustomerAccountId,
     string? IdempotencyKey = null
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
@@ -31,7 +31,7 @@ public sealed record UpdatePartyCommand(
     PartyType Type,
     string DisplayName,
     Guid? LinkedAdminId,
-    Guid? LinkedUserId
+    Guid? LinkedCustomerAccountId
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

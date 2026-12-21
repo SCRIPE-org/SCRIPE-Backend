@@ -253,16 +253,16 @@ public sealed class OidcServerAndUserVerificationSecurityTests
     }
 
     [Theory]
-    [InlineData(nameof(UserAuthController.VerifyEmail), "Login")]
-    [InlineData(nameof(UserAuthController.VerifyPhone), "Login")]
-    [InlineData(nameof(UserAuthController.SendEmailVerification), "password-reset")]
-    [InlineData(nameof(UserAuthController.SendPhoneVerification), "phone-otp-send")]
+    [InlineData(nameof(CustomerAccountAuthController.VerifyEmail), "Login")]
+    [InlineData(nameof(CustomerAccountAuthController.VerifyPhone), "Login")]
+    [InlineData(nameof(CustomerAccountAuthController.SendEmailVerification), "password-reset")]
+    [InlineData(nameof(CustomerAccountAuthController.SendPhoneVerification), "phone-otp-send")]
     public void UserVerificationEndpoints_ShouldDeclareRegisteredRateLimitingPolicies(
         string methodName,
         string expectedPolicy
     )
     {
-        var method = typeof(UserAuthController).GetMethod(methodName);
+        var method = typeof(CustomerAccountAuthController).GetMethod(methodName);
         var attr = method?.GetCustomAttribute<EnableRateLimitingAttribute>();
 
         attr.Should().NotBeNull();
@@ -280,7 +280,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
             .Send(Arg.Any<SendPhoneVerificationCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new OtpSendResponse(false, "Already verified", 60)));
 
-        var controller = new UserAuthController(mediator)
+        var controller = new CustomerAccountAuthController(mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };

@@ -160,7 +160,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var userB = new User
+        var userB = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantB.Id,
@@ -198,7 +198,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         {
             setupCtx.Tenants.AddRange(tenantA, tenantB);
             setupCtx.Admins.Add(adminA);
-            setupCtx.Users.Add(userB);
+            setupCtx.CustomerAccounts.Add(userB);
             setupCtx.IdentityProviders.AddRange(
                 new IdentityProvider
                 {
@@ -226,7 +226,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         await using var ctx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var oauthRepo = new OAuthApplicationRepository(ctx);
         var adminRepo = new AdminRepository(ctx, Substitute.For<ICurrentUser>());
-        var userRepo = new UserRepository(ctx);
+        var userRepo = new CustomerAccountRepository(ctx);
         var tenantRepo = new TenantRepository(ctx);
         var loc = CreateLocalizer();
 

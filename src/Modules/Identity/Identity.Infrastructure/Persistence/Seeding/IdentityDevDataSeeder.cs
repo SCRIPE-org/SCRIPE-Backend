@@ -54,7 +54,7 @@ public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
         await SeedScripeInternalDogfoodingAsync(context, hashedPassword, logger, ct);
 
         // ── 4. End Users (Portal Athletes, Coaches, Parents) ──────────────────
-        await SeedEndUsersAsync(context, hashedPassword, logger, ct);
+        await SeedCustomerAccountsAsync(context, hashedPassword, logger, ct);
 
         // ── 5. System Audit Logs ──────────────────────────────────────────────
         await SeedAuditLogsAsync(context, logger, ct);

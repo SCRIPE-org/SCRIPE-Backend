@@ -44,8 +44,8 @@ public static class TotpVerificationGuard
     /// Verifies an end-user TOTP code and enforces both distributed monotonic time-step progression
     /// and persisted code-hash replay checks without overwriting replay state on rejected codes.
     /// </summary>
-    public static Task<TotpVerificationStatus> VerifyAndTrackUserTotpAsync(
-        Identity.Domain.Entities.User user,
+    public static Task<TotpVerificationStatus> VerifyAndTrackCustomerAccountTotpAsync(
+        Identity.Domain.Entities.CustomerAccount user,
         string? code,
         ITfaService tfaService,
         IDistributedCache? distributedCache,
@@ -53,7 +53,7 @@ public static class TotpVerificationGuard
         bool requireEnabled = true
     ) =>
         VerifyAndTrackAsync(
-            scope: "user",
+            scope: "customer_account",
             principalId: user.Id,
             isTwoFactorEnabled: user.IsTwoFactorEnabled,
             secret: user.TwoFactorSecret,

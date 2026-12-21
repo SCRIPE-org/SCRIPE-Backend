@@ -17,14 +17,14 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
         builder.Property(o => o.Code).IsRequired().HasMaxLength(10);
 
         builder.HasIndex(o => o.TenantId).HasDatabaseName("IX_otp_codes_tenant_id");
-        builder.HasIndex(o => o.UserId);
+        builder.HasIndex(o => o.CustomerAccountId);
         builder.HasIndex(o => o.AdminId);
         builder.HasIndex(o => o.ExpiresAt);
 
         builder
-            .HasOne(o => o.User)
+            .HasOne(o => o.CustomerAccount)
             .WithMany()
-            .HasForeignKey(o => o.UserId)
+            .HasForeignKey(o => o.CustomerAccountId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

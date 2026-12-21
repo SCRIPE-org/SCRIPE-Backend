@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.RecycleBin;
 
 /// <summary>
 /// Handler for GetDeletedItemsQuery
-/// Returns all soft-deleted Tenants, Admins, Users, and Roles
+/// Returns all soft-deleted Tenants, Admins, CustomerAccounts, and Roles
 /// </summary>
 public sealed class GetDeletedItemsQueryHandler
     : IRequestHandler<GetDeletedItemsQuery, Result<DeletedItemsResponse>>
@@ -66,7 +66,7 @@ public sealed class GetDeletedItemsQueryHandler
     )
     {
         // Every Get*Async call below is IgnoreQueryFilters-based and otherwise returns every
-        // tenant's deleted rows. tenantId scopes Admins/Users/Roles/UserGroups to the caller's
+        // tenant's deleted rows. tenantId scopes Admins/CustomerAccounts/Roles/UserGroups to the caller's
         // own tenant; a platform admin (TenantId == null) keeps seeing everything. Deleted
         // Tenants themselves have no tenant to scope by and are platform-admin only.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
@@ -113,8 +113,8 @@ public sealed class GetDeletedItemsQueryHandler
         var deletedAdmins = (
             await _recycleBinRepository.GetDeletedAdminsAsync(queryTenantIds[0], ct)
         ).ToList();
-        var deletedUsers = (
-            await _recycleBinRepository.GetDeletedUsersAsync(queryTenantIds[0], ct)
+        var deletedCustomerAccounts = (
+            await _recycleBinRepository.GetDeletedCustomerAccountsAsync(queryTenantIds[0], ct)
         ).ToList();
         var deletedRoles = (
             await _recycleBinRepository.GetDeletedRolesAsync(queryTenantIds[0], ct)
@@ -131,8 +131,8 @@ public sealed class GetDeletedItemsQueryHandler
                 deletedAdmins.AddRange(
                     await _recycleBinRepository.GetDeletedAdminsAsync(scopedTenantId, ct)
                 );
-                deletedUsers.AddRange(
-                    await _recycleBinRepository.GetDeletedUsersAsync(scopedTenantId, ct)
+                deletedCustomerAccounts.AddRange(
+                    await _recycleBinRepository.GetDeletedCustomerAccountsAsync(scopedTenantId, ct)
                 );
                 deletedRoles.AddRange(
                     await _recycleBinRepository.GetDeletedRolesAsync(scopedTenantId, ct)
@@ -143,7 +143,7 @@ public sealed class GetDeletedItemsQueryHandler
             }
 
             deletedAdmins = deletedAdmins.DistinctBy(x => x.Id).ToList();
-            deletedUsers = deletedUsers.DistinctBy(x => x.Id).ToList();
+            deletedCustomerAccounts = deletedCustomerAccounts.DistinctBy(x => x.Id).ToList();
             deletedRoles = deletedRoles.DistinctBy(x => x.Id).ToList();
             deletedUserGroups = deletedUserGroups.DistinctBy(x => x.Id).ToList();
         }
@@ -176,10 +176,10 @@ public sealed class GetDeletedItemsQueryHandler
             ))
             .ToList();
 
-        var users = deletedUsers
+        var users = deletedCustomerAccounts
             .Select(u => new DeletedItemDto(
                 Id: _idEncryption.Encrypt(u.Id),
-                EntityType: "User",
+                EntityType: "CustomerAccount",
                 Name: $"{u.FirstName} {u.LastName}".Trim(),
                 Email: u.Email ?? u.Username,
                 TenantName: u.Tenant?.Name,
@@ -218,7 +218,7 @@ public sealed class GetDeletedItemsQueryHandler
         return new DeletedItemsResponse(
             Tenants: tenants,
             Admins: admins,
-            Users: users,
+            CustomerAccounts: users,
             Roles: roles,
             UserGroups: userGroups,
             TotalCount: tenants.Count + admins.Count + users.Count + roles.Count + userGroups.Count

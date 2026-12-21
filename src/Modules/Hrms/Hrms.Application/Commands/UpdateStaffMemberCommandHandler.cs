@@ -21,7 +21,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly IAdminReader _adminReader;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IBranchReader _branchReader;
     private readonly IDepartmentReader _departmentReader;
     private readonly IJobDefinitionRepository _jobDefinitionRepository;
@@ -37,7 +37,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
         IAdminReader adminReader,
-        IUserReader userReader,
+        ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
         IJobDefinitionRepository jobDefinitionRepository,
@@ -53,7 +53,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
         _jobDefinitionRepository = jobDefinitionRepository;

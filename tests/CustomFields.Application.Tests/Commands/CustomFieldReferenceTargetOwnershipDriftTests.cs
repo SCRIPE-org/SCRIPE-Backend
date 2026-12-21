@@ -47,7 +47,7 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     private const string FieldKey = "line_manager";
     private const string StaffKey = "hrms.staff-member";
     private const string ThemeKey = "identity.theme";
-    private const string UserKey = "identity.user";
+    private const string UserKey = "identity.customer-account";
 
     /// <summary>
     /// The real registry, because the gate resolves the pin through it and the canonical-casing
@@ -65,7 +65,13 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
             "party-people"
         );
         registry.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        registry.Register(UserKey, "Identity", "User", "المستخدم", "users");
+        registry.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
         registry.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
         return registry;
     }

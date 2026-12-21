@@ -166,6 +166,7 @@
     "tenant": "Tenant",
     "subTenant": "Sub-tenant",
     "session": "Session",
+    "customerAccount": "Customer Account",
     "user": "User",
     "permission": "Permission",
     "menu": "Menu",

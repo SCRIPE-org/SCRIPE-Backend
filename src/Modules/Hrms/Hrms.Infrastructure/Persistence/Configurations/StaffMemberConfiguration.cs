@@ -15,7 +15,7 @@ public class StaffMemberConfiguration : IEntityTypeConfiguration<StaffMember>
 
         // StaffMember is an AggregateRoot to raise EntityDeletedEvent on deletion.
         // DomainEvents is behaviour, not state -- without this Ignore, EF would try to map the
-        // collection and fail the model build. Same line as UserConfiguration:46 and
+        // collection and fail the model build. Same line as CustomerAccountConfiguration:46 and
         // AdminConfiguration:59.
         builder.Ignore(e => e.DomainEvents);
 

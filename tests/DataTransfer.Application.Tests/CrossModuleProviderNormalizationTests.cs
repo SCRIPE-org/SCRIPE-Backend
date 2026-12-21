@@ -785,12 +785,12 @@ public sealed class CrossModuleProviderNormalizationTests
             .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("http://localhost:3000");
 
-        var userProvider = new UserDataExchangeProvider(
+        var userProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
             hasher,
             emailSender,
             urlResolver,
-            NullLogger<UserDataExchangeProvider>.Instance
+            NullLogger<CustomerAccountDataExchangeProvider>.Instance
         );
 
         var userCtx = CreateContext(
@@ -853,7 +853,7 @@ public sealed class CrossModuleProviderNormalizationTests
         userExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         userExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedUser = await identityDb.Set<User>().SingleAsync();
+        var savedUser = await identityDb.Set<CustomerAccount>().SingleAsync();
         savedUser.Email.Should().Be("athlete.one@club.test");
         savedUser.PhoneNumber.Should().Be("01023456789");
         savedUser.BirthDate.Should().Be(new DateTime(2001, 3, 15, 0, 0, 0, DateTimeKind.Utc));
@@ -980,12 +980,12 @@ public sealed class CrossModuleProviderNormalizationTests
         urlResolver
             .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("http://localhost:3000");
-        var userProvider = new UserDataExchangeProvider(
+        var userProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
             hasher,
             emailSender,
             urlResolver,
-            NullLogger<UserDataExchangeProvider>.Instance
+            NullLogger<CustomerAccountDataExchangeProvider>.Instance
         );
 
         var cfBridge = new RecordingCustomFieldBridge();
@@ -1002,7 +1002,13 @@ public sealed class CrossModuleProviderNormalizationTests
                     "نقطة الاتصال",
                     "contact-points"
                 ),
-                new EntityTypeItem("identity.user", "Identity", "User", "المستخدم", "users"),
+                new EntityTypeItem(
+                    "identity.customer-account",
+                    "Identity",
+                    "Customer Account",
+                    "حساب العميل",
+                    "customer-accounts"
+                ),
             ],
             currentUser
         );
@@ -1036,10 +1042,10 @@ public sealed class CrossModuleProviderNormalizationTests
             expectedCfValue: "Verified-Channel"
         );
 
-        // 3. identity.user import + cf:Tier + selective export without "Id"
+        // 3. identity.customer-account import + cf:Tier + selective export without "Id"
         await RoundTripCustomFieldAsync(
             orchestrator,
-            entityKey: "identity.user",
+            entityKey: "identity.customer-account",
             headers: ["Username", "Email", "cf:Tier"],
             row: ["cf.user", "cf.user@club.test", "Elite-Member"],
             exportColumnsWithoutId: ["Username", "cf:Tier"],

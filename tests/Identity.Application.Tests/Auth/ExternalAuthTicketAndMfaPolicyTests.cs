@@ -96,7 +96,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         var peeked = await svc.PeekAsync(adminToken);
         peeked.Should().NotBeNull();
         peeked!.AdminId.Should().Be(adminId);
-        peeked.UserId.Should().BeNull();
+        peeked.CustomerAccountId.Should().BeNull();
         peeked.StaySignedIn.Should().BeTrue();
 
         // Raw token must never appear verbatim in cache: only its SHA-256 hex digest is stored.
@@ -111,11 +111,11 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         (await svc.ConsumeAsync(adminToken)).Should().BeNull();
 
         // User ticket binds UserId (AdminId empty) and consumes once.
-        var userToken = await svc.IssueForUserAsync(userId, "user:external");
+        var userToken = await svc.IssueForCustomerAccountAsync(userId, "user:external");
         var userConsumed = await svc.ConsumeAsync(userToken);
         userConsumed.Should().NotBeNull();
         userConsumed!.AdminId.Should().Be(Guid.Empty);
-        userConsumed.UserId.Should().Be(userId);
+        userConsumed.CustomerAccountId.Should().Be(userId);
         (await svc.ConsumeAsync(userToken)).Should().BeNull();
     }
 
@@ -245,7 +245,10 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         );
 
         // User-bound ticket cannot redeem on admin Verify2FA.
-        var userToken = await pendingTickets.IssueForUserAsync(Guid.NewGuid(), "user:external");
+        var userToken = await pendingTickets.IssueForCustomerAccountAsync(
+            Guid.NewGuid(),
+            "user:external"
+        );
         var userReject = await handler.Handle(
             new Verify2FACommand("", null, "654321", TwoFactorPendingToken: userToken),
             CancellationToken.None

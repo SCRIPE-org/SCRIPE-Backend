@@ -65,7 +65,7 @@ public sealed class RevokeRefreshTokenCommandHandler
             return Result.Success(); // Silent success - token already invalid
         }
 
-        var accountId = token.AdminId ?? token.UserId;
+        var accountId = token.AdminId ?? token.CustomerAccountId;
         var revokedJtis = new HashSet<string>(StringComparer.Ordinal);
 
         if (token.RevokedAt.HasValue)

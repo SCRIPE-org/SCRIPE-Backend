@@ -91,7 +91,7 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             ClientId = "global-cid",
             IsActive = true,
             EnabledForAdmins = true,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
             TenantId = null,
         };
         var tenantBOkta = new IdentityProvider
@@ -105,7 +105,7 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             ClientId = "ahly-cid",
             IsActive = true,
             EnabledForAdmins = true,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
             TenantId = tenantB.Id,
         };
         var globalSaml = new IdentityProvider

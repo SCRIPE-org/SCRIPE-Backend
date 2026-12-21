@@ -7,7 +7,7 @@ namespace Identity.Application.Services;
 /// Represents the IdentityEntityExistenceChecker type.
 /// </summary>
 public sealed class IdentityEntityExistenceChecker(
-    IUserRepository users,
+    ICustomerAccountRepository users,
     IUserGroupRepository userGroups,
     ILoginThemeRepository themes,
     IAdminRepository admins
@@ -15,7 +15,7 @@ public sealed class IdentityEntityExistenceChecker(
 {
     /// <summary>Gets the entity type keys handled by this existence checker.</summary>
     public IReadOnlyList<string> HandledKeys { get; } =
-    ["identity.user", "identity.user-group", "identity.theme", "identity.admin"];
+    ["identity.customer-account", "identity.user-group", "identity.theme", "identity.admin"];
 
     /// <summary>Checks whether the specified identity entity exists within the tenant context.</summary>
     public async Task<bool> ExistsAsync(
@@ -32,7 +32,7 @@ public sealed class IdentityEntityExistenceChecker(
             // entity doesn't implement that marker interface, but the filter applies to
             // it anyway). The explicit tenantId parameter is unused here for the same
             // reason it's unused in every other module's checker in this plan.
-            "identity.user" => await users.GetByIdAsync(entityId, ct) is not null,
+            "identity.customer-account" => await users.GetByIdAsync(entityId, ct) is not null,
             "identity.user-group" => await userGroups.GetByIdAsync(entityId, ct) is not null,
             // LoginTheme is a shared marketplace catalog row, not tenant-scoped -- there is
             // no TenantId column/filter to apply, so tenantId is unused here.
@@ -62,7 +62,9 @@ public sealed class IdentityEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "identity.user" => (await users.FindAsync(e => entityIds.Contains(e.Id), ct))
+            "identity.customer-account" => (
+                await users.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
                 .Select(e => e.Id)
                 .ToList(),
             "identity.user-group" => (await userGroups.FindAsync(e => entityIds.Contains(e.Id), ct))

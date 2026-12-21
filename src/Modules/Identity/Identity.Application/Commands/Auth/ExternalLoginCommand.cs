@@ -26,5 +26,5 @@ public sealed record ExternalLoginCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated on external OAuth provider login.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }
