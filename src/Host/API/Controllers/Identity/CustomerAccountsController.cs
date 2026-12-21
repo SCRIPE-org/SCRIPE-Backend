@@ -37,9 +37,7 @@ public sealed class CustomerAccountsController : ControllerBase
         _idEncryption = idEncryption;
     }
 
-    /// <summary>
-    /// Get the authenticated customer's own profile
-    /// </summary>
+    /// <summary>Get the authenticated customer's own profile.</summary>
     [HttpGet("current")]
     [CustomerAccountOnly]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
@@ -54,9 +52,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Get paginated list of customer accounts
-    /// </summary>
+    /// <summary>Get paginated list of customer accounts.</summary>
     [HttpGet]
     [AdminOnly]
     [PermissionRequired("customer-accounts.view")]
@@ -88,9 +84,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Get customer account by ID
-    /// </summary>
+    /// <summary>Get customer account by ID.</summary>
     [HttpGet("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.view")]
@@ -104,9 +98,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Update customer account
-    /// </summary>
+    /// <summary>Update customer account.</summary>
     [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -135,9 +127,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Delete customer account (soft delete)
-    /// </summary>
+    /// <summary>Delete customer account (soft delete).</summary>
     [HttpDelete("{id}")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.delete")]
@@ -151,9 +141,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Activate or deactivate customer account
-    /// </summary>
+    /// <summary>Activate or deactivate customer account.</summary>
     [HttpPatch("{id}/active")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -167,9 +155,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    /// <summary>
-    /// Unlock a locked customer account
-    /// </summary>
+    /// <summary>Unlock a locked customer account.</summary>
     [HttpPost("{id}/unlock")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.unlock")]
@@ -195,9 +181,7 @@ public sealed class CustomerAccountsController : ControllerBase
     /// <param name="Reason">Optional administrative audit reason for unlocking the account.</param>
     public sealed record UnlockCustomerAccountRequest(string? Reason = null);
 
-    /// <summary>
-    /// Activate selected customer accounts
-    /// </summary>
+    /// <summary>Activate selected customer accounts.</summary>
     [HttpPost("bulk/activate")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -212,9 +196,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>
-    /// Deactivate selected customer accounts
-    /// </summary>
+    /// <summary>Deactivate selected customer accounts.</summary>
     [HttpPost("bulk/deactivate")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -229,9 +211,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>
-    /// Delete selected customer accounts (Soft Delete)
-    /// </summary>
+    /// <summary>Delete selected customer accounts (soft delete).</summary>
     [HttpPost("bulk/delete")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.delete")]
@@ -254,9 +234,7 @@ public sealed class CustomerAccountsController : ControllerBase
             .ToList();
     }
 
-    /// <summary>
-    /// Activate ALL matching customer accounts (Scoped to Tenant)
-    /// </summary>
+    /// <summary>Activate all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/activate-all")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -275,9 +253,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>
-    /// Deactivate ALL matching customer accounts (Scoped to Tenant)
-    /// </summary>
+    /// <summary>Deactivate all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/deactivate-all")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.update")]
@@ -296,9 +272,7 @@ public sealed class CustomerAccountsController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>
-    /// Delete ALL matching customer accounts (Scoped to Tenant)
-    /// </summary>
+    /// <summary>Delete all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/delete-all")]
     [AdminOnly]
     [PermissionRequired("customer-accounts.delete")]

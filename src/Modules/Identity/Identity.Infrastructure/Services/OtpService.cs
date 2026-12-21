@@ -11,9 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace Identity.Infrastructure.Services;
 
-/// <summary>
-/// OTP generation, keyed HMAC verification, and resend-throttling service.
-/// </summary>
+/// <summary>Issues OTPs, verifies keyed HMACs and throttles resends.</summary>
 public sealed partial class OtpService : IOtpService
 {
     private readonly IOtpCodeRepository _otpRepository;
@@ -21,9 +19,7 @@ public sealed partial class OtpService : IOtpService
     private readonly VerificationSettings _settings;
     private readonly byte[] _codeVerifierKey;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OtpService"/> class.
-    /// </summary>
+    /// <summary>Validates the OTP policy and initializes the verifier key.</summary>
     /// <param name="otpRepository">OTP code persistence repository.</param>
     /// <param name="unitOfWork">Unit-of-work transaction boundary.</param>
     /// <param name="settings">Verification code policy and verifier key settings.</param>
@@ -177,15 +173,10 @@ public sealed partial class OtpService : IOtpService
     )
     {
         email = email.Trim().ToLowerInvariant();
-        var windowStart = DateTime.UtcNow.AddMinutes(-Math.Max(1, _settings.ResendWindowMinutes));
-        var recentCount = await _otpRepository.CountRecentAsync(
-            email,
-            (int)purpose,
-            windowStart,
-            ct
-        );
+        var since = DateTime.UtcNow.AddMinutes(-Math.Max(1, _settings.ResendWindowMinutes));
+        var sent = await _otpRepository.CountRecentAsync(email, (int)purpose, since, ct);
 
-        if (recentCount >= _settings.MaxResendAttempts)
+        if (sent >= _settings.MaxResendAttempts)
         {
             var retryAfter = _settings.ResendCooldownMinutes * 60;
             return new OtpSendCheckResult(
@@ -196,7 +187,7 @@ public sealed partial class OtpService : IOtpService
             );
         }
 
-        return new OtpSendCheckResult(true, null, null, _settings.MaxResendAttempts - recentCount);
+        return new OtpSendCheckResult(true, null, null, _settings.MaxResendAttempts - sent);
     }
 
     /// <inheritdoc />
