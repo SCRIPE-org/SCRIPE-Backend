@@ -7,6 +7,9 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
     /// <inheritdoc />
     public partial class PreserveCustomerAccountIntegrationsKeys : Migration
     {
+        // The application may already have saved canonical customer selectors before Up.
+        // Count both spellings per action, but rewrite only the source. Down requires a vacant
+        // legacy namespace and restores every customer selector for the old publisher.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) =>
             Move(migrationBuilder, "user", "customer_account");
@@ -45,19 +48,23 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     moved nvarchar(max),
                     invalid int NOT NULL,
                     matched int NOT NULL,
+                    selected_count int NOT NULL,
                     distinct_keys int NOT NULL
                 );
 
-                INSERT INTO @candidates (id, moved, invalid, matched, distinct_keys)
+                INSERT INTO @candidates (id, moved, invalid, matched, selected_count, distinct_keys)
                 SELECT s.[Id],
                        N'[' + STRING_AGG(
                            N'"' + REPLACE(STRING_ESCAPE(
                                CASE WHEN f.is_source = 1 THEN N'{target}.' + k.action_name ELSE j.[value] END, 'json'
                            ), N'\/', N'/') + N'"', N','
                        ) WITHIN GROUP (ORDER BY CONVERT(int, j.[key])) + N']',
-                       MAX(CASE WHEN j.[type] <> 1 OR (k.action_name IS NOT NULL AND f.is_source = 0) THEN 1 ELSE 0 END),
+                       MAX(CASE WHEN j.[type] <> 1
+                                 OR (k.action_name IS NOT NULL AND f.is_source = 0 AND f.is_account = 0)
+                                THEN 1 ELSE 0 END),
                        SUM(f.is_source),
-                       COUNT(DISTINCT CASE WHEN f.is_source = 1 THEN k.action_name END)
+                       COUNT(k.action_name),
+                       COUNT(DISTINCT k.action_name)
                 FROM [integrations].[WebhookSubscriptions] AS s
                 CROSS APPLY OPENJSON(s.[Events]) AS j
                 CROSS APPLY (
@@ -72,13 +79,16 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     -- Even binary SQL comparisons ignore trailing spaces. Check the UTF-16 length too.
                     SELECT CASE WHEN j.[value] COLLATE Latin1_General_100_BIN2 = N'{source}.' + k.action_name
                                      AND DATALENGTH(j.[value]) = DATALENGTH(N'{source}.' + k.action_name)
-                                THEN 1 ELSE 0 END AS is_source
+                                THEN 1 ELSE 0 END AS is_source,
+                           CASE WHEN j.[value] COLLATE Latin1_General_100_BIN2 = N'customer_account.' + k.action_name
+                                     AND DATALENGTH(j.[value]) = DATALENGTH(N'customer_account.' + k.action_name)
+                                THEN 1 ELSE 0 END AS is_account
                 ) AS f
                 GROUP BY s.[Id];
 
                 IF EXISTS (
                     SELECT 1 FROM @candidates
-                    WHERE invalid <> 0 OR matched <> distinct_keys
+                    WHERE invalid <> 0 OR selected_count <> distinct_keys
                        OR (matched > 0 AND (moved IS NULL OR DATALENGTH(moved) > 8000))
                 )
                     THROW 51002, 'Occupied, duplicate, malformed or oversized webhook selection', 1;

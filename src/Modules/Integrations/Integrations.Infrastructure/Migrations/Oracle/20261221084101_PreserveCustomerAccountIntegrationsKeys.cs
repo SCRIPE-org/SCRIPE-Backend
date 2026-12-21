@@ -7,6 +7,9 @@ namespace Integrations.Infrastructure.Migrations.Oracle
     /// <inheritdoc />
     public partial class PreserveCustomerAccountIntegrationsKeys : Migration
     {
+        // The application may already have saved canonical customer selectors before Up.
+        // Count both spellings per action, but rewrite only the source. Down requires a vacant
+        // legacy namespace and restores every customer selector for the old publisher.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) =>
             Move(migrationBuilder, "user", "customer_account");
@@ -33,6 +36,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     v_action VARCHAR2(32767);
                     v_bit PLS_INTEGER;
                     v_seen PLS_INTEGER;
+                    v_changed BOOLEAN;
                     v_result NCLOB;
                     v_space CONSTANT VARCHAR2(6) := ' ' || CHR(9) || CHR(10) || CHR(11) || CHR(12) || CHR(13);
                 BEGIN
@@ -70,6 +74,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                             v_array := JSON_ARRAY_T.parse(sub.payload);
                             v_array.on_error(1);
                             v_seen := 0;
+                            v_changed := FALSE;
                             FOR i IN 0 .. v_array.get_size() - 1 LOOP
                                 v_item := v_array.get(i);
                                 IF NOT v_item.is_string() THEN
@@ -84,17 +89,21 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                                         WHEN 'blocked' THEN 8 WHEN 'unblocked' THEN 16 WHEN 'invited' THEN 32
                                         ELSE 0 END;
                                     IF v_bit > 0 THEN
-                                        IF UTL_RAW.CAST_TO_RAW(v_value) <> UTL_RAW.CAST_TO_RAW('{source}.' || v_action)
-                                           OR BITAND(v_seen, v_bit) <> 0 THEN
-                                            RAISE_APPLICATION_ERROR(-20004, 'Occupied, noncanonical or duplicate webhook selector');
+                                        IF BITAND(v_seen, v_bit) <> 0 THEN
+                                            RAISE_APPLICATION_ERROR(-20004, 'Duplicate webhook action');
                                         END IF;
                                         v_seen := v_seen + v_bit;
-                                        v_array.put(i, '{target}.' || v_action, TRUE);
+                                        IF UTL_RAW.CAST_TO_RAW(v_value) = UTL_RAW.CAST_TO_RAW('{source}.' || v_action) THEN
+                                            v_array.put(i, '{target}.' || v_action, TRUE);
+                                            v_changed := TRUE;
+                                        ELSIF UTL_RAW.CAST_TO_RAW(v_value) <> UTL_RAW.CAST_TO_RAW('customer_account.' || v_action) THEN
+                                            RAISE_APPLICATION_ERROR(-20004, 'Occupied or noncanonical webhook selector');
+                                        END IF;
                                     END IF;
                                 END IF;
                             END LOOP;
 
-                            IF v_seen > 0 THEN
+                            IF v_changed THEN
                                 v_result := TO_NCLOB(v_array.to_clob());
                                 IF v_result IS NULL OR DBMS_LOB.GETLENGTH(v_result) > 4000 THEN
                                     RAISE_APPLICATION_ERROR(-20005, 'Oversized webhook selection');

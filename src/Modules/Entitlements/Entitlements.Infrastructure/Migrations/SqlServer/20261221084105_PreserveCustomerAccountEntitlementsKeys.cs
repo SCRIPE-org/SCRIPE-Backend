@@ -52,8 +52,13 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                 throw new System.NotSupportedException("This key migration requires SqlServer.");
             }
 
-            // Reserve the entire destination namespace before moving any rows. Otherwise
-            // a reverse migration could silently reassign unrelated pre-existing values.
+            // The provisioner may already have written canonical quotas. A lease resolves its
+            // counter by tenant and resource type. Never combine two families for one tenant.
+            // Rollback maps all customer quotas back and requires a vacant legacy destination.
+            var targetGuard =
+                target == "customer_account"
+                    ? $" AND NOT {Exact("[ResourceType]", target)}"
+                    : string.Empty;
             migrationBuilder.Sql(
                 $"""
                 IF @@TRANCOUNT = 0 THROW 51000, 'Key migration requires an active transaction', 1;
@@ -104,15 +109,28 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                 IF EXISTS (
                     SELECT 1 FROM [entitlements].[QuotaCounters]
-                    WHERE {Reserved("[ResourceType]", source, target)}
+                    WHERE {Reserved("[ResourceType]", source, target)}{targetGuard}
                 )
                     THROW 51002, 'Occupied destination or invalid source in entitlements.quota_counters', 1;
 
                 IF EXISTS (
                     SELECT 1 FROM [entitlements].[quota_reservation_leases]
-                    WHERE {Reserved("[ResourceType]", source, target)}
+                    WHERE {Reserved("[ResourceType]", source, target)}{targetGuard}
                 )
                     THROW 51002, 'Occupied destination or invalid source in entitlements.quota_reservation_leases', 1;
+
+                IF EXISTS (
+                    SELECT [TenantId]
+                    FROM (
+                        SELECT [TenantId], [ResourceType], 1 AS is_counter FROM [entitlements].[QuotaCounters]
+                        UNION ALL
+                        SELECT [TenantId], [ResourceType], 0 FROM [entitlements].[quota_reservation_leases]
+                    ) AS ownership
+                    WHERE [ResourceType] COLLATE Latin1_General_100_BIN2 IN (N'{source}', N'{target}')
+                    GROUP BY [TenantId]
+                    HAVING [TenantId] IS NULL OR COUNT(DISTINCT [ResourceType]) > 1 OR SUM(is_counter) > 1
+                )
+                    THROW 51003, 'Ambiguous quota counter or lease ownership', 1;
 
                 UPDATE [entitlements].[Features] SET [Name] = '{newFeature}.Enabled' WHERE {Exact(
                     "[Name]",

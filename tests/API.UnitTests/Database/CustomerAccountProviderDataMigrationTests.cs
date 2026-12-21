@@ -122,6 +122,22 @@ public sealed class CustomerAccountProviderDataMigrationTests
             );
             if (!oracle)
                 Assert.Contains("@@TRANCOUNT", guards);
+            if (type.Name == "PreserveCustomerAccountIntegrationsKeys")
+            {
+                Assert.Contains(
+                    oracle ? "BITAND(v_seen, v_bit)" : "selected_count <> distinct_keys",
+                    guards
+                );
+                Assert.Contains(oracle ? "IF v_changed THEN" : "f.is_account = 0", sql);
+                Assert.Contains("customer_account.", guards);
+            }
+            if (type.Name == "PreserveCustomerAccountEntitlementsKeys")
+            {
+                Assert.Contains("UNION ALL", guards);
+                Assert.Contains("SUM(is_counter) > 1", guards);
+                Assert.Contains("COUNT(DISTINCT", guards);
+                Assert.Contains(oracle ? "GROUP BY \"TENANT_ID\"" : "GROUP BY [TenantId]", guards);
+            }
             Assert.DoesNotContain("DELETE FROM", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("TRUNCATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);

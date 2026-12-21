@@ -40,8 +40,11 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                 throw new System.NotSupportedException("This key migration requires PostgreSQL.");
             }
 
-            // Reserve the entire destination namespace before moving any rows. Otherwise
-            // a reverse migration could silently reassign unrelated pre-existing values.
+            // The provisioner may already have written canonical quotas. A lease resolves its
+            // counter by tenant and resource type. Never combine two families for one tenant.
+            // Rollback maps all customer quotas back and requires a vacant legacy destination.
+            var targetGuard =
+                target == "customer_account" ? $" AND resource_type <> '{target}'" : string.Empty;
             migrationBuilder.Sql(
                 $"""
                 LOCK TABLE entitlements.features, entitlements.quota_counters, entitlements.quota_reservation_leases IN SHARE ROW EXCLUSIVE MODE;
@@ -55,31 +58,45 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     IF EXISTS (
                         SELECT 1 FROM entitlements.features
-                        WHERE lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.Enabled')
-                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.Enabled') AND name <> '{oldFeature}.Enabled')
+                        WHERE lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{newFeature}.Enabled')
+                           OR (lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{oldFeature}.Enabled') AND name <> '{oldFeature}.Enabled')
                            OR (name = '{oldFeature}.Enabled' AND module IS DISTINCT FROM 'Identity')
-                           OR lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.MaxPerTenant')
-                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.MaxPerTenant') AND name <> '{oldFeature}.MaxPerTenant')
+                           OR lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{newFeature}.MaxPerTenant')
+                           OR (lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{oldFeature}.MaxPerTenant') AND name <> '{oldFeature}.MaxPerTenant')
                            OR (name = '{oldFeature}.MaxPerTenant' AND module IS DISTINCT FROM 'Identity')
-                           OR lower(btrim(name, E' \t\r\n')) = lower('{newFeature}.Unlock.Enabled')
-                           OR (lower(btrim(name, E' \t\r\n')) = lower('{oldFeature}.Unlock.Enabled') AND name <> '{oldFeature}.Unlock.Enabled')
+                           OR lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{newFeature}.Unlock.Enabled')
+                           OR (lower(btrim(name, E' \t\r\n\f' || chr(11))) = lower('{oldFeature}.Unlock.Enabled') AND name <> '{oldFeature}.Unlock.Enabled')
                            OR (name = '{oldFeature}.Unlock.Enabled' AND module IS DISTINCT FROM 'Identity')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.features';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM entitlements.quota_counters
-                        WHERE lower(btrim(resource_type, E' \t\r\n')) = lower('{target}')
-                           OR (lower(btrim(resource_type, E' \t\r\n')) = lower('{source}') AND resource_type <> '{source}')
+                        WHERE lower(btrim(resource_type, E' \t\r\n\f' || chr(11))) = lower('{target}'){targetGuard}
+                           OR (lower(btrim(resource_type, E' \t\r\n\f' || chr(11))) = lower('{source}') AND resource_type <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.quota_counters';
                     END IF;
                     IF EXISTS (
                         SELECT 1 FROM entitlements.quota_reservation_leases
-                        WHERE lower(btrim(resource_type, E' \t\r\n')) = lower('{target}')
-                           OR (lower(btrim(resource_type, E' \t\r\n')) = lower('{source}') AND resource_type <> '{source}')
+                        WHERE lower(btrim(resource_type, E' \t\r\n\f' || chr(11))) = lower('{target}'){targetGuard}
+                           OR (lower(btrim(resource_type, E' \t\r\n\f' || chr(11))) = lower('{source}') AND resource_type <> '{source}')
                     ) THEN
                         RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.quota_reservation_leases';
+                    END IF;
+
+                    IF EXISTS (
+                        SELECT tenant_id
+                        FROM (
+                            SELECT tenant_id, resource_type, 1 AS is_counter FROM entitlements.quota_counters
+                            UNION ALL
+                            SELECT tenant_id, resource_type, 0 FROM entitlements.quota_reservation_leases
+                        ) AS ownership
+                        WHERE resource_type IN ('{source}', '{target}')
+                        GROUP BY tenant_id
+                        HAVING tenant_id IS NULL OR COUNT(DISTINCT resource_type) > 1 OR SUM(is_counter) > 1
+                    ) THEN
+                        RAISE EXCEPTION 'Occupied destination or invalid source in entitlements.quota_counters or leases';
                     END IF;
 
                     UPDATE entitlements.features SET name = '{newFeature}.Enabled' WHERE name = '{oldFeature}.Enabled';

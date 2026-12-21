@@ -41,12 +41,13 @@ public sealed class CustomerAccountExternalKeyMigrationTests
                     < sql.IndexOf("UPDATE ", StringComparison.Ordinal)
             );
             Assert.Equal(updateCount, sql.Split($"UPDATE {schema}.").Length - 1);
-            // Every source variant and every occupied destination must be rejected
-            // before the first exact update, including on the reverse path.
+            // Forward quota guards permit exact customer keys already provisioned
+            // for tenants that have no competing legacy ownership.
             var guards = sql[..sql.IndexOf("UPDATE ", StringComparison.Ordinal)];
             var keyCount = schema == "customfields" ? 10 : updateCount;
             Assert.Equal(keyCount * 2, guards.Split("lower(btrim(").Length - 1);
-            Assert.Equal(keyCount, guards.Split(" <> '").Length - 1);
+            var exactQuotaChecks = schema == "entitlements" && sql == up ? 2 : 0;
+            Assert.Equal(keyCount + exactQuotaChecks, guards.Split(" <> '").Length - 1);
             // Finance accepts a registered source type with no specific record ID.
             if (schema == "finance")
                 Assert.DoesNotContain("source_entity_id", sql);
@@ -61,7 +62,15 @@ public sealed class CustomerAccountExternalKeyMigrationTests
         var expected =
             schema == "entitlements"
                 ? Swap(
-                    Swap(up, "'user'", "'customer_account'"),
+                    Swap(
+                        up.Replace(
+                            " AND resource_type <> 'customer_account'",
+                            string.Empty,
+                            StringComparison.Ordinal
+                        ),
+                        "'user'",
+                        "'customer_account'"
+                    ),
                     "Identity.Users.",
                     "Identity.CustomerAccounts."
                 )
@@ -96,6 +105,9 @@ public sealed class CustomerAccountExternalKeyMigrationTests
         Assert.Contains("UPDATE entitlements.quota_counters", sql);
         Assert.Contains("UPDATE entitlements.quota_reservation_leases", sql);
         Assert.Contains("SET resource_type = 'customer_account'", sql);
+        Assert.Contains("GROUP BY tenant_id", sql);
+        Assert.Contains("COUNT(DISTINCT resource_type) > 1", sql);
+        Assert.Contains("SUM(is_counter) > 1", sql);
         Assert.DoesNotContain("tenant_feature_definitions", sql);
     }
 
@@ -134,7 +146,8 @@ public sealed class CustomerAccountExternalKeyMigrationTests
         Assert.Contains("created|updated|deleted|blocked|unblocked|invited", subscriptions);
         Assert.Contains("ELSE event_key END", subscriptions);
         Assert.Contains("ORDER BY ordinal", subscriptions);
-        Assert.Contains("matched <> distinct_keys", subscriptions);
+        Assert.Contains("selected_count <> distinct_keys", subscriptions);
+        Assert.Contains("count(DISTINCT action_name)", subscriptions);
         Assert.Contains("char_length(moved) > 4000", subscriptions);
         Assert.Contains("current_row.id = candidates.id AND candidates.matched > 0", subscriptions);
 

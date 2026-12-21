@@ -51,8 +51,13 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                 throw new System.NotSupportedException("This key migration requires Oracle.");
             }
 
-            // Reserve the entire destination namespace before moving any rows. Otherwise
-            // a reverse migration could silently reassign unrelated pre-existing values.
+            // The provisioner may already have written canonical quotas. A lease resolves its
+            // counter by tenant and resource type. Never combine two families for one tenant.
+            // Rollback maps all customer quotas back and requires a vacant legacy destination.
+            var targetGuard =
+                target == "customer_account"
+                    ? $" AND NOT ({Exact("\"RESOURCE_TYPE\"", target)})"
+                    : string.Empty;
             migrationBuilder.Sql(
                 $"""
                 DECLARE
@@ -108,15 +113,30 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     END IF;
 
                     SELECT COUNT(*) INTO conflicts FROM "ENTITLEMENTS"."QUOTA_COUNTERS"
-                    WHERE {Reserved("\"RESOURCE_TYPE\"", source, target)};
+                    WHERE {Reserved("\"RESOURCE_TYPE\"", source, target)}{targetGuard};
                     IF conflicts > 0 THEN
                         RAISE_APPLICATION_ERROR(-20002, 'Occupied destination or invalid source in entitlements.quota_counters');
                     END IF;
 
                     SELECT COUNT(*) INTO conflicts FROM "ENTITLEMENTS"."quota_reservation_leases"
-                    WHERE {Reserved("\"RESOURCE_TYPE\"", source, target)};
+                    WHERE {Reserved("\"RESOURCE_TYPE\"", source, target)}{targetGuard};
                     IF conflicts > 0 THEN
                         RAISE_APPLICATION_ERROR(-20002, 'Occupied destination or invalid source in entitlements.quota_reservation_leases');
+                    END IF;
+
+                    SELECT COUNT(*) INTO conflicts FROM (
+                        SELECT "TENANT_ID"
+                        FROM (
+                            SELECT "TENANT_ID", "RESOURCE_TYPE", 1 AS is_counter FROM "ENTITLEMENTS"."QUOTA_COUNTERS"
+                            UNION ALL
+                            SELECT "TENANT_ID", "RESOURCE_TYPE", 0 FROM "ENTITLEMENTS"."quota_reservation_leases"
+                        ) ownership
+                        WHERE "RESOURCE_TYPE" IN ('{source}', '{target}')
+                        GROUP BY "TENANT_ID"
+                        HAVING "TENANT_ID" IS NULL OR COUNT(DISTINCT "RESOURCE_TYPE") > 1 OR SUM(is_counter) > 1
+                    );
+                    IF conflicts > 0 THEN
+                        RAISE_APPLICATION_ERROR(-20003, 'Ambiguous quota counter or lease ownership');
                     END IF;
 
                     UPDATE "ENTITLEMENTS"."FEATURES" SET "NAME" = '{newFeature}.Enabled' WHERE {Exact(
