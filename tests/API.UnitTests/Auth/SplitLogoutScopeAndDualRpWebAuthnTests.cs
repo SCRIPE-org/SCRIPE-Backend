@@ -70,7 +70,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
         appHeaders.Should().NotContain("scr.oidc.session");
 
         // 2. Central federation enabled + omitted logoutScope defaults to app scope
-        var userDefaultCtrl = new UserAuthController(
+        var userDefaultCtrl = new CustomerAccountAuthController(
             sender,
             MsOptions.Create(new BrandingSettings()),
             MsOptions.Create(new CentralFederationOptions { Enabled = true })
@@ -219,7 +219,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 
     [Theory]
     [InlineData("/api/v1/auth/admin/refresh", false, false)]
-    [InlineData("/api/v1/auth/user/refresh", false, false)]
+    [InlineData("/api/v1/auth/customer-account/refresh", false, false)]
     [InlineData("/api/v1/auth/sso/handoff", false, true)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", false, true)]
     [InlineData("/api/v1/auth/admin/login", true, true)]

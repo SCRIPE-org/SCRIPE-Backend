@@ -45,7 +45,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
                 );
                 if (adminResult.IsFailure)
                 {
-                    var userResult = await _userReader.GetByIdAsync(
+                    var userResult = await _customerAccountReader.GetByIdAsync(
                         entity.TenantId.Value,
                         decryptedIdentityUserId.Value,
                         ct

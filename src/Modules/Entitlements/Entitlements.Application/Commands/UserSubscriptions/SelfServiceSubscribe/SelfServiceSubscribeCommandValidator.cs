@@ -11,7 +11,7 @@ public sealed class SelfServiceSubscribeCommandValidator
     public SelfServiceSubscribeCommandValidator()
     {
         RuleFor(v => v.TenantId).NotEmpty();
-        RuleFor(v => v.UserId).NotEmpty();
+        RuleFor(v => v.CustomerAccountId).NotEmpty();
         RuleFor(v => v.PlanName).NotEmpty().MaximumLength(200);
         RuleFor(v => v.BillingCycle).NotEmpty().MaximumLength(200);
     }

@@ -293,7 +293,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     [Fact]
     public async Task LookupCrmAssignees_NonAdminCrmRep_SucceedsWithEncryptedIdsAndMaskedEmails()
     {
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
         var enc = CreateStrictEncryptor();
@@ -301,7 +301,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var userCandId = Guid.NewGuid();
         var teamCandId = Guid.NewGuid();
 
-        userReader
+        customerAccountReader
             .SearchActiveUsersAsync(_tenantId, "ali", 25, false, Arg.Any<CancellationToken>())
             .Returns(
                 new[]
@@ -328,7 +328,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                     ),
                 }
             );
-        fls.GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+        fls.GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email" });
 
         var caller = FakeCurrentUser
@@ -338,7 +338,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.leads.read");
 
-        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: "ali", Kind: "all"),
@@ -363,7 +369,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     [Fact]
     public async Task LookupCrmAssignees_WithoutCrmPermissions_ReturnsForbidden()
     {
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var fls = CreateEmptyFlsResolver();
         var enc = CreateStrictEncryptor();
@@ -374,13 +380,19 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .ForTenant(_tenantId)
             .WithId(_callerUserId);
 
-        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(new LookupCrmAssigneesQuery(), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Forbidden");
-        await userReader
+        await customerAccountReader
             .DidNotReceive()
             .SearchActiveUsersAsync(
                 Arg.Any<Guid>(),
@@ -394,7 +406,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     [Fact]
     public async Task LookupCrmAssignees_KindFilter_QueriesOnlyRequestedProvider()
     {
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var fls = CreateEmptyFlsResolver();
         var enc = CreateStrictEncryptor();
@@ -409,7 +421,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .WithId(_callerUserId)
             .WithPermissions("crm.records.assign");
 
-        var handler = new LookupCrmAssigneesQueryHandler(userReader, teamReader, caller, enc, fls);
+        var handler = new LookupCrmAssigneesQueryHandler(
+            customerAccountReader,
+            teamReader,
+            caller,
+            enc,
+            fls
+        );
 
         var result = await handler.Handle(
             new LookupCrmAssigneesQuery(Search: null, Kind: "team"),
@@ -417,7 +435,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        await userReader
+        await customerAccountReader
             .DidNotReceive()
             .SearchActiveUsersAsync(
                 Arg.Any<Guid>(),
@@ -455,7 +473,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var idemp = Substitute.For<ICrmIdempotencyStore>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var fls = CreateEmptyFlsResolver();
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
 
         var pipeline = BuildDealPipeline(_tenantId, stage1ExitFieldsJson: """["ownerUserId"]""");
         var opp = new CrmOpportunity
@@ -506,7 +524,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             visibility,
             enc,
             fls,
-            tenantUserLookupReader: userReader
+            tenantUserLookupReader: customerAccountReader
         );
 
         // Missing OwnerUserId should fail gate
@@ -525,10 +543,10 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
 
         // Providing valid tenant owner should pass gate and persist OwnerUserId + hydrate OwnerDisplayName
         var targetOwnerId = Guid.NewGuid();
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(_tenantId, targetOwnerId, Arg.Any<CancellationToken>())
             .Returns(true);
-        userReader
+        customerAccountReader
             .GetUserDisplayNamesAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -708,7 +726,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
         var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var uow = Substitute.For<ICRMUnitOfWork>();
         var fls = CreateEmptyFlsResolver();
 
@@ -763,7 +781,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             fls,
             accountPartyRefRepository: accountRepo,
             contactPartyRefRepository: contactRepo,
-            tenantUserLookupReader: userReader
+            tenantUserLookupReader: customerAccountReader
         );
 
         // Cross-tenant AccountId on exit gate must fail
@@ -794,7 +812,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                     OwnerUserId = _callerUserId,
                 }
             );
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(_tenantId, targetOwnerId, Arg.Any<CancellationToken>())
             .Returns(true);
 
@@ -827,7 +845,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var uow = Substitute.For<ICRMUnitOfWork>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var fls = CreateEmptyFlsResolver();
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
 
         var unprivileged = FakeCurrentUser
@@ -843,7 +861,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             visibility,
             enc,
             fls,
-            tenantUserLookupReader: userReader,
+            tenantUserLookupReader: customerAccountReader,
             tenantTeamLookupReader: teamReader
         );
         var unprivRes = await unprivHandler.Handle(
@@ -869,7 +887,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             visibility,
             enc,
             fls,
-            tenantUserLookupReader: userReader,
+            tenantUserLookupReader: customerAccountReader,
             tenantTeamLookupReader: teamReader
         );
 
@@ -897,7 +915,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .GetByIdWithTrackingAsync(foreignLead.Id, Arg.Any<CancellationToken>())
             .Returns(foreignLead);
         var activeTenantAssigneeId = Guid.NewGuid();
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(
                 _tenantId,
                 activeTenantAssigneeId,
@@ -942,7 +960,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .Returns(true);
 
         var foreignUserId = Guid.NewGuid();
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(_tenantId, foreignUserId, Arg.Any<CancellationToken>())
             .Returns(false);
 
@@ -959,10 +977,10 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
 
         // Valid owner succeeds and hydrates OwnerDisplayName
         var validUserId = Guid.NewGuid();
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(_tenantId, validUserId, Arg.Any<CancellationToken>())
             .Returns(true);
-        userReader
+        customerAccountReader
             .GetUserDisplayNamesAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -991,7 +1009,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var idemp = Substitute.For<ICrmIdempotencyStore>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var fls = CreateEmptyFlsResolver();
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
 
         var opp = new CrmOpportunity
@@ -1016,10 +1034,10 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .Returns(true);
 
         var targetUserId = Guid.NewGuid();
-        userReader
+        customerAccountReader
             .IsActiveUserInTenantAsync(_tenantId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(true);
-        userReader
+        customerAccountReader
             .GetUserDisplayNamesAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1041,7 +1059,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             visibility,
             enc,
             fls,
-            userReader,
+            customerAccountReader,
             teamReader
         );
 
@@ -1790,7 +1808,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
         var partyRead = Substitute.For<ICrmPartyReadService>();
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var visibility = CreateRealVisibilityPolicy();
         var fls = CreateEmptyFlsResolver();
@@ -1889,7 +1907,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                     [contactPartyId] = new(contactPartyId, "Hossam Eldin", null, "Person", true),
                 }
             );
-        userReader
+        customerAccountReader
             .GetUserDisplayNamesAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1911,7 +1929,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             fls,
             partyRead,
             accRepo,
-            userReader,
+            customerAccountReader,
             teamReader
         );
         var leadsRes = await leadsHandler.Handle(new GetLeadsQuery(), CancellationToken.None);
@@ -1930,7 +1948,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             fls,
             partyRead,
             accRepo,
-            userReader,
+            customerAccountReader,
             teamReader
         );
         var oppsRes = await oppsHandler.Handle(new GetOpportunitiesQuery(), CancellationToken.None);
@@ -2457,12 +2475,12 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     public async Task LookupCrmAssignees_AndCrmEntityLookupProvider_BlockRestrictedLeadAndUserEmailSearchOracle()
     {
         // Part 1: LookupCrmAssigneesQueryHandler gates includeEmailInSearch from users.email FLS
-        var userReader = Substitute.For<ICrmTenantUserLookupReader>();
+        var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
         var enc = CreateStrictEncryptor();
 
-        userReader
+        customerAccountReader
             .SearchActiveUsersAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string?>(),
@@ -2480,20 +2498,20 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .WithPermissions("crm.leads.read");
 
         var assigneeHandler = new LookupCrmAssigneesQueryHandler(
-            userReader,
+            customerAccountReader,
             teamReader,
             caller,
             enc,
             fls
         );
 
-        fls.GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+        fls.GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email" });
         await assigneeHandler.Handle(
             new LookupCrmAssigneesQuery(Search: "ali@secret.test", Kind: "user"),
             CancellationToken.None
         );
-        await userReader
+        await customerAccountReader
             .Received(1)
             .SearchActiveUsersAsync(
                 _tenantId,
@@ -2503,13 +2521,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                 Arg.Any<CancellationToken>()
             );
 
-        fls.GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+        fls.GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         await assigneeHandler.Handle(
             new LookupCrmAssigneesQuery(Search: "ali@public.test", Kind: "user"),
             CancellationToken.None
         );
-        await userReader
+        await customerAccountReader
             .Received(1)
             .SearchActiveUsersAsync(
                 _tenantId,

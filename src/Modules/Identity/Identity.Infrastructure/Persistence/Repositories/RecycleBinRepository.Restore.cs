@@ -56,14 +56,14 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<User?> RestoreUserAsync(
+    public async Task<CustomerAccount?> RestoreCustomerAccountAsync(
         Guid id,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
         var entity = await _context
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 u =>
                     u.Id == id

@@ -65,7 +65,7 @@ public sealed class CreateIdentityProviderCommandHandlerTests
             SamlCertificate: null,
             ClaimMappingJson: null,
             EnabledForAdmins: true,
-            EnabledForUsers: false,
+            EnabledForCustomerAccounts: false,
             IconUrl: null,
             ButtonColor: null,
             ButtonLabel: null,

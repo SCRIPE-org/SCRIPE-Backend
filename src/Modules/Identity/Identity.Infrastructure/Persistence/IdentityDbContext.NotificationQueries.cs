@@ -79,21 +79,25 @@ public abstract partial class IdentityDbContext
         CancellationToken ct = default
     )
     {
-        var adminEmail = await Admins
+        // The dispatch contract carries an untyped ID. A missing address or a deleted
+        // principal must never redirect a message to the other account family.
+        var addresses = await Admins
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(a => a.Id == recipientId && !a.IsDeleted)
-            .Select(a => a.Email)
-            .FirstOrDefaultAsync(ct);
+            .Where(a => a.Id == recipientId)
+            .Select(a => a.IsDeleted ? null : a.Email)
+            .Concat(
+                CustomerAccounts
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(c => c.Id == recipientId)
+                    .Select(c => c.IsDeleted ? null : c.Email)
+            )
+            .Take(2)
+            .ToListAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(adminEmail))
-            return adminEmail;
-
-        return await Users
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(u => u.Id == recipientId && !u.IsDeleted)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync(ct);
+        return addresses.Count == 1 && !string.IsNullOrWhiteSpace(addresses[0])
+            ? addresses[0]
+            : null;
     }
 }

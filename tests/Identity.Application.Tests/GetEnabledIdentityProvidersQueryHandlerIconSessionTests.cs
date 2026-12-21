@@ -89,7 +89,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
     {
         var provider = Provider("google", iconUrl: null);
         _idpRepository
-            .GetEnabledForUsersAsync(null, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForCustomerAccountsAsync(null, "inherit", Arg.Any<CancellationToken>())
             .Returns(new[] { provider });
         _idEncryption.Encrypt(provider.Id).Returns("encrypted-id");
 

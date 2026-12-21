@@ -249,7 +249,7 @@ public sealed class TenantDrilldownTenantAccessTests
             tenantRepository,
             Substitute.For<IAdminRepository>(),
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             encryption,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),

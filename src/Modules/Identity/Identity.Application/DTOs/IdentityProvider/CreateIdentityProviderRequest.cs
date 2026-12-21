@@ -20,7 +20,7 @@ public sealed record CreateIdentityProviderRequest(
     string? SamlCertificate,
     string? ClaimMappingJson,
     bool EnabledForAdmins,
-    bool EnabledForUsers,
+    bool EnabledForCustomerAccounts,
     string? IconUrl,
     string? ButtonColor,
     string? ButtonLabel,

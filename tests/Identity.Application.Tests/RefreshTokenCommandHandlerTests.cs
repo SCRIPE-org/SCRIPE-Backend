@@ -18,7 +18,8 @@ public sealed class RefreshTokenCommandHandlerTests
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAdminSecurityService _adminSecurityService =
@@ -88,7 +89,7 @@ public sealed class RefreshTokenCommandHandlerTests
         _handler = new RefreshTokenCommandHandler(
             _refreshTokenRepository,
             _adminRepository,
-            _userRepository,
+            _customerAccountRepository,
             _jwtService,
             _unitOfWork,
             _adminSecurityService,
@@ -107,7 +108,7 @@ public sealed class RefreshTokenCommandHandlerTests
         new()
         {
             Id = Guid.NewGuid(),
-            UserId = userId,
+            CustomerAccountId = userId,
             Token = value,
             CreatedAt = DateTime.UtcNow.AddHours(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(23),
@@ -123,7 +124,7 @@ public sealed class RefreshTokenCommandHandlerTests
     {
         var userId = Guid.NewGuid();
         var token = CreateUserToken(userId);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "deactivated-user",
@@ -133,7 +134,7 @@ public sealed class RefreshTokenCommandHandlerTests
         _refreshTokenRepository
             .GetByTokenAsync(token.Token, Arg.Any<CancellationToken>())
             .Returns(token);
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
             new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
@@ -154,7 +155,7 @@ public sealed class RefreshTokenCommandHandlerTests
     {
         var userId = Guid.NewGuid();
         var token = CreateUserToken(userId);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "deleted-user",
@@ -165,7 +166,7 @@ public sealed class RefreshTokenCommandHandlerTests
         _refreshTokenRepository
             .GetByTokenAsync(token.Token, Arg.Any<CancellationToken>())
             .Returns(token);
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
             new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
@@ -208,7 +209,7 @@ public sealed class RefreshTokenCommandHandlerTests
         ConfigureTransactionExecution();
         var userId = Guid.NewGuid();
         var token = CreateUserToken(userId);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "active-user",
@@ -227,9 +228,9 @@ public sealed class RefreshTokenCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _jwtService
-            .GenerateUserToken(userId, user.Username, user.TenantId)
+            .GenerateCustomerAccountToken(userId, user.Username, user.TenantId)
             .Returns("new-access-token");
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
@@ -244,7 +245,9 @@ public sealed class RefreshTokenCommandHandlerTests
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.UserId == userId && rt.Token == "new-refresh-token"),
+                Arg.Is<RefreshToken>(rt =>
+                    rt.CustomerAccountId == userId && rt.Token == "new-refresh-token"
+                ),
                 Arg.Any<CancellationToken>()
             );
         await _refreshTokenRepository
@@ -264,7 +267,7 @@ public sealed class RefreshTokenCommandHandlerTests
         ConfigureVoidTransactionExecution();
         var userId = Guid.NewGuid();
         var token = CreateUserToken(userId);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "active-user",
@@ -283,9 +286,9 @@ public sealed class RefreshTokenCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(false);
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _jwtService
-            .GenerateUserToken(userId, user.Username, user.TenantId)
+            .GenerateCustomerAccountToken(userId, user.Username, user.TenantId)
             .Returns("new-access-token");
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
@@ -299,7 +302,7 @@ public sealed class RefreshTokenCommandHandlerTests
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _refreshTokenRepository
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForUserAsync(default, default, default);
+            .RevokeAllForCustomerAccountAsync(default, default, default);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
     }
 
@@ -325,7 +328,7 @@ public sealed class RefreshTokenCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(false);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "active-user",
@@ -333,9 +336,9 @@ public sealed class RefreshTokenCommandHandlerTests
             IsActive = true,
             IsDeleted = false,
         };
-        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _jwtService
-            .GenerateUserToken(userId, user.Username, user.TenantId)
+            .GenerateCustomerAccountToken(userId, user.Username, user.TenantId)
             .Returns("new-access-token");
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
@@ -347,7 +350,7 @@ public sealed class RefreshTokenCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForUserAsync(
+            .RevokeAllForCustomerAccountAsync(
                 userId,
                 "Refresh token reuse detected",
                 Arg.Any<CancellationToken>()
@@ -402,7 +405,7 @@ public sealed class RefreshTokenCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForUserAsync(
+            .RevokeAllForCustomerAccountAsync(
                 userId,
                 "Refresh token reuse detected",
                 Arg.Any<CancellationToken>()

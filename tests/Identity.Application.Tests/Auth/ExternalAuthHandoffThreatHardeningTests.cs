@@ -143,17 +143,17 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             .IsValid.Should()
             .BeFalse();
 
-        var userValidator = new VerifyUser2FACommandValidator();
+        var userValidator = new VerifyCustomerAccount2FACommandValidator();
         (
             await userValidator.ValidateAsync(
-                new VerifyUser2FACommand("u", "pw", "123456", ReturnPath: "/home")
+                new VerifyCustomerAccount2FACommand("u", "pw", "123456", ReturnPath: "/home")
             )
         )
             .IsValid.Should()
             .BeFalse();
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var adminHandler = new Verify2FACommandHandler(
             adminRepo,
             Substitute.For<IRefreshTokenRepository>(),
@@ -186,7 +186,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             .DidNotReceiveWithAnyArgs()
             .GetByIdentifierForLoginAsync(default!, default, default);
 
-        var userHandler = new VerifyUser2FACommandHandler(
+        var userHandler = new VerifyCustomerAccount2FACommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
@@ -199,7 +199,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             CreateLocalizer()
         );
         var userRes = await userHandler.Handle(
-            new VerifyUser2FACommand("missing@x.com", "pw", "123456", ReturnPath: "/x"),
+            new VerifyCustomerAccount2FACommand("missing@x.com", "pw", "123456", ReturnPath: "/x"),
             CancellationToken.None
         );
         userRes.IsFailure.Should().BeTrue();
@@ -540,7 +540,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             oidcClient,
             loginRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IExternalAdminSessionService>(),

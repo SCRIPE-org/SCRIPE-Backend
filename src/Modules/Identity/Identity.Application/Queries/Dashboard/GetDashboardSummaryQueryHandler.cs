@@ -13,7 +13,7 @@ public sealed class GetDashboardSummaryQueryHandler
     : IRequestHandler<GetDashboardSummaryQuery, Result<DashboardSummaryResponse>>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IAuditLogRepository _auditLogRepository;
@@ -24,7 +24,7 @@ public sealed class GetDashboardSummaryQueryHandler
     /// Initializes a new instance of <see cref="GetDashboardSummaryQueryHandler"/>.
     /// </summary>
     /// <param name="adminRepository">Repository for querying administrator entities.</param>
-    /// <param name="userRepository">Repository for querying user entities.</param>
+    /// <param name="customerAccountRepository">Repository for querying user entities.</param>
     /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
     /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
     /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
@@ -32,7 +32,7 @@ public sealed class GetDashboardSummaryQueryHandler
     /// <param name="subscriptionDashboard">Provider for subscription dashboard metrics and KPI summaries.</param>
     public GetDashboardSummaryQueryHandler(
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IAuditLogRepository auditLogRepository,
@@ -41,7 +41,7 @@ public sealed class GetDashboardSummaryQueryHandler
     )
     {
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
         _auditLogRepository = auditLogRepository;
@@ -65,8 +65,8 @@ public sealed class GetDashboardSummaryQueryHandler
         // ─── Lightweight counts (NO Include, NO entity loading) ──────
         var totalAdmins = await _adminRepository.CountAsync(null, tenantIds, false, ct);
         var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
-        var totalUsers = await _userRepository.CountAsync(null, tenantIds, ct);
-        var activeUsers = await _userRepository.CountAsync(true, tenantIds, ct);
+        var totalUsers = await _customerAccountRepository.CountAsync(null, tenantIds, ct);
+        var activeUsers = await _customerAccountRepository.CountAsync(true, tenantIds, ct);
         var totalTenants =
             tenantIds == null
                 ? await _tenantRepository.CountCustomerTenantsAsync(null, false, ct)

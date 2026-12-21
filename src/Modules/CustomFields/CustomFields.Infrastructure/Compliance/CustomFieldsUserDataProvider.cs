@@ -26,7 +26,7 @@ namespace CustomFields.Infrastructure.Compliance;
 /// A DSR subject is an Identity <c>Admin</c> or <c>User</c> id (see <see cref="SubjectType"/>).
 /// Custom-field values are keyed by <c>OwnerEntityId</c>, which is the id of whatever entity the
 /// field is attached to. Those two coincide for the entity types that ARE the subject —
-/// <c>identity.user</c> and <c>identity.admin</c> are both registered extensible types — and they do
+/// <c>identity.customer-account</c> and <c>identity.admin</c> are both registered extensible types — and they do
 /// NOT coincide for person-like entities owned by other modules (<c>party.person</c>, <c>staff</c>),
 /// whose owner id is that module's own primary key.
 ///

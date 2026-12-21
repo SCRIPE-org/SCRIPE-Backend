@@ -7,9 +7,9 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Signup;
 using Identity.Application.Tests.Architecture;
@@ -81,13 +81,13 @@ public sealed class InternalTenantProtectionTests
         return result.Value.VerificationToken!;
     }
 
-    private static RegisterUserCommandHandler CreateRegisterUserHandler(
+    private static RegisterCustomerAccountCommandHandler CreateRegisterUserHandler(
         ITenantRepository tenantRepo,
-        out IUserRepository userRepo,
+        out ICustomerAccountRepository userRepo,
         out IIdentityUnitOfWork unitOfWork
     )
     {
-        userRepo = Substitute.For<IUserRepository>();
+        userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo
             .UsernameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
@@ -101,13 +101,13 @@ public sealed class InternalTenantProtectionTests
 
         var jwtService = Substitute.For<IJwtService>();
         jwtService
-            .GenerateUserToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>())
+            .GenerateCustomerAccountToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>())
             .Returns("user-access-token");
         jwtService.GenerateRefreshToken().Returns("user-refresh-token");
 
         var quotaService = Substitute.For<ITenantQuotaService>();
         quotaService
-            .CanCreateUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .CanCreateCustomerAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -134,7 +134,7 @@ public sealed class InternalTenantProtectionTests
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        return new RegisterUserCommandHandler(
+        return new RegisterCustomerAccountCommandHandler(
             userRepo,
             refreshTokenRepo,
             tenantRepo,
@@ -312,13 +312,21 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var result = await handler.Handle(
-            new RegisterUserCommand("attacker", "P@ssw0rd!2026", "atk@example.com", null, "SCRIPE"),
+            new RegisterCustomerAccountCommand(
+                "attacker",
+                "P@ssw0rd!2026",
+                "atk@example.com",
+                null,
+                "SCRIPE"
+            ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await userRepo.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -350,19 +358,33 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var missingResult = await handler.Handle(
-            new RegisterUserCommand("user1", "P@ssw0rd!2026", "user1@example.com", null, "MISSING"),
+            new RegisterCustomerAccountCommand(
+                "user1",
+                "P@ssw0rd!2026",
+                "user1@example.com",
+                null,
+                "MISSING"
+            ),
             CancellationToken.None
         );
 
         var targetResult = await handler.Handle(
-            new RegisterUserCommand("user2", "P@ssw0rd!2026", "user2@example.com", null, "ALAHLY"),
+            new RegisterCustomerAccountCommand(
+                "user2",
+                "P@ssw0rd!2026",
+                "user2@example.com",
+                null,
+                "ALAHLY"
+            ),
             CancellationToken.None
         );
 
         targetResult.IsFailure.Should().BeTrue();
         targetResult.Error.Code.Should().Be(ErrorCodes.InvalidId);
         targetResult.Error.Message.Should().Be(missingResult.Error.Message);
-        await userRepo.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -387,12 +409,20 @@ public sealed class InternalTenantProtectionTests
         var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
 
         var result = await handler.Handle(
-            new RegisterUserCommand("fan1", "P@ssw0rd!2026", "fan1@example.com", null, "ALAHLY"),
+            new RegisterCustomerAccountCommand(
+                "fan1",
+                "P@ssw0rd!2026",
+                "fan1@example.com",
+                null,
+                "ALAHLY"
+            ),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
-        await userRepo.Received(1).AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        await userRepo
+            .Received(1)
+            .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -800,7 +830,7 @@ public sealed class InternalTenantProtectionTests
             .Returns(true);
 
         var result = await handler.Handle(
-            new RegisterUserCommand(
+            new RegisterCustomerAccountCommand(
                 "existing-user",
                 "P@ssw0rd!2026",
                 "existing@example.com",

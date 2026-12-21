@@ -69,7 +69,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         falconEntra.ButtonLabel.Should().Be("Sign in with Falcons SSO");
         falconEntra.ButtonColor.Should().Be("#E5A93C");
         falconEntra.EnabledForAdmins.Should().BeTrue();
-        falconEntra.EnabledForUsers.Should().BeTrue();
+        falconEntra.EnabledForCustomerAccounts.Should().BeTrue();
         falconEntra.IsActive.Should().BeTrue();
         falconEntra.ClientSecretEncrypted.Should().Be("enc:dev-falcon-entra-client-secret");
 
@@ -80,7 +80,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         acfcSaml.ButtonLabel.Should().Be("Sign in with ACFC SAML ID");
         acfcSaml.ButtonColor.Should().Be("#FACC15");
         acfcSaml.EnabledForAdmins.Should().BeTrue();
-        acfcSaml.EnabledForUsers.Should().BeTrue();
+        acfcSaml.EnabledForCustomerAccounts.Should().BeTrue();
         acfcSaml.IsActive.Should().BeTrue();
         acfcSaml.SamlIdpEntityId.Should().NotBeNullOrWhiteSpace();
         acfcSaml.SamlSsoUrl.Should().NotBeNullOrWhiteSpace();
@@ -91,7 +91,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         cert.Should().NotBeNull();
         cert!.Dispose();
 
-        // Verify GetEnabledForAdminsAsync / GetEnabledForUsersAsync respect modes & active filters.
+        // Verify GetEnabledForAdminsAsync / GetEnabledForCustomerAccountsAsync respect modes & active filters.
         var idpRepo = new IdentityProviderRepository(verifyCtx);
 
         var falconAdmins = await idpRepo.GetEnabledForAdminsAsync(
@@ -100,7 +100,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         );
         falconAdmins.Select(p => p.Slug).Should().BeEquivalentTo(["falcon-entra"]);
 
-        var falconUsers = await idpRepo.GetEnabledForUsersAsync(
+        var falconUsers = await idpRepo.GetEnabledForCustomerAccountsAsync(
             DevSeedConstants.FalconTenantId,
             "custom"
         );
@@ -115,7 +115,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
             .Should()
             .BeEquivalentTo(["google", "microsoft", "acfc-saml"]);
 
-        var acfcUsers = await idpRepo.GetEnabledForUsersAsync(
+        var acfcUsers = await idpRepo.GetEnabledForCustomerAccountsAsync(
             DevSeedConstants.ArabContractorsTenantId,
             "inherit"
         );

@@ -82,7 +82,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantAdminEmailResolver, TenantAdminEmailResolver>();
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
         services.AddScoped<ITenantActivityResolver, TenantActivityResolver>();
-        services.AddScoped<IUserInfoResolver, UserInfoResolver>();
+        services.AddScoped<ICustomerAccountInfoResolver, CustomerAccountInfoResolver>();
         services.AddScoped<IAdminInfoResolver, AdminInfoResolver>();
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();

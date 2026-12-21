@@ -58,7 +58,7 @@ namespace CustomFields.Application.ValueTypes;
 /// </para>
 ///
 /// <para>
-/// WHY THE ALLOWLIST IS EXACTLY ONE KEY. <c>identity.user</c> has a NON-NULLABLE <c>TenantId</c>: every
+/// WHY THE ALLOWLIST IS EXACTLY ONE KEY. <c>identity.customer-account</c> has a NON-NULLABLE <c>TenantId</c>: every
 /// user row belongs to exactly one tenant and is reachable only through that tenant's ambient filter,
 /// so both the write gate and the resolve path are tenant-safe by construction. Each of the three keys
 /// left out is left out for a reason, not for lack of time:
@@ -103,7 +103,7 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
     /// excluded. Ordinal comparison, because these keys are canonical registry identifiers that this
     /// handler compares against the registry's own resolved value, never against user input.
     /// </summary>
-    public static readonly IReadOnlyList<string> AllowedTargetKeys = ["identity.user"];
+    public static readonly IReadOnlyList<string> AllowedTargetKeys = ["identity.customer-account"];
 
     public UserReferenceValueTypeHandler(
         ILocalizer localizer,
@@ -145,7 +145,7 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
     /// exists at all: this class's own doc comment has always claimed "its target set is statically
     /// known, so a picker can be built against it today with no definition-level configuration" -- and
     /// until now nothing surfaced that fact to a client, so a picker had no way to act on it. Derived
-    /// from <see cref="AllowedTargetKeys"/> rather than restating "identity.user", so the two can never
+    /// from <see cref="AllowedTargetKeys"/> rather than restating "identity.customer-account", so the two can never
     /// disagree; guarded on Count == 1 because with two allowed targets there is no single answer and
     /// the honest response becomes null again, exactly as on the base class.
     /// </summary>

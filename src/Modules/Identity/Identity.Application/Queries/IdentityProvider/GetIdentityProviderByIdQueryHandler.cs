@@ -93,7 +93,7 @@ public sealed class GetIdentityProviderByIdQueryHandler
             SamlCertificate: provider.SamlCertificate,
             ClaimMappingJson: provider.ClaimMappingJson,
             EnabledForAdmins: provider.EnabledForAdmins,
-            EnabledForUsers: provider.EnabledForUsers,
+            EnabledForCustomerAccounts: provider.EnabledForCustomerAccounts,
             IconUrl: provider.IconUrl,
             ButtonColor: provider.ButtonColor,
             ButtonLabel: provider.ButtonLabel,

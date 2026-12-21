@@ -88,7 +88,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         // User unlink: no password, no verified phone, single external link -> blocked!
         var userId = Guid.NewGuid();
         var userLinkId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "u.sso",
@@ -101,23 +101,23 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = userLinkId,
-                    UserId = userId,
+                    CustomerAccountId = userId,
                     ProviderName = "google",
                     ProviderKey = "u-1",
                 }
             );
-        extRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
-        var userRepo = Substitute.For<IUserRepository>();
+        extRepo.CountByCustomerAccountIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
-        var userUnlink = new UnlinkUserExternalAccountCommandHandler(
+        var userUnlink = new UnlinkCustomerAccountExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             userRepo
         );
         (
             await userUnlink.Handle(
-                new UnlinkUserExternalAccountCommand(userId, userLinkId),
+                new UnlinkCustomerAccountExternalAccountCommand(userId, userLinkId),
                 CancellationToken.None
             )
         )
@@ -128,7 +128,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         user.PhoneNumber = "+201000000001";
         (
             await userUnlink.Handle(
-                new UnlinkUserExternalAccountCommand(userId, userLinkId),
+                new UnlinkCustomerAccountExternalAccountCommand(userId, userLinkId),
                 CancellationToken.None
             )
         )
@@ -141,7 +141,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             TenantId = tenantId,
@@ -176,18 +176,23 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = userId,
+                    CustomerAccountId = userId,
                     ProviderName = "google",
                     ProviderKey = "g-sub-1",
                 }
             );
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var pendingTickets = Substitute.For<ITwoFactorPendingTicketService>();
         pendingTickets
-            .IssueForUserAsync(userId, "user:external:google", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                userId,
+                "user:external:google",
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("pending-mfa-ticket-1");
 
         var l = Substitute.For<ILocalizer>();
@@ -321,7 +326,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         var refreshHandler = new RefreshTokenCommandHandler(
             refreshRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAdminSecurityService>(),

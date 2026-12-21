@@ -121,7 +121,11 @@ public sealed class AccountDossierAndQuotasBatchingTests
             .GetLimitAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
         featureChecker
-            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(
+                tenantId,
+                "Identity.CustomerAccounts.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(100);
         featureChecker
             .IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>())
@@ -140,7 +144,13 @@ public sealed class AccountDossierAndQuotasBatchingTests
             .Returns(
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
-                    [QuotaResourceTypes.User] = new QuotaStatusSnapshot(true, 18, 2, 100, 80),
+                    [QuotaResourceTypes.CustomerAccount] = new QuotaStatusSnapshot(
+                        true,
+                        18,
+                        2,
+                        100,
+                        80
+                    ),
                     [QuotaResourceTypes.Reservation] = new QuotaStatusSnapshot(
                         true,
                         40,
@@ -166,7 +176,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
 
         Assert.True(result.IsSuccess);
         var usersQuota = Assert.Single(result.Value.Quotas, q =>
-            q.QuotaCode == "Identity.Users.MaxPerTenant"
+            q.QuotaCode == "Identity.CustomerAccounts.MaxPerTenant"
         );
         Assert.Equal(20, usersQuota.CurrentUsage);
         var venueQuota = Assert.Single(result.Value.Quotas, q =>

@@ -157,7 +157,7 @@ public sealed partial class SessionIssuerService
         );
     }
 
-    private async Task PruneConcurrentUserSessionsAsync(
+    private async Task PruneConcurrentCustomerAccountSessionsAsync(
         Guid userId,
         SessionPolicyDto sessionPolicy,
         bool isRotation,
@@ -170,7 +170,10 @@ public sealed partial class SessionIssuerService
         if (isRotation || !enforceLimit || sessionPolicy.MaxConcurrentSessions is not > 0)
             return;
 
-        var active = await _refreshTokenRepository.GetActiveTrackedByUserIdAsync(userId, ct);
+        var active = await _refreshTokenRepository.GetActiveTrackedByCustomerAccountIdAsync(
+            userId,
+            ct
+        );
         await RevokeExcessTrackedSessionsAsync(
             active,
             sessionPolicy.MaxConcurrentSessions.Value,

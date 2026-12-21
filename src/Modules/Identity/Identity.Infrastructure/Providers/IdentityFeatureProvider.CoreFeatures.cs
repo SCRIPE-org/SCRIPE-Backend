@@ -58,21 +58,21 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
             ),
             new(
                 "Identity.BulkProvisioning",
-                "Bulk Admin & User Provisioning",
+                "Bulk Admin and Customer Account Provisioning",
                 "الإنشاء الجماعي للمشرفين والمستخدمين",
-                "Allow controlled bulk spreadsheet import and onboarding of admins and users.",
-                "السماح بالاستيراد الجماعي وتهيئة المشرفين والمستخدمين عبر الجداول.",
+                "Allow controlled bulk spreadsheet import and onboarding of admins and customer accounts.",
+                "السماح بالاستيراد الجماعي وتهيئة المشرفين وحسابات العملاء عبر الجداول.",
                 "Boolean",
                 "false",
                 "Security",
                 104
             ),
-            // ── User Management ──
+            // ── Customer Account Management ──
             new(
-                "Identity.Users.Enabled",
-                "User Management",
-                "إدارة المستخدمين",
-                "Enable user management sub-module",
+                "Identity.CustomerAccounts.Enabled",
+                "Customer Account Management",
+                "إدارة حسابات العملاء",
+                "Manage customer accounts",
                 null,
                 "Boolean",
                 "false",
@@ -80,10 +80,10 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 110
             ),
             new(
-                "Identity.Users.MaxPerTenant",
-                "Max Users Per Tenant",
-                "الحد الأقصى للمستخدمين",
-                "Maximum users per tenant (-1 = unlimited, 0 = none)",
+                "Identity.CustomerAccounts.MaxPerTenant",
+                "Customer Account Limit per Tenant",
+                "الحد الأقصى لحسابات العملاء",
+                "Maximum customer accounts per tenant (-1 = unlimited, 0 = none)",
                 null,
                 "Numeric",
                 "0",
@@ -91,10 +91,10 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 111
             ),
             new(
-                "Identity.Users.Unlock.Enabled",
-                "User Unlock",
-                "فتح حساب المستخدم",
-                "Allow unlocking locked user accounts",
+                "Identity.CustomerAccounts.Unlock.Enabled",
+                "Unlock Customer Accounts",
+                "إلغاء قفل حساب العميل",
+                "Allow unlocking locked customer accounts",
                 null,
                 "Boolean",
                 "false",

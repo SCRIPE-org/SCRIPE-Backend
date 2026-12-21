@@ -102,7 +102,7 @@ public sealed class LookupCrmAssigneesQueryHandler
         if (includeUsers)
         {
             var restrictedUserFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-                "users",
+                "customer-accounts",
                 ct
             ) ?? new HashSet<string>();
 

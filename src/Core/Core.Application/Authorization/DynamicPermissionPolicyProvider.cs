@@ -54,6 +54,19 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 .RequireClaim("admin", "true")
                 .Build(),
 
+            "CustomerAccountOnly" => new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .RequireAssertion(ctx =>
+                    ctx.User.FindAll("principal_type").ToArray() is [{ Value: "customer_account" }]
+                    && ctx.User.FindAll("admin").ToArray() is [{ Value: "false" }]
+                    && ctx.User.FindAll("tenantId").ToArray() is [var tenant]
+                    && Guid.TryParse(tenant.Value, out var tenantId)
+                    && tenantId != Guid.Empty
+                    && !ctx.User.HasClaim(claim => claim.Type == "imp")
+                    && IsPluginTokenAllowedForResource(ctx)
+                )
+                .Build(),
+
             "UserOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim("admin", "false")

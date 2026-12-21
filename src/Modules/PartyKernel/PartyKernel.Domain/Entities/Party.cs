@@ -35,7 +35,7 @@ public class Party : AuditableEntity<Guid>, ITenantAwareEntity
     [AuditRedacted]
     public string DisplayName { get; set; } = null!;
     public Guid? LinkedAdminId { get; set; }
-    public Guid? LinkedUserId { get; set; }
+    public Guid? LinkedCustomerAccountId { get; set; }
 
     /// <summary>
     /// Application-managed optimistic concurrency token for the Party identity aggregate.

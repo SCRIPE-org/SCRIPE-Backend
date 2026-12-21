@@ -24,7 +24,7 @@ public sealed class CreateOrganizationCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IAdminReader? _adminReader;
-    private readonly IUserReader? _userReader;
+    private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly ILocalizer? _localizer;
     private readonly IQuotaCounterService? _quotaCounterService;
 
@@ -37,7 +37,7 @@ public sealed class CreateOrganizationCommandHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IAdminReader? adminReader = null,
-        IUserReader? userReader = null,
+        ICustomerAccountReader? customerAccountReader = null,
         ILocalizer? localizer = null,
         IQuotaCounterService? quotaCounterService = null
     )
@@ -50,7 +50,7 @@ public sealed class CreateOrganizationCommandHandler
         _currentUser = currentUser;
         _featureChecker = featureChecker;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _localizer = localizer;
         _quotaCounterService = quotaCounterService;
     }
@@ -83,7 +83,11 @@ public sealed class CreateOrganizationCommandHandler
             return linkedAdminError;
         }
 
-        var linkedUserError = await ValidateLinkedUserAsync(tenantId, request.LinkedUserId, ct);
+        var linkedUserError = await ValidateLinkedUserAsync(
+            tenantId,
+            request.LinkedCustomerAccountId,
+            ct
+        );
         if (linkedUserError is not null)
         {
             return linkedUserError;
@@ -112,7 +116,7 @@ public sealed class CreateOrganizationCommandHandler
                 ? request.LegalName
                 : request.DisplayName,
             LinkedAdminId = request.LinkedAdminId,
-            LinkedUserId = request.LinkedUserId,
+            LinkedCustomerAccountId = request.LinkedCustomerAccountId,
         };
         var organization = new PartyOrganization
         {
@@ -236,17 +240,17 @@ public sealed class CreateOrganizationCommandHandler
             return null;
         }
 
-        if (_userReader is null)
+        if (_customerAccountReader is null)
         {
             return Error.Problem("Linked User references are unavailable.");
         }
 
-        var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
+        var result = await _customerAccountReader.GetByIdAsync(tenantId, userId.Value, ct);
         return result.IsSuccess
             ? null
             : Error.NotFound(
                 ErrorCodes.NotFound,
-                _localizer?.NotFound("user") ?? "The linked user was not found."
+                _localizer?.NotFound("customerAccount") ?? "The linked user was not found."
             );
     }
 }

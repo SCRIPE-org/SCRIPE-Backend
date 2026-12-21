@@ -40,7 +40,7 @@ public sealed class PartyLinkedIdTransportTests
                 Type = PartyType.Person,
                 DisplayName = "Mina",
                 LinkedAdminId = "admin-token",
-                LinkedUserId = "user-token",
+                LinkedCustomerAccountId = "user-token",
             }
         );
 
@@ -50,7 +50,7 @@ public sealed class PartyLinkedIdTransportTests
             .Send(
                 Arg.Is<CreatePartyCommand>(command =>
                     command.LinkedAdminId == adminId
-                    && command.LinkedUserId == userId
+                    && command.LinkedCustomerAccountId == userId
                     && command.IdempotencyKey == "stable-create-key"
                 ),
                 Arg.Any<CancellationToken>()
@@ -99,7 +99,7 @@ public sealed class PartyLinkedIdTransportTests
             {
                 Type = PartyType.Person,
                 DisplayName = "Mina",
-                LinkedUserId = rawGuid,
+                LinkedCustomerAccountId = rawGuid,
             }
         );
 
@@ -141,7 +141,7 @@ public sealed class PartyLinkedIdTransportTests
                 Arg.Is<UpdatePartyCommand>(command =>
                     command.Id == partyId
                     && command.LinkedAdminId == adminId
-                    && command.LinkedUserId == null
+                    && command.LinkedCustomerAccountId == null
                 ),
                 Arg.Any<CancellationToken>()
             );

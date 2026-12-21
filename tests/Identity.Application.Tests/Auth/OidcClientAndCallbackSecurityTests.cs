@@ -383,7 +383,7 @@ public sealed class OidcClientAndCallbackSecurityTests
             oidc,
             extRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
             sessionSvc,

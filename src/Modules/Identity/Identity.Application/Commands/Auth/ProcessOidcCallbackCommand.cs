@@ -35,5 +35,5 @@ public sealed record ProcessOidcCallbackCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when OIDC callback authentication completes.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Auth:", "Admin:", "User:", "AuthorizedNavigation:"];
+        ["Auth:", "Admin:", "CustomerAccount:", "AuthorizedNavigation:"];
 }

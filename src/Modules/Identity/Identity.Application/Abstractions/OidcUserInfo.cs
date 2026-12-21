@@ -68,8 +68,8 @@ public class OidcUserInfo
     /// <summary>Whether the IdP is enabled for administrator authentication (<c>IdentityProvider.EnabledForAdmins</c>).</summary>
     public bool EnabledForAdmins { get; init; } = true;
 
-    /// <summary>Whether the IdP is enabled for end-user authentication (<c>IdentityProvider.EnabledForUsers</c>).</summary>
-    public bool EnabledForUsers { get; init; } = true;
+    /// <summary>Whether the IdP is enabled for end-user authentication (<c>IdentityProvider.EnabledForCustomerAccounts</c>).</summary>
+    public bool EnabledForCustomerAccounts { get; init; } = true;
 
     /// <summary>Validated origin to return to after central callback handoff.</summary>
     public string? ReturnOrigin { get; init; }

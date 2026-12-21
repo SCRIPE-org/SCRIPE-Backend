@@ -16,14 +16,14 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
-using UserEntity = Identity.Domain.Entities.User;
 
 namespace API.UnitTests.Security;
 
 /// <summary>
 /// Unit tests verifying that <see cref="Verify2FACommandHandler"/> and
-/// <see cref="VerifyUser2FACommandHandler"/> mark <c>IsExternalSsoFlow = true</c> strictly for
+/// <see cref="VerifyCustomerAccount2FACommandHandler"/> mark <c>IsExternalSsoFlow = true</c> strictly for
 /// federated SSO pending-ticket challenges (<c>oidc</c>, <c>oauth2</c>, <c>saml</c>) and never for
 /// native password, magic-link, or phone-OTP 2FA challenges, and never serialize the internal flag.
 /// </summary>
@@ -200,7 +200,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             Name = "Club A",
             IsActive = true,
         };
-        var user = new UserEntity
+        var user = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             Username = "user-a",
@@ -215,10 +215,14 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         };
 
         var pendingToken = ticketSource is not null
-            ? await pendingTickets.IssueForUserAsync(user.Id, ticketSource, staySignedIn: false)
+            ? await pendingTickets.IssueForCustomerAccountAsync(
+                user.Id,
+                ticketSource,
+                staySignedIn: false
+            )
             : null;
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         userRepo.GetByUsernameOrEmailAsync(user.Email, Arg.Any<CancellationToken>()).Returns(user);
@@ -236,7 +240,10 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueCustomerAccountSessionAsync(
+                Arg.Any<CustomerAccountSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -252,7 +259,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
                 )
             );
 
-        var handler = new VerifyUser2FACommandHandler(
+        var handler = new VerifyCustomerAccount2FACommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
@@ -267,13 +274,13 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         );
 
         var command = pendingToken is not null
-            ? new VerifyUser2FACommand(
+            ? new VerifyCustomerAccount2FACommand(
                 string.Empty,
                 null,
                 "654321",
                 TwoFactorPendingToken: pendingToken
             )
-            : new VerifyUser2FACommand(user.Email, "ValidPass!1", "654321");
+            : new VerifyCustomerAccount2FACommand(user.Email, "ValidPass!1", "654321");
 
         var result = await handler.Handle(command, CancellationToken.None);
 

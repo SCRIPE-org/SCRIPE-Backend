@@ -41,8 +41,8 @@ public interface IPasswordMutationService
     /// Validates, hashes, records history, updates <paramref name="user"/>, revokes prior
     /// sessions as configured, marks the revocation cache, audits, and notifies on password change.
     /// </summary>
-    Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
-        User user,
+    Task<Result<PasswordMutationOutcome>> MutateCustomerAccountPasswordAsync(
+        CustomerAccount user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default

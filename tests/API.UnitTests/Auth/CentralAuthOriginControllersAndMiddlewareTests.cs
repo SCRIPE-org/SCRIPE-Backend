@@ -13,7 +13,7 @@ using Core.Application.Settings;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Infrastructure.Services;
@@ -42,7 +42,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
     {
         var mediator = Substitute.For<ISender>();
         AdminLoginCommand? capturedAdminLogin = null;
-        UserLoginCommand? capturedUserLogin = null;
+        CustomerAccountLoginCommand? capturedUserLogin = null;
         var capturedRefreshes = new List<RefreshTokenCommand>();
 
         mediator
@@ -55,10 +55,10 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
                 );
             });
         mediator
-            .Send(Arg.Any<UserLoginCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CustomerAccountLoginCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                capturedUserLogin = ci.ArgAt<UserLoginCommand>(0);
+                capturedUserLogin = ci.ArgAt<CustomerAccountLoginCommand>(0);
                 return Result.Success(
                     new TokenResponse("at-u", "rt-u", DateTime.UtcNow.AddMinutes(15))
                 );
@@ -96,7 +96,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
 
         var userHttp = new DefaultHttpContext();
         userHttp.Request.Headers.Origin = "https://ahly.admin.scripe.org";
-        var userController = new UserAuthController(mediator)
+        var userController = new CustomerAccountAuthController(mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = userHttp },
         };
@@ -119,7 +119,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
         capturedRefreshes[0].RequestOrigin.Should().Be(AuthOrigin);
         capturedRefreshes[0].ExpectedPrincipalType.Should().Be("admin");
         capturedRefreshes[1].RequestOrigin.Should().Be("https://ahly.admin.scripe.org");
-        capturedRefreshes[1].ExpectedPrincipalType.Should().Be("user");
+        capturedRefreshes[1].ExpectedPrincipalType.Should().Be("customer_account");
     }
 
     [Fact]

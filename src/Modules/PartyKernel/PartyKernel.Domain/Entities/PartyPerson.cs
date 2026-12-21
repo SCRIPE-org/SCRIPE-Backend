@@ -69,7 +69,7 @@ public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
     /// Records that this person is being deleted, so modules holding a cross-module reference pointer at
     /// it — such as CustomFields, for <c>EntityReference</c> values — can clear that pointer. Call
     /// IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
-    /// <c>Identity.Domain.Entities.User.RaiseDeletedEvent</c> for the ordering rationale.
+    /// <c>Identity.Domain.Entities.CustomerAccount.RaiseDeletedEvent</c> for the ordering rationale.
     ///
     /// <para>
     /// <c>IsMinor</c> is why this one matters most for privacy rather than only correctness: a

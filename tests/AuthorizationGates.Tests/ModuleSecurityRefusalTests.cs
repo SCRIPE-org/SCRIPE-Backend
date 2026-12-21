@@ -158,7 +158,7 @@ public sealed class ModuleSecurityRefusalTests
             new CreateWebhookSubscriptionCommand(
                 "https://example.com/hook",
                 null,
-                ["user.created"]
+                ["customer_account.created"]
             ),
             CancellationToken.None
         );
@@ -182,7 +182,7 @@ public sealed class ModuleSecurityRefusalTests
                     TenantId = null,
                     Scope = WebhookScope.PlatformOnly,
                     Url = "https://global.example.test/hook",
-                    Events = ["user.created"],
+                    Events = ["customer_account.created"],
                     Secret = "abc",
                 }
             );

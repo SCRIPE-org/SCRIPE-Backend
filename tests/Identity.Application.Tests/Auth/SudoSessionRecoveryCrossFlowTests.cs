@@ -142,7 +142,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
             Substitute.For<IAdminRepository>(),
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             uow,
             Substitute.For<IAdminSecurityService>(),

@@ -79,7 +79,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
         builder.Services.AddRateLimitingConfiguration(builder.Configuration);
         builder
             .Services.AddControllers()
-            .AddApplicationPart(typeof(UserAuthController).Assembly)
+            .AddApplicationPart(typeof(CustomerAccountAuthController).Assembly)
             .AddJsonOptions(opts =>
             {
                 opts.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -162,7 +162,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", stadiumNatIp);
                 req.Content = JsonContent.Create(new { refreshToken = $"coach-token-{i}" });
@@ -177,7 +177,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var okReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 okReq.Headers.Add("X-Forwarded-For", stadiumNatIp);
                 okReq.Content = JsonContent.Create(new { refreshToken = "burst-mobile-token" });
@@ -187,7 +187,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var limitedReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 )
             )
             {
@@ -215,7 +215,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var revokedReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 )
             )
             {
@@ -395,7 +395,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var smuggleReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 smuggleReq.Headers.Add("X-Forwarded-For", attackerIp);
                 smuggleReq.Headers.Add("Cookie", $"scripe_refresh_token=decoy-cookie-{i}");
@@ -424,7 +424,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var sameReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 sameReq.Headers.Add("X-Forwarded-For", attackerIp);
                 sameReq.Headers.Add("Cookie", "scripe_refresh_token=matching-token");
@@ -434,7 +434,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
 
             using var sameLimited = new HttpRequestMessage(
                 HttpMethod.Post,
-                "/api/v1/auth/user/refresh"
+                "/api/v1/auth/customer-account/refresh"
             );
             sameLimited.Headers.Add("X-Forwarded-For", attackerIp);
             sameLimited.Headers.Add("Cookie", "scripe_refresh_token=matching-token");
@@ -548,7 +548,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", "198.51.100.93");
                 req.Headers.Add("Cookie", "scripe_refresh_token=valid-cookie");
@@ -620,7 +620,10 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             }
 
             var json = "{" + string.Join(',', props) + "}";
-            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/refresh");
+            using var req = new HttpRequestMessage(
+                HttpMethod.Post,
+                "/api/v1/auth/customer-account/refresh"
+            );
             req.Headers.Add("X-Forwarded-For", "198.51.100.94");
             req.Headers.Add("Cookie", "scripe_refresh_token=cookie-tok-ok");
             req.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
@@ -732,7 +735,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/user/refresh"
+                    "/api/v1/auth/customer-account/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", "198.51.100.96");
                 req.Content = JsonContent.Create(new { refreshToken = "never-issued-body-token" });
@@ -740,7 +743,10 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             }
 
             using (
-                var bodyThird = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/refresh")
+                var bodyThird = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    "/api/v1/auth/customer-account/refresh"
+                )
             )
             {
                 bodyThird.Headers.Add("X-Forwarded-For", "198.51.100.96");

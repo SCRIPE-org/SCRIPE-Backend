@@ -14,7 +14,7 @@ namespace Identity.Application.Queries.GetOidcProfileClaims;
 public sealed class GetOidcProfileClaimsQueryHandler
     : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly ILocalizer _l;
     private readonly ITenantRepository? _tenantRepository;
@@ -23,20 +23,20 @@ public sealed class GetOidcProfileClaimsQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcProfileClaimsQueryHandler"/>.
     /// </summary>
-    /// <param name="userRepository">Repository for retrieving user account details.</param>
+    /// <param name="customerAccountRepository">Repository for retrieving user account details.</param>
     /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
     /// <param name="tenantRepository">Optional repository for tenant active-state verification.</param>
     /// <param name="rlsElevation">Optional RLS elevation scope for OIDC/SAML subject claim lookup.</param>
     public GetOidcProfileClaimsQueryHandler(
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IAdminRepository adminRepository,
         ILocalizer localizer,
         ITenantRepository? tenantRepository = null,
         IRlsElevationScope? rlsElevation = null
     )
     {
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _adminRepository = adminRepository;
         _l = localizer;
         _tenantRepository = tenantRepository;
@@ -108,7 +108,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
         }
         else
         {
-            var user = await _userRepository.GetByIdIgnoreFiltersAsync(
+            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
                 request.UserId,
                 cancellationToken
             );

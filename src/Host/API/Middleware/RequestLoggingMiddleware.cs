@@ -224,7 +224,7 @@ public class RequestLoggingMiddleware
             "admins" => "Admin",
             "roles" => "Role",
             "tenants" => "Tenant",
-            "users" => "User",
+            "customer-accounts" => "CustomerAccount",
             "menus" or "menu-items" => "Menu",
             "permissions" => "Permission",
             "auth" => "Auth",

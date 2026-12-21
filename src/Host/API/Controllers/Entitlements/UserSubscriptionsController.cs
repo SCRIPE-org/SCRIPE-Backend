@@ -71,6 +71,7 @@ public class UserSubscriptionsController : ControllerBase
     /// Requires a regular user JWT (not admin) — tenantId is derived from the JWT claim.
     /// </summary>
     [HttpPost("self-subscribe")]
+    [CustomerAccountOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -80,14 +81,15 @@ public class UserSubscriptionsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var tenantId = _currentUser.EffectiveTenantId
-            ?? throw new UnauthorizedAccessException("No tenant context available.");
-        var userId = _currentUser.Id
-            ?? throw new UnauthorizedAccessException("No user context available.");
+        if (
+            _currentUser.EffectiveTenantId is not Guid tenantId
+            || _currentUser.Id is not Guid customerAccountId
+        )
+            return Unauthorized();
 
         var command = new SelfServiceSubscribeCommand(
             tenantId,
-            userId,
+            customerAccountId,
             request.PlanName,
             request.BillingCycle
         );
@@ -112,6 +114,7 @@ public class UserSubscriptionsController : ControllerBase
     /// Returns 204 No Content if the user has no active subscription.
     /// </summary>
     [HttpGet("current")]
+    [CustomerAccountOnly]
     [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -134,6 +137,7 @@ public class UserSubscriptionsController : ControllerBase
     /// user's subscription by supplying an arbitrary id.
     /// </summary>
     [HttpPost("current/cancel")]
+    [CustomerAccountOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]

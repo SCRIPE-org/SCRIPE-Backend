@@ -20,7 +20,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -44,7 +44,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
@@ -65,7 +65,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _tenantRepository = tenantRepository;
         _adminRepository = adminRepository;
         _roleRepository = roleRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -217,7 +217,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             RlsElevationReason.PlatformCrossTenant,
             "DeleteTenant.AuthorizedCascadeDelete"
         );
-        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
+        var usersDeleted = await _customerAccountRepository.BulkSoftDeleteByTenantIdsAsync(
             targetTenantIds,
             deletedBy,
             ct

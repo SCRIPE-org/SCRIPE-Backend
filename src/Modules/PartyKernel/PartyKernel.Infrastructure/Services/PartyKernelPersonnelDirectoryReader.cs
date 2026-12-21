@@ -159,7 +159,7 @@ public sealed class PartyKernelPersonnelDirectoryReader : IPersonnelDirectorySou
             .Where(p =>
                 p.PartyNavigation.IsActive
                 && (
-                    p.PartyNavigation.LinkedUserId == identityUserId
+                    p.PartyNavigation.LinkedCustomerAccountId == identityUserId
                     || p.PartyNavigation.LinkedAdminId == identityUserId
                 )
             )

@@ -21,7 +21,7 @@ public interface ITwoFactorPendingTicketService
     /// <summary>
     /// Issues an opaque token bound to the end user <paramref name="userId"/> (user-side SSO / social login).
     /// </summary>
-    Task<string> IssueForUserAsync(
+    Task<string> IssueForCustomerAccountAsync(
         Guid userId,
         string source,
         bool staySignedIn = false,

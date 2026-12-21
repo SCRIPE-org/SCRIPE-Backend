@@ -104,7 +104,7 @@ namespace CustomFields.Domain.Enums;
 /// UserReference is a DISTINCT member and a distinct handler rather than
 /// EntityReference configured to point at an identity entity type -- see
 /// UserReferenceValueTypeHandler's own doc comment for the full reasoning, and
-/// for why its target allowlist is exactly one key (identity.user) with
+/// for why its target allowlist is exactly one key (identity.customer-account) with
 /// identity.admin deliberately excluded.
 ///
 /// NOTHING about the reference is snapshotted into ValueText. The obvious

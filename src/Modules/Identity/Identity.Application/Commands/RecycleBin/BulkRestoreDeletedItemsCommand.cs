@@ -24,7 +24,7 @@ public sealed record BulkRestoreDeletedItemsCommand(List<BulkRestoreItem> Items)
             "RecycleBin:",
             "Tenant:",
             "Admin:",
-            "User:",
+            "CustomerAccount:",
             "Roles:",
             "UserGroup:",
             "MenuItems:",

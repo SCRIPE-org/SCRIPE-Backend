@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.Commands.User;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Options;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -14,9 +14,9 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
 
 namespace AuthorizationGates.Tests;
 
@@ -64,7 +64,7 @@ public sealed class IdentityAuthOriginRefusalTests
             .Verify(Arg.Any<string>(), ConstantTimePasswordVerificationHelper.DummyPasswordHash)
             .Returns(false);
 
-        var user = new UserEntity
+        var user = new CustomerAccountEntity
         {
             Id = UserAId,
             TenantId = TenantA,
@@ -82,13 +82,13 @@ public sealed class IdentityAuthOriginRefusalTests
             },
         };
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo
             .GetByUsernameOrEmailAsync("member.ahly", Arg.Any<CancellationToken>())
             .Returns(user);
 
         var jwt = Substitute.For<IJwtService>();
-        jwt.GenerateUserToken(
+        jwt.GenerateCustomerAccountToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -100,7 +100,7 @@ public sealed class IdentityAuthOriginRefusalTests
             .Returns("user-jwt");
         jwt.GenerateRefreshToken().Returns("user-rt");
 
-        var handler = new UserLoginCommandHandler(
+        var handler = new CustomerAccountLoginCommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
@@ -112,7 +112,7 @@ public sealed class IdentityAuthOriginRefusalTests
         );
 
         var adminPortalRefusal = await handler.Handle(
-            new UserLoginCommand(
+            new CustomerAccountLoginCommand(
                 "member.ahly",
                 "Pass#1234",
                 "Web",
@@ -125,7 +125,7 @@ public sealed class IdentityAuthOriginRefusalTests
         adminPortalRefusal.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         var lookalikeRefusal = await handler.Handle(
-            new UserLoginCommand(
+            new CustomerAccountLoginCommand(
                 "member.ahly",
                 "Pass#1234",
                 "Web",
@@ -138,7 +138,7 @@ public sealed class IdentityAuthOriginRefusalTests
         lookalikeRefusal.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         var crossTenantRefusal = await handler.Handle(
-            new UserLoginCommand(
+            new CustomerAccountLoginCommand(
                 "member.ahly",
                 "Pass#1234",
                 "Web",
@@ -151,7 +151,7 @@ public sealed class IdentityAuthOriginRefusalTests
         crossTenantRefusal.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         var validOwnOrigin = await handler.Handle(
-            new UserLoginCommand(
+            new CustomerAccountLoginCommand(
                 "member.ahly",
                 "Pass#1234",
                 "Web",
@@ -209,7 +209,7 @@ public sealed class IdentityAuthOriginRefusalTests
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAdminSecurityService>(),
@@ -227,7 +227,7 @@ public sealed class IdentityAuthOriginRefusalTests
                 "Web",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
-                ExpectedPrincipalType: "user"
+                ExpectedPrincipalType: "customer_account"
             ),
             CancellationToken.None
         );

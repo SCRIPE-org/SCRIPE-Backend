@@ -18,7 +18,7 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("partykernel")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -437,9 +437,9 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("linked_admin_id");
 
-                    b.Property<Guid?>("LinkedUserId")
+                    b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("uuid")
-                        .HasColumnName("linked_user_id");
+                        .HasColumnName("linked_customer_account_id");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")

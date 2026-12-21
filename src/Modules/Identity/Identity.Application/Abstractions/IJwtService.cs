@@ -42,11 +42,11 @@ public interface IJwtService
     );
 
     /// <summary>
-    /// Generate access token for user.
+    /// Generate an access token for a customer account.
     /// Includes tenantId claim so downstream services can resolve tenant context.
     /// </summary>
-    string GenerateUserToken(
-        Guid userId,
+    string GenerateCustomerAccountToken(
+        Guid customerAccountId,
         string username,
         Guid? tenantId = null,
         bool mustChangePassword = false,

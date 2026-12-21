@@ -96,9 +96,9 @@ public abstract partial class IdentityDbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity
-                .HasOne(e => e.User)
+                .HasOne(e => e.CustomerAccount)
                 .WithMany()
-                .HasForeignKey(e => e.UserId)
+                .HasForeignKey(e => e.CustomerAccountId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity

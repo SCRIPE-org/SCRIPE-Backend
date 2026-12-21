@@ -2266,7 +2266,7 @@ public sealed class AdminLandingResolutionServiceTests
             isSuperAdmin: false,
             isSystemProtectedAdmin: false,
             "dashboard.view",
-            "users.view",
+            "customer-accounts.view",
             "tenants.view",
             "crm.leads.view",
             "crm.reports.view"
@@ -2301,7 +2301,13 @@ public sealed class AdminLandingResolutionServiceTests
             "tenants"
         );
         var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
-        var usersItem = OrderedLeaf("admin-users", "/users", AdminWs, "users", order: 2);
+        var usersItem = OrderedLeaf(
+            "admin-users",
+            "/customer-accounts",
+            AdminWs,
+            "customer-accounts",
+            order: 2
+        );
         var tenantsPlatformItem = new global::Identity.Domain.Entities.MenuItem
         {
             Id = Guid.NewGuid(),
@@ -2460,7 +2466,9 @@ public sealed class AdminLandingResolutionServiceTests
         routes.Should().NotContain("/tenants");
         routes.Should().NotContain("/platform/health");
         routes.Should().NotContain("/crm/leads/[id]");
-        routes.Should().ContainInOrder("/overview", "/users", "/crm/leads", "/crm/reports");
+        routes
+            .Should()
+            .ContainInOrder("/overview", "/customer-accounts", "/crm/leads", "/crm/reports");
 
         var overviewTarget = result.Value.Items.Single(i => i.Route == "/overview");
         overviewTarget.Slug.Should().Be("overview");
@@ -2836,7 +2844,7 @@ public sealed class AdminLandingResolutionServiceTests
             isSuperAdmin: true,
             isSystemProtectedAdmin: false,
             "dashboard.view",
-            "users.view"
+            "customer-accounts.view"
         );
         var admin = new global::Identity.Domain.Entities.Admin
         {
@@ -2863,12 +2871,18 @@ public sealed class AdminLandingResolutionServiceTests
             IsEnabled = true,
         };
         var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
-        var usersItem = OrderedLeaf("admin-users", "/users", AdminWs, "users", order: 1);
+        var usersItem = OrderedLeaf(
+            "admin-users",
+            "/customer-accounts",
+            AdminWs,
+            "customer-accounts",
+            order: 1
+        );
         var tenantOnlyItem = OrderedLeaf(
             "tenant-settings",
             "/tenant-settings",
             tenantOnlyAdminWs,
-            "users",
+            "customer-accounts",
             order: 1
         );
 

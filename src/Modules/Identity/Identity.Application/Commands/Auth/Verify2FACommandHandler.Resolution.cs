@@ -72,7 +72,7 @@ public sealed partial class Verify2FACommandHandler
         }
 
         var ticket = await _pendingTickets.PeekAsync(pendingToken, ct);
-        if (ticket is null || ticket.UserId is not null || ticket.AdminId == Guid.Empty)
+        if (ticket is null || ticket.CustomerAccountId is not null || ticket.AdminId == Guid.Empty)
         {
             return new ResolvedAdminResult(
                 null,

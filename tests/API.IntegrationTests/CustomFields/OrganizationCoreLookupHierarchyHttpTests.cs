@@ -380,7 +380,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             parentId: null,
             level: 0
         );
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -394,7 +394,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             CreatedAt = DateTime.UtcNow,
             CreatedBy = LookupPermissionCache.GrantedAdminId,
         };
-        var foreignUser = new User
+        var foreignUser = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = foreignTenantId,
@@ -491,7 +491,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             var identity =
                 scope.ServiceProvider.GetRequiredService<Identity.Infrastructure.Persistence.IdentityDbContext>();
             identity.Tenants.AddRange(tenant, foreignTenant);
-            identity.Users.AddRange(user, foreignUser);
+            identity.CustomerAccounts.AddRange(user, foreignUser);
             identity.Admins.AddRange(admin, foreignAdmin, platformAdmin);
             await identity.SaveChangesAsync();
 
@@ -506,7 +506,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             hierarchyPath,
             identityProbe,
             hierarchy: false,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var visibleUserResponse = await _client.SendAsync(visibleUserSearch);
         var visibleUserPage = await ReadPageAsync(visibleUserResponse);
@@ -518,7 +518,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             hierarchyPath,
             identityProbeAsciiDomain,
             hierarchy: false,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var idnAliasUserResponse = await _client.SendAsync(idnAliasUserSearch);
         var idnAliasUserPage = await ReadPageAsync(idnAliasUserResponse);
@@ -531,7 +531,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             identityProbeAsciiDomain,
             hierarchy: false,
             LookupPermissionCache.IdentityEmailRestrictedAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var hiddenUserResponse = await _client.SendAsync(hiddenUserSearch);
         var hiddenUserPage = await ReadPageAsync(hiddenUserResponse);
@@ -544,7 +544,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             identityProbe,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var scopedUserResponse = await _client.SendAsync(scopedUserSearch);
         var scopedUserPage = await ReadPageAsync(scopedUserResponse);
@@ -556,7 +556,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             foreignIdentityProbe,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var foreignUserResponse = await _client.SendAsync(foreignUserSearch);
         var foreignUserPage = await ReadPageAsync(foreignUserResponse);
@@ -722,7 +722,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             user.Id,
             hierarchy: false,
             LookupPermissionCache.IdentityEmailRestrictedAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var hiddenUserResolveResponse = await _client.SendAsync(hiddenUserResolve);
         Assert.Equal(HttpStatusCode.OK, hiddenUserResolveResponse.StatusCode);
@@ -737,7 +737,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             user.Id,
             hierarchy: false,
             LookupPermissionCache.IdentityNameRestrictedAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var restrictedUserResolveResponse = await _client.SendAsync(restrictedUserResolve);
         Assert.Equal(HttpStatusCode.NotFound, restrictedUserResolveResponse.StatusCode);
@@ -748,7 +748,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             Guid.NewGuid(),
             hierarchy: false,
             LookupPermissionCache.IdentityNameRestrictedAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var missingUserResolveResponse = await _client.SendAsync(missingUserResolve);
         Assert.Equal(HttpStatusCode.NotFound, missingUserResolveResponse.StatusCode);
@@ -763,7 +763,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             foreignUser.Id,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var foreignUserResolveResponse = await _client.SendAsync(foreignUserResolve);
         Assert.Equal(HttpStatusCode.NotFound, foreignUserResolveResponse.StatusCode);
@@ -774,7 +774,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             Guid.NewGuid(),
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.user"
+            entityTypeKey: "identity.customer-account"
         );
         using var missingScopedUserResolveResponse = await _client.SendAsync(
             missingScopedUserResolve
@@ -1262,7 +1262,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                     : new HashSet<string>([
                         "branches.view",
                         "teams.view",
-                        "users.view",
+                        "customer-accounts.view",
                         "admins.view",
                         "staff-members.view",
                     ])
@@ -1292,7 +1292,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         List<string>
                     >
                     {
-                        ["users"] = [nameof(User.Email)],
+                        ["customer-accounts"] = [nameof(CustomerAccount.Email)],
                     },
                     var id when id == HrmsEmailRestrictedAdminId => new Dictionary<
                         string,
@@ -1306,7 +1306,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         List<string>
                     >
                     {
-                        ["users"] = [nameof(User.FirstName)],
+                        ["customer-accounts"] = [nameof(CustomerAccount.FirstName)],
                     },
                     var id when id == HrmsNameRestrictedAdminId => new Dictionary<
                         string,
@@ -1359,7 +1359,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                     [
                         "branches.view",
                         "teams.view",
-                        "users.view",
+                        "customer-accounts.view",
                         "admins.view",
                         "staff-members.view",
                     ];

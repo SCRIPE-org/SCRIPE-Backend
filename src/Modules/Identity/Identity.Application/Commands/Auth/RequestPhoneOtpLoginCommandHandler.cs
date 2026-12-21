@@ -96,7 +96,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
 
         // Generate 6-digit OTP (the service invalidates/supersedes earlier codes for the mailbox)
         var code = await _otpService.GenerateOtpAsync(
-            userId: null,
+            customerAccountId: null,
             adminId: admin.Id,
             email: admin.Email,
             phoneNumber: admin.PhoneNumber,

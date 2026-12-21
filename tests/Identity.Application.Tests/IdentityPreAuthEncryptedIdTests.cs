@@ -169,7 +169,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
             adminRepository,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             refreshTokenRepository ?? Substitute.For<IRefreshTokenRepository>(),
             unitOfWork ?? Substitute.For<IIdentityUnitOfWork>(),
             revocationCache ?? Substitute.For<IAccountRevocationCache>(),

@@ -21,7 +21,7 @@ public static class DataInventorySeeder
                 new DataInventoryItem
                 {
                     ModuleName = "Identity",
-                    EntityName = "User",
+                    EntityName = "CustomerAccount",
                     FieldName = "Email",
                     DataCategory = "Contact",
                     IsAnonymizedOnErasure = true,
@@ -31,7 +31,7 @@ public static class DataInventorySeeder
                 new DataInventoryItem
                 {
                     ModuleName = "Identity",
-                    EntityName = "User",
+                    EntityName = "CustomerAccount",
                     FieldName = "FullName",
                     DataCategory = "Profile",
                     IsAnonymizedOnErasure = true,
@@ -41,7 +41,7 @@ public static class DataInventorySeeder
                 new DataInventoryItem
                 {
                     ModuleName = "Identity",
-                    EntityName = "User",
+                    EntityName = "CustomerAccount",
                     FieldName = "PasswordHash",
                     DataCategory = "Security",
                     IsAnonymizedOnErasure = false,
@@ -51,7 +51,7 @@ public static class DataInventorySeeder
                 new DataInventoryItem
                 {
                     ModuleName = "Identity",
-                    EntityName = "User",
+                    EntityName = "CustomerAccount",
                     FieldName = "PhoneNumber",
                     DataCategory = "Contact",
                     IsAnonymizedOnErasure = true,

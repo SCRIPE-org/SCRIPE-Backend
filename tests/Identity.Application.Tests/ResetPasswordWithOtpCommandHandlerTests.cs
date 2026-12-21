@@ -17,7 +17,8 @@ namespace Identity.Application.Tests;
 public sealed class ResetPasswordWithOtpCommandHandlerTests
 {
     private readonly IOtpService _otpService = Substitute.For<IOtpService>();
-    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepository =
+        Substitute.For<ICustomerAccountRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
@@ -57,7 +58,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
             Substitute.For<IAdminRepository>(),
-            _userRepository,
+            _customerAccountRepository,
             _refreshTokenRepository,
             _unitOfWork,
             _revocationCache,
@@ -80,7 +81,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
 
         _handler = new ResetPasswordWithOtpCommandHandler(
             _otpService,
-            _userRepository,
+            _customerAccountRepository,
             mutationService,
             _unitOfWork,
             _localizer
@@ -99,7 +100,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
     {
         var userId = Guid.NewGuid();
         var otpId = Guid.NewGuid();
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = userId,
             Username = "someuser",
@@ -125,7 +126,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        _userRepository
+        _customerAccountRepository
             .GetByEmailForPasswordResetAsync(
                 "someuser@example.test",
                 null,
@@ -146,7 +147,11 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
 
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForUserAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForCustomerAccountAsync(
+                userId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _revocationCache.Received(1).MarkRevokedAsync(userId);
     }
@@ -179,7 +184,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _refreshTokenRepository
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForUserAsync(default, default, default);
+            .RevokeAllForCustomerAccountAsync(default, default, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
     }
 }

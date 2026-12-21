@@ -68,7 +68,7 @@ public partial class IdentitySoftDeleteCleanupJob
                 );
         }
 
-        if (query is IQueryable<User> userQ)
+        if (query is IQueryable<CustomerAccount> userQ)
         {
             return (IQueryable<TEntity>)userQ.Where(u => !internalIds.Contains(u.TenantId));
         }
@@ -156,10 +156,13 @@ public partial class IdentitySoftDeleteCleanupJob
                             )
                     )
                     && (
-                        !rt.UserId.HasValue
+                        !rt.CustomerAccountId.HasValue
                         || !Context
-                            .Users.IgnoreQueryFilters()
-                            .Any(u => u.Id == rt.UserId.Value && internalIds.Contains(u.TenantId))
+                            .CustomerAccounts.IgnoreQueryFilters()
+                            .Any(u =>
+                                u.Id == rt.CustomerAccountId.Value
+                                && internalIds.Contains(u.TenantId)
+                            )
                     )
                 );
         }
@@ -179,10 +182,13 @@ public partial class IdentitySoftDeleteCleanupJob
                             )
                     )
                     && (
-                        !o.UserId.HasValue
+                        !o.CustomerAccountId.HasValue
                         || !Context
-                            .Users.IgnoreQueryFilters()
-                            .Any(u => u.Id == o.UserId.Value && internalIds.Contains(u.TenantId))
+                            .CustomerAccounts.IgnoreQueryFilters()
+                            .Any(u =>
+                                u.Id == o.CustomerAccountId.Value
+                                && internalIds.Contains(u.TenantId)
+                            )
                     )
                 );
         }

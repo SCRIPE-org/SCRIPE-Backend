@@ -152,7 +152,7 @@ public sealed class HrmsOwnershipRefusalTests
             _enc,
             Substitute.For<IHrmsUnitOfWork>(),
             Substitute.For<IAdminReader>(),
-            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),
             Substitute.For<IJobDefinitionRepository>(),

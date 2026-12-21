@@ -21,10 +21,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var user = CreateUser(tenantId, "MixedCaseUser");
         user.FirstName = "MixedCase Given";
         user.Email = "Mixed.Case@Example.Test";
-        context.Users.Add(user);
+        context.CustomerAccounts.Add(user);
         await context.SaveChangesAsync();
 
-        var repository = new UserRepository(context);
+        var repository = new CustomerAccountRepository(context);
         Guid[] accessibleTenants = [tenantId];
 
         var byName = await repository.GetLookupPagedAsync(
@@ -62,10 +62,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var siblingUser = CreateUser(siblingTenant, "sibling needle");
         var deletedChildUser = CreateUser(childTenant, "deleted needle");
         deletedChildUser.IsDeleted = true;
-        context.Users.AddRange(homeUser, childUser, siblingUser, deletedChildUser);
+        context.CustomerAccounts.AddRange(homeUser, childUser, siblingUser, deletedChildUser);
         await context.SaveChangesAsync();
 
-        var repository = new UserRepository(context);
+        var repository = new CustomerAccountRepository(context);
         Guid[] authorizedTenants = [homeTenant, childTenant];
 
         var (items, totalCount) = await repository.GetLookupPagedAsync(
@@ -210,18 +210,18 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         user.Email = "member@xn--bcher-kva.test";
         var admin = CreateAdmin(tenantId, "admin-member");
         admin.Email = "member@xn--bcher-kva.test";
-        context.Users.Add(user);
+        context.CustomerAccounts.Add(user);
         context.Admins.Add(admin);
         await context.SaveChangesAsync();
 
-        var userRepository = new UserRepository(context);
+        var customerAccountRepository = new CustomerAccountRepository(context);
         var adminRepository = new AdminRepository(
             context,
             Substitute.For<Core.Application.Abstractions.ICurrentUser>()
         );
         Guid[] accessibleTenants = [tenantId];
 
-        var userMatches = await userRepository.GetLookupPagedAsync(
+        var userMatches = await customerAccountRepository.GetLookupPagedAsync(
             1,
             10,
             "member@bücher.test",
@@ -241,7 +241,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         Assert.Equal(admin.Id, Assert.Single(adminMatches.Items).Id);
     }
 
-    private static User CreateUser(Guid tenantId, string username) =>
+    private static CustomerAccount CreateUser(Guid tenantId, string username) =>
         new()
         {
             Id = Guid.NewGuid(),

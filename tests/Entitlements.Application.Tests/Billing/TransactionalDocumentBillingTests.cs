@@ -115,7 +115,7 @@ public sealed class TransactionalDocumentBillingTests
         services.AddSingleton(Substitute.For<IBlobStorage>());
         services.AddScoped(_ => Substitute.For<IRestrictedFieldsResolver>());
         services.AddScoped(_ => Substitute.For<ITenantInfoResolver>());
-        services.AddScoped(_ => Substitute.For<IUserInfoResolver>());
+        services.AddScoped(_ => Substitute.For<ICustomerAccountInfoResolver>());
         services.AddScoped(_ => Substitute.For<ITenantAdminEmailResolver>());
         services.AddScoped(_ => Substitute.For<ITenantUrlResolver>());
         services.AddScoped(_ => Substitute.For<ITenantProvisioner>());
@@ -125,7 +125,7 @@ public sealed class TransactionalDocumentBillingTests
         services.AddScoped(_ => Substitute.For<INotificationRepository>());
         services.AddScoped(_ => Substitute.For<INotificationPreferenceRepository>());
         services.AddScoped(_ => Substitute.For<ITenantHierarchyService>());
-        services.AddScoped(_ => Substitute.For<IUserReader>());
+        services.AddScoped(_ => Substitute.For<ICustomerAccountReader>());
         services.AddScoped(_ => Substitute.For<IWebhookRepository>());
         services.AddScoped(_ => Substitute.For<IWebhookService>());
         services.AddScoped(_ => Substitute.For<IMessageTemplateRepository>());
@@ -355,11 +355,11 @@ public sealed class TransactionalDocumentBillingTests
         AssertValidPdf(invoicePdf);
 
         // ── 2. Tenant Payment Receipt PDF via UserSubscriptionPaymentEmailHandler ──
-        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        var userInfoResolver = Substitute.For<ICustomerAccountInfoResolver>();
         userInfoResolver
             .GetByIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new UserBasicInfo(
+                new CustomerAccountBasicInfo(
                     isArabic ? "أحمد محمد" : "Ahmed Mohamed",
                     "ahmed@ahly-club.example"
                 )
@@ -487,10 +487,10 @@ public sealed class TransactionalDocumentBillingTests
         var userId = Guid.NewGuid();
         var planId = Guid.NewGuid();
 
-        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        var userInfoResolver = Substitute.For<ICustomerAccountInfoResolver>();
         userInfoResolver
             .GetByIdAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(new UserBasicInfo("Member One", "member@example.com"));
+            .Returns(new CustomerAccountBasicInfo("Member One", "member@example.com"));
 
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
         tenantResolver
