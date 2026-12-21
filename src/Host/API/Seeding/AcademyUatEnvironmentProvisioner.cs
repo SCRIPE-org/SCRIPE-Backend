@@ -1076,14 +1076,14 @@ public static class AcademyUatEnvironmentProvisioner
 
         // 1h. Ensure End-User Guardian Account
         var guardianUser = await context
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 u => u.TenantId == UatTenantId && u.Username == "uat.guardian",
                 ct
             );
         if (guardianUser == null)
         {
-            guardianUser = new User
+            guardianUser = new CustomerAccount
             {
                 Id = Guid.NewGuid(),
                 TenantId = UatTenantId,
@@ -1096,7 +1096,7 @@ public static class AcademyUatEnvironmentProvisioner
                 IsEmailVerified = true,
                 CreatedAt = DateTime.UtcNow,
             };
-            await context.Users.AddAsync(guardianUser, ct);
+            await context.CustomerAccounts.AddAsync(guardianUser, ct);
             await context.SaveChangesAsync(ct);
         }
 

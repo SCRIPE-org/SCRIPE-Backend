@@ -60,7 +60,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
             else
             {
                 await context
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u =>
                         u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)
                     )
@@ -102,7 +102,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
                     );
             else
                 await context
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u =>
                         u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)
                     )

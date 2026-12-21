@@ -5,7 +5,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Identity-side implementation of <see cref="IScopeGrantResolver"/> for fine-grained scoped permission resolution.
-/// Resolves a permission code (e.g. "users.view") to a Permission id, then looks up any active
+/// Resolves a permission code (e.g. "customer-accounts.view") to a Permission id, then looks up any active
 /// ScopeGrant for the admin against that permission. Kept in Identity.Infrastructure — not
 /// Core.Infrastructure — because Core cannot reference Identity's schema directly; DataScopeService
 /// consumes this only through the Core.Application.Abstractions.IScopeGrantResolver interface.

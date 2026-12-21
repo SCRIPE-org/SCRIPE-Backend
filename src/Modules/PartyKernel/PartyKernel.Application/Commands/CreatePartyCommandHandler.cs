@@ -31,7 +31,7 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
                     FamilyName: null,
                     IdempotencyKey: request.IdempotencyKey,
                     LinkedAdminId: request.LinkedAdminId,
-                    LinkedUserId: request.LinkedUserId
+                    LinkedCustomerAccountId: request.LinkedCustomerAccountId
                 ),
                 ct
             ),
@@ -41,7 +41,7 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
                     request.DisplayName,
                     request.IdempotencyKey,
                     request.LinkedAdminId,
-                    request.LinkedUserId
+                    request.LinkedCustomerAccountId
                 ),
                 ct
             ),

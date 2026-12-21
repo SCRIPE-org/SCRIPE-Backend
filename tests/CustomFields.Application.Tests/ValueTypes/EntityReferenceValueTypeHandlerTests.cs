@@ -41,7 +41,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public class EntityReferenceValueTypeHandlerTests
 {
     protected const string StaffKey = "hrms.staff-member";
-    protected const string UserKey = "identity.user";
+    protected const string UserKey = "identity.customer-account";
     private const string ThemeKey = "identity.theme";
 
     protected readonly ILocalizer Localizer = Substitute.For<ILocalizer>();
@@ -53,7 +53,13 @@ public class EntityReferenceValueTypeHandlerTests
     public EntityReferenceValueTypeHandlerTests()
     {
         EntityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
-        EntityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
+        EntityTypes.Register(
+            UserKey,
+            "Identity",
+            "Customer Account",
+            "حساب العميل",
+            "customer-accounts"
+        );
         EntityTypes.Register(ThemeKey, "Identity", "Theme", "السمة", "themes");
 
         // Permissive by default so each test below has to opt IN to the denial it is about, rather

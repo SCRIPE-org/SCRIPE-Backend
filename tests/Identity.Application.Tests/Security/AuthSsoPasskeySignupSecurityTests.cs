@@ -10,11 +10,11 @@ using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.Commands.Signup;
-using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Queries.GetOidcProfileClaims;
@@ -125,7 +125,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var oidcClient = Substitute.For<IOidcClientService>();
         var externalLogins = Substitute.For<IExternalLoginRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var adminSession = Substitute.For<IExternalAdminSessionService>();
@@ -161,7 +161,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                     TenantId = tenantId,
                     EmailVerified = true,
                     EnabledForAdmins = false,
-                    EnabledForUsers = true,
+                    EnabledForCustomerAccounts = true,
                 }
             );
 
@@ -193,7 +193,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             .Returns(
                 new List<ExternalLogin>
                 {
-                    new() { Id = Guid.NewGuid(), UserId = userId },
+                    new() { Id = Guid.NewGuid(), CustomerAccountId = userId },
                 }
             );
         oidcClient
@@ -208,13 +208,13 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                     TenantId = tenantId,
                     EmailVerified = true,
                     EnabledForAdmins = false,
-                    EnabledForUsers = true,
+                    EnabledForCustomerAccounts = true,
                 }
             );
         userRepo
             .GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Username = "user1",
@@ -232,7 +232,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 }
             );
         twoFactorTickets
-            .IssueForUserAsync(userId, "oidc", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(userId, "oidc", false, Arg.Any<CancellationToken>())
             .Returns("2fa-pending-user");
 
         var user2fa = await handler.Handle(
@@ -250,7 +250,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     {
         var extLogins = Substitute.For<IExternalLoginRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwt = Substitute.For<IJwtService>();
         var adminSession = Substitute.For<IExternalAdminSessionService>();
@@ -270,7 +270,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             Protocol = "saml",
             IsActive = true,
             EnabledForAdmins = false,
-            EnabledForUsers = true,
+            EnabledForCustomerAccounts = true,
         };
         idpRepo.GetByIdAsync(providerId, Arg.Any<CancellationToken>()).Returns(provider);
         extLogins
@@ -278,14 +278,14 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             .Returns(
                 new List<ExternalLogin>
                 {
-                    new() { Id = Guid.NewGuid(), UserId = userId },
+                    new() { Id = Guid.NewGuid(), CustomerAccountId = userId },
                 }
             );
 
         userRepo
             .GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Username = "u1",
@@ -301,7 +301,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                     },
                 }
             );
-        jwt.GenerateUserToken(userId, "u1", tenantId).Returns("jwt-with-tenant");
+        jwt.GenerateCustomerAccountToken(userId, "u1", tenantId).Returns("jwt-with-tenant");
         jwt.GenerateRefreshToken().Returns("rt-1");
 
         var handler = new AuthenticateExternalSamlUserCommandHandler(
@@ -329,7 +329,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         res.IsSuccess.Should().BeTrue();
         res.Value.AccessToken.Should().Be("jwt-with-tenant");
-        jwt.Received(1).GenerateUserToken(userId, "u1", tenantId);
+        jwt.Received(1).GenerateCustomerAccountToken(userId, "u1", tenantId);
 
         // User-only SAML IdP rejects linked admin
         extLogins
@@ -715,14 +715,14 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
 
         userRepo
             .GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Email = "u@t.test",
@@ -749,7 +749,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         userRepo
             .GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Email = "u@t.test",
@@ -853,7 +853,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var rtRepo = Substitute.For<IRefreshTokenRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
 
         rtRepo
@@ -862,7 +862,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    UserId = userId,
+                    CustomerAccountId = userId,
                     Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddDays(1),
@@ -871,7 +871,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         userRepo
             .GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Username = "u1",
@@ -909,11 +909,11 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         refreshRes.IsSuccess.Should().BeFalse();
 
-        // UserLoginCommandHandler rejects Tenant.IsActive == false
+        // CustomerAccountLoginCommandHandler rejects Tenant.IsActive == false
         userRepo
             .GetByUsernameOrEmailAsync("u1", Arg.Any<CancellationToken>())
             .Returns(
-                new User
+                new CustomerAccount
                 {
                     Id = userId,
                     Username = "u1",
@@ -930,7 +930,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                     },
                 }
             );
-        var loginHandler = new UserLoginCommandHandler(
+        var loginHandler = new CustomerAccountLoginCommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
@@ -941,7 +941,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
 
         var loginRes = await loginHandler.Handle(
-            new UserLoginCommand("u1", "Pass@123", null, "127.0.0.1"),
+            new CustomerAccountLoginCommand("u1", "Pass@123", null, "127.0.0.1"),
             CancellationToken.None
         );
         loginRes.IsSuccess.Should().BeFalse();
@@ -994,7 +994,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             activatePolicySvc,
             Substitute.For<IPasswordHistoryRepository>(),
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             activateUnitOfWork,
             Substitute.For<IAccountRevocationCache>(),
@@ -1029,7 +1029,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     public async Task PasswordResetUser2faAndDeviceHijack_ShouldEnforceAllSecurityControls()
     {
         // 1. ResetPasswordWithOtpCommandHandler calls MarkPasswordCredentialsUpdated(user) & validates password policy BEFORE burning OTP
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var otp = Substitute.For<IOtpService>();
         var resetOtpId = Guid.NewGuid();
         otp.PeekOtpAsync(
@@ -1047,7 +1047,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Email = "u@t.test",
@@ -1141,14 +1141,14 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         okReset.IsSuccess.Should().BeTrue();
         userRepo.Received(1).MarkPasswordCredentialsUpdated(user);
 
-        // 2. ConfirmUser2FACommandHandler records failed attempts and blocks TOTP replay
+        // 2. ConfirmCustomerAccount2FACommandHandler records failed attempts and blocks TOTP replay
         var tfa = new TfaService();
         var setup = tfa.GenerateSetupInfo("u@t.test");
         var code = new Totp(Base32Encoding.ToBytes(setup.Secret)).ComputeTotp();
         user.TwoFactorSecret = setup.Secret;
         userRepo.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
-        var confirm2Fa = new ConfirmUser2FACommandHandler(
+        var confirm2Fa = new ConfirmCustomerAccount2FACommandHandler(
             userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -1156,20 +1156,20 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
 
         var badCode = await confirm2Fa.Handle(
-            new ConfirmUser2FACommand(user.Id, "000000"),
+            new ConfirmCustomerAccount2FACommand(user.Id, "000000"),
             CancellationToken.None
         );
         badCode.IsSuccess.Should().BeFalse();
         user.FailedLoginAttempts.Should().Be(1);
 
         var goodCode = await confirm2Fa.Handle(
-            new ConfirmUser2FACommand(user.Id, code),
+            new ConfirmCustomerAccount2FACommand(user.Id, code),
             CancellationToken.None
         );
         goodCode.IsSuccess.Should().BeTrue();
 
         var replayCode = await confirm2Fa.Handle(
-            new ConfirmUser2FACommand(user.Id, code),
+            new ConfirmCustomerAccount2FACommand(user.Id, code),
             CancellationToken.None
         );
         replayCode.IsSuccess.Should().BeFalse();
@@ -1185,7 +1185,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 new DeviceRegistration
                 {
                     Id = Guid.NewGuid(),
-                    UserId = Guid.NewGuid(),
+                    CustomerAccountId = Guid.NewGuid(),
                     TenantId = tenantA,
                 }
             );

@@ -65,7 +65,7 @@ internal static class TenantUserLookupQueryHelper
             return;
 
         var fuzzyUsers = await dbContext
-            .Users.AsNoTracking()
+            .CustomerAccounts.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive)
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)

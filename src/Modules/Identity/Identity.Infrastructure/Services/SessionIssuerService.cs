@@ -17,7 +17,7 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SessionIssuerService : ISessionIssuerService
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _adminPasskeyRepository;
     private readonly IJwtService _jwtService;
@@ -38,7 +38,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     /// </summary>
     public SessionIssuerService(
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository adminPasskeyRepository,
         IJwtService jwtService,
@@ -56,7 +56,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     )
     {
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _adminPasskeyRepository = adminPasskeyRepository;
         _jwtService = jwtService;

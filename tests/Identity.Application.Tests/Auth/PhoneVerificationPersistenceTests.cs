@@ -67,8 +67,8 @@ public sealed class PhoneVerificationPersistenceTests
                     IsActive = true,
                 }
             );
-            seedDb.Users.Add(
-                new User
+            seedDb.CustomerAccounts.Add(
+                new CustomerAccount
                 {
                     Id = userId,
                     TenantId = tenantId,
@@ -133,7 +133,7 @@ public sealed class PhoneVerificationPersistenceTests
             var sendHandler = new SendPhoneVerificationCommandHandler(
                 otpService,
                 smsSender,
-                new UserRepository(sendDb),
+                new CustomerAccountRepository(sendDb),
                 localizer,
                 policySvc
             );
@@ -175,7 +175,7 @@ public sealed class PhoneVerificationPersistenceTests
             );
             var verifyHandler = new VerifyPhoneCommandHandler(
                 otpService,
-                new UserRepository(verifyDb),
+                new CustomerAccountRepository(verifyDb),
                 new IdentityUnitOfWork(verifyDb),
                 localizer
             );
@@ -204,7 +204,7 @@ public sealed class PhoneVerificationPersistenceTests
         await using (var checkDb = CreateDb(conn, currentUser))
         {
             var persisted = await checkDb
-                .Users.IgnoreQueryFilters()
+                .CustomerAccounts.IgnoreQueryFilters()
                 .AsNoTracking()
                 .SingleAsync(u => u.Id == userId);
             persisted.IsPhoneVerified.Should().BeTrue();

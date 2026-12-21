@@ -92,13 +92,13 @@ public sealed partial class IdentityMenuProvider
                         Resource: "admins"
                     ),
                     new(
-                        Slug: "users",
-                        NameEn: "Users",
-                        NameAr: "المستخدمون",
-                        Route: "/users",
+                        Slug: "customer-accounts",
+                        NameEn: "Customer Accounts",
+                        NameAr: "حسابات العملاء",
+                        Route: "/customer-accounts",
                         Icon: "Users",
                         SortOrder: 2,
-                        Resource: "users",
+                        Resource: "customer-accounts",
                         RequiresTenantContext: true
                     ),
                     new(

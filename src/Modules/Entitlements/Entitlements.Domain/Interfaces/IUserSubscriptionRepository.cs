@@ -26,8 +26,8 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// A user can only have one active subscription per tenant.
     /// Returns null if the user has no active or trial subscription.
     /// </summary>
-    Task<UserSubscription?> GetActiveForUserAsync(
-        Guid userId,
+    Task<UserSubscription?> GetActiveForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     );
@@ -35,8 +35,8 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// <summary>
     /// Get all subscriptions for a user across all plans in a tenant (including history).
     /// </summary>
-    Task<IReadOnlyList<UserSubscription>> GetAllForUserAsync(
-        Guid userId,
+    Task<IReadOnlyList<UserSubscription>> GetAllForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     );
@@ -75,8 +75,8 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// Get an existing PendingPayment subscription for a user within a tenant.
     /// Used to prevent duplicate self-service checkout records.
     /// </summary>
-    Task<UserSubscription?> GetPendingForUserAsync(
-        Guid userId,
+    Task<UserSubscription?> GetPendingForCustomerAccountAsync(
+        Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     );

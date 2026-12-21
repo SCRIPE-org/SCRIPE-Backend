@@ -8,75 +8,11 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Session issuance half of <see cref="ProcessOidcCallbackCommandHandler"/>.
+/// Customer account session completion for <see cref="ProcessOidcCallbackCommandHandler"/>.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
-    /// <summary>
-    /// Finishes an admin login through the shared <see cref="IExternalAdminSessionService"/>
-    /// (lockout, suspension, hybrid IdP MFA trust, token issuance).
-    /// </summary>
-    private async Task<Result<OidcAuthResult>> CompleteAdminLoginAsync(
-        Guid adminId,
-        OidcUserInfo userInfo,
-        bool staySignedIn,
-        string? ipAddress,
-        CancellationToken ct,
-        Identity.Domain.Entities.Admin? preloadedAdmin = null
-    )
-    {
-        var admin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-        if (
-            admin is not null
-            && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
-                userInfo.TenantId,
-                admin.TenantId,
-                admin.Tenant,
-                _tenantRepository,
-                ct,
-                userInfo.ProviderName,
-                _idpRepository
-            )
-        )
-        {
-            return Result.Failure<OidcAuthResult>(
-                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
-            );
-        }
-
-        var outcome = await _adminSessionService.CompleteLoginAsync(
-            adminId,
-            source: "oidc",
-            trustIdpMfa: userInfo.TrustIdpMfa,
-            mfaSatisfied: userInfo.MfaSatisfied,
-            staySignedIn,
-            ipAddress,
-            ct
-        );
-        if (!outcome.IsSuccess)
-            return Result.Failure<OidcAuthResult>(outcome.Error);
-
-        var targetTenantCode = admin is null
-            ? null
-            : await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-                admin.TenantId,
-                admin.Tenant,
-                _tenantRepository,
-                ct
-            );
-
-        return OidcAuthResult.FromExternalLogin(
-            outcome.Value,
-            userInfo.ProviderName,
-            userInfo.Email
-        ) with
-        {
-            TargetTenantId = admin?.TenantId,
-            TargetTenantCode = targetTenantCode,
-        };
-    }
-
-    private async Task<Result<OidcAuthResult>> IssueUserTokensAsync(
+    private async Task<Result<OidcAuthResult>> IssueCustomerAccountTokensAsync(
         Guid userId,
         OidcUserInfo userInfo,
         bool staySignedIn,
@@ -84,7 +20,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdTrackedWithTenantAsync(userId, ct);
+        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
         if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
         {
             return Result.Failure<OidcAuthResult>(
@@ -139,7 +75,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
-            await TryLogOidcUserAttemptAsync(user.Username, false, "User locked out");
+            await TryLogOidcCustomerAccountAttemptAsync(user.Username, false, "User locked out");
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
@@ -150,9 +86,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         if (_sessionIssuerService is not null)
         {
-            var issued = await _sessionIssuerService.IssueUserSessionAsync(
-                new UserSessionIssueRequest(
-                    User: user,
+            var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
+                new CustomerAccountSessionIssueRequest(
+                    CustomerAccount: user,
                     StaySignedIn: staySignedIn,
                     IpAddress: ipAddress,
                     EnforceMfaChallenge: true,
@@ -174,7 +110,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             {
                 return new OidcAuthResult(
                     RequiresWorkspaceSelection: false,
-                    Type: "user",
+                    Type: "customer_account",
                     ProviderName: userInfo.ProviderName,
                     Email: userInfo.Email,
                     Requires2FA: true,
@@ -185,7 +121,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            await TryLogOidcUserAttemptAsync(
+            await TryLogOidcCustomerAccountAttemptAsync(
                 user.Username,
                 true,
                 $"OIDC ({userInfo.ProviderName})"
@@ -193,7 +129,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "user",
+                Type: "customer_account",
                 AccessToken: tokens.AccessToken,
                 RefreshToken: tokens.RefreshToken,
                 ExpiresAt: tokens.ExpiresAt,
@@ -216,7 +152,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
+            var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
                 user.Id,
                 "oidc",
                 staySignedIn,
@@ -224,7 +160,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "user",
+                Type: "customer_account",
                 ProviderName: userInfo.ProviderName,
                 Email: userInfo.Email,
                 Requires2FA: true,
@@ -236,14 +172,18 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshExpiry = now.AddDays(staySignedIn ? 30 : 7);
 
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
+            CustomerAccountId = user.Id,
             TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -256,11 +196,15 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         user.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
-        await TryLogOidcUserAttemptAsync(user.Username, true, $"OIDC ({userInfo.ProviderName})");
+        await TryLogOidcCustomerAccountAttemptAsync(
+            user.Username,
+            true,
+            $"OIDC ({userInfo.ProviderName})"
+        );
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
-            Type: "user",
+            Type: "customer_account",
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
@@ -272,7 +216,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         );
     }
 
-    private async Task TryLogOidcUserAttemptAsync(string identifier, bool success, string reason)
+    private async Task TryLogOidcCustomerAccountAttemptAsync(
+        string identifier,
+        bool success,
+        string reason
+    )
     {
         if (_auditService is null)
         {

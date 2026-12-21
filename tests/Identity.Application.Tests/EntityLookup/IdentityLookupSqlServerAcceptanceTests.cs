@@ -43,7 +43,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             HierarchyLevel = 0,
             CreatedAt = DateTime.UtcNow,
         };
-        var user = new User
+        var user = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -81,12 +81,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             await using (var context = CreateContext(connectionString, currentUser))
             {
                 context.Tenants.Add(tenant);
-                context.Users.Add(user);
+                context.CustomerAccounts.Add(user);
                 context.Admins.Add(admin);
                 await context.SaveChangesAsync();
 
-                var userProvider = new IdentityUserLookupProvider(
-                    new UserRepository(context),
+                var userProvider = new IdentityCustomerAccountLookupProvider(
+                    new CustomerAccountRepository(context),
                     restrictions
                 );
                 var adminProvider = new IdentityAdminLookupProvider(
@@ -97,7 +97,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 var query = $"sf-search-{suffix}@bücher.test";
 
                 var userPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );
@@ -113,11 +118,11 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 Assert.Equal(admin.Id, Assert.Single(adminPage.Items).Item.Id);
 
                 restrictions
-                    .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
+                    .GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
                     .Returns(
                         Task.FromResult(
                             new HashSet<string>(
-                                [nameof(User.Email)],
+                                [nameof(CustomerAccount.Email)],
                                 StringComparer.OrdinalIgnoreCase
                             )
                         )
@@ -134,7 +139,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     );
 
                 var hiddenUserPage = await userProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
+                    new EntityLookupRequest(
+                        IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                        query,
+                        1,
+                        10
+                    ),
                     scope,
                     default
                 );
@@ -169,7 +179,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             await using (var verificationContext = CreateContext(connectionString, currentUser))
             {
                 var persistedUser = await verificationContext
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == user.Id);
                 var persistedAdmin = await verificationContext
@@ -184,7 +194,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             await using var cleanup = CreateContext(connectionString, currentUser);
             await cleanup
-                .Users.IgnoreQueryFilters()
+                .CustomerAccounts.IgnoreQueryFilters()
                 .Where(row => row.Id == user.Id)
                 .ExecuteDeleteAsync();
             await cleanup

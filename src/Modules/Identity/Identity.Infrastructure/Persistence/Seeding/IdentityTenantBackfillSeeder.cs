@@ -76,16 +76,16 @@ public static partial class IdentityTenantBackfillSeeder
                                 .Any(a => a.Id == c.AdminId && a.TenantId != null)
                         )
                         || (
-                            c.UserId != null
+                            c.CustomerAccountId != null
                             && context
-                                .Users.IgnoreQueryFilters()
-                                .Any(u => u.Id == c.UserId && u.TenantId != Guid.Empty)
+                                .CustomerAccounts.IgnoreQueryFilters()
+                                .Any(u => u.Id == c.CustomerAccountId && u.TenantId != Guid.Empty)
                         )
                     )
                 )
                 .OrderBy(c => c.Id),
             c => c.AdminId,
-            c => c.UserId,
+            c => c.CustomerAccountId,
             (c, tenantId) => c.TenantId = tenantId,
             ct
         );
@@ -104,16 +104,16 @@ public static partial class IdentityTenantBackfillSeeder
                                 .Any(a => a.Id == c.AdminId && a.TenantId != null)
                         )
                         || (
-                            c.UserId != null
+                            c.CustomerAccountId != null
                             && context
-                                .Users.IgnoreQueryFilters()
-                                .Any(u => u.Id == c.UserId && u.TenantId != Guid.Empty)
+                                .CustomerAccounts.IgnoreQueryFilters()
+                                .Any(u => u.Id == c.CustomerAccountId && u.TenantId != Guid.Empty)
                         )
                     )
                 )
                 .OrderBy(c => c.Id),
             c => c.AdminId,
-            c => c.UserId,
+            c => c.CustomerAccountId,
             (c, tenantId) => c.TenantId = tenantId,
             ct
         );
@@ -132,16 +132,16 @@ public static partial class IdentityTenantBackfillSeeder
                                 .Any(a => a.Id == c.AdminId && a.TenantId != null)
                         )
                         || (
-                            c.UserId != null
+                            c.CustomerAccountId != null
                             && context
-                                .Users.IgnoreQueryFilters()
-                                .Any(u => u.Id == c.UserId && u.TenantId != Guid.Empty)
+                                .CustomerAccounts.IgnoreQueryFilters()
+                                .Any(u => u.Id == c.CustomerAccountId && u.TenantId != Guid.Empty)
                         )
                     )
                 )
                 .OrderBy(c => c.Id),
             c => c.AdminId,
-            c => c.UserId,
+            c => c.CustomerAccountId,
             (c, tenantId) => c.TenantId = tenantId,
             ct
         );
@@ -267,7 +267,7 @@ public static partial class IdentityTenantBackfillSeeder
         }
 
         return await context
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .Where(u => userIds.Contains(u.Id) && u.TenantId != Guid.Empty)
             .Select(u => new { u.Id, u.TenantId })
             .ToDictionaryAsync(u => u.Id, u => u.TenantId, ct);

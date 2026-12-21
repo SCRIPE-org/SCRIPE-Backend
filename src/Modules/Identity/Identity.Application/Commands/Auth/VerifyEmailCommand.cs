@@ -20,5 +20,5 @@ public sealed record VerifyEmailCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when an email is verified.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }

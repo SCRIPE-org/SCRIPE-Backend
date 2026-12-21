@@ -71,7 +71,7 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         // system protected admin managing devices on another admin's behalf.
         var isOwner =
             (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
-            || (device.UserId.HasValue && device.UserId == _currentUser.Id);
+            || (device.CustomerAccountId.HasValue && device.CustomerAccountId == _currentUser.Id);
         if (!isOwner && !_currentUser.IsSystemProtectedAdmin)
         {
             return Error.Forbidden();
@@ -84,7 +84,7 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
 
         await _publisher.Publish(
             new DomainEventNotification<DeviceRevokedEvent>(
-                new DeviceRevokedEvent(device.Id, device.AdminId, device.UserId)
+                new DeviceRevokedEvent(device.Id, device.AdminId, device.CustomerAccountId)
             ),
             ct
         );

@@ -1106,9 +1106,9 @@ public static class EditionSeeder
             ["Identity.Admins.Transfer.Enabled"] = "false",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
-            ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "5",
-            ["Identity.Users.Unlock.Enabled"] = "false",
+            ["Identity.CustomerAccounts.Enabled"] = "true",
+            ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
+            ["Identity.CustomerAccounts.Unlock.Enabled"] = "false",
             // ── Identity: Role Management ──
             ["Identity.Roles.Enabled"] = "true",
             ["Identity.Roles.MaxPerTenant"] = "2",
@@ -1316,7 +1316,10 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
-            ["Identity.Users.MaxPerTenant"] = ("Up to 5 Users", "حتى 5 مستخدمين"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = (
+                "Up to 5 Customer Accounts",
+                "حتى 5 حسابات عملاء"
+            ),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 2 Roles", "حتى 2 أدوار"),
         };
 
@@ -1324,7 +1327,7 @@ public static class EditionSeeder
         var highlights = new Dictionary<string, int>
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
-            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
@@ -1347,9 +1350,9 @@ public static class EditionSeeder
             ["Identity.Admins.Transfer.Enabled"] = "false",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
-            ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "100",
-            ["Identity.Users.Unlock.Enabled"] = "true",
+            ["Identity.CustomerAccounts.Enabled"] = "true",
+            ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
+            ["Identity.CustomerAccounts.Unlock.Enabled"] = "true",
             // ── Identity: Role Management ──
             ["Identity.Roles.Enabled"] = "true",
             ["Identity.Roles.MaxPerTenant"] = "10",
@@ -1558,7 +1561,10 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
-            ["Identity.Users.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = (
+                "Up to 100 Customer Accounts",
+                "حتى 100 حساب عميل"
+            ),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
         };
 
@@ -1566,7 +1572,7 @@ public static class EditionSeeder
         var highlights = new Dictionary<string, int>
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
-            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
@@ -1585,7 +1591,10 @@ public static class EditionSeeder
         var labels = new Dictionary<string, (string En, string Ar)>
         {
             ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
-            ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = (
+                "Unlimited Customer Accounts",
+                "حسابات عملاء بلا حدود"
+            ),
             ["Identity.Roles.MaxPerTenant"] = ("Unlimited Roles", "أدوار بلا حدود"),
         };
 
@@ -1593,7 +1602,7 @@ public static class EditionSeeder
         var highlights = new Dictionary<string, int>
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
-            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
 
@@ -1611,9 +1620,9 @@ public static class EditionSeeder
             ["Identity.Admins.Transfer.Enabled"] = "true",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
-            ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "-1",
-            ["Identity.Users.Unlock.Enabled"] = "true",
+            ["Identity.CustomerAccounts.Enabled"] = "true",
+            ["Identity.CustomerAccounts.MaxPerTenant"] = "-1",
+            ["Identity.CustomerAccounts.Unlock.Enabled"] = "true",
             // ── Identity: Role Management ──
             ["Identity.Roles.Enabled"] = "true",
             ["Identity.Roles.MaxPerTenant"] = "-1",
@@ -1835,9 +1844,9 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = "2",
             ["Identity.Admins.Transfer.Enabled"] = "false",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
-            ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "5",
-            ["Identity.Users.Unlock.Enabled"] = "false",
+            ["Identity.CustomerAccounts.Enabled"] = "true",
+            ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
+            ["Identity.CustomerAccounts.Unlock.Enabled"] = "false",
             ["Identity.Roles.Enabled"] = "true",
             ["Identity.Roles.MaxPerTenant"] = "2",
             ["Identity.Roles.Clone.Enabled"] = "false",
@@ -2025,9 +2034,9 @@ public static class EditionSeeder
             ["Identity.Admins.MaxPerTenant"] = "25",
             ["Identity.Admins.Transfer.Enabled"] = "false",
             ["Identity.Admins.ResetPassword.Enabled"] = "true",
-            ["Identity.Users.Enabled"] = "true",
-            ["Identity.Users.MaxPerTenant"] = "100",
-            ["Identity.Users.Unlock.Enabled"] = "true",
+            ["Identity.CustomerAccounts.Enabled"] = "true",
+            ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
+            ["Identity.CustomerAccounts.Unlock.Enabled"] = "true",
             ["Identity.Roles.Enabled"] = "true",
             ["Identity.Roles.MaxPerTenant"] = "10",
             ["Identity.Roles.Clone.Enabled"] = "true",
@@ -2211,7 +2220,10 @@ public static class EditionSeeder
         new()
         {
             ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
-            ["Identity.Users.MaxPerTenant"] = ("Up to 100 Users", "حتى 100 مستخدم"),
+            ["Identity.CustomerAccounts.MaxPerTenant"] = (
+                "Up to 100 Customer Accounts",
+                "حتى 100 حساب عميل"
+            ),
             ["Identity.Roles.MaxPerTenant"] = ("Up to 10 Roles", "حتى 10 أدوار"),
         };
 
@@ -2220,7 +2232,7 @@ public static class EditionSeeder
         new()
         {
             ["Identity.Admins.MaxPerTenant"] = 1,
-            ["Identity.Users.MaxPerTenant"] = 2,
+            ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
 

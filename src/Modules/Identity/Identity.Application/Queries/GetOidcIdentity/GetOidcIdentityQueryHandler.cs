@@ -17,7 +17,7 @@ public sealed class GetOidcIdentityQueryHandler
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
@@ -28,7 +28,7 @@ public sealed class GetOidcIdentityQueryHandler
     /// </summary>
     /// <param name="refreshTokenRepository">Repository for looking up OIDC refresh tokens.</param>
     /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
-    /// <param name="userRepository">Repository for retrieving user account details.</param>
+    /// <param name="customerAccountRepository">Repository for retrieving user account details.</param>
     /// <param name="tenantRepository">Repository for verifying owning tenant active and suspension state.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
     /// <param name="securityPolicyService">Optional security policy service to enforce mandatory 2FA enrollment walls.</param>
@@ -36,7 +36,7 @@ public sealed class GetOidcIdentityQueryHandler
     public GetOidcIdentityQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         ILocalizer localizer,
         ISecurityPolicyService? securityPolicyService = null,
@@ -45,7 +45,7 @@ public sealed class GetOidcIdentityQueryHandler
     {
         _refreshTokenRepository = refreshTokenRepository;
         _adminRepository = adminRepository;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _l = localizer;
         _securityPolicyService = securityPolicyService;
@@ -169,10 +169,10 @@ public sealed class GetOidcIdentityQueryHandler
                 new OidcIdentityDto(admin.Id, admin.Username, true, admin.TenantId)
             );
         }
-        else if (refreshToken.UserId.HasValue)
+        else if (refreshToken.CustomerAccountId.HasValue)
         {
-            var user = await _userRepository.GetByIdIgnoreFiltersAsync(
-                refreshToken.UserId.Value,
+            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+                refreshToken.CustomerAccountId.Value,
                 cancellationToken
             );
             if (user == null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)

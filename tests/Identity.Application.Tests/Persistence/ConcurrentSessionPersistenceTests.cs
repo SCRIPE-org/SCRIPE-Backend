@@ -124,8 +124,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     Code = "USER",
                 }
             );
-            seed.Users.Add(
-                new User
+            seed.CustomerAccounts.Add(
+                new CustomerAccount
                 {
                     Id = userId,
                     TenantId = tenantId,
@@ -144,7 +144,7 @@ public sealed class ConcurrentSessionPersistenceTests
         await using (var setOriginal = CreateContext(options, currentUser))
         {
             await setOriginal
-                .Users.IgnoreQueryFilters()
+                .CustomerAccounts.IgnoreQueryFilters()
                 .Where(u => u.Id == userId)
                 .ExecuteUpdateAsync(setters =>
                     setters.SetProperty(u => u.LastLoginAt, originalLogin)
@@ -153,7 +153,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using (var passwordExpiry = CreateContext(options, currentUser))
         {
-            var repository = new UserRepository(passwordExpiry);
+            var repository = new CustomerAccountRepository(passwordExpiry);
             await repository.RecordSuccessfulSessionAsync(
                 userId,
                 DateTime.UtcNow,
@@ -164,7 +164,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var verify = CreateContext(options, currentUser);
         var persisted = await verify
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(u => u.Id == userId);
         persisted.MustChangePassword.Should().BeTrue();
@@ -213,8 +213,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     LockoutEnd = initialLockout,
                 }
             );
-            seed.Users.Add(
-                new User
+            seed.CustomerAccounts.Add(
+                new CustomerAccount
                 {
                     Id = userId,
                     TenantId = tenantId,
@@ -240,7 +240,7 @@ public sealed class ConcurrentSessionPersistenceTests
                 recordLoginActivity: false,
                 markPasswordExpired: false
             );
-            await new UserRepository(act).RecordSuccessfulSessionAsync(
+            await new CustomerAccountRepository(act).RecordSuccessfulSessionAsync(
                 userId,
                 DateTime.UtcNow,
                 recordLoginActivity: false,
@@ -259,7 +259,7 @@ public sealed class ConcurrentSessionPersistenceTests
         adminRow.LockoutEnd.Should().Be(initialLockout);
 
         var userRow = await verify
-            .Users.IgnoreQueryFilters()
+            .CustomerAccounts.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(u => u.Id == userId);
         userRow.MustChangePassword.Should().BeFalse();

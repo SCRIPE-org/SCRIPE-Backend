@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, Result>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
@@ -29,7 +29,7 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     /// </summary>
     public VerifyEmailCommandHandler(
         IOtpService otpService,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser? currentUser = null,
@@ -38,7 +38,7 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     )
     {
         _otpService = otpService;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -51,14 +51,15 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Result.Failure(
@@ -79,16 +80,16 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        var trackedUser = await _userRepository.GetByEmailForVerificationAsync(
+        var trackedUser = await _customerAccountRepository.GetByEmailForVerificationAsync(
             request.Email,
             activeTenantId,
             ct
         );
         var user = trackedUser
-            ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+            ?? await _customerAccountRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
-            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct
@@ -103,7 +104,7 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         user.IsEmailVerified = true;
         if (trackedUser is null)
         {
-            _userRepository.Update(user);
+            _customerAccountRepository.Update(user);
         }
 
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);

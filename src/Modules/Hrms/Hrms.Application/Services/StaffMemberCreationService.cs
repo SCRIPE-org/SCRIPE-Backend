@@ -20,7 +20,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminReader _adminReader;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IBranchReader _branchReader;
     private readonly IDepartmentReader _departmentReader;
     private readonly IJobDefinitionRepository _jobDefinitionRepository;
@@ -34,7 +34,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IAdminReader adminReader,
-        IUserReader userReader,
+        ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
         IJobDefinitionRepository jobDefinitionRepository,
@@ -48,7 +48,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         _repository = repository;
         _idEncryption = idEncryption;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
         _jobDefinitionRepository = jobDefinitionRepository;
@@ -106,7 +106,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(
+                var userResult = await _customerAccountReader.GetByIdAsync(
                     tenantId,
                     decryptedIdentityUserId.Value,
                     ct

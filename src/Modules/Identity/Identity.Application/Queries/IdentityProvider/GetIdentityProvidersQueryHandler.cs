@@ -72,7 +72,7 @@ public sealed class GetIdentityProvidersQueryHandler
                 Slug: p.Slug,
                 Protocol: p.Protocol,
                 EnabledForAdmins: p.EnabledForAdmins,
-                EnabledForUsers: p.EnabledForUsers,
+                EnabledForCustomerAccounts: p.EnabledForCustomerAccounts,
                 IsActive: p.IsActive,
                 DisplayOrder: p.DisplayOrder,
                 IconUrl: p.IconUrl,

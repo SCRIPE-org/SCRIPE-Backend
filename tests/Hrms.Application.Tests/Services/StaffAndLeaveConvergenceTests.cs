@@ -66,7 +66,7 @@ public sealed class StaffAndLeaveConvergenceTests
             repo,
             _enc,
             Substitute.For<IAdminReader>(),
-            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),
             Substitute.For<IJobDefinitionRepository>(),

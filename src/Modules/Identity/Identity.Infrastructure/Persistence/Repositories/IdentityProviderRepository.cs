@@ -118,13 +118,18 @@ public class IdentityProviderRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForUsersAsync(
+    public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForCustomerAccountsAsync(
         Guid? tenantId,
         string mode = "inherit",
         CancellationToken ct = default
     )
     {
-        return await GetEnabledProvidersAsync(ip => ip.EnabledForUsers, tenantId, mode, ct);
+        return await GetEnabledProvidersAsync(
+            ip => ip.EnabledForCustomerAccounts,
+            tenantId,
+            mode,
+            ct
+        );
     }
 
     /// <summary>

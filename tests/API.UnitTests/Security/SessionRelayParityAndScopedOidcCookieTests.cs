@@ -118,7 +118,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         var mediator = Substitute.For<ISender>();
         var path = isAdminEndpoint
             ? "/api/v1/auth/admin/2fa/verify"
-            : "/api/v1/auth/user/2fa/verify";
+            : "/api/v1/auth/customer-account/2fa/verify";
 
         var middleware = new CookieAuthMiddleware(
             async ctx =>
@@ -150,7 +150,10 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                 else
                 {
                     mediator
-                        .Send(Arg.Any<VerifyUser2FACommand>(), Arg.Any<CancellationToken>())
+                        .Send(
+                            Arg.Any<VerifyCustomerAccount2FACommand>(),
+                            Arg.Any<CancellationToken>()
+                        )
                         .Returns(
                             Result.Success(
                                 new TokenResponse(
@@ -162,7 +165,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                                 )
                             )
                         );
-                    var ctrl = new UserAuthController(mediator, branding)
+                    var ctrl = new CustomerAccountAuthController(mediator, branding)
                     {
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };

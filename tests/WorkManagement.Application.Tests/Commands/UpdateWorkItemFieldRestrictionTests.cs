@@ -38,7 +38,8 @@ public sealed class UpdateWorkItemFieldRestrictionTests
     private readonly IWorkManagementUnitOfWork _unitOfWork =
         Substitute.For<IWorkManagementUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -75,7 +76,7 @@ public sealed class UpdateWorkItemFieldRestrictionTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _currentUser,
             _l
         );

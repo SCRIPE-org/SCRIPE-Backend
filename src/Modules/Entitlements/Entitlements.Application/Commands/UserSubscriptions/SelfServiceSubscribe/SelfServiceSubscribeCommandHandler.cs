@@ -25,6 +25,7 @@ namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscri
 public sealed class SelfServiceSubscribeCommandHandler
     : IRequestHandler<SelfServiceSubscribeCommand, Result<string>>
 {
+    private readonly ICurrentUser _currentUser;
     private readonly IUserSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
@@ -33,6 +34,7 @@ public sealed class SelfServiceSubscribeCommandHandler
     private readonly ILogger<SelfServiceSubscribeCommandHandler> _logger;
 
     public SelfServiceSubscribeCommandHandler(
+        ICurrentUser currentUser,
         IUserSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
@@ -41,6 +43,7 @@ public sealed class SelfServiceSubscribeCommandHandler
         ILogger<SelfServiceSubscribeCommandHandler> logger
     )
     {
+        _currentUser = currentUser;
         _subs = subs;
         _plans = plans;
         _enc = enc;
@@ -54,9 +57,12 @@ public sealed class SelfServiceSubscribeCommandHandler
         CancellationToken ct
     )
     {
+        if (!SubscriptionOwner.Matches(_currentUser, request.TenantId, request.CustomerAccountId))
+            return Error.Unauthorized(ErrorCodes.Unauthorized, "Invalid subscription owner.");
+
         // ── Find plan by stable name (not encrypted ID) ──
         var plan = await _plans.GetByNameAndTenantAsync(request.PlanName, request.TenantId, ct);
-        if (plan == null || !plan.IsActive)
+        if (plan == null || plan.TenantId != request.TenantId || !plan.IsActive)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
         // ── Validate billing cycle ──
@@ -81,7 +87,11 @@ public sealed class SelfServiceSubscribeCommandHandler
             );
 
         // ── Block duplicate active subscriptions ──
-        var existing = await _subs.GetActiveForUserAsync(request.UserId, request.TenantId, ct);
+        var existing = await _subs.GetActiveForCustomerAccountAsync(
+            request.CustomerAccountId,
+            request.TenantId,
+            ct
+        );
         if (existing != null)
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -89,18 +99,24 @@ public sealed class SelfServiceSubscribeCommandHandler
             );
 
         // ── Also check for existing PendingPayment to avoid double-create ──
-        var pendingExisting = await _subs.GetPendingForUserAsync(
-            request.UserId,
+        var pendingExisting = await _subs.GetPendingForCustomerAccountAsync(
+            request.CustomerAccountId,
             request.TenantId,
             ct
         );
         if (pendingExisting != null)
         {
+            if (
+                pendingExisting.TenantId != request.TenantId
+                || pendingExisting.UserId != request.CustomerAccountId
+            )
+                return Error.Unauthorized(ErrorCodes.Unauthorized, "Invalid subscription owner.");
+
             // Return the existing pending subscription instead of creating a duplicate
             _logger.LogInformation(
-                "Self-subscribe: returning existing PendingPayment subscription {Id} for User {UserId}",
+                "Self-subscribe: returning existing PendingPayment subscription {Id} for customer account {CustomerAccountId}",
                 pendingExisting.Id,
-                request.UserId
+                request.CustomerAccountId
             );
             return _enc.Encrypt(pendingExisting.Id);
         }
@@ -130,7 +146,7 @@ public sealed class SelfServiceSubscribeCommandHandler
         var sub = new UserSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = request.UserId,
+            UserId = request.CustomerAccountId,
             TenantId = request.TenantId,
             TenantPlanId = plan.Id,
             TenantPlanVersionNumber = plan.CurrentVersion > 0 ? plan.CurrentVersion : null,
@@ -148,9 +164,9 @@ public sealed class SelfServiceSubscribeCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "UserSubscription {Id} created with PendingPayment status for User {UserId} on Plan {PlanName} ({BillingCycle})",
+            "UserSubscription {Id} created with PendingPayment status for customer account {CustomerAccountId} on Plan {PlanName} ({BillingCycle})",
             sub.Id,
-            request.UserId,
+            request.CustomerAccountId,
             request.PlanName,
             request.BillingCycle
         );

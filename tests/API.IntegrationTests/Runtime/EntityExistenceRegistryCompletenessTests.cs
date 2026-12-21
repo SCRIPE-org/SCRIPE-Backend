@@ -146,7 +146,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
             new HrmsStaffLookupProvider(null!, null!),
             new PartyPersonLookupProvider(null!, null!),
             new PartyOrganizationLookupProvider(null!, null!),
-            new IdentityUserLookupProvider(null!, null!),
+            new IdentityCustomerAccountLookupProvider(null!, null!),
             new IdentityAdminLookupProvider(null!, null!),
             new OrganizationTeamLookupProvider(null!, null!),
             new OrganizationBranchLookupProvider(null!, null!),

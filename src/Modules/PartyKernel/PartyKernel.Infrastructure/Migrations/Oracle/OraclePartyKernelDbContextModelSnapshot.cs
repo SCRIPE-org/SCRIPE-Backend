@@ -18,7 +18,7 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("PARTYKERNEL")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -437,9 +437,9 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("LINKED_ADMIN_ID");
 
-                    b.Property<Guid?>("LinkedUserId")
+                    b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("LINKED_USER_ID");
+                        .HasColumnName("LINKED_CUSTOMER_ACCOUNT_ID");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")

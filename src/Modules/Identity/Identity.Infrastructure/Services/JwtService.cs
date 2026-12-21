@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Identity.Application.Abstractions;
+using Identity.Infrastructure.Security;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -70,6 +71,7 @@ public sealed class JwtService : IJwtService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new(ClaimTypes.Name, username),
+            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.Admin),
             new("admin", "true"),
         };
 
@@ -109,18 +111,18 @@ public sealed class JwtService : IJwtService
     }
 
     /// <summary>
-    /// Generates a signed JWT access token for a standard end user.
+    /// Generates a signed JWT access token for a customer account.
     /// </summary>
-    /// <param name="userId">Unique identifier of the user.</param>
+    /// <param name="customerAccountId">Unique identifier of the customer account.</param>
     /// <param name="username">Authenticated username claim value.</param>
     /// <param name="tenantId">Optional tenant identifier claim.</param>
-    /// <param name="mustChangePassword">Whether user requests are restricted until password change.</param>
-    /// <param name="requireMfaEnrollment">Whether user requests are restricted until 2FA enrollment completes.</param>
+    /// <param name="mustChangePassword">Whether customer account requests are restricted until password change.</param>
+    /// <param name="requireMfaEnrollment">Whether customer account requests are restricted until 2FA enrollment completes.</param>
     /// <param name="issuedAtUtc">Optional explicit UTC issuance timestamp for deterministic cutoff ordering.</param>
     /// <param name="expiryMinutesOverride">Optional access token TTL override in minutes.</param>
     /// <returns>A serialized JWT access token string.</returns>
-    public string GenerateUserToken(
-        Guid userId,
+    public string GenerateCustomerAccountToken(
+        Guid customerAccountId,
         string username,
         Guid? tenantId = null,
         bool mustChangePassword = false,
@@ -132,8 +134,9 @@ public sealed class JwtService : IJwtService
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
-            new(ClaimTypes.NameIdentifier, userId.ToString()),
+            new(ClaimTypes.NameIdentifier, customerAccountId.ToString()),
             new(ClaimTypes.Name, username),
+            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.CustomerAccount),
             new("admin", "false"),
         };
 
@@ -198,7 +201,11 @@ public sealed class JwtService : IJwtService
             var userIdClaim = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 
-            if (Guid.TryParse(userIdClaim, out var userId))
+            if (
+                AccountPrincipalClaims.TryRead(principal, out _)
+                && Guid.TryParse(userIdClaim, out var userId)
+                && userId != Guid.Empty
+            )
             {
                 return (true, userId, username);
             }

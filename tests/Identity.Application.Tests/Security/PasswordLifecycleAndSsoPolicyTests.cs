@@ -11,9 +11,9 @@ using Core.Domain.Enums;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -27,8 +27,8 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 using AdminEntity = Identity.Domain.Entities.Admin;
+using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
-using UserEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Tests.Security;
 
@@ -266,7 +266,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
             .Returns([]);
         idpRepo
-            .GetEnabledForUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForCustomerAccountsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
             .Returns([]);
 
         // General tenant settings endpoint must refuse security policy mutations (F-SEC-001)
@@ -548,12 +548,12 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         userRepo
             .GetByUsernameOrEmailAsync("ghost", Arg.Any<CancellationToken>())
-            .Returns((UserEntity?)null);
+            .Returns((CustomerAccountEntity?)null);
 
-        var userLoginHandler = new UserLoginCommandHandler(
+        var userLoginHandler = new CustomerAccountLoginCommandHandler(
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
@@ -568,7 +568,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var ghostRes = await userLoginHandler.Handle(
-            new UserLoginCommand("ghost", "AnyPass#1", null, "127.0.0.1"),
+            new CustomerAccountLoginCommand("ghost", "AnyPass#1", null, "127.0.0.1"),
             CancellationToken.None
         );
         ghostRes.IsFailure.Should().BeTrue();
@@ -577,7 +577,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .Received(1)
             .Verify("AnyPass#1", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
 
-        var ssoUser = new UserEntity
+        var ssoUser = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -604,7 +604,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>())
             .Returns(ssoUser);
         var ssoLoginRes = await userLoginHandler.Handle(
-            new UserLoginCommand("member1", "AnyPass#1", null, "127.0.0.1"),
+            new CustomerAccountLoginCommand("member1", "AnyPass#1", null, "127.0.0.1"),
             CancellationToken.None
         );
         ssoLoginRes.IsFailure.Should().BeTrue();
@@ -618,7 +618,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .GetByIdTrackedWithTenantAsync(ssoUser.Id, Arg.Any<CancellationToken>())
             .Returns(ssoUser);
 
-        var forceUserChange = new ForceUserChangePasswordCommandHandler(
+        var forceUserChange = new ForceCustomerAccountChangePasswordCommandHandler(
             currentUser,
             userRepo,
             hasher,
@@ -629,7 +629,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             l
         );
         var forceRes = await forceUserChange.Handle(
-            new ForceUserChangePasswordCommand("NewPass!1234", "NewPass!1234", null, null, null),
+            new ForceCustomerAccountChangePasswordCommand(
+                "NewPass!1234",
+                "NewPass!1234",
+                null,
+                null,
+                null
+            ),
             CancellationToken.None
         );
         forceRes.IsFailure.Should().BeTrue();

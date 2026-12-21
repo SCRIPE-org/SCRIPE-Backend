@@ -51,12 +51,14 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<User>> GetDeletedUsersAsync(
+    public async Task<IReadOnlyList<CustomerAccount>> GetDeletedCustomerAccountsAsync(
         Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
-        var query = _context.Users.IgnoreQueryFilters().Where(new IsDeletedSpec<User>());
+        var query = _context
+            .CustomerAccounts.IgnoreQueryFilters()
+            .Where(new IsDeletedSpec<CustomerAccount>());
         if (tenantId.HasValue)
         {
             query = query.Where(u => u.TenantId == tenantId.Value);

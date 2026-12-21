@@ -153,6 +153,65 @@ public sealed class PluginBearerTokenAccountStatusTests
         nonPluginPathCtx.Result.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData("matching", true)]
+    [InlineData("missing", false)]
+    [InlineData("empty", false)]
+    [InlineData("different", false)]
+    [InlineData("duplicate", false)]
+    [InlineData("conflicting-alias", false)]
+    public async Task CustomerRequiresCurrentTenant(string scenario, bool allowed)
+    {
+        var tenantId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        await using var db = CreateDb();
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = tenantId,
+                Name = "Test club",
+                Code = "test-club",
+                IsActive = true,
+            }
+        );
+        db.CustomerAccounts.Add(
+            new CustomerAccount
+            {
+                Id = accountId,
+                Username = "member",
+                TenantId = tenantId,
+                PasswordHash = "unused",
+                IsActive = true,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, accountId.ToString()),
+            new("principal_type", "customer_account"),
+            new("admin", "false"),
+        };
+        var claimed = scenario switch
+        {
+            "empty" => Guid.Empty,
+            "different" => Guid.NewGuid(),
+            _ => tenantId,
+        };
+        if (scenario != "missing")
+            claims.Add(new Claim("tenantId", claimed.ToString()));
+        if (scenario == "duplicate")
+            claims.Add(new Claim("tenantId", tenantId.ToString()));
+        if (scenario == "conflicting-alias")
+            claims.Add(new Claim("tenant_id", Guid.NewGuid().ToString()));
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+        var context = CreateValidationContext(db, principal, "/api/v1/customer-accounts/current");
+        await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(context);
+
+        (context.Result is null).Should().Be(allowed);
+    }
+
     private static SqlServerIdentityDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()

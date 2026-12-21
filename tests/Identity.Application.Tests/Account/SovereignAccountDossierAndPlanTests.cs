@@ -675,10 +675,10 @@ public sealed class SovereignAccountDossierAndPlanTests
         Assert.True(regResult.IsSuccess);
         Assert.NotNull(persisted);
         Assert.Null(persisted!.AdminId);
-        Assert.Equal(userId, persisted.UserId);
+        Assert.Equal(userId, persisted.CustomerAccountId);
 
         devicesRepo
-            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
+            .GetActiveForCustomerAccountAsync(userId, Arg.Any<CancellationToken>())
             .Returns([persisted]);
 
         var queryHandler = new GetRegisteredDevicesQueryHandler(devicesRepo, currentUser, ids);

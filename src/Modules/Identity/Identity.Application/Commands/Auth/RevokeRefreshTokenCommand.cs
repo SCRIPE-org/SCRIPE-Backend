@@ -16,5 +16,5 @@ public sealed record RevokeRefreshTokenCommand(string RefreshToken)
         IPreAuthRlsRequest
 {
     /// <summary>Gets the cache key prefixes invalidated when a refresh token is revoked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "User:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "CustomerAccount:"];
 }

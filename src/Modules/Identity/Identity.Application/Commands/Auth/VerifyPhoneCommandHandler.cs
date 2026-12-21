@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneCommand, Result>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _userRepository;
+    private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
@@ -29,7 +29,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public VerifyPhoneCommandHandler(
         IOtpService otpService,
-        IUserRepository userRepository,
+        ICustomerAccountRepository customerAccountRepository,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser? currentUser = null,
@@ -38,7 +38,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     )
     {
         _otpService = otpService;
-        _userRepository = userRepository;
+        _customerAccountRepository = customerAccountRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -51,14 +51,15 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
     /// </summary>
     public async Task<Result> Handle(VerifyPhoneCommand request, CancellationToken ct)
     {
-        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
-            request.TenantId,
-            request.TenantCode,
-            _currentUser,
-            _idEncryption,
-            _tenantRepository,
-            ct
-        );
+        var (invalidScope, activeTenantId) =
+            await CustomerAccountAmbientTenantResolver.ResolveAsync(
+                request.TenantId,
+                request.TenantCode,
+                _currentUser,
+                _idEncryption,
+                _tenantRepository,
+                ct
+            );
         if (invalidScope)
         {
             return Result.Failure(
@@ -80,19 +81,20 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        var trackedUser = await _userRepository.GetByPhoneForVerificationAsync(
+        var trackedUser = await _customerAccountRepository.GetByPhoneForVerificationAsync(
             phoneNumber,
             activeTenantId,
             ct
         );
-        var user = trackedUser ?? await _userRepository.GetByPhoneNumberAsync(phoneNumber, ct);
+        var user = trackedUser
+            ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
         if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
         {
             user = null;
         }
 
         if (
-            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
                 user,
                 _tenantRepository,
                 ct
@@ -107,7 +109,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
         user.IsPhoneVerified = true;
         if (trackedUser is null)
         {
-            _userRepository.Update(user);
+            _customerAccountRepository.Update(user);
         }
 
         await _otpService.InvalidateAllOtpsAsync(phoneNumber, OtpPurpose.PhoneVerification, ct);

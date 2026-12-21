@@ -46,7 +46,7 @@ public sealed class CookieAuthMiddlewareRevocationTests
 
     [Theory]
     [InlineData("/api/v1/auth/admin/sessions/revoke-all")]
-    [InlineData("/api/v1/auth/user/sessions/revoke-all")]
+    [InlineData("/api/v1/auth/customer-account/sessions/revoke-all")]
     public async Task InvokeAsync_ShouldPreserveCallerCookies_OnRevokeAllOtherSessions(string path)
     {
         var middleware = CreateMiddleware(ctx =>

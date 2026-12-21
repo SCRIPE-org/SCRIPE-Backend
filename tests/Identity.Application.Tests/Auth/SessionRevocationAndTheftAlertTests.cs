@@ -94,7 +94,7 @@ public sealed class SessionRevocationAndTheftAlertTests
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
             Substitute.For<IAdminRepository>(),
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             CreateRealJwtService(),
             uow,
             Substitute.For<IAdminSecurityService>(),
@@ -180,7 +180,7 @@ public sealed class SessionRevocationAndTheftAlertTests
 
         var issuer = new SessionIssuerService(
             adminRepo,
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             passkeyRepo,
             jwt,

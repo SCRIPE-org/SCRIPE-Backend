@@ -150,7 +150,11 @@ public sealed class JwtAndImpersonationClaimTests
         currentAdmin.IsImpersonating.Should().BeFalse();
         currentAdmin.ImpersonatorAdminId.Should().BeNull();
 
-        var userToken = jwtService.GenerateUserToken(userId, "portal.user", Guid.NewGuid());
+        var userToken = jwtService.GenerateCustomerAccountToken(
+            userId,
+            "portal.user",
+            Guid.NewGuid()
+        );
         var userPrincipal = ValidateJwt(userToken);
         userPrincipal.FindFirst("imp").Should().BeNull();
         userPrincipal.FindFirst("admin")?.Value.Should().Be("false");
@@ -215,7 +219,7 @@ public sealed class JwtAndImpersonationClaimTests
         currentUser.TenantHierarchyPath.Returns($"/{tenantId}/");
         currentUser.Username.Returns("caller.admin");
         currentUser.IsAdmin.Returns(true);
-        currentUser.Permissions.Returns(["admins.impersonate", "users.view"]);
+        currentUser.Permissions.Returns(["admins.impersonate", "customer-accounts.view"]);
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         securityService
@@ -223,7 +227,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["SUPPORT"],
-                    Permissions: ["users.view"],
+                    Permissions: ["customer-accounts.view"],
                     TenantId: tenantId,
                     HierarchyPath: $"/{tenantId}/",
                     RestrictedFields: new Dictionary<string, List<string>>(),
@@ -440,7 +444,7 @@ public sealed class JwtAndImpersonationClaimTests
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var securityService = Substitute.For<IAdminSecurityService>();
@@ -709,7 +713,7 @@ public sealed class JwtAndImpersonationClaimTests
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var securityService = Substitute.For<IAdminSecurityService>();
@@ -804,7 +808,7 @@ public sealed class JwtAndImpersonationClaimTests
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var securityService = Substitute.For<IAdminSecurityService>();

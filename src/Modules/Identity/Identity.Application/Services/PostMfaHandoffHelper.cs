@@ -9,7 +9,7 @@ namespace Identity.Application.Services;
 /// <summary>
 /// Shared fail-closed origin validation, tenant-domain ownership enforcement, and post-MFA
 /// <see cref="ExternalAuthHandoffTicket"/> minting used by <see cref="Verify2FACommandHandler"/>,
-/// <see cref="VerifyUser2FACommandHandler"/>, <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>,
+/// <see cref="VerifyCustomerAccount2FACommandHandler"/>, <see cref="CompleteOidcWorkspaceSelectionCommandHandler"/>,
 /// and the central OIDC / SAML callback controllers.
 /// </summary>
 public static class PostMfaHandoffHelper

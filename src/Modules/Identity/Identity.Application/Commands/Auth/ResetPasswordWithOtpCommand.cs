@@ -24,5 +24,5 @@ public sealed record ResetPasswordWithOtpCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a user password is reset.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }

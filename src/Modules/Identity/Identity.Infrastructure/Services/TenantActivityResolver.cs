@@ -108,7 +108,7 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
 
         // ── Total users per tenant ──
         var totalUsers = await _db
-            .Users.AsNoTracking()
+            .CustomerAccounts.AsNoTracking()
             .Where(u => !u.IsDeleted && ids.Contains(u.TenantId))
             .GroupBy(u => u.TenantId)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })

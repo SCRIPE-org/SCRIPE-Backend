@@ -144,7 +144,7 @@ public sealed partial class AdminAuthController
     /// <summary>
     /// Request password reset via email OTP or magic link.
     /// Always returns a uniform 202 Accepted response to prevent account or cooldown enumeration.
-    /// Targets the Admins table — separate from /auth/user/request-password-reset.
+    /// Targets the Admins table — separate from /auth/customer-account/request-password-reset.
     /// </summary>
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
@@ -190,7 +190,7 @@ public sealed partial class AdminAuthController
 
     /// <summary>
     /// Reset Admin password using a verified OTP code, magic-link token, or single-use reset grant token.
-    /// Targets the Admins table — separate from /auth/user/reset-password.
+    /// Targets the Admins table — separate from /auth/customer-account/reset-password.
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]

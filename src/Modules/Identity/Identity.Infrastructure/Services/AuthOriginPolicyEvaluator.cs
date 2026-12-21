@@ -56,14 +56,14 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         );
 
     /// <inheritdoc />
-    public Task<Error?> ValidateUserLoginOriginAsync(
+    public Task<Error?> ValidateCustomerAccountLoginOriginAsync(
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
         CancellationToken ct = default
     ) =>
         ValidateOriginAsync(
-            "UserLogin",
+            "CustomerAccountLogin",
             requestOrigin,
             principalTenantId,
             principalTenantCode,
@@ -80,7 +80,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         CancellationToken ct = default
     ) =>
         ValidateOriginAsync(
-            isAdmin ? "AdminRefresh" : "UserRefresh",
+            isAdmin ? "AdminRefresh" : "CustomerAccountRefresh",
             requestOrigin,
             principalTenantId,
             principalTenantCode,

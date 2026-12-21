@@ -22,7 +22,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _localizer;
     private readonly IAdminReader? _adminReader;
-    private readonly IUserReader? _userReader;
+    private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreatePersonCommandHandler(
@@ -35,7 +35,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         IAdminReader? adminReader = null,
-        IUserReader? userReader = null,
+        ICustomerAccountReader? customerAccountReader = null,
         IQuotaCounterService? quotaCounterService = null
     )
     {
@@ -48,7 +48,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         _featureChecker = featureChecker;
         _localizer = localizer;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _quotaCounterService = quotaCounterService;
     }
 
@@ -86,7 +86,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
         var linkedUserError = await ValidateLinkedUserAsync(
             tenantId.Value,
-            request.LinkedUserId,
+            request.LinkedCustomerAccountId,
             ct
         );
         if (linkedUserError is not null)
@@ -117,7 +117,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
                 ? request.FullName
                 : request.DisplayName,
             LinkedAdminId = request.LinkedAdminId,
-            LinkedUserId = request.LinkedUserId,
+            LinkedCustomerAccountId = request.LinkedCustomerAccountId,
         };
         var person = new PartyPerson
         {
@@ -259,14 +259,14 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             return null;
         }
 
-        if (_userReader is null)
+        if (_customerAccountReader is null)
         {
             return Error.Problem("Linked User references are unavailable.");
         }
 
-        var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
+        var result = await _customerAccountReader.GetByIdAsync(tenantId, userId.Value, ct);
         return result.IsSuccess
             ? null
-            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("user"));
+            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("customerAccount"));
     }
 }

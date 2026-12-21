@@ -177,7 +177,7 @@ public sealed class FeatureGatePolicyTests
         // Fallback/standard known numeric keys
         var standardNumericKeys = new[]
         {
-            "Identity.Users.MaxPerTenant",
+            "Identity.CustomerAccounts.MaxPerTenant",
             "Identity.Admins.MaxPerTenant",
             "Identity.Roles.MaxPerTenant",
             "Hrms.Staff.MaxPerTenant",

@@ -14,7 +14,7 @@ public sealed class PartyModel
     public string Type { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string? LinkedAdminId { get; set; }
-    public string? LinkedUserId { get; set; }
+    public string? LinkedCustomerAccountId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ModifiedAt { get; set; }
 }
@@ -28,7 +28,7 @@ public sealed class PartyDto
     public string Type { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string? LinkedAdminId { get; set; }
-    public string? LinkedUserId { get; set; }
+    public string? LinkedCustomerAccountId { get; set; }
 
     [AstraValueConverter(typeof(PartyMaps), nameof(PartyMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
@@ -64,7 +64,7 @@ public static partial class PartyMaps
             Type = entity.Type.ToString(),
             DisplayName = entity.DisplayName,
             LinkedAdminId = ids.Encrypt(entity.LinkedAdminId),
-            LinkedUserId = ids.Encrypt(entity.LinkedUserId),
+            LinkedCustomerAccountId = ids.Encrypt(entity.LinkedCustomerAccountId),
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
         };
@@ -79,7 +79,7 @@ public static partial class PartyMaps
             dto.Type,
             dto.DisplayName,
             dto.LinkedAdminId,
-            dto.LinkedUserId,
+            dto.LinkedCustomerAccountId,
             dto.CreatedAt,
             dto.ModifiedAt
         );
@@ -94,7 +94,7 @@ public static partial class PartyMaps
             dto.Type,
             dto.DisplayName,
             dto.LinkedAdminId,
-            dto.LinkedUserId,
+            dto.LinkedCustomerAccountId,
             dto.CreatedAt,
             dto.ModifiedAt
         );

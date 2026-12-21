@@ -531,7 +531,7 @@ public class EntityLookupRegistryTests
     public async Task The_resolved_scope_is_handed_to_the_provider_so_it_can_narrow_in_SQL()
     {
         // The registry's own filter is the guarantee; passing the scope down is what lets a provider
-        // whose repository accepts a tenant list (IUserRepository.GetPagedAsync does) compute an exact
+        // whose repository accepts a tenant list (ICustomerAccountRepository.GetPagedAsync does) compute an exact
         // page and an exact total instead of having rows removed afterwards.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var provider = new FakeProvider(StaffKey, Owned(Item()));

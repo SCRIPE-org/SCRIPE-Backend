@@ -157,7 +157,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = PartyType.Person,
                 DisplayName = "Nadia Mansour",
                 IsActive = true,
-                LinkedUserId = userId,
+                LinkedCustomerAccountId = userId,
             },
             new Party
             {
@@ -166,7 +166,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = PartyType.Person,
                 DisplayName = "Foreign Person",
                 IsActive = true,
-                LinkedUserId = userId,
+                LinkedCustomerAccountId = userId,
             }
         );
         db.PartyPeople.AddRange(
@@ -328,7 +328,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = PartyType.Person,
                 DisplayName = "Party Coach",
                 IsActive = true,
-                LinkedUserId = userId,
+                LinkedCustomerAccountId = userId,
             }
         );
         partyDb.PartyPeople.Add(

@@ -108,7 +108,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             tenantRepo,
             Substitute.For<IAdminRepository>(),
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IUserRepository>(),
+            Substitute.For<ICustomerAccountRepository>(),
             _enc,
             unitOfWork,
             dataScope,
@@ -914,8 +914,8 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         var scripeUserId = Guid.NewGuid();
         var customerUserId = Guid.NewGuid();
-        db.Users.AddRange(
-            new User
+        db.CustomerAccounts.AddRange(
+            new CustomerAccount
             {
                 Id = scripeUserId,
                 TenantId = scripeTenant.Id,
@@ -924,7 +924,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             },
-            new User
+            new CustomerAccount
             {
                 Id = customerUserId,
                 TenantId = customerTenantId,
@@ -1033,7 +1033,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .Be(1);
-        (await db.Users.IgnoreQueryFilters().CountAsync(u => u.TenantId == scripeTenant.Id))
+        (
+            await db
+                .CustomerAccounts.IgnoreQueryFilters()
+                .CountAsync(u => u.TenantId == scripeTenant.Id)
+        )
             .Should()
             .Be(1);
         (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId))
@@ -1067,7 +1071,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .BeFalse();
-        (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId))
+        (await db.CustomerAccounts.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId))
             .Should()
             .BeFalse();
         (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.AdminId == customerAdminId))

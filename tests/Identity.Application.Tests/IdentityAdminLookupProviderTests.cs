@@ -417,7 +417,7 @@ public class IdentityAdminLookupProviderTests
     {
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest("identity.user", null, 1, 20),
+                new EntityLookupRequest("identity.customer-account", null, 1, 20),
                 TenantScope,
                 default
             );
@@ -672,7 +672,7 @@ public class IdentityAdminLookupProviderTests
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
         var row = await Provider()
-            .ResolveAsync("identity.user", Guid.NewGuid(), TenantScope, default);
+            .ResolveAsync("identity.customer-account", Guid.NewGuid(), TenantScope, default);
 
         row.Should().BeNull();
         await _admins

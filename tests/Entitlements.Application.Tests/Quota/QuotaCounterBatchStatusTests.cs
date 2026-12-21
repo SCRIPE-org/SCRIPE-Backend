@@ -52,7 +52,7 @@ public sealed class QuotaCounterBatchStatusTests
         );
         await harness.SeedCounterAsync(
             tenantId,
-            QuotaResourceTypes.User,
+            QuotaResourceTypes.CustomerAccount,
             used: 15,
             reserved: 0,
             max: 100
@@ -89,7 +89,7 @@ public sealed class QuotaCounterBatchStatusTests
         var resourceTypes = new[]
         {
             QuotaResourceTypes.Admin,
-            QuotaResourceTypes.User,
+            QuotaResourceTypes.CustomerAccount,
             QuotaResourceTypes.Role,
             QuotaResourceTypes.ApiKey,
             QuotaResourceTypes.Reservation,

@@ -27,7 +27,7 @@ public sealed class CreateWorkItemCommandHandler
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IEntityExistenceRegistry _entityExistence;
     private readonly IAdminReader _adminReader;
-    private readonly IUserReader _userReader;
+    private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
@@ -39,7 +39,7 @@ public sealed class CreateWorkItemCommandHandler
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         IAdminReader adminReader,
-        IUserReader userReader,
+        ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IFeatureChecker featureChecker
@@ -51,7 +51,7 @@ public sealed class CreateWorkItemCommandHandler
         _entityTypes = entityTypes;
         _entityExistence = entityExistence;
         _adminReader = adminReader;
-        _userReader = userReader;
+        _customerAccountReader = customerAccountReader;
         _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
@@ -160,7 +160,7 @@ public sealed class CreateWorkItemCommandHandler
         // distinguishing Admin vs. User, so both read-only cross-module adapters are
         // tried (Admin first, then User) before failing closed -- same shape as
         // CreateStaffMemberCommandHandler's IdentityUserId check (Hrms) and
-        // CreatePartyCommandHandler's LinkedAdminId/LinkedUserId checks (PartyKernel,
+        // CreatePartyCommandHandler's LinkedAdminId/LinkedCustomerAccountId checks (PartyKernel,
         // F-18b). No tenant context (system-level creation) skips this check rather
         // than inventing new behavior for that edge case.
         if (request.AssignedToId.HasValue && _currentUser.TenantId.HasValue)
@@ -172,7 +172,7 @@ public sealed class CreateWorkItemCommandHandler
             );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(
+                var userResult = await _customerAccountReader.GetByIdAsync(
                     _currentUser.TenantId.Value,
                     request.AssignedToId.Value,
                     ct

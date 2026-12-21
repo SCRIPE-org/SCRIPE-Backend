@@ -89,7 +89,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = userId,
+            CustomerAccountId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
@@ -109,7 +109,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(token.Id, "User logged out", null, Arg.Any<CancellationToken>());
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForUserAsync(default, default, default);
+            .RevokeAllForCustomerAccountAsync(default, default, default);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
         await _accountRevocationCache
             .Received(1)

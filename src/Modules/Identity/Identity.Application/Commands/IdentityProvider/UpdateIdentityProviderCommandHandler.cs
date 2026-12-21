@@ -120,8 +120,8 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.ClaimMappingJson = request.ClaimMappingJson;
         if (request.EnabledForAdmins.HasValue)
             provider.EnabledForAdmins = request.EnabledForAdmins.Value;
-        if (request.EnabledForUsers.HasValue)
-            provider.EnabledForUsers = request.EnabledForUsers.Value;
+        if (request.EnabledForCustomerAccounts.HasValue)
+            provider.EnabledForCustomerAccounts = request.EnabledForCustomerAccounts.Value;
         if (request.IconUrl != null)
             provider.IconUrl = request.IconUrl;
         if (request.ButtonColor != null)

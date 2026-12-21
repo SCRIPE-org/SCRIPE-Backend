@@ -138,15 +138,15 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Code = $"tb-{suffix}",
                     }
                 );
-                idMig.Users.AddRange(
-                    new User
+                idMig.CustomerAccounts.AddRange(
+                    new CustomerAccount
                     {
                         Id = userAId,
                         TenantId = tenantA,
                         Username = $"user-a-{suffix}",
                         PasswordHash = "hash-a",
                     },
-                    new User
+                    new CustomerAccount
                     {
                         Id = userBId,
                         TenantId = tenantB,
@@ -409,7 +409,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             )
             {
                 var users = await idApp
-                    .Users.IgnoreQueryFilters()
+                    .CustomerAccounts.IgnoreQueryFilters()
                     .Where(u => u.Id == userAId || u.Id == userBId)
                     .Select(u => u.Id)
                     .ToListAsync();
@@ -495,7 +495,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             {
                 ("crm.crm_leads", leadAId, leadBId, null),
                 ("entitlements.invoices", invoiceAId, invoiceBId, null),
-                ("identity.users", userAId, userBId, null),
+                ("identity.customer_accounts", userAId, userBId, null),
                 ("identity.admins", adminAId, adminBId, adminPlatformId),
                 (
                     "customfields.custom_fields",
@@ -613,7 +613,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         {
             ("crm", "crm_leads"),
             ("entitlements", "invoices"),
-            ("identity", "users"),
+            ("identity", "customer_accounts"),
             ("identity", "admins"),
             ("customfields", "custom_fields"),
             ("integrations", "api_keys"),
@@ -782,7 +782,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         cmd.CommandText = """
             DELETE FROM crm.crm_leads WHERE id IN (@leadA, @leadB);
             DELETE FROM entitlements.invoices WHERE id IN (@invA, @invB);
-            DELETE FROM identity.users WHERE id IN (@uA, @uB);
+            DELETE FROM identity.customer_accounts WHERE id IN (@uA, @uB);
             DELETE FROM identity.admins WHERE id IN (@aA, @aB, @aP);
             DELETE FROM identity.tenants WHERE id IN (@tA, @tB);
             DELETE FROM customfields.custom_fields WHERE id IN (@cfA, @cfB, @cfG, @cfP);

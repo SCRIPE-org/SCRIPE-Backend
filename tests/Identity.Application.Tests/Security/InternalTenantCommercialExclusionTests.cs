@@ -185,7 +185,7 @@ public sealed class InternalTenantCommercialExclusionTests
         await ctx.SaveChangesAsync();
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<ICustomerAccountRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var auditRepo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();

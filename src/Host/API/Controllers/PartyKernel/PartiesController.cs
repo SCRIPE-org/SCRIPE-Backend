@@ -406,7 +406,7 @@ public class PartiesController : ControllerBase
             );
         }
 
-        if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
+        if (!TryDecryptOptionalId(request.LinkedCustomerAccountId, out var linkedCustomerAccountId))
         {
             return this.ErrorResult(
                 Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
@@ -417,7 +417,7 @@ public class PartiesController : ControllerBase
             partyType,
             request.DisplayName,
             linkedAdminId,
-            linkedUserId
+            linkedCustomerAccountId
         );
         var result = await _mediator.Send(command, ct);
 
@@ -458,7 +458,7 @@ public class PartiesController : ControllerBase
             );
         }
 
-        if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
+        if (!TryDecryptOptionalId(request.LinkedCustomerAccountId, out var linkedCustomerAccountId))
         {
             return this.ErrorResult(
                 Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
@@ -470,7 +470,7 @@ public class PartiesController : ControllerBase
             request.Type,
             request.DisplayName,
             linkedAdminId,
-            linkedUserId
+            linkedCustomerAccountId
         )
         {
             RowVersion = request.RowVersion,

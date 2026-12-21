@@ -18,7 +18,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
-    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly ICustomerAccountReader _customerAccountReader =
+        Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly IJobDefinitionRepository _jobDefinitionRepository =
@@ -64,7 +65,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _branchReader,
             _departmentReader,
             _jobDefinitionRepository,
@@ -161,7 +162,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.IdentityUserId.Should().Be(adminId);
-        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
     }
 
     [Fact]
@@ -176,9 +179,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _adminReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(new UserSummary(userId, tenantId, "user1", "user1@example.com"));
+            .Returns(new CustomerAccountSummary(userId, tenantId, "user1", "user1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -212,7 +215,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _adminReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _userReader
+        _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -259,7 +262,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -287,7 +292,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
-        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _customerAccountReader
+            .DidNotReceiveWithAnyArgs()
+            .GetByIdAsync(default, default, default);
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -533,7 +540,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _idEncryption,
             _unitOfWork,
             _adminReader,
-            _userReader,
+            _customerAccountReader,
             _branchReader,
             _departmentReader,
             _jobDefinitionRepository,

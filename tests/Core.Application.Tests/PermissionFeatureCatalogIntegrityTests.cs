@@ -155,9 +155,12 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["security.manage_settings"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["system.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["users.reset_password"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["users.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["users.assign_group"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["customer-accounts.reset_password"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["customer-accounts.impersonate"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["customer-accounts.assign_group"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
 
         // Self-service Account endpoints guarded by authenticated [AdminOnly] ownership checks
         ["profile.view"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,

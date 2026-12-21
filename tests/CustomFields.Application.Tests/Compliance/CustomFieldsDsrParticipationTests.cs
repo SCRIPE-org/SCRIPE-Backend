@@ -51,7 +51,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = FieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 Key = "medical_note",
                 LabelEn = "Medical note",
                 LabelAr = "ملاحظة طبية",
@@ -64,7 +64,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = SubjectId,
                 FieldDefinitionId = FieldId,
                 FieldVersionId = VersionId,
@@ -74,7 +74,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = OtherSubjectId,
                 FieldDefinitionId = FieldId,
                 FieldVersionId = VersionId,
@@ -84,7 +84,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = SubjectId,
                 FieldDefinitionId = FieldId,
                 FieldVersionId = VersionId,
@@ -98,7 +98,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = SubjectId,
                 CustomFieldId = FieldId,
                 ValueText = "legacy note",
@@ -209,7 +209,7 @@ public sealed class CustomFieldsDsrParticipationTests
     public async Task Export_ShouldDeclareItsCoverage()
     {
         // THE HONESTY ASSERTION. A subject id matches an OwnerEntityId only for entity types that ARE
-        // the subject (identity.user, identity.admin). Values on person-like records owned by other
+        // the subject (identity.customer-account, identity.admin). Values on person-like records owned by other
         // modules are not resolvable from here without prerequisite P-1's cross-module contract, and
         // an export that omits them silently is the failure mode this whole finding is about.
         using var db = Seeded();
@@ -259,7 +259,7 @@ public sealed class CustomFieldsDsrParticipationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "identity.user",
+                EntityTypeKey = "identity.customer-account",
                 OwnerEntityId = SubjectId,
                 FieldDefinitionId = FieldId,
                 FieldVersionId = VersionId,

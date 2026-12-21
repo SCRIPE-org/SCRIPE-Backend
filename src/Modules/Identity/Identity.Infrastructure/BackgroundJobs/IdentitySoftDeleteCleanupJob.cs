@@ -163,7 +163,7 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
             typeof(WebhookSubscription), // FK → Tenant
             // 3. Main entities
             typeof(Admin), // FK → Tenant
-            typeof(User), // FK → Tenant
+            typeof(CustomerAccount), // FK → Tenant
             typeof(Role), // FK → Tenant
             // Tenant is NOT listed here — PostCleanupAsync handles it
             // leaf-first to avoid self-referencing FK (ParentTenantId)

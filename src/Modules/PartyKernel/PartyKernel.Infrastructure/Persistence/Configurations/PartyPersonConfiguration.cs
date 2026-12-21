@@ -15,7 +15,7 @@ public class PartyPersonConfiguration : IEntityTypeConfiguration<PartyPerson>
 
         // PartyPerson is an AggregateRoot to raise EntityDeletedEvent on deletion.
         // DomainEvents is behaviour, not state -- without this Ignore, EF would try to map the
-        // collection and fail the model build. Same line as UserConfiguration:46.
+        // collection and fail the model build. Same line as CustomerAccountConfiguration:46.
         builder.Ignore(e => e.DomainEvents);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

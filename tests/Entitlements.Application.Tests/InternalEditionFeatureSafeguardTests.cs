@@ -117,7 +117,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         string[] unlimitedQuotas =
         [
             "Identity.Admins.MaxPerTenant",
-            "Identity.Users.MaxPerTenant",
+            "Identity.CustomerAccounts.MaxPerTenant",
             "Identity.Roles.MaxPerTenant",
             "Identity.UserGroups.MaxPerTenant",
             "Identity.TotalAdminPool",

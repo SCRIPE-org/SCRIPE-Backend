@@ -24,17 +24,14 @@ public sealed partial class RefreshTokenCommandHandler
         if (string.IsNullOrWhiteSpace(request.ExpectedPrincipalType))
             return null;
 
-        var adminMismatch =
-            string.Equals(
-                request.ExpectedPrincipalType,
-                "admin",
-                StringComparison.OrdinalIgnoreCase
-            ) && !token.AdminId.HasValue;
-        var userMismatch =
-            string.Equals(request.ExpectedPrincipalType, "user", StringComparison.OrdinalIgnoreCase)
-            && !token.UserId.HasValue;
+        var matches = request.ExpectedPrincipalType switch
+        {
+            "admin" => token.AdminId.HasValue && !token.CustomerAccountId.HasValue,
+            "customer_account" => token.CustomerAccountId.HasValue && !token.AdminId.HasValue,
+            _ => false,
+        };
 
-        return adminMismatch || userMismatch
+        return !matches
             ? Error.Forbidden("CROSS_PORTAL_PRINCIPAL_MISMATCH", _l["auth.invalidCredentials"])
             : null;
     }
@@ -199,16 +196,16 @@ public sealed partial class RefreshTokenCommandHandler
     /// <summary>
     /// Validates an end user's active status and issues a fresh access token.
     /// </summary>
-    private async Task<Result<string>> BuildUserRefreshSessionAsync(
+    private async Task<Result<string>> BuildCustomerAccountRefreshSessionAsync(
         Guid userId,
         string? requestOrigin,
         CancellationToken ct
     )
     {
-        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct)
-            ?? await _userRepository.GetByIdAsync(userId, ct);
+        var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+            ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
         if (user == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         if (_authOriginPolicyEvaluator is not null)
         {
@@ -261,7 +258,11 @@ public sealed partial class RefreshTokenCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        var accessToken = _jwtService.GenerateCustomerAccountToken(
+            user.Id,
+            user.Username,
+            user.TenantId
+        );
 
         return accessToken;
     }

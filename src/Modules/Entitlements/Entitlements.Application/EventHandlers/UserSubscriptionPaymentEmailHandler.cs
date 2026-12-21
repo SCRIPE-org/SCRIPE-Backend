@@ -35,7 +35,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
 
     private static readonly double InkLuminance = RelativeLuminance(0x0D, 0x0D, 0x0E);
 
-    private readonly IUserInfoResolver _userInfoResolver;
+    private readonly ICustomerAccountInfoResolver _userInfoResolver;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantPlanRepository _planRepo;
     private readonly IEmailSender _emailSender;
@@ -48,7 +48,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
     /// Initializes a new instance of <see cref="UserSubscriptionPaymentEmailHandler"/>.
     /// </summary>
     public UserSubscriptionPaymentEmailHandler(
-        IUserInfoResolver userInfoResolver,
+        ICustomerAccountInfoResolver userInfoResolver,
         ITenantInfoResolver tenantInfoResolver,
         ITenantPlanRepository planRepo,
         IEmailSender emailSender,

@@ -8,18 +8,18 @@ public sealed class IdentityAuditRedactionMetadataTests
     [Fact]
     public void User_personal_and_authentication_values_are_marked_for_audit_redaction()
     {
-        AssertRedacted<User>(nameof(User.FirstName));
-        AssertRedacted<User>(nameof(User.LastName));
-        AssertRedacted<User>(nameof(User.MiddleName));
-        AssertRedacted<User>(nameof(User.BirthDate));
-        AssertRedacted<User>(nameof(User.Email));
-        AssertRedacted<User>(nameof(User.NationalId));
-        AssertRedacted<User>(nameof(User.PhoneNumber));
-        AssertRedacted<User>(nameof(User.Username));
-        AssertRedacted<User>(nameof(User.PasswordHash));
-        AssertRedacted<User>(nameof(User.TwoFactorSecret));
-        AssertRedacted<User>(nameof(User.BackupCodesJson));
-        AssertRedacted<User>(nameof(User.LastTwoFactorCodeUsed));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.FirstName));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.LastName));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.MiddleName));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.BirthDate));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.Email));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.NationalId));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.PhoneNumber));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.Username));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.PasswordHash));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.TwoFactorSecret));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.BackupCodesJson));
+        AssertRedacted<CustomerAccount>(nameof(CustomerAccount.LastTwoFactorCodeUsed));
     }
 
     [Fact]

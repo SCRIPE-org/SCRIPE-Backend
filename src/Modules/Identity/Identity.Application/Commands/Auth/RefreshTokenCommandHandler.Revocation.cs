@@ -12,7 +12,7 @@ public sealed partial class RefreshTokenCommandHandler
 {
     private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
     {
-        var accountId = token.AdminId ?? token.UserId;
+        var accountId = token.AdminId ?? token.CustomerAccountId;
         using (
             var rlsScope = _rlsElevation?.Begin(
                 RlsElevationReason.PreAuthLookup,
@@ -31,10 +31,10 @@ public sealed partial class RefreshTokenCommandHandler
                             transactionCt
                         );
                     }
-                    else if (token.UserId.HasValue)
+                    else if (token.CustomerAccountId.HasValue)
                     {
-                        await _refreshTokenRepository.RevokeAllForUserAsync(
-                            token.UserId.Value,
+                        await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
+                            token.CustomerAccountId.Value,
                             "Refresh token reuse detected",
                             transactionCt
                         );
@@ -71,7 +71,7 @@ public sealed partial class RefreshTokenCommandHandler
                     {
                         AccountId = accountId.Value,
                         AdminId = token.AdminId,
-                        UserId = token.UserId,
+                        UserId = token.CustomerAccountId,
                         TokenId = token.Id,
                         DeviceInfo = token.DeviceInfo,
                         IpAddress = token.IpAddress,

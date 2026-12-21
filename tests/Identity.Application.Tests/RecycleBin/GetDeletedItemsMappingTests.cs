@@ -73,7 +73,8 @@ public sealed class GetDeletedItemsMappingTests
         var repo = Substitute.For<IRecycleBinRepository>();
         repo.GetDeletedAdminsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<Admin> { admin, adminWithoutEmail });
-        repo.GetDeletedUsersAsync(tenantId, Arg.Any<CancellationToken>()).Returns(new List<User>());
+        repo.GetDeletedCustomerAccountsAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<CustomerAccount>());
         repo.GetDeletedRolesAsync(tenantId, Arg.Any<CancellationToken>()).Returns(new List<Role>());
         repo.GetDeletedUserGroupsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<UserGroup>());
@@ -132,7 +133,7 @@ public sealed class GetDeletedItemsMappingTests
             LastName = "Two",
             DeletedAt = DateTime.UtcNow.AddDays(-2),
         };
-        var userB = new UserBuilder()
+        var userB = new CustomerAccountBuilder()
             .WithEmail("member.b@club-b.example")
             .InTenant(tenantB)
             .Build();
@@ -157,9 +158,10 @@ public sealed class GetDeletedItemsMappingTests
                     },
                 }
             );
-        repo.GetDeletedUsersAsync(tenantA, Arg.Any<CancellationToken>()).Returns(new List<User>());
-        repo.GetDeletedUsersAsync(tenantB, Arg.Any<CancellationToken>())
-            .Returns(new List<User> { userB });
+        repo.GetDeletedCustomerAccountsAsync(tenantA, Arg.Any<CancellationToken>())
+            .Returns(new List<CustomerAccount>());
+        repo.GetDeletedCustomerAccountsAsync(tenantB, Arg.Any<CancellationToken>())
+            .Returns(new List<CustomerAccount> { userB });
         repo.GetDeletedRolesAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<Role>());
         repo.GetDeletedUserGroupsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -192,7 +194,10 @@ public sealed class GetDeletedItemsMappingTests
             .Value.Admins.Select(a => a.Email)
             .Should()
             .BeEquivalentTo(["admin.a@club-a.example", "admin.b@club-b.example"]);
-        result.Value.Users.Select(u => u.Email).Should().Contain("member.b@club-b.example");
+        result
+            .Value.CustomerAccounts.Select(u => u.Email)
+            .Should()
+            .Contain("member.b@club-b.example");
 
         await repo.DidNotReceive()
             .GetDeletedAdminsAsync(tenantUnassigned, Arg.Any<CancellationToken>());

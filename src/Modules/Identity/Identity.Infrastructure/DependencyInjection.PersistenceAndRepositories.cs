@@ -67,12 +67,12 @@ public static partial class DependencyInjection
     private static void AddIdentityRepositories(this IServiceCollection services)
     {
         services.AddScoped<IAdminRepository, AdminRepository>();
-        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICustomerAccountRepository, CustomerAccountRepository>();
         services.AddScoped<IPermissionListProjectionQuery, PermissionListProjectionQuery>();
 
         // Cross-module read contracts (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IAdminReader, AdminReader>();
-        services.AddScoped<IUserReader, UserReader>();
+        services.AddScoped<ICustomerAccountReader, CustomerAccountReader>();
         services.AddScoped<IAdminSovereignContextContract, AdminSovereignContextContractService>();
 
         services.AddScoped<IRoleRepository, RoleRepository>();
@@ -138,7 +138,7 @@ public static partial class DependencyInjection
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            UserDataExchangeProvider
+            CustomerAccountDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.Documents.IReportDatasetProvider,

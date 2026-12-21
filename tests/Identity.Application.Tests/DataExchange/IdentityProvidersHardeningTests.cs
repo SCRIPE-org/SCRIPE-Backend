@@ -370,12 +370,12 @@ public sealed class IdentityProvidersHardeningTests
             .Returns("https://zamalek.scripe.org/setup");
         var emailQueue = Substitute.For<IEmailQueue>();
 
-        var provider = new UserDataExchangeProvider(
+        var provider = new CustomerAccountDataExchangeProvider(
             db,
             hasher,
             emailSender,
             urlResolver,
-            NullLogger<UserDataExchangeProvider>.Instance,
+            NullLogger<CustomerAccountDataExchangeProvider>.Instance,
             emailQueue
         );
 

@@ -10,7 +10,7 @@ public sealed record OidcAuthResult(
     bool NoLinkedAccount = false,
     IReadOnlyList<OidcWorkspaceDto>? AvailableWorkspaces = null,
     string? Token = null,
-    string? Type = null, // "admin" or "user"
+    string? Type = null, // "admin" or "customer_account"
     string? AccessToken = null,
     string? RefreshToken = null,
     DateTime? ExpiresAt = null,

@@ -58,7 +58,7 @@
 /// </para>
 /// </summary>
 /// <param name="EntityTypeKey">
-/// The deleted row's registered entity-type key (e.g. "identity.user"), exactly as
+/// The deleted row's registered entity-type key (e.g. "identity.customer-account"), exactly as
 /// <c>IEntityTypeRegistry</c> spells it. Subscribers match on this string, so it must be the
 /// registry's canonical casing and never a locally-typed literal that could drift from it.
 /// </param>
