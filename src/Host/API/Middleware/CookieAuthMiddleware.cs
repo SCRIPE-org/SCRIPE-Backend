@@ -238,7 +238,7 @@ public partial class CookieAuthMiddleware
         AdminChangePasswordPathRegex().IsMatch(path);
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?admins/[^/]+/change-password$",
+        @"^/api/(?:v\d+/)?users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

@@ -133,7 +133,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/force-change-password"
+                    "/api/v1/auth/user/force-change-password"
                 );
                 req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
                     "Bearer",
@@ -189,7 +189,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         CancellationToken ct
     )
     {
-        using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
+        using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/login");
         AddMutationSecurityHeaders(loginReq);
         loginReq.Content = JsonContent.Create(
             new UserLoginRequest(

@@ -86,7 +86,7 @@ public sealed partial class IdentityMenuProvider
                         Slug: "admins",
                         NameEn: "Admins",
                         NameAr: "المشرفون",
-                        Route: "/admins",
+                        Route: "/users",
                         Icon: "UserCog",
                         SortOrder: 1,
                         Resource: "admins"

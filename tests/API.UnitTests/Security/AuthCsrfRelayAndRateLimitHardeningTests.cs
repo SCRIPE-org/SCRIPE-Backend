@@ -86,13 +86,13 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
 
         var relayCtx = new DefaultHttpContext();
         relayCtx.Request.Method = HttpMethods.Post;
-        relayCtx.Request.Path = "/api/v1/auth/admin/login";
+        relayCtx.Request.Path = "/api/v1/auth/user/login";
         relayCtx.Request.Body = new MemoryStream(Array.Empty<byte>());
         var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
         var nonce = Guid.NewGuid().ToString("N");
         var clientIp = "203.0.113.10";
         var bodySha = Convert.ToHexString(SHA256.HashData(Array.Empty<byte>())).ToLowerInvariant();
-        var canonical = $"POST\n/api/v1/auth/admin/login\n{bodySha}\n{nonce}\n{ts}\n{clientIp}";
+        var canonical = $"POST\n/api/v1/auth/user/login\n{bodySha}\n{nonce}\n{ts}\n{clientIp}";
         var sig = Convert
             .ToHexString(
                 HMACSHA256.HashData(
@@ -131,9 +131,9 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
         foreach (
             var preservedPath in new[]
             {
-                "/api/v1/auth/admin/2fa/verify",
-                "/api/v1/auth/admin/change-password",
-                "/api/v1/auth/admin/force-change-password",
+                "/api/v1/auth/user/2fa/verify",
+                "/api/v1/auth/user/change-password",
+                "/api/v1/auth/user/force-change-password",
             }
         )
         {
@@ -168,21 +168,21 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
 
         var untrustedNoFetch = new DefaultHttpContext();
         untrustedNoFetch.Request.Method = HttpMethods.Post;
-        untrustedNoFetch.Request.Path = "/api/v1/auth/admin/login";
+        untrustedNoFetch.Request.Path = "/api/v1/auth/user/login";
         untrustedNoFetch.Request.Headers.Origin = "https://evil.scripe.org";
         await mw.InvokeAsync(untrustedNoFetch);
         untrustedNoFetch.Response.StatusCode.Should().Be(403);
 
         var cookieRefreshNoProof = new DefaultHttpContext();
         cookieRefreshNoProof.Request.Method = HttpMethods.Post;
-        cookieRefreshNoProof.Request.Path = "/api/v1/auth/admin/refresh";
+        cookieRefreshNoProof.Request.Path = "/api/v1/auth/user/refresh";
         cookieRefreshNoProof.Request.Headers.Cookie = "scr_refresh_token=rt-1";
         await mw.InvokeAsync(cookieRefreshNoProof);
         cookieRefreshNoProof.Response.StatusCode.Should().Be(403);
 
         var cookieRefreshTrustedOrigin = new DefaultHttpContext();
         cookieRefreshTrustedOrigin.Request.Method = HttpMethods.Post;
-        cookieRefreshTrustedOrigin.Request.Path = "/api/v1/auth/admin/refresh";
+        cookieRefreshTrustedOrigin.Request.Path = "/api/v1/auth/user/refresh";
         cookieRefreshTrustedOrigin.Request.Headers.Cookie = "scr_refresh_token=rt-1";
         cookieRefreshTrustedOrigin.Request.Headers.Origin = "https://admin.scripe.org";
         await mw.InvokeAsync(cookieRefreshTrustedOrigin);
@@ -191,7 +191,7 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
 
         var relayRefresh = new DefaultHttpContext();
         relayRefresh.Request.Method = HttpMethods.Post;
-        relayRefresh.Request.Path = "/api/v1/auth/admin/logout";
+        relayRefresh.Request.Path = "/api/v1/auth/user/logout";
         relayRefresh.Request.Headers.Cookie = "scr_refresh_token=rt-1";
         relayRefresh.Items[SessionRelayAuthenticator.AuthenticatedContextKey] = true;
         await mw.InvokeAsync(relayRefresh);

@@ -97,7 +97,7 @@ public sealed class AuthCookiePolicyTests
 
         var loginContext = CreateHttpContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/login",
+            "/api/v1/auth/user/login",
             env,
             originHeader,
             refererHeader
@@ -106,7 +106,7 @@ public sealed class AuthCookiePolicyTests
 
         var logoutContext = CreateHttpContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/logout",
+            "/api/v1/auth/user/logout",
             env,
             originHeader,
             refererHeader

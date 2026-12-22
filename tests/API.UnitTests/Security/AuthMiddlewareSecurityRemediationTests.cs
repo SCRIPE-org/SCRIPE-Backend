@@ -286,7 +286,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         env.EnvironmentName.Returns(Environments.Production);
 
         var context = new DefaultHttpContext();
-        context.Request.Path = "/api/v1/admins";
+        context.Request.Path = "/api/v1/users";
         context.Response.Body = new MemoryStream();
         context.SetEndpoint(
             new Endpoint(

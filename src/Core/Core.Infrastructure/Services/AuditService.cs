@@ -442,7 +442,7 @@ public class AuditService : IAuditService
     /// <summary>
     /// Detect the originating module from an API endpoint path.
     /// Maps controller names to module names.
-    /// "/api/admins/123" → "Identity", "/api/editions" → "Entitlements"
+    /// "/api/users/123" → "Identity", "/api/editions" → "Entitlements"
     /// </summary>
     private static string? DetectModuleFromEndpoint(string? endpoint)
     {
@@ -464,7 +464,7 @@ public class AuditService : IAuditService
         {
             // Identity module controllers
             "auth"
-            or "admins"
+            or "users"
             or "customer-accounts"
             or "roles"
             or "permissions"

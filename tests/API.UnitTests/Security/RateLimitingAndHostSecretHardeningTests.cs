@@ -336,7 +336,7 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var normalGet = new DefaultHttpContext();
         normalGet.Request.Method = HttpMethods.Get;
         normalGet.Request.Scheme = "https";
-        normalGet.Request.Path = "/api/v1/auth/admin/principal";
+        normalGet.Request.Path = "/api/v1/auth/user/principal";
         await mw.InvokeAsync(normalGet);
         normalGet.Response.Headers.ContainsKey("X-CSRF-Token").Should().BeTrue();
 
@@ -363,9 +363,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         foreach (
             var trailingAuthPath in new[]
             {
-                "/api/v1/auth/admin/logout/",
-                "/api/v1/auth/admin/refresh/",
-                "/api/v1/auth/admin/stop-impersonation/",
+                "/api/v1/auth/user/logout/",
+                "/api/v1/auth/user/refresh/",
+                "/api/v1/auth/user/stop-impersonation/",
             }
         )
         {

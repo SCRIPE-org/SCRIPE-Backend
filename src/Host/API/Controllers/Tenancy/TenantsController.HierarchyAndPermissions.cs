@@ -176,7 +176,7 @@ public sealed partial class TenantsController
     /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
     /// <param name="search">Optional search filter.</param>
     /// <returns>A paginated list of tenant administrators.</returns>
-    [HttpGet("{id}/admins")]
+    [HttpGet("{id}/users")]
     [PermissionRequired("tenants.view_admins")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

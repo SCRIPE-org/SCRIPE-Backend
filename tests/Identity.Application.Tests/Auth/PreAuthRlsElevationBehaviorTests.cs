@@ -45,7 +45,10 @@ public sealed class PreAuthRlsElevationBehaviorTests
                 called = true;
                 elevation
                     .Received(1)
-                    .Begin(RlsElevationReason.PreAuthLookup, "PreAuth.AdminLoginCommand");
+                    .Begin(
+                        RlsElevationReason.PreAuthLookup,
+                        $"PreAuth.{nameof(UserLoginCommand)}"
+                    );
                 disposable.DidNotReceive().Dispose();
                 return Task.FromResult(Result.Failure<TokenResponse>(Error.Unauthorized("x", "y")));
             },

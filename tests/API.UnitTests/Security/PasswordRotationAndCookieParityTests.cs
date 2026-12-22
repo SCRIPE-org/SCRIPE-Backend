@@ -84,7 +84,7 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Theory]
-    [InlineData("/api/v1/admins/enc-123/change-password")]
+    [InlineData("/api/v1/users/enc-123/change-password")]
     [InlineData("/api/v1/auth/customer-account/change-password")]
     [InlineData("/api/v1/auth/customer-account/force-change-password")]
     public async Task CookieAuthMiddleware_ShouldInjectCookieAndRotateHttpOnlyCookie_OnPasswordRotationRoutes(
@@ -217,7 +217,7 @@ public sealed class PasswordRotationAndCookieParityTests
     [Theory]
     [InlineData("/api/v1/auth/customer-account/change-password")]
     [InlineData("/api/v1/auth/customer-account/force-change-password")]
-    [InlineData("/api/v1/admins/enc-1/change-password")]
+    [InlineData("/api/v1/users/enc-1/change-password")]
     public async Task MustChangePasswordMiddleware_ShouldPermitUserAndAdminPasswordRotationPaths(
         string path
     )

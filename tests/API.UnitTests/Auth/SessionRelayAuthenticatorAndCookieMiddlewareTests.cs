@@ -198,7 +198,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         // 1. Valid first use passes; replay fails with 401
         var first = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             """{"refreshToken":"rt-1"}""",
             clock.Current,
             nonce: "nonce-unique-1111111111"
@@ -207,7 +207,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
 
         var replay = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             """{"refreshToken":"rt-1"}""",
             clock.Current,
             nonce: "nonce-unique-1111111111"
@@ -220,7 +220,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         // 2. Expired ts (> 30s skew) rejected
         var expired = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             "{}",
             clock.Current.AddSeconds(-35),
             nonce: "nonce-unique-2222222222"
@@ -316,7 +316,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         null,
         "admin",
         true,
-        "/api/v1/auth/admin/refresh",
+        "/api/v1/auth/user/refresh",
         "SESSION_ROTATED_SIGN_IN_REQUIRED"
     )]
     [InlineData(
@@ -337,7 +337,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         null,
         "admin",
         true,
-        "/api/v1/admins/enc-admin-1/change-password",
+        "/api/v1/users/enc-admin-1/change-password",
         "PASSWORD_CHANGED_SIGN_IN_REQUIRED"
     )]
     [InlineData(null, "admin")]

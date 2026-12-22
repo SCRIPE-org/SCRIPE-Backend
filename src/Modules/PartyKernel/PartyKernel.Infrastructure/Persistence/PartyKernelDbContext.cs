@@ -572,7 +572,7 @@ public abstract class PartyKernelDbContext : BaseDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PartyKernelDbContext).Assembly);
+        // BaseDbContext applies assembly configurations before provider naming conventions.
         ApplyTenantFilters(modelBuilder);
     }
 }

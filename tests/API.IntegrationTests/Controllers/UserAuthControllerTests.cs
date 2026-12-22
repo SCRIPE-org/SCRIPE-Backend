@@ -5,16 +5,16 @@ using Xunit;
 
 namespace API.IntegrationTests.Controllers;
 
-public class AdminAuthControllerTests : BaseIntegrationTest
+public class UserAuthControllerTests : BaseIntegrationTest
 {
-    public AdminAuthControllerTests(TestWebApplicationFactory factory)
+    public UserAuthControllerTests(TestWebApplicationFactory factory)
         : base(factory) { }
 
     [Fact]
     public async Task Login_InvalidCredentials_ReturnsBadRequestOrUnauthorized()
     {
         var response = await Client.PostAsJsonAsync(
-            "/api/v1/auth/admin/login",
+            "/api/v1/auth/user/login",
             new { Username = "nonexistent_user", Password = "WrongPassword@123" }
         );
         response
@@ -25,14 +25,14 @@ public class AdminAuthControllerTests : BaseIntegrationTest
     [Fact]
     public async Task Login_EmptyBody_ReturnsBadRequest()
     {
-        var response = await Client.PostAsJsonAsync("/api/v1/auth/admin/login", new { });
+        var response = await Client.PostAsJsonAsync("/api/v1/auth/user/login", new { });
         response
             .StatusCode.Should()
             .BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity);
     }
 
     [Theory]
-    [InlineData("admin")]
+    [InlineData("user")]
     [InlineData("customer-account")]
     public async Task Logout_WithoutSession_ClearsRefreshCookie(string principal)
     {

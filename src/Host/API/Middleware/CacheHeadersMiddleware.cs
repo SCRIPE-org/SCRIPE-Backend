@@ -160,7 +160,7 @@ public sealed partial class CacheHeadersMiddleware
     private static partial Regex AuthAccountOrGuestApiRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?admins/[^/]+/change-password(?:/|$)",
+        @"^/api/(?:v\d+/)?users/[^/]+/change-password(?:/|$)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

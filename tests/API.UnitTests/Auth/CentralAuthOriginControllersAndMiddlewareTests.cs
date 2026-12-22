@@ -201,7 +201,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("jti", "j-1")], "cookie")),
         };
         missingOriginRefresh.Request.Method = HttpMethods.Post;
-        missingOriginRefresh.Request.Path = "/api/v1/auth/admin/refresh";
+        missingOriginRefresh.Request.Path = "/api/v1/auth/user/refresh";
         missingOriginRefresh.Request.Headers.Cookie = "scr_refresh_token=rt-cookie";
         await csrf.InvokeAsync(missingOriginRefresh);
         missingOriginRefresh.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -213,7 +213,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("jti", "j-2")], "cookie")),
         };
         lookalikeCtx.Request.Method = HttpMethods.Post;
-        lookalikeCtx.Request.Path = "/api/v1/auth/admin/login";
+        lookalikeCtx.Request.Path = "/api/v1/auth/user/login";
         lookalikeCtx.Request.Headers.Origin = "https://ahly.admin.evil.com";
         lookalikeCtx.Request.Headers.Cookie = "scr_refresh_token=rt-cookie";
         await csrf.InvokeAsync(lookalikeCtx);
@@ -223,7 +223,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
         var getTokenCtx = new DefaultHttpContext { RequestServices = sp };
         getTokenCtx.Request.Method = HttpMethods.Get;
         getTokenCtx.Request.Scheme = "https";
-        getTokenCtx.Request.Path = "/api/v1/auth/admin/principal";
+        getTokenCtx.Request.Path = "/api/v1/auth/user/principal";
         await csrf.InvokeAsync(getTokenCtx);
         var issuedToken = getTokenCtx.Response.Headers["X-CSRF-Token"].ToString();
         issuedToken.Should().NotBeNullOrWhiteSpace();
@@ -232,7 +232,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
         var authLoginCtx = new DefaultHttpContext { RequestServices = sp };
         authLoginCtx.Request.Method = HttpMethods.Post;
         authLoginCtx.Request.Scheme = "https";
-        authLoginCtx.Request.Path = "/api/v1/auth/admin/login";
+        authLoginCtx.Request.Path = "/api/v1/auth/user/login";
         authLoginCtx.Request.Headers.Origin = AuthOrigin;
         authLoginCtx.Request.Headers.Cookie = $"__Host-XSRF-TOKEN={issuedToken}";
         authLoginCtx.Request.Headers["X-XSRF-TOKEN"] = issuedToken;
@@ -286,7 +286,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)))
             .ToLowerInvariant();
         var canonical =
-            $"POST\n/api/v1/auth/admin/refresh\n{bodySha}\n{relayNonce}\n{ts}\n203.0.113.20";
+            $"POST\n/api/v1/auth/user/refresh\n{bodySha}\n{relayNonce}\n{ts}\n203.0.113.20";
         var sig = Convert
             .ToHexString(
                 HMACSHA256.HashData(
@@ -298,7 +298,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
 
         var relayCtx = new DefaultHttpContext { RequestServices = relaySp };
         relayCtx.Request.Method = HttpMethods.Post;
-        relayCtx.Request.Path = "/api/v1/auth/admin/refresh";
+        relayCtx.Request.Path = "/api/v1/auth/user/refresh";
         relayCtx.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
         relayCtx.Request.Headers[SessionRelayAuthenticator.TimestampHeader] = ts;
         relayCtx.Request.Headers[SessionRelayAuthenticator.NonceHeader] = relayNonce;

@@ -91,7 +91,7 @@ public sealed class NavigationBootstrapPerformanceTests
         interceptor.Reset();
         var loginSw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
-            "/api/v1/auth/admin/login",
+            "/api/v1/auth/user/login",
             new UserLoginRequest(
                 Identifier: adminEmail,
                 Password: password,
@@ -440,7 +440,7 @@ public sealed class NavigationBootstrapPerformanceTests
         interceptor.Reset();
         var sw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
-            "/api/v1/auth/admin/login",
+            "/api/v1/auth/user/login",
             new UserLoginRequest(
                 Identifier: adminEmail,
                 Password: password,

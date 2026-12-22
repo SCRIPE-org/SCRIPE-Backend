@@ -117,7 +117,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         var branding = MsOptions.Create(new BrandingSettings());
         var mediator = Substitute.For<ISender>();
         var path = isAdminEndpoint
-            ? "/api/v1/auth/admin/2fa/verify"
+            ? "/api/v1/auth/user/2fa/verify"
             : "/api/v1/auth/customer-account/2fa/verify";
 
         var middleware = new CookieAuthMiddleware(
@@ -352,17 +352,17 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/admin/login", "nonce-relay-route-0001", false)]
+    [InlineData("/api/v1/auth/user/login", "nonce-relay-route-0001", false)]
     [InlineData("/api/v1/auth/magic-link/verify", "nonce-relay-route-0002", true)]
     [InlineData("/api/v1/auth/phone-otp/verify", "nonce-relay-route-0003", true)]
     [InlineData("/api/v1/auth/passkeys/authentication/verify", "nonce-relay-route-0004", false)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", "nonce-relay-route-0005", true)]
-    [InlineData("/api/v1/auth/admin/force-change-password", "nonce-relay-route-0006", false)]
-    [InlineData("/api/v1/admins/enc-admin-1/change-password", "nonce-relay-route-0007", true)]
-    [InlineData("/api/v1/auth/admin/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
-    [InlineData("/api/v1/auth/admin/stop-impersonation", "nonce-relay-route-0009", true)]
+    [InlineData("/api/v1/auth/user/force-change-password", "nonce-relay-route-0006", false)]
+    [InlineData("/api/v1/users/enc-admin-1/change-password", "nonce-relay-route-0007", true)]
+    [InlineData("/api/v1/auth/user/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
+    [InlineData("/api/v1/auth/user/stop-impersonation", "nonce-relay-route-0009", true)]
     [InlineData("/api/v1/auth/signup/complete-session", "nonce-relay-route-0010", true)]
-    [InlineData("/api/v1/auth/admin/2fa/verify", "nonce-relay-route-0011", true, "admin")]
+    [InlineData("/api/v1/auth/user/2fa/verify", "nonce-relay-route-0011", true, "admin")]
     [InlineData(
         "/api/v1/auth/customer-account/2fa/verify",
         "nonce-relay-route-0012",
@@ -450,7 +450,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
 
         var ctx = CreateSignedContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/sessions/revoke-all",
+            "/api/v1/auth/user/sessions/revoke-all",
             """{"refreshToken":"current-rt"}""",
             "nonce-revoke-all-0001"
         );

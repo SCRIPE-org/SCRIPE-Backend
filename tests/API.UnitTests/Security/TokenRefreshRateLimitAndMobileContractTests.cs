@@ -269,7 +269,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", corpIp);
                 req.Headers.Add("Cookie", "scripe_refresh_token=cookie-session-A");
@@ -286,7 +286,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var cookieLimited = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 )
             )
             {
@@ -309,7 +309,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var reqB = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 );
                 reqB.Headers.Add("X-Forwarded-For", corpIp);
                 reqB.Headers.Add("Cookie", "scripe_refresh_token=cookie-session-B");
@@ -327,7 +327,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var natFifthOk = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 )
             )
             {
@@ -342,7 +342,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var natLimited = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 )
             )
             {
@@ -466,7 +466,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var mismatchReq = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 )
             )
             {
@@ -492,7 +492,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", ip);
                 req.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
@@ -503,7 +503,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
 
             using var throttled = new HttpRequestMessage(
                 HttpMethod.Post,
-                "/api/v1/auth/admin/refresh"
+                "/api/v1/auth/user/refresh"
             );
             throttled.Headers.Add("X-Forwarded-For", ip);
             throttled.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
@@ -672,7 +672,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", ip);
                 req.Headers.Add("Cookie", $"scripe_refresh_token={cookie}");
@@ -683,7 +683,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
 
             using var fourthReq = new HttpRequestMessage(
                 HttpMethod.Post,
-                "/api/v1/auth/admin/refresh"
+                "/api/v1/auth/user/refresh"
             );
             fourthReq.Headers.Add("X-Forwarded-For", ip);
             fourthReq.Headers.Add("Cookie", "scripe_refresh_token=cookie-g-2");
@@ -763,7 +763,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", "198.51.100.97");
                 req.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
@@ -772,7 +772,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             }
 
             using (
-                var blocked = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/refresh")
+                var blocked = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/refresh")
             )
             {
                 blocked.Headers.Add("X-Forwarded-For", "198.51.100.97");
@@ -788,7 +788,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             using (
                 var afterWindow = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/refresh"
+                    "/api/v1/auth/user/refresh"
                 )
             )
             {
