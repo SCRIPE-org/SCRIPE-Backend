@@ -25,7 +25,7 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
 
         var adminRoles = await context
-            .AdminRoles.Where(new AdminRoleByRoleSpec(fromRoleId))
+            .UserRoles.Where(new AdminRoleByRoleSpec(fromRoleId))
             .ToListAsync(ct);
 
         if (adminRoles.Count == 0)
@@ -34,9 +34,9 @@ public partial class UserRepository
         var transferred = 0;
         foreach (var adminRole in adminRoles)
         {
-            var hasExisting = await context.AdminRoles.AnyAsync(
+            var hasExisting = await context.UserRoles.AnyAsync(
                 ar =>
-                    ar.AdminId == adminRole.AdminId
+                    ar.UserId == adminRole.UserId
                     && ar.RoleId == toRoleId
                     && ar.TenantId == adminRole.TenantId,
                 ct
@@ -44,11 +44,11 @@ public partial class UserRepository
 
             if (!hasExisting)
             {
-                context.AdminRoles.Add(
+                context.UserRoles.Add(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminRole.AdminId,
+                        UserId = adminRole.UserId,
                         RoleId = toRoleId,
                         TenantId = adminRole.TenantId,
                     }
@@ -56,7 +56,7 @@ public partial class UserRepository
                 transferred++;
             }
 
-            context.AdminRoles.Remove(adminRole);
+            context.UserRoles.Remove(adminRole);
         }
 
         await context.SaveChangesAsync(ct);
@@ -72,7 +72,7 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
 
         return await context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .Where(new AdminRoleByAdminSpec(adminId))
             .ExecuteDeleteAsync(ct);
     }
@@ -86,8 +86,8 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
 
         return await context
-            .AdminUserGroups.IgnoreQueryFilters()
-            .Where(aug => aug.AdminId == adminId)
+            .UserGroupMemberships.IgnoreQueryFilters()
+            .Where(aug => aug.UserId == adminId)
             .ExecuteDeleteAsync(ct);
     }
 
@@ -120,7 +120,7 @@ public partial class UserRepository
     public void AddAdminRole(UserRole adminRole)
     {
         var context = (IdentityDbContext)Context;
-        context.AdminRoles.Add(adminRole);
+        context.UserRoles.Add(adminRole);
     }
 
     /// <summary>
@@ -139,7 +139,7 @@ public partial class UserRepository
         var adminRole = new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             RoleId = roleId,
             TenantId = tenantId,
             CreatedAt = DateTime.UtcNow,
@@ -147,7 +147,7 @@ public partial class UserRepository
             InheritToChildren = true,
         };
 
-        context.AdminRoles.Add(adminRole);
+        context.UserRoles.Add(adminRole);
         await context.SaveChangesAsync(ct);
     }
 
@@ -160,7 +160,7 @@ public partial class UserRepository
     )
     {
         var context = (IdentityDbContext)Context;
-        await context.AdminRoles.AddRangeAsync(roles, ct);
+        await context.UserRoles.AddRangeAsync(roles, ct);
         await context.SaveChangesAsync(ct);
     }
 
@@ -176,7 +176,7 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
 
         var query = context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .Where(new AdminRoleByAdminSpec(adminId));
 
         query = scopeTenantId.HasValue
@@ -196,8 +196,8 @@ public partial class UserRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .AdminRoles.AsNoTracking()
-            .Where(ar => ar.AdminId == adminId && !ar.IsDeleted)
+            .UserRoles.AsNoTracking()
+            .Where(ar => ar.UserId == adminId && !ar.IsDeleted)
             .Select(ar => ar.RoleId)
             .ToListAsync(ct);
     }
@@ -219,15 +219,15 @@ public partial class UserRepository
         var cutoff = now.AddDays(Math.Max(0, withinDays));
 
         var query = context
-            .AdminRoles.AsNoTracking()
+            .UserRoles.AsNoTracking()
             .Where(ar =>
                 ar.IsActive
                 && !ar.IsDeleted
                 && ar.ExpiresAt.HasValue
                 && ar.ExpiresAt.Value >= now
                 && ar.ExpiresAt.Value <= cutoff
-                && ar.Admin.IsActive
-                && !ar.Admin.IsDeleted
+                && ar.User.IsActive
+                && !ar.User.IsDeleted
                 && ar.Role.IsActive
                 && !ar.Role.IsDeleted
             );
@@ -241,9 +241,9 @@ public partial class UserRepository
 
         return await query
             .OrderBy(ar => ar.ExpiresAt)
-            .ThenBy(ar => ar.Admin.Username)
+            .ThenBy(ar => ar.User.Username)
             .Select(ar => new ExpiringAdminRoleProjection(
-                ar.Admin.Username,
+                ar.User.Username,
                 ar.Role.NameEn,
                 ar.ExpiresAt!.Value,
                 ar.Tenant != null ? ar.Tenant.Name : null

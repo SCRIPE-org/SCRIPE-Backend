@@ -89,7 +89,7 @@ public sealed class StopImpersonationCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
-        if (!currentToken.ImpersonatorAdminId.HasValue)
+        if (!currentToken.ImpersonatorUserId.HasValue)
         {
             return Error.Validation(
                 "NOT_IMPERSONATING",
@@ -97,7 +97,7 @@ public sealed class StopImpersonationCommandHandler
             );
         }
 
-        var impersonatorId = currentToken.ImpersonatorAdminId.Value;
+        var impersonatorId = currentToken.ImpersonatorUserId.Value;
 
         if (_accountRevocationCache is not null)
         {
@@ -214,7 +214,7 @@ public sealed class StopImpersonationCommandHandler
             Id = Guid.NewGuid(),
             UserId = originalAdmin.Id,
             TenantId = originalAdmin.TenantId,
-            ImpersonatorAdminId = null,
+            ImpersonatorUserId = null,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = now.AddDays(7),

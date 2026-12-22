@@ -54,7 +54,7 @@ public sealed partial class SessionIssuerService
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
         var policyTenantId = request.PolicyTenantIdOverride
             ?? admin.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
@@ -147,7 +147,7 @@ public sealed partial class SessionIssuerService
             Id = Guid.NewGuid(),
             UserId = admin.Id,
             TenantId = admin.TenantId,
-            ImpersonatorAdminId = request.ImpersonatorAdminId,
+            ImpersonatorUserId = request.ImpersonatorAdminId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,

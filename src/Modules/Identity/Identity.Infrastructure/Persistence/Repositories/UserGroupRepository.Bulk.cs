@@ -153,8 +153,8 @@ public partial class UserGroupRepository
     )
     {
         return await context
-            .AdminUserGroups.Where(aug => groupIdList.Contains(aug.UserGroupId))
-            .Select(aug => aug.AdminId)
+            .UserGroupMemberships.Where(aug => groupIdList.Contains(aug.UserGroupId))
+            .Select(aug => aug.UserId)
             .Distinct()
             .ToListAsync(ct);
     }
@@ -166,20 +166,20 @@ public partial class UserGroupRepository
     )
     {
         var adminUserGroupsToDelete = await context
-            .AdminUserGroups.Where(aug => groupIdList.Contains(aug.UserGroupId))
+            .UserGroupMemberships.Where(aug => groupIdList.Contains(aug.UserGroupId))
             .ToListAsync(ct);
 
         if (adminUserGroupsToDelete.Count == 0)
             return;
 
-        var affectedAdminIds = adminUserGroupsToDelete.Select(a => a.AdminId).Distinct().ToList();
-        context.AdminUserGroups.RemoveRange(adminUserGroupsToDelete);
+        var affectedAdminIds = adminUserGroupsToDelete.Select(a => a.UserId).Distinct().ToList();
+        context.UserGroupMemberships.RemoveRange(adminUserGroupsToDelete);
         await context.SaveChangesAsync(ct);
 
         var adminsNeedingFallback = await context
             .Users.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
-            .Where(a => !context.AdminRoles.Any(ar => ar.AdminId == a.Id && !ar.IsDeleted))
-            .Where(a => !context.AdminUserGroups.Any(aug => aug.AdminId == a.Id && !aug.IsDeleted))
+            .Where(a => !context.UserRoles.Any(ar => ar.UserId == a.Id && !ar.IsDeleted))
+            .Where(a => !context.UserGroupMemberships.Any(aug => aug.UserId == a.Id && !aug.IsDeleted))
             .Select(a => a.Id)
             .ToListAsync(ct);
 
@@ -196,12 +196,12 @@ public partial class UserGroupRepository
         var newFallbackRoles = adminsNeedingFallback.Select(adminId => new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             RoleId = defaultRole.Id,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
         });
-        await context.AdminRoles.AddRangeAsync(newFallbackRoles, ct);
+        await context.UserRoles.AddRangeAsync(newFallbackRoles, ct);
         await context.SaveChangesAsync(ct);
     }
 }

@@ -55,7 +55,7 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
         var pat = await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(p => p.Admin)
+            .Include(p => p.User)
                 .ThenInclude(a => a!.Tenant)
             .FirstOrDefaultAsync(p => p.TokenHash == tokenHash && !p.IsDeleted, ct);
 
@@ -64,16 +64,16 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
                 "Personal access token is invalid, revoked, or expired."
             );
 
-        if (pat.Admin is null || pat.Admin.IsDeleted || !pat.Admin.IsActive)
+        if (pat.User is null || pat.User.IsDeleted || !pat.User.IsActive)
             return PersonalAccessTokenValidationResult.Fail("Token owner account is inactive.");
 
-        if (pat.Admin.LockoutEnd.HasValue && pat.Admin.LockoutEnd.Value > now)
+        if (pat.User.LockoutEnd.HasValue && pat.User.LockoutEnd.Value > now)
             return PersonalAccessTokenValidationResult.Fail("Token owner account is locked out.");
 
-        var effectiveTenantId = pat.TenantId ?? pat.Admin.TenantId;
+        var effectiveTenantId = pat.TenantId ?? pat.User.TenantId;
         if (effectiveTenantId.HasValue)
         {
-            var tenant = pat.Admin.Tenant
+            var tenant = pat.User.Tenant
                 ?? await _db
                     .Tenants.IgnoreQueryFilters()
                     .AsNoTracking()
@@ -111,8 +111,8 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var ownerPermissions = await _permissionCache.GetPermissionsAsync(pat.AdminId, ct);
-        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(pat.AdminId, ct);
+        var ownerPermissions = await _permissionCache.GetPermissionsAsync(pat.UserId, ct);
+        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(pat.UserId, ct);
 
         IEnumerable<string> intersected =
             isProtected && ownerPermissions.Count == 0
@@ -134,11 +134,11 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
 
         return new PersonalAccessTokenValidationResult(
             IsValid: true,
-            AdminId: pat.AdminId,
+            AdminId: pat.UserId,
             PatId: pat.Id,
-            Username: pat.Admin.Username,
+            Username: pat.User.Username,
             TenantId: effectiveTenantId,
-            HierarchyPath: pat.Admin.Tenant?.HierarchyPath,
+            HierarchyPath: pat.User.Tenant?.HierarchyPath,
             EffectivePermissions: effectivePermissions
         );
     }
@@ -164,10 +164,10 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
                     && !p.IsDeleted
                     && p.RevokedAtUtc == null
                     && p.ExpiresAtUtc > now
-                    && p.Admin != null
-                    && !p.Admin.IsDeleted
-                    && p.Admin.IsActive
-                    && (!p.Admin.LockoutEnd.HasValue || p.Admin.LockoutEnd.Value <= now),
+                    && p.User != null
+                    && !p.User.IsDeleted
+                    && p.User.IsActive
+                    && (!p.User.LockoutEnd.HasValue || p.User.LockoutEnd.Value <= now),
                 ct
             );
     }

@@ -294,12 +294,12 @@ public sealed class UserGroupBulkAuthorizationTests
         {
             Id = GroupId,
             TenantId = TenantId,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
                 new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = GroupId,
                 },
             ],
@@ -435,12 +435,12 @@ public sealed class UserGroupBulkAuthorizationTests
         {
             Id = GroupId,
             TenantId = TenantId,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
                 new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = GroupId,
                 },
             ],
@@ -455,12 +455,12 @@ public sealed class UserGroupBulkAuthorizationTests
                 {
                     Id = callerId,
                     TenantId = TenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerId,
+                            UserId = callerId,
                             IsActive = true,
                             ExpiresAt = DateTime.UtcNow.AddMinutes(-10),
                             Role = new Identity.Domain.Entities.Role
@@ -479,12 +479,12 @@ public sealed class UserGroupBulkAuthorizationTests
                 {
                     Id = memberId,
                     TenantId = TenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = memberId,
+                            UserId = memberId,
                             IsActive = true,
                             Role = new Identity.Domain.Entities.Role
                             {

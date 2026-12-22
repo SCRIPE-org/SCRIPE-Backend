@@ -79,7 +79,7 @@ public sealed class AdminSecurityServiceTests
                 Code = "TEST",
                 TenantPermissions = [], // Tenant capability pool is empty (no active entitlements)
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -120,7 +120,7 @@ public sealed class AdminSecurityServiceTests
                 Code = "TEST",
                 TenantPermissions = null!, // Navigation property not loaded
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -179,7 +179,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -253,7 +253,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -291,7 +291,7 @@ public sealed class AdminSecurityServiceTests
             IsActive = true,
             IsDeleted = false,
             Tenant = null,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -347,7 +347,7 @@ public sealed class AdminSecurityServiceTests
             IsActive = true,
             IsDeleted = false,
             Tenant = tenantHighPriority,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -444,7 +444,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -562,7 +562,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -700,7 +700,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -784,7 +784,7 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {

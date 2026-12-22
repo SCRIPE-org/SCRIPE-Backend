@@ -312,11 +312,11 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                     IsAccountActivated = true,
                 }
             );
-            seed.AdminRoles.Add(
+            seed.UserRoles.Add(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                 }
             );

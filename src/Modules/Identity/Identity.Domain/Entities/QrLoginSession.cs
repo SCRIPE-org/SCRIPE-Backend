@@ -53,7 +53,7 @@ public class QrLoginSession : AuditableEntity<Guid>
     }
 
     /// <summary>Admin who approved the session from their authenticated device</summary>
-    public Guid? ApprovedByAdminId { get; set; }
+    public Guid? ApprovedByUserId { get; set; }
 
     /// <summary>Timestamp when the session was approved</summary>
     public DateTime? ApprovedAt { get; set; }
@@ -85,5 +85,5 @@ public class QrLoginSession : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the administrator who approved this QR login session.</summary>
-    public virtual global::Identity.Domain.Entities.User? ApprovedByAdmin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? ApprovedByUser { get; set; }
 }

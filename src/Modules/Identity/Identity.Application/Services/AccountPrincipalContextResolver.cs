@@ -54,7 +54,7 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
         var hasPlatformSuperRole =
             isPlatformAdmin
-            && admin.AdminRoles.Any(ar =>
+            && admin.UserRoles.Any(ar =>
                 ar.Role is { IsSystem: true }
                 && !ar.Role.TenantId.HasValue
                 && ar.Role.Code.Contains("SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)

@@ -142,7 +142,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
                     return AccountScopePolicyHelper.Forbidden(localizer);
 
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

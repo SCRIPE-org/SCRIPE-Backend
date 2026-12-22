@@ -110,7 +110,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var existing = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             HighContrastEnabled = false,
             FontSizeScale = "medium",
@@ -642,11 +642,11 @@ public sealed class AccountAndOverviewPreferencesTests
                     OverviewLayoutJson = """{"version":1,"widgets":[]}""",
                 }
             );
-            db.AdminPreferences.Add(
+            db.UserPreferences.Add(
                 new UserPreference
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = tenantId,
                     HighContrastEnabled = true,
                     FontSizeScale = "xl",
@@ -663,7 +663,7 @@ public sealed class AccountAndOverviewPreferencesTests
             )
         )
         {
-            var pref = await verifyDb.AdminPreferences.IgnoreQueryFilters().SingleAsync();
+            var pref = await verifyDb.UserPreferences.IgnoreQueryFilters().SingleAsync();
             pref.HighContrastEnabled.Should().BeTrue();
             pref.FontSizeScale.Should().Be("xl");
 

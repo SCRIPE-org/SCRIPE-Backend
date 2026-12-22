@@ -107,7 +107,7 @@ public sealed class AdminImportCrossTenantOracleTests
             Email = "actor@alpha.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -269,11 +269,11 @@ public sealed class AdminImportCrossTenantOracleTests
         db.ChangeTracker.Clear();
         var reloadedSameTenant = await db
             .Users.IgnoreQueryFilters()
-            .Include(a => a.AdminRoles)
+            .Include(a => a.UserRoles)
             .SingleAsync(a => a.Id == tenantAAdminId);
         reloadedSameTenant.FirstName.Should().Be("AfterUpdated");
         reloadedSameTenant
-            .AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
+            .UserRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
             .Select(ar => ar.RoleId)
             .Should()
             .ContainSingle()

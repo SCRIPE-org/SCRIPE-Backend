@@ -144,7 +144,7 @@ public partial class UserRepository
         if (entry.State == EntityState.Detached)
         {
             admin.Tenant = null;
-            admin.AdminRoles = [];
+            admin.UserRoles = [];
             Context.Attach(admin);
             entry = Context.Entry(admin);
             entry.Property(a => a.PasswordHash).IsModified = true;

@@ -58,7 +58,7 @@ public sealed partial class AdminDataExchangeProvider
             var desiredRoleIds = resolvedRoleIds.ToHashSet();
             var seenRoleIds = new HashSet<Guid>();
 
-            foreach (var ar in existing.AdminRoles.Where(ar => ar.TenantId == context.TenantId))
+            foreach (var ar in existing.UserRoles.Where(ar => ar.TenantId == context.TenantId))
             {
                 seenRoleIds.Add(ar.RoleId);
                 if (desiredRoleIds.Contains(ar.RoleId))
@@ -83,11 +83,11 @@ public sealed partial class AdminDataExchangeProvider
 
             foreach (var roleId in desiredRoleIds.Where(rid => !seenRoleIds.Contains(rid)))
             {
-                db.AdminRoles.Add(
+                db.UserRoles.Add(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = existing.Id,
+                        UserId = existing.Id,
                         RoleId = roleId,
                         TenantId = context.TenantId,
                         InheritToChildren = true,
@@ -103,7 +103,7 @@ public sealed partial class AdminDataExchangeProvider
             var desiredGroupIds = resolvedGroupIds.ToHashSet();
             var seenGroupIds = new HashSet<Guid>();
 
-            foreach (var aug in existing.AdminUserGroups)
+            foreach (var aug in existing.UserGroupMemberships)
             {
                 seenGroupIds.Add(aug.UserGroupId);
                 if (desiredGroupIds.Contains(aug.UserGroupId))
@@ -128,11 +128,11 @@ public sealed partial class AdminDataExchangeProvider
 
             foreach (var groupId in desiredGroupIds.Where(gid => !seenGroupIds.Contains(gid)))
             {
-                db.AdminUserGroups.Add(
+                db.UserGroupMemberships.Add(
                     new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = existing.Id,
+                        UserId = existing.Id,
                         UserGroupId = groupId,
                         IsActive = true,
                         CreatedAt = now,

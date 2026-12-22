@@ -54,19 +54,19 @@ public static partial class AdminListMaps
             TenantName = entity.Tenant?.Name,
             IsSuperAdmin = entity.IsSuperAdmin,
             RoleNamesEn = entity
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                 .Select(ar => ar.Role!.NameEn)
                 .ToList(),
             RoleNamesAr = entity
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                 .Select(ar => ar.Role!.NameAr)
                 .ToList(),
             GroupNamesEn = entity
-                .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
                 .Select(aug => aug.UserGroup!.NameEn)
                 .ToList(),
             GroupNamesAr = entity
-                .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
                 .Select(aug => aug.UserGroup!.NameAr)
                 .ToList(),
             Notes = entity.Notes,

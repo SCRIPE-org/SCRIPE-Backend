@@ -220,11 +220,11 @@ public sealed class CrossTenantMembershipIsolationTests
             IsActive = true,
         };
         db.Users.Add(admin);
-        db.AdminRoles.Add(
+        db.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = homeRole.Id,
                 IsActive = true,
             }
@@ -258,23 +258,23 @@ public sealed class CrossTenantMembershipIsolationTests
             IsActive = true,
         };
         db.UserGroups.AddRange(homeGroup, targetGroup, otherGroup);
-        db.AdminUserGroups.AddRange(
+        db.UserGroupMemberships.AddRange(
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = targetGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = otherGroup.Id,
             }
         );
@@ -290,7 +290,7 @@ public sealed class CrossTenantMembershipIsolationTests
             {
                 Id = Guid.NewGuid(),
                 UserGroupId = targetGroup.Id,
-                PermissionCode = "admins",
+                PermissionCode = "users",
                 RestrictedFieldsJson = "[\"phoneNumber\",\"email\"]",
             },
             new UserGroupRestriction
@@ -305,11 +305,11 @@ public sealed class CrossTenantMembershipIsolationTests
         var membership = new TenantMembership
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             MemberTenantId = targetTenantB,
             EffectiveRoleCode = "T_SCRIPE_CRM_MANAGER",
             GrantedAt = DateTime.UtcNow,
-            GrantedByAdminId = adminId,
+            GrantedByUserId = adminId,
         };
         db.TenantMemberships.Add(membership);
         await db.SaveChangesAsync();

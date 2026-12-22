@@ -42,7 +42,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
             var adminTenantIds = admin
-                .AdminRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
+                .UserRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId!.Value)
                 .ToList();
             if (admin.TenantId.HasValue && !adminTenantIds.Contains(admin.TenantId.Value))
@@ -192,7 +192,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         {
             var now = DateTime.UtcNow;
             var matchingTenantRoles = admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
                     && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
@@ -273,7 +273,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         TokenGenerationModel tokenData
     )
     {
-        var hasForeignRolePermissions = admin.AdminRoles.Any(ar =>
+        var hasForeignRolePermissions = admin.UserRoles.Any(ar =>
             ar.TenantId.HasValue
             && ar.TenantId.Value != effectiveTenantId
             && ar.Role?.RolePermissions is { Count: > 0 }

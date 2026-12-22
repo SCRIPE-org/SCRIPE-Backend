@@ -38,7 +38,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             new()
             {
                 Id = passkeyId,
-                AdminId = adminId,
+                UserId = adminId,
                 CredentialId = "cred-1",
                 PublicKey = "pub-1",
                 DeviceName = "YubiKey 5C",

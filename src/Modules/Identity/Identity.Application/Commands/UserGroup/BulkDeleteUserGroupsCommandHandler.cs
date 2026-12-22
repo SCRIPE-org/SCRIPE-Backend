@@ -108,8 +108,8 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
             if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(grp, currentUser))
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
-            foreach (var member in grp.AdminUserGroups)
-                affectedAdminIds.Add(member.AdminId);
+            foreach (var member in grp.UserGroupMemberships)
+                affectedAdminIds.Add(member.UserId);
 
             if (
                 request.CascadeAdmins
@@ -117,7 +117,7 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
             )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

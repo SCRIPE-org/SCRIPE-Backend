@@ -319,7 +319,7 @@ public sealed class SessionIssuerServiceSecurityTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     CredentialId = "c",
                     PublicKey = "p",
                 },
@@ -345,11 +345,11 @@ public sealed class SessionIssuerServiceSecurityTests
             IsActive = true,
             IsAccountActivated = true,
             TenantId = null,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = roleTenantId,
                     RoleId = Guid.NewGuid(),
                 },

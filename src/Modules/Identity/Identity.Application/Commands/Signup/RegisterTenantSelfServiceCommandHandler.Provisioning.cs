@@ -159,11 +159,11 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                     };
 
                     // Assign super admin role
-                    superAdminUser.AdminRoles.Add(
+                    superAdminUser.UserRoles.Add(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId,
+                            UserId = adminId,
                             RoleId = superAdminRoleId,
                             TenantId = tenantId,
                             InheritToChildren = true,

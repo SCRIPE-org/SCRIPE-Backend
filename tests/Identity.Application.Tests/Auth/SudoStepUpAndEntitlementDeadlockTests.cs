@@ -325,7 +325,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 CredentialId = "c1",
                 PublicKey = "p1",
             }
@@ -425,7 +425,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     IsDeleted = false,
                 },
             ]);
@@ -544,7 +544,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     IsDeleted = false,
                 },
             ]);

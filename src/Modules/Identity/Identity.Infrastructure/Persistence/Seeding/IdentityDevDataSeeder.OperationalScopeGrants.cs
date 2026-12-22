@@ -103,7 +103,7 @@ public partial class IdentityDevDataSeeder
                     .OperationalScopeGrants.IgnoreQueryFilters()
                     .FirstOrDefaultAsync(
                         g =>
-                            g.AdminId == granteeId
+                            g.UserId == granteeId
                             && g.TenantId == tc.TenantId
                             && g.TargetKind == OperationalScopeTargetKind.TenantContext
                             && g.TargetId == tc.TenantId
@@ -118,14 +118,14 @@ public partial class IdentityDevDataSeeder
                         new OperationalScopeGrant
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = granteeId,
+                            UserId = granteeId,
                             TenantId = tc.TenantId,
                             TargetKind = OperationalScopeTargetKind.TenantContext,
                             TargetId = tc.TenantId,
                             GrantedAt = now.AddMinutes(-5),
                             ExpiresAt = targetExpiresAt,
                             Reason = $"Development UAT tenant-context grant ({tc.Code})",
-                            GrantedByAdminId = grantingAdminId.Value,
+                            GrantedByUserId = grantingAdminId.Value,
                             IsRevoked = false,
                             CreatedAt = now,
                             CreatedBy = grantingAdminId.Value,
@@ -172,7 +172,7 @@ public partial class IdentityDevDataSeeder
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     g =>
-                        g.AdminId == DevSeedConstants.AhlyBranchMgrAdminId
+                        g.UserId == DevSeedConstants.AhlyBranchMgrAdminId
                         && g.TenantId == DevSeedConstants.AhlyTenantId
                         && g.TargetKind == OperationalScopeTargetKind.Branch
                         && g.TargetId == DevSeedConstants.AhlyMainBranchId
@@ -187,14 +187,14 @@ public partial class IdentityDevDataSeeder
                     new OperationalScopeGrant
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = DevSeedConstants.AhlyBranchMgrAdminId,
+                        UserId = DevSeedConstants.AhlyBranchMgrAdminId,
                         TenantId = DevSeedConstants.AhlyTenantId,
                         TargetKind = OperationalScopeTargetKind.Branch,
                         TargetId = DevSeedConstants.AhlyMainBranchId,
                         GrantedAt = now.AddMinutes(-5),
                         ExpiresAt = targetExpiresAt,
                         Reason = "Development UAT Gezira main branch HRMS scope grant",
-                        GrantedByAdminId = ahlyGrantAdmin.Value,
+                        GrantedByUserId = ahlyGrantAdmin.Value,
                         IsRevoked = false,
                         CreatedAt = now,
                         CreatedBy = ahlyGrantAdmin.Value,

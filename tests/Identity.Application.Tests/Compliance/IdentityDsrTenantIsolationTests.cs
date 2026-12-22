@@ -62,7 +62,7 @@ public sealed class IdentityDsrTenantIsolationTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = tenantB,
                 IsActive = true,
             }

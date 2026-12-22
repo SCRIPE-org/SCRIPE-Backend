@@ -433,13 +433,13 @@ namespace PartyKernel.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
 
-                    b.Property<Guid?>("LinkedAdminId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("LinkedAdminId");
-
                     b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("LinkedCustomerAccountId");
+
+                    b.Property<Guid?>("LinkedUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("LinkedUserId");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")

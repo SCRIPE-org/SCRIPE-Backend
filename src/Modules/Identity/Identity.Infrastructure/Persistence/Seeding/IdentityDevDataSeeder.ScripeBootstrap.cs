@@ -185,10 +185,10 @@ public partial class IdentityDevDataSeeder
         await context.SaveChangesAsync(ct);
 
         var hasRole = await context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .AnyAsync(
                 ar =>
-                    ar.AdminId == admin.Id
+                    ar.UserId == admin.Id
                     && ar.RoleId == superRoleId
                     && ar.TenantId == scripeTenantId
                     && !ar.IsDeleted,
@@ -197,11 +197,11 @@ public partial class IdentityDevDataSeeder
 
         if (!hasRole)
         {
-            await context.AdminRoles.AddAsync(
+            await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     RoleId = superRoleId,
                     TenantId = scripeTenantId,
                     InheritToChildren = true,

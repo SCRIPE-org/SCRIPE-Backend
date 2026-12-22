@@ -125,7 +125,7 @@ public sealed class GetUserGroupsQueryHandler
                 g.TenantId.HasValue ? _idEncryption.Encrypt(g.TenantId.Value) : null,
                 g.Tenant?.Name,
                 g.IsActive,
-                g.AdminUserGroups?.Count ?? 0,
+                g.UserGroupMemberships?.Count ?? 0,
                 g.UserGroupRoles?.Count ?? 0,
                 g.CreatedAt
             ))

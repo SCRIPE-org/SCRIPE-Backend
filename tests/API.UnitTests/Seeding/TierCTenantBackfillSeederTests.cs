@@ -384,23 +384,23 @@ public sealed class TierCTenantBackfillSeederTests
             new ScopeGrant
             {
                 Id = sgTenantId,
-                AdminId = tenantAdminId,
+                UserId = tenantAdminId,
                 TenantId = null,
                 Scope = "academy:view",
             },
             new ScopeGrant
             {
                 Id = sgPlatId,
-                AdminId = platformAdminId,
+                UserId = platformAdminId,
                 TenantId = null,
                 Scope = "platform:view",
             }
         );
-        ctx.AdminPasskeys.AddRange(
+        ctx.UserPasskeys.AddRange(
             new UserPasskey
             {
                 Id = pkTenantId,
-                AdminId = tenantAdminId,
+                UserId = tenantAdminId,
                 TenantId = null,
                 CredentialId = "c1",
                 PublicKey = "p1",
@@ -408,7 +408,7 @@ public sealed class TierCTenantBackfillSeederTests
             new UserPasskey
             {
                 Id = pkPlatId,
-                AdminId = platformAdminId,
+                UserId = platformAdminId,
                 TenantId = null,
                 CredentialId = "c2",
                 PublicKey = "p2",
@@ -495,10 +495,10 @@ public sealed class TierCTenantBackfillSeederTests
             .TenantId.Should()
             .BeNull();
 
-        (await ctx.AdminPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkTenantId))
+        (await ctx.UserPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkTenantId))
             .TenantId.Should()
             .Be(tenantId);
-        (await ctx.AdminPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkPlatId))
+        (await ctx.UserPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkPlatId))
             .TenantId.Should()
             .BeNull();
 

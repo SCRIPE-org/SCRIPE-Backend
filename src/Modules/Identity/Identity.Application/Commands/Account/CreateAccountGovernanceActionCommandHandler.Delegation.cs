@@ -135,8 +135,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         var delegation = new UserDelegation
         {
             Id = Guid.NewGuid(),
-            PrincipalAdminId = caller.Id,
-            DelegateAdminId = targetAdmin.Id,
+            PrincipalUserId = caller.Id,
+            DelegateUserId = targetAdmin.Id,
             DelegateDisplayName = delegateName,
             TenantId = caller.TenantId,
             DelegationType = delegationType,

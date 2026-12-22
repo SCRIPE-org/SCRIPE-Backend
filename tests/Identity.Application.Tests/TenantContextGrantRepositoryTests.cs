@@ -34,8 +34,8 @@ public sealed class TenantContextGrantRepositoryTests
         var grant = new OperationalScopeGrant
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            Admin = admin,
+            UserId = adminId,
+            User = admin,
             TenantId = tenantId,
             Tenant = tenant,
             TargetKind = OperationalScopeTargetKind.TenantContext,

@@ -689,11 +689,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             Username = "delegated",
             Email = "delegated@example.test",
         };
-        delegatedAdmin.AdminRoles.Add(
+        delegatedAdmin.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = caller.Id!.Value,
+                UserId = caller.Id!.Value,
                 IsActive = true,
                 Role = new RoleEntity
                 {

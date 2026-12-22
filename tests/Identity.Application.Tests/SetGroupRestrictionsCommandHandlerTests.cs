@@ -298,11 +298,11 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         _currentUser.Id.Returns(memberId);
 
         var group = SomeGroup(groupId);
-        group.AdminUserGroups.Add(
+        group.UserGroupMemberships.Add(
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = memberId,
+                UserId = memberId,
                 UserGroupId = groupId,
                 IsDeleted = false,
             }
@@ -316,7 +316,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         denied.IsFailure.Should().BeTrue();
         denied.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        group.AdminUserGroups.First().IsDeleted = true;
+        group.UserGroupMemberships.First().IsDeleted = true;
         var allowed = await CreateHandler()
             .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
 

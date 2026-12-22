@@ -811,11 +811,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             }
         );
 
-        db.AdminRoles.AddRange(
+        db.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeAdminId,
                 RoleId = scripeRoleId,
                 TenantId = scripeTenant.Id,
                 IsDeleted = true,
@@ -824,7 +824,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerAdminId,
                 RoleId = customerRoleId,
                 TenantId = customerTenantId,
                 IsDeleted = true,
@@ -1010,7 +1010,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         persistedRole.IsTenantSuperAdmin.Should().BeTrue();
         persistedRole.IsPermissionLocked.Should().BeTrue();
 
-        (await db.AdminRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
+        (await db.UserRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
             .Should()
             .Be(1);
         (
@@ -1166,6 +1166,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_DELETE");
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_UPDATE");
+        sqlServer.Should().Contain("ON [identity].Users");
         sqlServer.Should().Contain("ON [identity].Tenants");
         sqlServer.Should().Contain("Kind = N'Internal'");
 
@@ -1175,6 +1176,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         postgres.Should().Contain("tr_guardian_tenant_delete ON \"identity\".tenants");
         postgres.Should().Contain("tr_guardian_tenant_update ON \"identity\".tenants");
+        postgres.Should().Contain("BEFORE DELETE ON \"identity\".users");
         postgres.Should().Contain("OLD.kind = 'Internal'");
         postgres.Should().Contain("NEW.is_deleted");
         postgres.Should().Contain("NEW.is_active");
@@ -1186,7 +1188,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             GuardianTriggerSeeder.GetOracleTriggerStatements("IDENTITY")
         );
         oracle.Should().Contain("\"IDENTITY\".\"TR_GUARDIAN_ADMIN_DELETE\"");
-        oracle.Should().Contain("\"IDENTITY\".\"ADMINS\"");
+        oracle.Should().Contain("\"IDENTITY\".\"USERS\"");
         oracle.Should().Contain("\"IS_PROTECTED\"");
         oracle.Should().Contain("\"IS_LAST_SUPER_ADMIN_IN_TENANT\"");
         oracle.Should().Contain("\"IDENTITY\".\"ROLES\"");

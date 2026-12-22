@@ -78,7 +78,7 @@ public sealed partial class SovereignAccountRepository
         var query = _db
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(a => a.AdminRoles)
+            .Include(a => a.UserRoles)
                 .ThenInclude(ar => ar.Role)
             .Where(a => !a.IsDeleted && a.IsActive && a.Id != excludeAdminId);
 

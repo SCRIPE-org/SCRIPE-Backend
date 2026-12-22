@@ -91,7 +91,7 @@ public sealed class DiscardDraftBrandingCommandHandler
                         {
                             Id = Guid.NewGuid(),
                             TenantId = null,
-                            ChangedByAdminId = adminId,
+                            ChangedByUserId = adminId,
                             ChangeType = "system_draft-discard",
                             PreviousValueJson = previousSystemDrafts,
                             NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
@@ -121,7 +121,7 @@ public sealed class DiscardDraftBrandingCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = "draft-discard",
                 PreviousValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
                     scope: "tenant",

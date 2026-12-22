@@ -27,15 +27,15 @@ public partial class UserRepository
             {
                 Admin = a,
                 Tenant = a.Tenant,
-                HasActiveUserGroups = context.AdminUserGroups.Any(aug =>
-                    aug.AdminId == id
+                HasActiveUserGroups = context.UserGroupMemberships.Any(aug =>
+                    aug.UserId == id
                     && !aug.IsDeleted
                     && aug.UserGroup.IsActive
                     && !aug.UserGroup.IsDeleted
                     && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == a.TenantId)
                 ),
                 HasActiveScopeGrants = context.ScopeGrants.Any(sg =>
-                    sg.AdminId == id
+                    sg.UserId == id
                     && !sg.IsDeleted
                     && !sg.IsRevoked
                     && (!sg.ExpiresAt.HasValue || sg.ExpiresAt > now)
@@ -44,7 +44,7 @@ public partial class UserRepository
                     && sg.Permission.IsActive
                 ),
                 HasActiveOperationalScopeGrants = context.OperationalScopeGrants.Any(og =>
-                    og.AdminId == id
+                    og.UserId == id
                     && !og.IsDeleted
                     && !og.IsRevoked
                     && (!og.ExpiresAt.HasValue || og.ExpiresAt > now)
@@ -52,7 +52,7 @@ public partial class UserRepository
                 HasActiveDelegations = context
                     .Set<UserDelegation>()
                     .Any(d =>
-                        d.DelegateAdminId == id
+                        d.DelegateUserId == id
                         && d.TenantId == a.TenantId
                         && !d.IsDeleted
                         && d.RevokedAtUtc == null
@@ -77,10 +77,10 @@ public partial class UserRepository
             : null;
 
         var activeRoles = await context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(ar =>
-                ar.AdminId == id
+                ar.UserId == id
                 && ar.IsActive
                 && !ar.IsDeleted
                 && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
@@ -98,10 +98,10 @@ public partial class UserRepository
 
         var groupRoles = adminRow.HasActiveUserGroups
             ? await context
-                .AdminUserGroups.IgnoreQueryFilters()
+                .UserGroupMemberships.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(aug =>
-                    aug.AdminId == id
+                    aug.UserId == id
                     && !aug.IsDeleted
                     && aug.UserGroup.IsActive
                     && !aug.UserGroup.IsDeleted
@@ -151,10 +151,10 @@ public partial class UserRepository
         var groupRestrictions = adminRow.HasActiveUserGroups
             ? (
                 await context
-                    .AdminUserGroups.IgnoreQueryFilters()
+                    .UserGroupMemberships.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(aug =>
-                        aug.AdminId == id
+                        aug.UserId == id
                         && !aug.IsDeleted
                         && aug.UserGroup.IsActive
                         && !aug.UserGroup.IsDeleted
@@ -205,7 +205,7 @@ public partial class UserRepository
             var syntheticAr = new UserRole
             {
                 Id = Guid.Empty,
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 RoleId = groupRole.Id,
                 TenantId = admin.TenantId,
                 IsActive = true,
@@ -223,7 +223,7 @@ public partial class UserRepository
             );
         }
 
-        admin.AdminRoles = adminRoles;
+        admin.UserRoles = adminRoles;
         admin.GroupRestrictions = groupRestrictions;
 
         if (adminRow.HasActiveScopeGrants || adminRow.HasActiveOperationalScopeGrants)

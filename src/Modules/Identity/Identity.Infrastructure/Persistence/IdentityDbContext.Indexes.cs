@@ -81,7 +81,7 @@ public abstract partial class IdentityDbContext
         modelBuilder.Entity<SettingsAuditLog>(entity =>
         {
             entity.HasIndex(a => a.TenantId);
-            entity.HasIndex(a => a.ChangedByAdminId);
+            entity.HasIndex(a => a.ChangedByUserId);
             entity.HasIndex(a => new { a.TenantId, a.ChangedAt });
             entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
         });
@@ -91,17 +91,17 @@ public abstract partial class IdentityDbContext
             entity
                 .HasIndex(p => new
                 {
-                    p.AdminId,
+                    p.UserId,
                     p.TenantId,
                     p.WorkspaceId,
                 })
                 .IsUnique();
-            entity.HasIndex(p => new { p.AdminId, p.TenantId });
+            entity.HasIndex(p => new { p.UserId, p.TenantId });
 
             entity
-                .HasOne(p => p.Admin)
+                .HasOne(p => p.User)
                 .WithMany()
-                .HasForeignKey(p => p.AdminId)
+                .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity

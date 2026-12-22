@@ -46,7 +46,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
                 IpAddress = "192.168.1.10",
                 CreatedAt = DateTime.UtcNow.AddHours(-1),
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
-                ImpersonatorAdminId = null,
+                ImpersonatorUserId = null,
             },
             new()
             {
@@ -57,7 +57,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
                 IpAddress = "10.0.0.1",
                 CreatedAt = DateTime.UtcNow.AddHours(-24),
                 ExpiresAt = DateTime.UtcNow.AddDays(6),
-                ImpersonatorAdminId = null,
+                ImpersonatorUserId = null,
             },
         };
 
@@ -130,7 +130,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
                 Token = "hash",
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
-                ImpersonatorAdminId = impersonatorId,
+                ImpersonatorUserId = impersonatorId,
             },
         };
 

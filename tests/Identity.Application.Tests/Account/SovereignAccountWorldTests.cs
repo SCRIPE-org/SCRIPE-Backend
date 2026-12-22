@@ -38,7 +38,7 @@ public sealed class SovereignAccountWorldTests
                 new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = allowedCidrsJson,
                 }
             );
@@ -150,7 +150,7 @@ public sealed class SovereignAccountWorldTests
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
+            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), UserId = adminId });
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
@@ -297,11 +297,11 @@ public sealed class SovereignAccountWorldTests
             Username = "pat.operator",
             Email = "pat@scripe.org",
             PasswordHash = "hash",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,

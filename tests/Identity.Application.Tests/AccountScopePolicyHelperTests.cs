@@ -84,7 +84,7 @@ public sealed class AccountScopePolicyHelperTests
             Username = "crm_mgr",
             Email = "mgr@example.test",
             PasswordHash = "x",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {

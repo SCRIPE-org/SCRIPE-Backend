@@ -135,11 +135,11 @@ public sealed partial class AdminDataExchangeProvider
 
         foreach (var roleId in resolvedRoleIds.Distinct())
         {
-            admin.AdminRoles.Add(
+            admin.UserRoles.Add(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     RoleId = roleId,
                     TenantId = context.TenantId,
                     InheritToChildren = true,
@@ -151,11 +151,11 @@ public sealed partial class AdminDataExchangeProvider
 
         foreach (var groupId in resolvedGroupIds)
         {
-            admin.AdminUserGroups.Add(
+            admin.UserGroupMemberships.Add(
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     UserGroupId = groupId,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,

@@ -36,8 +36,8 @@ internal static class UserGroupSelfEvasionGuard
             return false;
         }
 
-        return group.AdminUserGroups.Any(membership =>
-            !membership.IsDeleted && membership.AdminId == callerId
+        return group.UserGroupMemberships.Any(membership =>
+            !membership.IsDeleted && membership.UserId == callerId
         );
     }
 

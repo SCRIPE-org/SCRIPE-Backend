@@ -171,14 +171,14 @@ public sealed partial class GrantOperationalScopeCommandHandler
         var grant = new OperationalScopeGrant
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId.Value,
+            UserId = adminId.Value,
             TenantId = tenantId.Value,
             TargetKind = request.TargetKind,
             TargetId = targetId.Value,
             GrantedAt = DateTime.UtcNow,
             ExpiresAt = request.ExpiresAt,
             Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(),
-            GrantedByAdminId = _currentUser.Id.Value,
+            GrantedByUserId = _currentUser.Id.Value,
         };
         await _grants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -214,7 +214,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
             return false;
         }
 
-        return adminWithRoles.AdminRoles.Any(ar =>
+        return adminWithRoles.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && ar.Role.RolePermissions.Any(rp =>

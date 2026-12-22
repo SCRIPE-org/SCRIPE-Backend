@@ -66,7 +66,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         if (
             existingDelegations.Any(d =>
                 string.Equals(d.DelegationType, "BreakGlass", StringComparison.OrdinalIgnoreCase)
-                && d.PrincipalAdminId == caller.Id
+                && d.PrincipalUserId == caller.Id
                 && !d.RevokedAtUtc.HasValue
                 && d.ExpiresAtUtc > now
             )
@@ -80,8 +80,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         var custodyGrants = existingDelegations
             .Where(d =>
-                d.DelegateAdminId == caller.Id
-                && d.PrincipalAdminId != caller.Id
+                d.DelegateUserId == caller.Id
+                && d.PrincipalUserId != caller.Id
                 && (
                     string.Equals(
                         d.DelegationType,
@@ -105,7 +105,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             || capability.EffectivePermissions.Contains("admins.break_glass")
             || capability.EffectivePermissions.Contains("account.break_glass");
 
-        var isTenantSuperAdmin = caller.AdminRoles.Any(ar =>
+        var isTenantSuperAdmin = caller.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && ar.Role is not null
@@ -202,8 +202,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         var delegation = new UserDelegation
         {
             Id = Guid.NewGuid(),
-            PrincipalAdminId = caller.Id,
-            DelegateAdminId = caller.Id,
+            PrincipalUserId = caller.Id,
+            DelegateUserId = caller.Id,
             DelegateDisplayName = grantorName,
             TenantId = caller.TenantId,
             DelegationType = "BreakGlass",

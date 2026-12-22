@@ -196,11 +196,11 @@ public sealed partial class CreateTenantCommandHandler
             AccountSetupTokenExpiry = tokenExpiry,
         };
 
-        superAdminUser.AdminRoles.Add(
+        superAdminUser.UserRoles.Add(
             new Identity.Domain.Entities.UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = superAdminUser.Id,
+                UserId = superAdminUser.Id,
                 RoleId = superAdminRole.Id,
                 TenantId = tenant.Id,
                 InheritToChildren = true,

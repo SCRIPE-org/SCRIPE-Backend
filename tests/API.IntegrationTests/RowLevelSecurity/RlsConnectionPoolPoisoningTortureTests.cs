@@ -509,7 +509,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                 DELETE FROM crm.crm_leads WHERE id = ANY(@leadIds);
                 DELETE FROM entitlements.invoice_line_items WHERE id IN (@liA, @liB);
                 DELETE FROM entitlements.invoices WHERE id IN (@invA, @invB);
-                DELETE FROM identity.admins WHERE id IN (@aA, @aB, @aP);
+                DELETE FROM identity.users WHERE id IN (@aA, @aB, @aP);
                 DELETE FROM identity.tenants WHERE id IN (@tA, @tB);
                 """;
             cmd.Parameters.AddWithValue("leadIds", allLeadIds);

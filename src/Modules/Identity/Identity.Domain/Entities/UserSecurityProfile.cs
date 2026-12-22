@@ -10,10 +10,10 @@ namespace Identity.Domain.Entities;
 public class UserSecurityProfile : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>The administrator associated with this security profile.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>Navigation property to the owning administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Optional tenant scope for tenant-level security overrides.</summary>
     public Guid? TenantId { get; set; }
@@ -31,7 +31,7 @@ public class UserSecurityProfile : AuditableEntity<Guid>, IConcurrencyAwareEntit
     public DateTime? SupportPinExpiresAtUtc { get; set; }
 
     /// <summary>Designated succession custodian admin ID when this account is deactivated.</summary>
-    public Guid? SuccessionCustodianAdminId { get; set; }
+    public Guid? SuccessionCustodianUserId { get; set; }
 
     /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.

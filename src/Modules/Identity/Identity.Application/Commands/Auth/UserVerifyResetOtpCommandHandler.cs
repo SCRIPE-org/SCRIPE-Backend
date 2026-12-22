@@ -107,7 +107,7 @@ public sealed class UserVerifyResetOtpCommandHandler
                 .Where(a =>
                     allowedIds.Contains(a.TenantId ?? Guid.Empty)
                     && (
-                        !resetToken.TargetAdminId.HasValue || a.Id == resetToken.TargetAdminId.Value
+                        !resetToken.TargetUserId.HasValue || a.Id == resetToken.TargetUserId.Value
                     )
                 )
                 .ToList();
@@ -124,7 +124,7 @@ public sealed class UserVerifyResetOtpCommandHandler
             }
 
             sourceCredentialId = resetToken.Id;
-            targetAdminId = resetToken.TargetAdminId;
+            targetAdminId = resetToken.TargetUserId;
         }
         else
         {
@@ -260,7 +260,7 @@ public sealed class UserVerifyResetOtpCommandHandler
                 authorizedAdmins.Select(a => a.TenantId)
             ),
             SourceCredentialId = sourceCredentialId,
-            TargetAdminId = targetAdminId,
+            TargetUserId = targetAdminId,
             ExpiresAt = now.AddMinutes(grantTtlMinutes),
         };
 

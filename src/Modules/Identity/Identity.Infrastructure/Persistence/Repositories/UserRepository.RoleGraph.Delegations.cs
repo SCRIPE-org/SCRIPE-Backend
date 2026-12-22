@@ -28,7 +28,7 @@ public partial class UserRepository
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(d =>
-                d.DelegateAdminId == id
+                d.DelegateUserId == id
                 && d.TenantId == admin.TenantId
                 && !d.IsDeleted
                 && d.RevokedAtUtc == null
@@ -42,7 +42,7 @@ public partial class UserRepository
             .Select(d => new
             {
                 d.DelegationType,
-                d.PrincipalAdminId,
+                d.PrincipalUserId,
                 d.GrantedScopesJson,
                 d.StartsAtUtc,
                 d.ExpiresAtUtc,
@@ -65,7 +65,7 @@ public partial class UserRepository
                 : null;
 
         var grantorIds = activeDelegations
-            .Select(d => d.PrincipalAdminId)
+            .Select(d => d.PrincipalUserId)
             .Where(pid => pid != Guid.Empty)
             .Distinct()
             .ToList();
@@ -90,7 +90,7 @@ public partial class UserRepository
                 continue;
             }
 
-            if (!grantorLive.TryGetValue(d.PrincipalAdminId, out var grantor))
+            if (!grantorLive.TryGetValue(d.PrincipalUserId, out var grantor))
             {
                 continue;
             }
@@ -104,7 +104,7 @@ public partial class UserRepository
             HashSet<string>? allowedCodes;
             if (isBreakGlass)
             {
-                if (d.PrincipalAdminId != id)
+                if (d.PrincipalUserId != id)
                 {
                     continue;
                 }

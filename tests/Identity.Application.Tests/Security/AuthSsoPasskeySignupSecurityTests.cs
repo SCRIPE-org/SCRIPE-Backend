@@ -412,7 +412,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = "Y3JlZC0x",
             PublicKey = "cHViLTE=",
             UserHandle = adminId.ToByteArray(),

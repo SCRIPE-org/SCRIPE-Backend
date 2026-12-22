@@ -102,11 +102,11 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "T_CLUB_SUPER",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();

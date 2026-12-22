@@ -359,10 +359,10 @@ public sealed class ScripeInternalTenantSeederTests
             admin.PasswordHash.Should().Be("HASHED::Complex!Pass2026#9");
 
             var adminRole = await ctx
-                .AdminRoles.IgnoreQueryFilters()
+                .UserRoles.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(ar =>
-                    ar.AdminId == admin.Id && ar.RoleId == role.Id && !ar.IsDeleted
+                    ar.UserId == admin.Id && ar.RoleId == role.Id && !ar.IsDeleted
                 );
             adminRole.Should().NotBeNull();
             adminRole!.TenantId.Should().Be(tenant.Id);

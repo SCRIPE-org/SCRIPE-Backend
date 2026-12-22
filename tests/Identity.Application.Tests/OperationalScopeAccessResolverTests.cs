@@ -295,7 +295,7 @@ public sealed class OperationalScopeAccessResolverTests
                     {
                         Id = Guid.NewGuid(),
                         TenantId = _tenantId,
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         TargetKind = OperationalScopeTargetKind.Site,
                         TargetId = allowedTarget.SiteId,
                         GrantedAt = DateTime.UtcNow.AddMinutes(-5),

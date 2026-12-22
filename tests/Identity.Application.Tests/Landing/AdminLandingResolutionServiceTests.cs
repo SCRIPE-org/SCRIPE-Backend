@@ -337,7 +337,7 @@ public sealed class AdminLandingResolutionServiceTests
         // With Tier 3 personal preference -> Personal preference wins cleanly
         var pref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -360,7 +360,7 @@ public sealed class AdminLandingResolutionServiceTests
         // Explicit Tier 3 "overview" preference still resolves to /overview cleanly
         var overviewPref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -434,7 +434,7 @@ public sealed class AdminLandingResolutionServiceTests
 
         var pref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -563,12 +563,12 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = homeTenantA,
             Username = "coach",
             Email = "coach@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = homeRole.Id,
                     TenantId = homeTenantA,
                     IsActive = true,
@@ -588,7 +588,7 @@ public sealed class AdminLandingResolutionServiceTests
                 new TenantMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = memberTenantB,
                     EffectiveRoleCode = "TENANT_COACH",
                 },
@@ -802,11 +802,11 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "opsuser",
             Email = "ops@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         var pref = new UserPreference
         {
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -898,12 +898,12 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantA,
             Username = "rep",
             Email = "rep@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
@@ -1043,12 +1043,12 @@ public sealed class AdminLandingResolutionServiceTests
             IsSuperAdmin = isSuperAdmin,
             Username = "multi-tenant",
             Email = "multi@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
@@ -1057,7 +1057,7 @@ public sealed class AdminLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleB.Id,
                     TenantId = tenantB,
                     IsActive = true,
@@ -1159,7 +1159,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = tenantA,
                     EffectiveRoleCode = "CRM_REP_A",
                     IsActive = true,
@@ -1167,7 +1167,7 @@ public sealed class AdminLandingResolutionServiceTests
             ]);
         _roles
             .GetByCodeForTenantOrSystemAsync("CRM_REP_A", tenantA, Arg.Any<CancellationToken>())
-            .Returns(admin.AdminRoles.First(ar => ar.TenantId == tenantA).Role);
+            .Returns(admin.UserRoles.First(ar => ar.TenantId == tenantA).Role);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
@@ -1218,12 +1218,12 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = homeTenant,
             Username = "member-admin",
             Email = "member@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = Guid.NewGuid(),
                     TenantId = homeTenant,
                     IsActive = true,
@@ -1271,7 +1271,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = memberTenant,
                     EffectiveRoleCode = "MEMBER_VENUE",
                     IsActive = true,
@@ -1343,7 +1343,7 @@ public sealed class AdminLandingResolutionServiceTests
             IsSuperAdmin = true,
             Username = "tenant-sa",
             Email = "sa@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
 
         _ids.TryDecrypt("enc-sa").Returns(adminId);
@@ -1373,7 +1373,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = siblingTenant,
                     EffectiveRoleCode = "TENANT_STAFF",
                     IsActive = true,
@@ -1432,7 +1432,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = homeTenant,
             Username = "expired-member",
             Email = "expired@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
 
         _ids.TryDecrypt("enc-exp").Returns(adminId);
@@ -1516,12 +1516,12 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = targetTenantB,
             Username = "isolated-admin",
             Email = "iso@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = siblingInheritedRole.Id,
                     TenantId = siblingTenantA,
                     InheritToChildren = true,
@@ -1531,7 +1531,7 @@ public sealed class AdminLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = targetRole.Id,
                     TenantId = targetTenantB,
                     IsActive = true,
@@ -1605,12 +1605,12 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = parentTenant,
             Username = "child-drill-admin",
             Email = "child@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = parentInheritedRole.Id,
                     TenantId = parentTenant,
                     InheritToChildren = true,
@@ -1713,7 +1713,7 @@ public sealed class AdminLandingResolutionServiceTests
             Username = "tenant-owner",
             Email = "owner@scripe.test",
             MustChangePassword = false,
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _subStatus
@@ -1865,7 +1865,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "crm-rep",
             Email = "crmrep@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -1931,7 +1931,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "crm-admin",
             Email = "crmadmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -2103,7 +2103,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "crm-rep",
             Email = "rep@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -2197,7 +2197,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "tenant-admin",
             Email = "tadmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -2571,7 +2571,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = tenantId,
             Username = "crm-manager",
             Email = "crmmgr@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -2635,7 +2635,7 @@ public sealed class AdminLandingResolutionServiceTests
             TenantId = null,
             Username = "platform-admin",
             Email = "padmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 

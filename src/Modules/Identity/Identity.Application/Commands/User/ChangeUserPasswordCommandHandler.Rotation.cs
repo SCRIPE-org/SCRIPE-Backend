@@ -29,7 +29,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
             return null;
 
         var adminTenantIds = admin
-            .AdminRoles.Where(ar => ar.TenantId.HasValue)
+            .UserRoles.Where(ar => ar.TenantId.HasValue)
             .Select(ar => ar.TenantId.GetValueOrDefault())
             .ToList();
 
@@ -42,7 +42,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+        if (admin.UserRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         return null;
@@ -87,7 +87,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
                 candidate is null
                 || candidate.UserId != trackedAdmin.Id
                 || !candidate.IsActive
-                || candidate.ImpersonatorAdminId.HasValue
+                || candidate.ImpersonatorUserId.HasValue
             )
             {
                 return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
@@ -218,7 +218,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         );
 
         admin.Tenant = null;
-        admin.AdminRoles = [];
+        admin.UserRoles = [];
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
         _auditHubSubscriptions.RequestAdminRevocation(admin.Id);

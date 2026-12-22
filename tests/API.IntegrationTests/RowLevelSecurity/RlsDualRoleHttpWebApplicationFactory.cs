@@ -242,7 +242,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             await idMig
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AnyAsync(g =>
-                    g.AdminId == superAdminId
+                    g.UserId == superAdminId
                     && g.TenantId == tenantId
                     && !g.IsRevoked
                     && !g.IsDeleted
@@ -260,14 +260,14 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = superAdminId,
+                UserId = superAdminId,
                 TenantId = tenantId,
                 TargetKind = OperationalScopeTargetKind.TenantContext,
                 TargetId = tenantId,
                 GrantedAt = DateTime.UtcNow.AddMinutes(-1),
                 ExpiresAt = DateTime.UtcNow.AddHours(1),
                 Reason = "Live HTTP drill-down acceptance check",
-                GrantedByAdminId = grantorId,
+                GrantedByUserId = grantorId,
             }
         );
         await idMig.SaveChangesAsync();

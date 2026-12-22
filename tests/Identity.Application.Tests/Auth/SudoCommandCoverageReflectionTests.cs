@@ -259,7 +259,7 @@ public sealed class SudoCommandCoverageReflectionTests
             .Returns(
                 new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = "[\"10.24.0.0/16\"]",
                 }
             );
@@ -277,7 +277,7 @@ public sealed class SudoCommandCoverageReflectionTests
             .Returns(
                 new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = "[\"127.0.0.1/32\"]",
                 }
             );

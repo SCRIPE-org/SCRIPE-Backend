@@ -287,7 +287,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             );
         }
 
-        // 6. WebAuthnChallenge nullable AdminId fail-closed outside bypass
+        // 6. WebAuthnChallenge nullable UserId fail-closed outside bypass
         Assert.True(registry.TryGetSpec("WebAuthnChallenge", "Identity", out var webAuthnSpec));
         Assert.Equal(RlsTableTier.ChildParentScoped, webAuthnSpec!.Tier);
         Assert.False(webAuthnSpec.AllowPlatformScope);

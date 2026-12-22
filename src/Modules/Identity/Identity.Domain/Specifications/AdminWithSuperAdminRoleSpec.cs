@@ -14,5 +14,5 @@ public sealed class AdminWithSuperAdminRoleSpec : Specification<global::Identity
     /// </summary>
     /// <returns>An expression matching <see cref="Admin"/> entities with a super admin role assignment.</returns>
     public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() =>
-        a => a.AdminRoles.Any(ar => !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin);
+        a => a.UserRoles.Any(ar => !ar.IsDeleted && ar.Role != null && ar.Role.IsTenantSuperAdmin);
 }

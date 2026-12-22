@@ -158,10 +158,10 @@ public sealed class StreamUsersQueryHandler
                 TenantName: admin.Tenant?.Name,
                 IsSuperAdmin: admin.IsSuperAdmin,
                 RoleNamesEn: admin
-                    .AdminRoles.Select(ar => ar.Role?.NameEn ?? string.Empty)
+                    .UserRoles.Select(ar => ar.Role?.NameEn ?? string.Empty)
                     .ToList(),
                 RoleNamesAr: admin
-                    .AdminRoles.Select(ar => ar.Role?.NameAr ?? string.Empty)
+                    .UserRoles.Select(ar => ar.Role?.NameAr ?? string.Empty)
                     .ToList(),
                 GroupNamesEn: [],
                 GroupNamesAr: []

@@ -32,8 +32,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(GetOrCreateSecurityProfileAsync));
         var existing = await _db
-            .AdminSecurityProfiles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
+            .UserSecurityProfiles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
 
         if (existing is not null)
         {
@@ -63,14 +63,14 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         var created = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             AllowedCidrsJson = "[\"0.0.0.0/0\"]",
             SupportVerificationPin = tenantId.HasValue ? GenerateSupportPin() : null,
             SupportPinExpiresAtUtc = tenantId.HasValue ? DateTime.UtcNow.AddMinutes(15) : null,
         };
 
-        _db.AdminSecurityProfiles.Add(created);
+        _db.UserSecurityProfiles.Add(created);
         return created;
     }
 
@@ -82,9 +82,9 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(GetSecurityProfileReadOnlyAsync));
         return await _db
-            .AdminSecurityProfiles.IgnoreQueryFilters()
+            .UserSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
     }
 
     /// <inheritdoc />
@@ -106,8 +106,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(GetOrCreatePreferenceTrackedAsync));
         var existing = await _db
-            .AdminPreferences.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
+            .UserPreferences.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
 
         if (existing is not null)
             return (existing, true);
@@ -115,7 +115,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         var created = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             SchemaVersion = 5,
             ThemeMode = "dark",
@@ -138,7 +138,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
                 "[{\"id\":\"preset-exec\",\"name\":\"Executive B2B Overview\",\"module\":\"Identity\",\"isDefault\":true},{\"id\":\"preset-ops\",\"name\":\"Multi-Branch Operations\",\"module\":\"Venue\",\"isDefault\":false}]",
         };
 
-        _db.AdminPreferences.Add(created);
+        _db.UserPreferences.Add(created);
         return (created, false);
     }
 
@@ -150,9 +150,9 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(GetPreferenceReadOnlyAsync));
         return await _db
-            .AdminPreferences.IgnoreQueryFilters()
+            .UserPreferences.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.AdminId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
     }
 
     /// <inheritdoc />
@@ -164,10 +164,10 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(GetDelegationsAsync));
         return await _db
-            .AdminDelegations.IgnoreQueryFilters()
+            .UserDelegations.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
-                (x.PrincipalAdminId == adminId || x.DelegateAdminId == adminId)
+                (x.PrincipalUserId == adminId || x.DelegateUserId == adminId)
                 && !x.IsDeleted
                 && x.TenantId == tenantId
             )
@@ -182,7 +182,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         CancellationToken ct = default
     )
     {
-        _db.AdminDelegations.Add(delegation);
+        _db.UserDelegations.Add(delegation);
         return Task.FromResult(delegation);
     }
 
@@ -195,9 +195,9 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     {
         using var _ = BeginSovereignScope(nameof(RevokeDelegationAsync));
         var item = await _db
-            .AdminDelegations.IgnoreQueryFilters()
+            .UserDelegations.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                x => x.Id == delegationId && x.PrincipalAdminId == adminId && !x.IsDeleted,
+                x => x.Id == delegationId && x.PrincipalUserId == adminId && !x.IsDeleted,
                 ct
             );
         if (item is null)
@@ -217,7 +217,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(x => x.AdminId == adminId && !x.IsDeleted && x.RevokedAtUtc == null)
+            .Where(x => x.UserId == adminId && !x.IsDeleted && x.RevokedAtUtc == null)
             .OrderByDescending(x => x.CreatedAt)
             .Take(50)
             .ToListAsync(ct);
@@ -243,7 +243,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         using var _ = BeginSovereignScope(nameof(RevokePersonalAccessTokenAsync));
         var item = await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.Id == patId && x.AdminId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.Id == patId && x.UserId == adminId && !x.IsDeleted, ct);
         if (item is null)
             return false;
 

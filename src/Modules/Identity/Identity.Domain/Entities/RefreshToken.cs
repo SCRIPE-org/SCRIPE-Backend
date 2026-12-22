@@ -22,7 +22,7 @@ public class RefreshToken : AuditableEntity<Guid>
     /// Points to the admin who initiated the impersonation.
     /// Used by StopImpersonation to restore the original admin.
     /// </summary>
-    public Guid? ImpersonatorAdminId { get; set; }
+    public Guid? ImpersonatorUserId { get; set; }
 
     /// <summary>Opaque cryptographic refresh token string (or hash).</summary>
     [Required]

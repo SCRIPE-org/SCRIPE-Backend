@@ -496,7 +496,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 ("crm.crm_leads", leadAId, leadBId, null),
                 ("entitlements.invoices", invoiceAId, invoiceBId, null),
                 ("identity.customer_accounts", userAId, userBId, null),
-                ("identity.admins", adminAId, adminBId, adminPlatformId),
+                ("identity.users", adminAId, adminBId, adminPlatformId),
                 (
                     "customfields.custom_fields",
                     customFieldAId,
@@ -783,7 +783,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             DELETE FROM crm.crm_leads WHERE id IN (@leadA, @leadB);
             DELETE FROM entitlements.invoices WHERE id IN (@invA, @invB);
             DELETE FROM identity.customer_accounts WHERE id IN (@uA, @uB);
-            DELETE FROM identity.admins WHERE id IN (@aA, @aB, @aP);
+            DELETE FROM identity.users WHERE id IN (@aA, @aB, @aP);
             DELETE FROM identity.tenants WHERE id IN (@tA, @tB);
             DELETE FROM customfields.custom_fields WHERE id IN (@cfA, @cfB, @cfG, @cfP);
             DELETE FROM integrations.api_keys WHERE id IN (@kA, @kB);

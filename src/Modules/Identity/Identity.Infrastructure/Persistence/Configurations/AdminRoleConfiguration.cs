@@ -17,20 +17,20 @@ public class AdminRoleConfiguration : IEntityTypeConfiguration<UserRole>
         builder
             .HasIndex(ar => new
             {
-                ar.AdminId,
+                ar.UserId,
                 ar.RoleId,
                 ar.TenantId,
             })
             .IsUnique();
         builder.HasIndex(ar => ar.ExpiresAt);
-        builder.HasIndex(ar => ar.AdminId);
+        builder.HasIndex(ar => ar.UserId);
         builder.HasIndex(ar => ar.RoleId);
         builder.HasIndex(ar => ar.TenantId);
         builder.HasIndex(ar => ar.IsDeleted);
 
         builder
             .HasOne(ar => ar.Tenant)
-            .WithMany(t => t.AdminRoles)
+            .WithMany(t => t.UserRoles)
             .HasForeignKey(ar => ar.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
     }

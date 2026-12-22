@@ -291,7 +291,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
                     TenantId = TenantA,
                     Username = "mgr",
                     Email = "mgr@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
@@ -373,7 +373,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
                     TenantId = TenantA,
                     Username = "mgr",
                     Email = "mgr@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {

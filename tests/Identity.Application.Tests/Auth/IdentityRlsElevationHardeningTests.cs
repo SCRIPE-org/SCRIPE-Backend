@@ -173,11 +173,11 @@ public sealed class IdentityRlsElevationHardeningTests
             options,
             new DatabaseOptions { Provider = "InMemory" }
         );
-        db.AdminSecurityProfiles.Add(
+        db.UserSecurityProfiles.Add(
             new UserSecurityProfile
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 AllowedCidrsJson = "[\"198.51.100.0/24\"]",
             }
         );

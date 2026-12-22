@@ -20,22 +20,22 @@ public sealed class AdminRepositoryBulkMutationScopeTests
         var roleB = CreateRole(tenantB);
         var globalRoleDefinition = CreateRole(null);
         var inScope = CreateAdmin(tenantA, "in-scope");
-        inScope.AdminRoles = [CreateAdminRole(tenantA, roleA.Id)];
+        inScope.UserRoles = [CreateAdminRole(tenantA, roleA.Id)];
         var roleFree = CreateAdmin(tenantA, "role-free");
-        roleFree.AdminRoles = [];
+        roleFree.UserRoles = [];
 
         var sharedWithB = CreateAdmin(tenantA, "shared-foreign-role");
-        sharedWithB.AdminRoles = [CreateAdminRole(tenantB, roleB.Id)];
+        sharedWithB.UserRoles = [CreateAdminRole(tenantB, roleB.Id)];
 
         var globalRole = CreateAdmin(tenantA, "global-role");
-        globalRole.AdminRoles = [CreateAdminRole(null, globalRoleDefinition.Id)];
+        globalRole.UserRoles = [CreateAdminRole(null, globalRoleDefinition.Id)];
 
         var platformAdmin = CreateAdmin(null, "platform");
 
         var deletedForeignRole = CreateAdmin(tenantA, "deleted-foreign-role");
         var deletedAssignment = CreateAdminRole(tenantB, roleB.Id);
         deletedAssignment.IsDeleted = true;
-        deletedForeignRole.AdminRoles = [deletedAssignment];
+        deletedForeignRole.UserRoles = [deletedAssignment];
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
         db.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
@@ -134,7 +134,7 @@ public sealed class AdminRepositoryBulkMutationScopeTests
             Username = $"admin-{suffix}",
             Email = $"{suffix}@example.test",
             PasswordHash = "test-hash",
-            AdminRoles = [],
+            UserRoles = [],
         };
     }
 

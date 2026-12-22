@@ -147,11 +147,11 @@ public sealed class AdminLandingSecurityAndScopingTests
                     Username = "caller",
                     Email = "caller@test.com",
                     PasswordHash = "H",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
-                            AdminId = callerId,
+                            UserId = callerId,
                             RoleId = Guid.NewGuid(),
                             TenantId = tenantA,
                             IsActive = true,
@@ -594,11 +594,11 @@ public sealed class AdminLandingSecurityAndScopingTests
             Email = "multi@club.test",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = platformRole.Id,
                     TenantId = null,
                     IsActive = true,
@@ -606,7 +606,7 @@ public sealed class AdminLandingSecurityAndScopingTests
                 },
                 new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = ancestorRole.Id,
                     TenantId = parentTenant,
                     InheritToChildren = true,
@@ -615,7 +615,7 @@ public sealed class AdminLandingSecurityAndScopingTests
                 },
                 new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = childRole.Id,
                     TenantId = childTenant,
                     IsActive = true,
@@ -882,11 +882,11 @@ public sealed class AdminLandingSecurityAndScopingTests
             Email = "u@test.com",
             PasswordHash = "H",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     Role = role,
@@ -1109,16 +1109,16 @@ public sealed class AdminLandingSecurityAndScopingTests
             seedDb.Roles.AddRange(rDirect, rGroup);
             seedDb.UserGroups.Add(group);
             seedDb.Users.Add(admin);
-            seedDb.AdminRoles.Add(
+            seedDb.UserRoles.Add(
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = directRoleId,
                     TenantId = tenantId,
                 }
             );
-            seedDb.AdminUserGroups.Add(
-                new UserGroupMembership { AdminId = adminId, UserGroupId = groupId }
+            seedDb.UserGroupMemberships.Add(
+                new UserGroupMembership { UserId = adminId, UserGroupId = groupId }
             );
             seedDb.UserGroupRoles.Add(
                 new UserGroupRole { UserGroupId = groupId, RoleId = groupRoleId }
@@ -1154,7 +1154,7 @@ public sealed class AdminLandingSecurityAndScopingTests
         summaryLookup.Admin.Should().NotBeNull();
         summaryLookup.Admin!.MustChangePassword.Should().BeTrue();
         summaryLookup
-            .Admin.AdminRoles.Select(ar => ar.Role.Code)
+            .Admin.UserRoles.Select(ar => ar.Role.Code)
             .Should()
             .BeEquivalentTo(["DIRECT", "GRP"]);
 
@@ -1604,11 +1604,11 @@ public sealed class AdminLandingSecurityAndScopingTests
                     IsActive = true,
                 }
             );
-            seedDb.AdminRoles.AddRange(
+            seedDb.UserRoles.AddRange(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleAId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -1616,7 +1616,7 @@ public sealed class AdminLandingSecurityAndScopingTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleBId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -1638,7 +1638,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             var readRepo = new UserRepository(readDb, currentUser);
             var loaded = await readRepo.GetWithRolesAsync(adminId);
             loaded.Should().NotBeNull();
-            var adminRoles = loaded!.AdminRoles.ToList();
+            var adminRoles = loaded!.UserRoles.ToList();
             adminRoles.Should().HaveCount(2);
             ReferenceEquals(loaded.Tenant, adminRoles[0].Tenant).Should().BeTrue();
             ReferenceEquals(adminRoles[0].Tenant, adminRoles[1].Tenant).Should().BeTrue();

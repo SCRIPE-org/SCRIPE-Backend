@@ -57,7 +57,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
 
         var prefType = db.Model.FindEntityType(typeof(UserWorkspaceEntryPreference))!;
         prefType.Should().NotBeNull();
-        prefType.GetTableName().Should().Be("AdminWorkspaceEntryPreferences");
+        prefType.GetTableName().Should().Be("UserWorkspaceEntryPreferences");
         prefType.GetSchema().Should().Be("identity");
 
         var contextKeyProp = prefType.FindProperty(
@@ -70,7 +70,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
         var prefFks = prefType
             .GetForeignKeys()
             .ToDictionary(fk => fk.Properties.Single().Name, fk => fk.DeleteBehavior);
-        prefFks["AdminId"].Should().Be(DeleteBehavior.Cascade);
+        prefFks["UserId"].Should().Be(DeleteBehavior.Cascade);
         prefFks["WorkspaceId"].Should().Be(DeleteBehavior.NoAction);
         prefFks["MenuItemId"].Should().Be(DeleteBehavior.NoAction);
 
@@ -79,13 +79,13 @@ public sealed class AdminWorkspaceEntryPersistenceTests
             .Select(i => i.GetDatabaseName()!)
             .Should()
             .AllSatisfy(name => name.Length.Should().BeLessThanOrEqualTo(30));
-        var prefUx = prefIndexes.Single(i => i.GetDatabaseName() == "UX_ADMIN_WS_ENTRY_PREF");
+        var prefUx = prefIndexes.Single(i => i.GetDatabaseName() == "UX_USER_WS_ENTRY_PREF");
         prefUx.IsUnique.Should().BeTrue();
         prefUx.GetFilter().Should().BeNull();
         prefUx
             .Properties.Select(p => p.Name)
             .Should()
-            .Equal(["AdminId", "ContextKey", "WorkspaceId"]);
+            .Equal(["UserId", "ContextKey", "WorkspaceId"]);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
             deletedPref.DeletedAt.Should().NotBeNull();
         }
 
-        // 3. Reactivate in-place reuses exact PK without violating UX_ROLE_WS_ENTRY_POL or UX_ADMIN_WS_ENTRY_PREF
+        // 3. Reactivate in-place reuses exact PK without violating UX_ROLE_WS_ENTRY_POL or UX_USER_WS_ENTRY_PREF
         await using (var db = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(db);

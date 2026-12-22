@@ -80,7 +80,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
         }
 
         var pat = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(patId, ct);
-        if (pat is null || pat.AdminId != adminId || pat.TenantId != _currentUser.TenantId)
+        if (pat is null || pat.UserId != adminId || pat.TenantId != _currentUser.TenantId)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         if (pat.IsRevoked)

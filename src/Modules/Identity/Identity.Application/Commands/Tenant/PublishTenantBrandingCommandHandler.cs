@@ -150,7 +150,7 @@ public sealed class PublishTenantBrandingCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = "publish",
                 PreviousValueJson = previousBrandingSnapshot,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(
@@ -232,7 +232,7 @@ public sealed class PublishTenantBrandingCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = null, // System-level publish — no tenant
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = "system_publish",
                 PreviousValueJson = previousBrandingSnapshot,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(

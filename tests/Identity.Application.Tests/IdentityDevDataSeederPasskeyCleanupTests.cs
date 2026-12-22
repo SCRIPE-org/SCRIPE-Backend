@@ -58,11 +58,11 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
 
             setupCtx.Tenants.Add(ahlyTenant);
             setupCtx.Users.Add(ahlyAdmin);
-            setupCtx.AdminPasskeys.AddRange(
+            setupCtx.UserPasskeys.AddRange(
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = customAhlyAdminId,
+                    UserId = customAhlyAdminId,
                     CredentialId = "cred_qa_renamed_303307",
                     PublicKey = "cose_key_1",
                     DeviceName = "QA Renamed Key 303307",
@@ -71,7 +71,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = customAhlyAdminId,
+                    UserId = customAhlyAdminId,
                     CredentialId = "cred_qa_platform_366985",
                     PublicKey = "cose_key_2",
                     DeviceName = "QA Platform Key 366985",
@@ -80,7 +80,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = DevSeedConstants.AhlySuperAdminId,
+                    UserId = DevSeedConstants.AhlySuperAdminId,
                     CredentialId = "cred_qa_platform_821523",
                     PublicKey = "cose_key_3",
                     DeviceName = "QA Platform Key 821523",
@@ -89,7 +89,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = customAhlyAdminId,
+                    UserId = customAhlyAdminId,
                     CredentialId = "cred_founder_touchid",
                     PublicKey = "cose_key_genuine",
                     DeviceName = "Founder MacBook Touch ID",
@@ -119,7 +119,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
         await seeder.SeedDevAsync(serviceProvider);
 
         await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
-        var allPasskeys = await verifyCtx.AdminPasskeys.IgnoreQueryFilters().ToListAsync();
+        var allPasskeys = await verifyCtx.UserPasskeys.IgnoreQueryFilters().ToListAsync();
 
         var qaPasskeys = allPasskeys.Where(p => p.DeviceName.StartsWith("QA ")).ToList();
         qaPasskeys.Should().HaveCount(3);

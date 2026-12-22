@@ -173,11 +173,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
                     Username = "caller",
                     Email = "caller@test.com",
                     TenantId = tenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
-                            AdminId = callerId,
+                            UserId = callerId,
                             RoleId = Guid.NewGuid(),
                             TenantId = tenantId,
                             IsActive = true,
@@ -488,11 +488,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
                     Username = "fa",
                     Email = "fa@test.com",
                     TenantId = tenantB,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
-                            AdminId = foreignAdminId,
+                            UserId = foreignAdminId,
                             RoleId = foreignRoleId,
                             TenantId = tenantB,
                             IsActive = true,
@@ -774,11 +774,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
             TenantId = tenantId,
             Tenant = tenant,
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = role.Id,
                     TenantId = tenantId,
                     IsActive = true,

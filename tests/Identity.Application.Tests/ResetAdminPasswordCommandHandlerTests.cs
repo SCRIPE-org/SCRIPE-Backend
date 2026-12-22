@@ -209,8 +209,8 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         admin.PasswordHash.Should().Be("old-hash");
         persistedToken.Should().NotBeNull();
-        persistedToken!.TargetAdminId.Should().Be(_adminId);
-        persistedToken.InitiatedByAdminId.Should().Be(_callerId);
+        persistedToken!.TargetUserId.Should().Be(_adminId);
+        persistedToken.InitiatedByUserId.Should().Be(_callerId);
         persistedToken.ScopedTenantId.Should().Be(tenantId);
         persistedToken.TokenHash.Length.Should().Be(64);
         persistedToken.Purpose.Should().Be(PasswordResetToken.PurposeMagicLink);
@@ -245,7 +245,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             Email = "shared@example.test",
             IsActive = true,
             IsAccountActivated = true,
-            AdminRoles = [new UserRole { TenantId = tenantB }],
+            UserRoles = [new UserRole { TenantId = tenantB }],
         };
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())

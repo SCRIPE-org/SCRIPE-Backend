@@ -103,12 +103,12 @@ public sealed class SyncAdminRolesCommandHandlerTests
                     Id = currentAdminId,
                     Username = "current",
                     Email = "current@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = currentAdminId,
+                            UserId = currentAdminId,
                             RoleId = callerRoleId,
                             Role = callerRole,
                             IsActive = true,
@@ -168,7 +168,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         requestedRoleIds.Should().BeEquivalentTo(new[] { roleId });
         insertedRoles.Should().ContainSingle();
-        insertedRoles![0].AdminId.Should().Be(adminId);
+        insertedRoles![0].UserId.Should().Be(adminId);
         insertedRoles[0].RoleId.Should().Be(roleId);
         await _roleRepository
             .DidNotReceive()
@@ -238,12 +238,12 @@ public sealed class SyncAdminRolesCommandHandlerTests
                     Id = currentAdminId,
                     Username = "current",
                     Email = "current@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = currentAdminId,
+                            UserId = currentAdminId,
                             RoleId = roleId,
                             Role = role,
                             IsActive = true,
@@ -298,7 +298,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
                     Username = "shared-target",
                     Email = "shared@example.test",
                     TenantId = TenantA,
-                    AdminRoles = [new UserRole { TenantId = tenantB }],
+                    UserRoles = [new UserRole { TenantId = tenantB }],
                 }
             );
 

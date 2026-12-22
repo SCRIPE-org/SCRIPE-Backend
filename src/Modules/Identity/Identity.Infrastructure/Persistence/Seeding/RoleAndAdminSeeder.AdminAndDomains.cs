@@ -84,7 +84,7 @@ public static partial class RoleAndAdminSeeder
         var hasRole = await context
             .Set<UserRole>()
             .AsNoTracking()
-            .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == superAdminRoleId, ct);
+            .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == superAdminRoleId, ct);
 
         if (!hasRole)
         {
@@ -96,7 +96,7 @@ public static partial class RoleAndAdminSeeder
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         RoleId = superAdminRoleId,
                         InheritToChildren = true,
                         IsActive = true,

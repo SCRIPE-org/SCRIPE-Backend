@@ -37,13 +37,13 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
         var assignmentA = new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = adminA.Id,
+            UserId = adminA.Id,
             RoleId = roleId,
         };
         var assignmentB = new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = adminB.Id,
+            UserId = adminB.Id,
             RoleId = roleId,
         };
         var currentUser = Substitute.For<ICurrentUser>();
@@ -69,7 +69,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                         Code = $"global-role-{roleId:N}",
                     }
                 );
-                setup.AdminRoles.AddRange(assignmentA, assignmentB);
+                setup.UserRoles.AddRange(assignmentA, assignmentB);
                 await setup.SaveChangesAsync();
             }
 
@@ -155,7 +155,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                 )
                 .ExecuteDeleteAsync();
             await cleanup
-                .AdminRoles.IgnoreQueryFilters()
+                .UserRoles.IgnoreQueryFilters()
                 .Where(assignment =>
                     assignment.Id == assignmentA.Id || assignment.Id == assignmentB.Id
                 )

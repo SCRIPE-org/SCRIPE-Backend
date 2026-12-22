@@ -13,13 +13,13 @@ public class UserDelegation : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>Principal administrator granting or requesting the delegation.</summary>
-    public Guid PrincipalAdminId { get; set; }
+    public Guid PrincipalUserId { get; set; }
 
     /// <summary>Navigation property to the principal administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User? PrincipalAdmin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? PrincipalUser { get; set; }
 
     /// <summary>Target delegate administrator receiving temporary authority or custody.</summary>
-    public Guid DelegateAdminId { get; set; }
+    public Guid DelegateUserId { get; set; }
 
     /// <summary>Display name of the delegate administrator for fast projection.</summary>
     [MaxLength(150)]

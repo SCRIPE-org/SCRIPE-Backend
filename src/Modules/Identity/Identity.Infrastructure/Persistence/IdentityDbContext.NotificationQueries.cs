@@ -15,9 +15,9 @@ public abstract partial class IdentityDbContext
     )
     {
         return await (
-            from assignment in AdminRoles.IgnoreQueryFilters().AsNoTracking()
+            from assignment in UserRoles.IgnoreQueryFilters().AsNoTracking()
             join admin in Users.IgnoreQueryFilters().AsNoTracking()
-                on assignment.AdminId equals admin.Id
+                on assignment.UserId equals admin.Id
             join role in Roles.IgnoreQueryFilters().AsNoTracking()
                 on assignment.RoleId equals role.Id
             where

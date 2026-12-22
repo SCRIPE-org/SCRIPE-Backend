@@ -234,7 +234,7 @@ public sealed class OperationalScopeBranchTests
                 new OperationalScopeGrant
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = _adminId,
+                    UserId = _adminId,
                     TenantId = _tenantId,
                     TargetKind = OperationalScopeTargetKind.Site,
                     TargetId = _branchB,
@@ -454,7 +454,7 @@ public sealed class OperationalScopeBranchTests
 
         var futureGrant = new OperationalScopeGrant
         {
-            AdminId = _adminId,
+            UserId = _adminId,
             TenantId = _tenantId,
             TargetKind = OperationalScopeTargetKind.Branch,
             TargetId = _branchA,
@@ -598,11 +598,11 @@ public sealed class OperationalScopeBranchTests
             adminRevokedGrant,
             adminDeletedGrant
         );
-        db.AdminRoles.AddRange(
+        db.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 RoleId = role.Id,
                 TenantId = _tenantId,
                 IsActive = true,
@@ -610,7 +610,7 @@ public sealed class OperationalScopeBranchTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminFutureGrant.Id,
+                UserId = adminFutureGrant.Id,
                 RoleId = role.Id,
                 TenantId = _tenantId,
                 IsActive = true,
@@ -618,7 +618,7 @@ public sealed class OperationalScopeBranchTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminRevokedGrant.Id,
+                UserId = adminRevokedGrant.Id,
                 RoleId = role.Id,
                 TenantId = _tenantId,
                 IsActive = true,
@@ -626,7 +626,7 @@ public sealed class OperationalScopeBranchTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminDeletedGrant.Id,
+                UserId = adminDeletedGrant.Id,
                 RoleId = role.Id,
                 TenantId = _tenantId,
                 IsActive = true,
@@ -636,87 +636,87 @@ public sealed class OperationalScopeBranchTests
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = _branchA,
                 GrantedAt = now.AddMinutes(-5),
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = _branchB,
                 GrantedAt = now.AddMinutes(10),
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = Guid.NewGuid(),
                 GrantedAt = now.AddMinutes(-10),
                 IsRevoked = true,
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = Guid.NewGuid(),
                 GrantedAt = now.AddMinutes(-10),
                 IsDeleted = true,
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminActiveGrant.Id,
+                UserId = adminActiveGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = Guid.NewGuid(),
                 GrantedAt = now.AddMinutes(-10),
                 ExpiresAt = now.AddMinutes(-1),
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminFutureGrant.Id,
+                UserId = adminFutureGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = _branchA,
                 GrantedAt = now.AddMinutes(10),
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminRevokedGrant.Id,
+                UserId = adminRevokedGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = _branchA,
                 GrantedAt = now.AddMinutes(-5),
                 IsRevoked = true,
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminDeletedGrant.Id,
+                UserId = adminDeletedGrant.Id,
                 TenantId = _tenantId,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = _branchA,
                 GrantedAt = now.AddMinutes(-5),
                 IsDeleted = true,
-                GrantedByAdminId = Guid.NewGuid(),
+                GrantedByUserId = Guid.NewGuid(),
             }
         );
         await db.SaveChangesAsync();
@@ -865,7 +865,7 @@ public sealed class OperationalScopeBranchTests
         new()
         {
             Id = Guid.NewGuid(),
-            AdminId = _adminId,
+            UserId = _adminId,
             TenantId = _tenantId,
             TargetKind = OperationalScopeTargetKind.Branch,
             TargetId = branchId,

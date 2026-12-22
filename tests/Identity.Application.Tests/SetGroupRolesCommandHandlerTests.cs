@@ -237,12 +237,12 @@ public sealed class SetGroupRolesCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -321,12 +321,12 @@ public sealed class SetGroupRolesCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -415,12 +415,12 @@ public sealed class SetGroupRolesCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {

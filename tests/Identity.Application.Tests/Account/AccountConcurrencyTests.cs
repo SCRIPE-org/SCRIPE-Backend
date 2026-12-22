@@ -37,7 +37,7 @@ public sealed class AccountConcurrencyTests
         var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             ThemeMode = "dark",
         };
@@ -126,7 +126,7 @@ public sealed class AccountConcurrencyTests
         var secProfile = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
         };
         var staleVersion = new byte[] { 1, 2, 3, 4 };

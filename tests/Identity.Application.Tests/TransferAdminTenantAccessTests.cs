@@ -165,7 +165,7 @@ public sealed class TransferAdminTenantAccessTests
                 new global::Identity.Domain.Entities.User
                 {
                     Id = callerId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {

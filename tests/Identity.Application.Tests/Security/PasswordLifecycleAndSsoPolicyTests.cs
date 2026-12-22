@@ -154,7 +154,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             TokenHash = tokenHash,
             Purpose = PasswordResetToken.PurposeMagicLink,
             ScopedTenantId = tenantA,
-            TargetAdminId = targetAdminId,
+            TargetUserId = targetAdminId,
             AllowedTenantIdsJson = "[\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"]",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
         };

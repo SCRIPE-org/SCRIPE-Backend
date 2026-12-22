@@ -494,14 +494,14 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 .FirstAsync(a => a.TenantId == scripeId && a.Username == username);
 
             var directRoleIds = await verifyDb
-                .AdminRoles.IgnoreQueryFilters()
-                .Where(ar => ar.AdminId == admin.Id && ar.TenantId == scripeId && !ar.IsDeleted)
+                .UserRoles.IgnoreQueryFilters()
+                .Where(ar => ar.UserId == admin.Id && ar.TenantId == scripeId && !ar.IsDeleted)
                 .Select(ar => ar.RoleId)
                 .ToListAsync();
 
             var groupIds = await verifyDb
-                .AdminUserGroups.IgnoreQueryFilters()
-                .Where(aug => aug.AdminId == admin.Id && !aug.IsDeleted)
+                .UserGroupMemberships.IgnoreQueryFilters()
+                .Where(aug => aug.UserId == admin.Id && !aug.IsDeleted)
                 .Select(aug => aug.UserGroupId)
                 .ToListAsync();
 

@@ -82,7 +82,7 @@ public sealed class GetUserByIdQueryHandler
 
             // Case: Target Admin has a Tenant
             if (
-                admin.AdminRoles.Any(ar =>
+                admin.UserRoles.Any(ar =>
                     ar.TenantId.HasValue
                     && !accessibleTenantIds.Contains(ar.TenantId.GetValueOrDefault())
                 )
@@ -99,7 +99,7 @@ public sealed class GetUserByIdQueryHandler
                 // If I have access to Tenant A, and this Admin has a role in Tenant A, I should see them.
 
                 var adminTenantIds = admin
-                    .AdminRoles.Where(ar => ar.TenantId.HasValue)
+                    .UserRoles.Where(ar => ar.TenantId.HasValue)
                     .Select(ar => ar.TenantId.GetValueOrDefault())
                     .ToList();
 
@@ -122,7 +122,7 @@ public sealed class GetUserByIdQueryHandler
             {
                 // If admin only has global roles (TenantId == null on AdminRole), and accessibleTenantIds != null (I am not super admin)
                 // I probably shouldn't see global admins.
-                if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue))
+                if (admin.UserRoles.All(ar => !ar.TenantId.HasValue))
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
                 }
@@ -139,7 +139,7 @@ public sealed class GetUserByIdQueryHandler
         if (accessibleTenantIds != null)
         {
             var visibleRoles = admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     !ar.IsDeleted
                     && ar.TenantId.HasValue
                     && accessibleTenantIds.Contains(ar.TenantId.Value)

@@ -91,7 +91,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
         if (passkey is null || passkey.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
 
-        if (passkey.AdminId != adminId.Value)
+        if (passkey.UserId != adminId.Value)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,

@@ -33,7 +33,7 @@ public sealed partial class ForceChangePasswordCommandHandler
             Id = Guid.NewGuid(),
             UserId = admin.Id,
             TenantId = admin.TenantId,
-            ImpersonatorAdminId = null,
+            ImpersonatorUserId = null,
             Token = newRefreshTokenValue,
             CreatedAt = issuedAt,
             ExpiresAt = staySignedIn ? issuedAt.AddDays(7) : issuedAt.AddHours(24),

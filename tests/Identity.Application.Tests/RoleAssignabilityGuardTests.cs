@@ -32,7 +32,7 @@ public sealed class RoleAssignabilityGuardTests
         var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -95,7 +95,7 @@ public sealed class RoleAssignabilityGuardTests
         var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole { IsActive = true, Role = inactiveHighRole },
                 new UserRole { IsActive = true, Role = activeLowRoleWithDeletedPerm },
@@ -146,7 +146,7 @@ public sealed class RoleAssignabilityGuardTests
         var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new UserRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
@@ -195,7 +195,7 @@ public sealed class RoleAssignabilityGuardTests
         {
             Id = Guid.NewGuid(),
             TenantId = homeTenant,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -344,7 +344,7 @@ public sealed class RoleAssignabilityGuardTests
         var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new UserRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -394,7 +394,7 @@ public sealed class RoleAssignabilityGuardTests
         var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new UserRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
         var admins = Substitute.For<IUserRepository>();

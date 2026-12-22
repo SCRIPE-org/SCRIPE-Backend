@@ -14,7 +14,6 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
     {
         builder.HasKey(o => o.Id);
 
-        builder.Property(o => o.UserId).HasColumnName("AdminId");
         builder.Property(o => o.Code).IsRequired().HasMaxLength(10);
 
         builder.HasIndex(o => o.TenantId).HasDatabaseName("IX_otp_codes_tenant_id");

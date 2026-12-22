@@ -20,8 +20,8 @@ public partial class UserGroupRepository
         var context = (IdentityDbContext)Context;
 
         var existingAdminIds = await context
-            .AdminUserGroups.Where(aug => aug.UserGroupId == groupId)
-            .Select(aug => aug.AdminId)
+            .UserGroupMemberships.Where(aug => aug.UserGroupId == groupId)
+            .Select(aug => aug.UserId)
             .ToListAsync(ct);
 
         var newMembers = adminIds
@@ -29,14 +29,14 @@ public partial class UserGroupRepository
             .Select(adminId => new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = groupId,
             })
             .ToList();
 
         if (newMembers.Count > 0)
         {
-            await context.AdminUserGroups.AddRangeAsync(newMembers, ct);
+            await context.UserGroupMemberships.AddRangeAsync(newMembers, ct);
             await context.SaveChangesAsync(ct);
         }
     }
@@ -51,15 +51,15 @@ public partial class UserGroupRepository
     )
     {
         var context = (IdentityDbContext)Context;
-        var membership = await context.AdminUserGroups.FirstOrDefaultAsync(
-            aug => aug.UserGroupId == groupId && aug.AdminId == adminId,
+        var membership = await context.UserGroupMemberships.FirstOrDefaultAsync(
+            aug => aug.UserGroupId == groupId && aug.UserId == adminId,
             ct
         );
 
         if (membership == null)
             return false;
 
-        context.AdminUserGroups.Remove(membership);
+        context.UserGroupMemberships.Remove(membership);
         await context.SaveChangesAsync(ct);
         return true;
     }

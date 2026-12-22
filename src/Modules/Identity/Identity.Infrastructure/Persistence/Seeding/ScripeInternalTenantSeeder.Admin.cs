@@ -142,19 +142,19 @@ public static partial class ScripeInternalTenantSeeder
     )
     {
         var existingLink = await context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                ar => ar.AdminId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
+                ar => ar.UserId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
                 ct
             );
 
         if (existingLink is null)
         {
-            await context.AdminRoles.AddAsync(
+            await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                     TenantId = scripeTenantId,
                     InheritToChildren = true,

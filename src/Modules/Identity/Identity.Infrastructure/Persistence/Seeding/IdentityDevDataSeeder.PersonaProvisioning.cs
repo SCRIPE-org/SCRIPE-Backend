@@ -208,15 +208,15 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == role.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == role.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
+                await context.UserRoles.AddAsync(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         RoleId = role.Id,
                         TenantId = tenantId,
                         InheritToChildren = false,

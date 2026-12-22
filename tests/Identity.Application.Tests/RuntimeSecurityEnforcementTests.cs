@@ -68,7 +68,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 new PersonalAccessToken
                 {
                     Id = patId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = tenantId,
                     Name = "Analytics CLI",
                     TokenPrefix = "scr_pat_012345...",
@@ -265,11 +265,11 @@ public sealed class RuntimeSecurityEnforcementTests
                     IsActive = true,
                 }
             );
-            seedDb.AdminRoles.AddRange(
+            seedDb.UserRoles.AddRange(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = principalId,
+                    UserId = principalId,
                     RoleId = principalRoleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -277,7 +277,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = delegateId,
+                    UserId = delegateId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -285,14 +285,14 @@ public sealed class RuntimeSecurityEnforcementTests
             );
 
             var now = DateTime.UtcNow;
-            seedDb.AdminDelegations.AddRange(
+            seedDb.UserDelegations.AddRange(
                 // Active vacation delegation (valid!)
                 new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
                     GrantedScopesJson = "[\"venue.update\",\"system.nuke\",\"*\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -303,8 +303,8 @@ public sealed class RuntimeSecurityEnforcementTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "BreakGlassPolicy",
                     GrantedScopesJson = "[\"bookings.override\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -315,8 +315,8 @@ public sealed class RuntimeSecurityEnforcementTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = delegateId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = delegateId,
+                    DelegateUserId = delegateId,
                     DelegationType = "BreakGlass",
                     GrantedScopesJson = "[\"bookings.override\"]",
                     StartsAtUtc = now.AddMinutes(-2),
@@ -327,8 +327,8 @@ public sealed class RuntimeSecurityEnforcementTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
                     GrantedScopesJson = "[\"users.delete\"]",
                     StartsAtUtc = now.AddHours(-3),
@@ -339,8 +339,8 @@ public sealed class RuntimeSecurityEnforcementTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
                     GrantedScopesJson = "[\"roles.delete\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -352,8 +352,8 @@ public sealed class RuntimeSecurityEnforcementTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "SuccessionCustody",
                     GrantedScopesJson = "[\"billing.manage\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -407,7 +407,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = "[\"0.0.0.0/0\"]",
                 }
             );

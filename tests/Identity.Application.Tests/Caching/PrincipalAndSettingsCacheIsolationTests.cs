@@ -315,11 +315,11 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                 new ScopeGrant
                 {
                     Id = grantId,
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     TenantId = tenantId,
                     PermissionId = permId,
                     Scope = "own_tenant",
-                    GrantedByAdminId = callerId,
+                    GrantedByUserId = callerId,
                 }
             );
 
@@ -477,11 +477,11 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var grant = new ScopeGrant
         {
             Id = grantId,
-            AdminId = targetAdminId,
+            UserId = targetAdminId,
             TenantId = tenantId,
             PermissionId = permId,
             Scope = "own_tenant",
-            GrantedByAdminId = callerId,
+            GrantedByUserId = callerId,
         };
         scopeGrants.GetByIdAsync(grantId, Arg.Any<CancellationToken>()).Returns(grant);
 
@@ -772,11 +772,11 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                     Email = "target@test.local",
                     IsActive = true,
                     IsAccountActivated = true,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
-                            AdminId = adminId,
+                            UserId = adminId,
                             RoleId = roleId,
                             TenantId = tenantId,
                             InheritToChildren = false,
@@ -952,11 +952,11 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             Email = "target@test.local",
             IsActive = true,
             IsAccountActivated = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -967,10 +967,10 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .When(r => r.RemoveRolesByScopeAsync(adminId, tenantId, Arg.Any<CancellationToken>()))
-            .Do(_ => admin.AdminRoles.Clear());
+            .Do(_ => admin.UserRoles.Clear());
         adminRepo
             .When(r => r.AddAdminRole(Arg.Any<UserRole>()))
-            .Do(ci => admin.AdminRoles.Add(ci.Arg<UserRole>()));
+            .Do(ci => admin.UserRoles.Add(ci.Arg<UserRole>()));
         guardian
             .ValidateAdminRoleRemoval(adminId, roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());

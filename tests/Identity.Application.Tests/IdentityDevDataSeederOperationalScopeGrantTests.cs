@@ -73,11 +73,11 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 }
             );
             setupCtx.Users.Add(preExistingSuperAdmin);
-            setupCtx.AdminRoles.Add(
+            setupCtx.UserRoles.Add(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = persistedSuperAdminId,
+                    UserId = persistedSuperAdminId,
                     RoleId = superAdminRole.Id,
                     IsActive = true,
                 }
@@ -123,12 +123,12 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         var expectedTenantIds = DevSeedConstants.AllTenantIds;
         activeGrants.Should().HaveCount(expectedTenantIds.Count * 2);
         activeGrants
-            .Where(g => g.AdminId == persistedSuperAdminId)
+            .Where(g => g.UserId == persistedSuperAdminId)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
         activeGrants
-            .Where(g => g.AdminId == opsAdmin!.Id)
+            .Where(g => g.UserId == opsAdmin!.Id)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
@@ -140,8 +140,8 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         // Non-drill-down platform personas remain strictly isolated with zero OperationalScopeGrant rows.
         activeGrants
             .Should()
-            .NotContain(g => g.AdminId == DevSeedConstants.PlatformAuditorAdminId);
-        activeGrants.Should().NotContain(g => g.AdminId == DevSeedConstants.PlatformSupportAdminId);
+            .NotContain(g => g.UserId == DevSeedConstants.PlatformAuditorAdminId);
+        activeGrants.Should().NotContain(g => g.UserId == DevSeedConstants.PlatformSupportAdminId);
 
         // Verify GetSwitchableTenantsQueryHandler + TenantContextGrantVerifier discover all dev tenants cleanly.
         var tenantRepo = new TenantRepository(verifyCtx);

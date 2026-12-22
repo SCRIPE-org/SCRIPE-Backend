@@ -322,7 +322,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == targetId && rt.ImpersonatorAdminId == callerId
+                    rt.UserId == targetId && rt.ImpersonatorUserId == callerId
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -338,7 +338,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = impersonatedId,
-            ImpersonatorAdminId = originalId,
+            ImpersonatorUserId = originalId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
@@ -445,7 +445,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == originalId && rt.ImpersonatorAdminId == null
+                    rt.UserId == originalId && rt.ImpersonatorUserId == null
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -475,7 +475,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            ImpersonatorUserId = impersonatorId,
             Token = "old-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = expiresAt,
@@ -580,7 +580,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.ImpersonatorAdminId == impersonatorId
+                    rt.ImpersonatorUserId == impersonatorId
                     && (!isImpersonated || (rt.ExpiresAt == expiresAt && !rt.StaySignedIn))
                 ),
                 Arg.Any<CancellationToken>()
@@ -745,7 +745,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
@@ -840,7 +840,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
@@ -912,7 +912,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = impersonatedId,
-            ImpersonatorAdminId = originalId,
+            ImpersonatorUserId = originalId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
@@ -996,7 +996,7 @@ public sealed class JwtAndImpersonationClaimTests
         {
             Id = Guid.NewGuid(),
             UserId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            ImpersonatorUserId = impersonatorId,
             Token = "old-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(6),

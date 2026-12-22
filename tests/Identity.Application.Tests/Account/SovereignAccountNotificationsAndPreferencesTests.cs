@@ -191,7 +191,7 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
         var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             ToastPosition = "top-right",
             ThemeMode = "dark",

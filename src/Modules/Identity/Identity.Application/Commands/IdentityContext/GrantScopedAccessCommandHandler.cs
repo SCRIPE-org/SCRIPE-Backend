@@ -226,7 +226,7 @@ public sealed partial class GrantScopedAccessCommandHandler
 
         var grant = new ScopeGrant
         {
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = targetTenantId,
             PermissionId = permission.Id,
             Scope = request.Scope,
@@ -235,7 +235,7 @@ public sealed partial class GrantScopedAccessCommandHandler
             Reason = request.Reason,
             GrantedAt = DateTime.UtcNow,
             ExpiresAt = request.ExpiresAt,
-            GrantedByAdminId = _currentUser.Id.Value,
+            GrantedByUserId = _currentUser.Id.Value,
         };
 
         grant.MarkGranted();

@@ -111,8 +111,8 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
-            foreach (var member in grp.AdminUserGroups)
-                affectedAdminIds.Add(member.AdminId);
+            foreach (var member in grp.UserGroupMemberships)
+                affectedAdminIds.Add(member.UserId);
 
             if (
                 request.CascadeAdmins
@@ -120,7 +120,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

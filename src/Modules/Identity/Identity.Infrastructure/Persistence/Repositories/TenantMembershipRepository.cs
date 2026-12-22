@@ -36,7 +36,7 @@ public class TenantMembershipRepository
             .AsNoTracking()
             .Where(m =>
                 !m.IsDeleted
-                && m.AdminId == adminId
+                && m.UserId == adminId
                 && (m.ExpiresAt == null || m.ExpiresAt > now)
                 && !m.MemberTenant.IsDeleted
                 && m.MemberTenant.IsActive
@@ -53,7 +53,7 @@ public class TenantMembershipRepository
     ) =>
         await AsQueryable()
             .FirstOrDefaultAsync(
-                m => m.AdminId == adminId && m.MemberTenantId == memberTenantId,
+                m => m.UserId == adminId && m.MemberTenantId == memberTenantId,
                 ct
             );
 
@@ -75,7 +75,7 @@ public class TenantMembershipRepository
             .AnyAsync(
                 m =>
                     !m.IsDeleted
-                    && m.AdminId == adminId
+                    && m.UserId == adminId
                     && m.MemberTenantId == memberTenantId
                     && (m.ExpiresAt == null || m.ExpiresAt > now)
                     && !m.MemberTenant.IsDeleted

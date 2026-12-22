@@ -391,7 +391,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         {
             Id = Guid.NewGuid(),
             UserId = targetId,
-            ImpersonatorAdminId = impersonatorId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-rt",
             CreatedAt = tokenCreated,
             ExpiresAt = DateTime.UtcNow.AddHours(4),

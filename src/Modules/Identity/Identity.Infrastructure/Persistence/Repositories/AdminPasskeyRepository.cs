@@ -57,7 +57,7 @@ public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IAdminPassk
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(ct);
     }
@@ -126,7 +126,7 @@ public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IAdminPassk
         using var _ = BeginPreAuth(nameof(GetByAdminUserHandleAsync));
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
             .ToListAsync(ct);
     }
 
@@ -135,7 +135,7 @@ public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IAdminPassk
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
+            .CountAsync(p => p.UserId == adminId && !p.IsDeleted, ct);
     }
 
     private static IDisposable BeginPreAuth(string operation) =>

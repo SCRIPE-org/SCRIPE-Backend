@@ -35,7 +35,7 @@ public static partial class GuardianTriggerSeeder
         [
             $@"
 CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ADMIN_DELETE
-ON {prefix}Admins
+ON {prefix}Users
 AFTER DELETE
 AS
 BEGIN

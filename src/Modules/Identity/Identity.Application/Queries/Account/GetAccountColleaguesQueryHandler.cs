@@ -76,7 +76,7 @@ public sealed class GetAccountColleaguesQueryHandler
                     fullName = c.Username;
                 }
 
-                var roleLabel = c.AdminRoles.Select(ar => ar.Role?.NameEn)
+                var roleLabel = c.UserRoles.Select(ar => ar.Role?.NameEn)
                     .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
                     ?? (c.IsSuperAdmin ? "Super Admin" : "Administrator");
 

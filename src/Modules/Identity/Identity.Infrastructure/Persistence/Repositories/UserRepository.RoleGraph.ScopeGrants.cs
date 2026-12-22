@@ -25,7 +25,7 @@ public partial class UserRepository
                 .AsNoTracking()
                 .Include(sg => sg.Permission)
                 .Where(sg =>
-                    sg.AdminId == adminId
+                    sg.UserId == adminId
                     && !sg.IsDeleted
                     && !sg.IsRevoked
                     && (!sg.ExpiresAt.HasValue || sg.ExpiresAt > nowUtc)
@@ -42,7 +42,7 @@ public partial class UserRepository
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(og =>
-                    og.AdminId == adminId
+                    og.UserId == adminId
                     && !og.IsDeleted
                     && !og.IsRevoked
                     && (!og.ExpiresAt.HasValue || og.ExpiresAt > nowUtc)

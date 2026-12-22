@@ -241,11 +241,11 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     IsAccountActivated = true,
                 }
             );
-            seed.AdminRoles.AddRange(
+            seed.UserRoles.AddRange(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = simpleAdminId,
+                    UserId = simpleAdminId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -253,7 +253,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = complexAdminId,
+                    UserId = complexAdminId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -261,7 +261,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = grantorId,
+                    UserId = grantorId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -285,11 +285,11 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     RestrictedFieldsJson = """["phone"]""",
                 }
             );
-            seed.AdminUserGroups.Add(
+            seed.UserGroupMemberships.Add(
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = complexAdminId,
+                    UserId = complexAdminId,
                     UserGroupId = groupId,
                 }
             );
@@ -297,27 +297,27 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new ScopeGrant
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = complexAdminId,
+                    UserId = complexAdminId,
                     TenantId = tenantId,
                     PermissionId = permId,
                     Scope = "hierarchy",
                     Reason = "Ops oversight",
                     GrantedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(2),
-                    GrantedByAdminId = grantorId,
+                    GrantedByUserId = grantorId,
                 }
             );
             seed.OperationalScopeGrants.Add(
                 new OperationalScopeGrant
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = complexAdminId,
+                    UserId = complexAdminId,
                     TenantId = tenantId,
                     TargetKind = OperationalScopeTargetKind.Branch,
                     TargetId = Guid.NewGuid(),
                     GrantedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(2),
-                    GrantedByAdminId = grantorId,
+                    GrantedByUserId = grantorId,
                 }
             );
             seed.Set<UserDelegation>()
@@ -326,8 +326,8 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
-                        PrincipalAdminId = grantorId,
-                        DelegateAdminId = complexAdminId,
+                        PrincipalUserId = grantorId,
+                        DelegateUserId = complexAdminId,
                         DelegateDisplayName = "Complex Admin",
                         DelegationType = "VacationActingAs",
                         GrantedScopesJson = """["crm.leads.view"]""",
@@ -346,7 +346,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         // Cold read primes TenantPermissions cache -> 4 SQL statements total
         var coldSimple = await repo.GetWithRolesAsync(simpleAdminId);
         coldSimple.Should().NotBeNull();
-        coldSimple!.AdminRoles.Should().HaveCount(1);
+        coldSimple!.UserRoles.Should().HaveCount(1);
         coldSimple.Tenant!.TenantPermissions.Should().HaveCount(1);
         counter.CommandCount.Should().BeLessThanOrEqualTo(4);
 
@@ -355,14 +355,14 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         var warmSimple = await repo.GetWithRolesAsync(simpleAdminId);
         warmSimple.Should().NotBeNull();
         warmSimple!.Tenant!.TenantPermissions.Should().HaveCount(1);
-        warmSimple.AdminRoles.Should().HaveCount(1);
+        warmSimple.UserRoles.Should().HaveCount(1);
         counter.CommandCount.Should().BeLessThanOrEqualTo(3);
 
         // Complex admin under null TenantId still resolves all 4 EXISTS flags cleanly on real SQLite
         var complex = await repo.GetWithRolesAsync(complexAdminId);
         complex.Should().NotBeNull();
         complex!
-            .AdminRoles.Select(r => r.Role.Code)
+            .UserRoles.Select(r => r.Role.Code)
             .Should()
             .BeEquivalentTo(["STAFF", "GROUP_EXTRA"]);
         complex.GroupRestrictions.Should().ContainSingle(g => g.PermissionCode == "crm.leads.view");

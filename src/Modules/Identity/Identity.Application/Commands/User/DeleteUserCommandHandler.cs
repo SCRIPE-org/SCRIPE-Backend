@@ -94,8 +94,8 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
         if (entityToDelete == null)
         {
             scopedAdmin.Tenant = null;
-            scopedAdmin.AdminRoles.Clear();
-            scopedAdmin.AdminUserGroups.Clear();
+            scopedAdmin.UserRoles.Clear();
+            scopedAdmin.UserGroupMemberships.Clear();
             entityToDelete = scopedAdmin;
         }
         else if (entityToDelete.IsDeleted)

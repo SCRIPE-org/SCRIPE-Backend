@@ -91,11 +91,11 @@ public sealed partial class CreateUserCommandHandler
 
                 foreach (var roleId in roleIds)
                 {
-                    admin.AdminRoles.Add(
+                    admin.UserRoles.Add(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = admin.Id,
+                            UserId = admin.Id,
                             RoleId = roleId,
                             TenantId = request.TenantId, // Critical: scopes the role to the tenant
                             InheritToChildren = true,
@@ -108,11 +108,11 @@ public sealed partial class CreateUserCommandHandler
                 // ===== ASSIGN ALL GROUPS =====
                 foreach (var groupId in groupIds)
                 {
-                    admin.AdminUserGroups.Add(
+                    admin.UserGroupMemberships.Add(
                         new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = admin.Id,
+                            UserId = admin.Id,
                             UserGroupId = groupId,
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,

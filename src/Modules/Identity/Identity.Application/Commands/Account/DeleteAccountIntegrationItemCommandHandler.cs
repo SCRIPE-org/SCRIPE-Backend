@@ -70,7 +70,7 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         var existing = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(id, ct);
         if (
             existing is null
-            || existing.AdminId != adminId
+            || existing.UserId != adminId
             || existing.TenantId != _currentUser.TenantId
         )
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");

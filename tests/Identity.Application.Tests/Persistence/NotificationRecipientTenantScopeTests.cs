@@ -46,17 +46,17 @@ public sealed class NotificationRecipientTenantScopeTests
                 TenantId = null,
             }
         );
-        context.AdminRoles.AddRange(
+        context.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminA.Id,
+                UserId = adminA.Id,
                 RoleId = roleId,
             },
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminB.Id,
+                UserId = adminB.Id,
                 RoleId = roleId,
             }
         );
@@ -88,17 +88,17 @@ public sealed class NotificationRecipientTenantScopeTests
                 TenantId = tenantId,
             }
         );
-        context.AdminRoles.AddRange(
+        context.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = platformAdmin.Id,
+                UserId = platformAdmin.Id,
                 RoleId = roleId,
             },
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = tenantAdmin.Id,
+                UserId = tenantAdmin.Id,
                 RoleId = roleId,
             }
         );

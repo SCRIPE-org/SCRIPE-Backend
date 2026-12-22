@@ -218,11 +218,11 @@ public sealed class AdminReaderTests
             foreignBranchAAdmin
         );
 
-        context.AdminRoles.AddRange(
+        context.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = magicOnlyAdmin.Id,
+                UserId = magicOnlyAdmin.Id,
                 RoleId = magicRoleNoPerms.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -230,7 +230,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = zeroGrantOperator.Id,
+                UserId = zeroGrantOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -238,7 +238,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = siteOnlyOperator.Id,
+                UserId = siteOnlyOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -246,7 +246,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = branchAOperator.Id,
+                UserId = branchAOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -254,7 +254,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = revokedBranchOperator.Id,
+                UserId = revokedBranchOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -262,7 +262,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = directorWithOverride.Id,
+                UserId = directorWithOverride.Id,
                 RoleId = overrideDirectorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -270,7 +270,7 @@ public sealed class AdminReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = foreignBranchAAdmin.Id,
+                UserId = foreignBranchAAdmin.Id,
                 RoleId = overrideDirectorRole.Id,
                 TenantId = otherTenantId,
                 IsActive = true,
@@ -282,10 +282,10 @@ public sealed class AdminReaderTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = branchAOperator.Id,
+                UserId = branchAOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-1),
             },
             // Non-branch Site grant targeting the same GUID must NOT unlock branch scope.
@@ -293,20 +293,20 @@ public sealed class AdminReaderTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = siteOnlyOperator.Id,
+                UserId = siteOnlyOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Site,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-1),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = revokedBranchOperator.Id,
+                UserId = revokedBranchOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-2),
                 IsRevoked = true,
             }

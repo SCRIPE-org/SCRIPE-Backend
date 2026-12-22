@@ -40,7 +40,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = "Y3JlZC0x",
             PublicKey = "cHViLTE=",
             SignatureCounter = 7,
@@ -238,11 +238,11 @@ public sealed class PasskeyReRegistrationAndHealthTests
         var dbName = $"pk-rereg-{Guid.NewGuid():N}";
 
         await using var db = IdentityTestDbContextFactory.Create(null, dbName);
-        db.AdminPasskeys.Add(
+        db.UserPasskeys.Add(
             new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 CredentialId = credentialIdB64Url,
                 PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 7, 8, 9 }),
                 DeviceName = "Old Laptop",
@@ -275,7 +275,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         res.IsSuccess.Should().BeTrue();
         await using var verifyDb = IdentityTestDbContextFactory.Create(null, dbName);
         var allRows = await verifyDb
-            .AdminPasskeys.IgnoreQueryFilters()
+            .UserPasskeys.IgnoreQueryFilters()
             .Where(p => p.CredentialId == credentialIdB64Url)
             .ToListAsync();
         allRows.Count.Should().Be(2);
@@ -326,7 +326,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    AdminId = adminId,
+                    UserId = adminId,
                     CeremonyType = "registration",
                     OptionsJson = optionsJson,
                     Origin = origin,

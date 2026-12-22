@@ -34,7 +34,7 @@ public sealed class QrLoginMfaEnrollmentTests
             Id = sessionId,
             SessionToken = "qr-token-mfa",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = adminId,
+            ApprovedByUserId = adminId,
             TenantId = tenantId,
             InitiatorIp = "127.0.0.1",
             InitiatorUserAgent = "Mozilla/5.0",

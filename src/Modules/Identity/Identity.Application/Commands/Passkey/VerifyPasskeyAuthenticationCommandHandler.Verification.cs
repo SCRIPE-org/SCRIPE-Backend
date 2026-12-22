@@ -49,12 +49,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.AdminId, ct);
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.UserId, ct);
         if (admin is null)
         {
             _logger.LogWarning(
                 "Passkey authentication rejected: admin {AdminId} linked to passkey {PasskeyId} not found.",
-                passkey.AdminId,
+                passkey.UserId,
                 passkey.Id
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -291,6 +291,6 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (passkey.UserHandle is { Length: > 0 })
             return passkey.UserHandle.SequenceEqual(userHandle);
 
-        return userHandle.Length == 16 && new Guid(userHandle) == passkey.AdminId;
+        return userHandle.Length == 16 && new Guid(userHandle) == passkey.UserId;
     }
 }

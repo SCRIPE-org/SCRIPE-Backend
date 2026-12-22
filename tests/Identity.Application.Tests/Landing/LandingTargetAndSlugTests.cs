@@ -564,7 +564,7 @@ public sealed class LandingTargetAndSlugTests
         var adminRoleDto = new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             RoleId = roleId,
             Role = role,
             TenantId = tenantId,

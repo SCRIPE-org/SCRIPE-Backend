@@ -36,7 +36,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = usedPatId,
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "CI/CD Exporter",
                 TokenPrefix = "scr_pat_ci",
@@ -51,7 +51,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = unusedPatId,
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "Idle Reporting CLI",
                 TokenPrefix = "scr_pat_idle",
@@ -176,7 +176,7 @@ public sealed class AccountIntegrationsTelemetryTests
                 new PersonalAccessToken
                 {
                     Id = patId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = tenantId,
                     Name = "Dev Sync Token",
                     TokenPrefix = "scr_pat_dev",

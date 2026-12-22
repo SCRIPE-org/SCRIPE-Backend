@@ -28,10 +28,10 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     {
         var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context
-            .AdminWorkspaceEntryPreferences.AsNoTracking()
+            .UserWorkspaceEntryPreferences.AsNoTracking()
             .Include(p => p.Workspace)
             .Include(p => p.MenuItem)
-            .Where(p => p.AdminId == adminId && p.ContextKey == normalized && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && p.ContextKey == normalized && !p.IsDeleted)
             .OrderBy(p => p.WorkspaceId)
             .ToListAsync(ct);
     }
@@ -43,10 +43,10 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     )
     {
         return await _context
-            .AdminWorkspaceEntryPreferences.AsNoTracking()
+            .UserWorkspaceEntryPreferences.AsNoTracking()
             .Include(p => p.Workspace)
             .Include(p => p.MenuItem)
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
             .OrderBy(p => p.ContextKey)
             .ThenBy(p => p.WorkspaceId)
             .ToListAsync(ct);
@@ -61,9 +61,9 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     )
     {
         var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
-        return await _context.AdminWorkspaceEntryPreferences.FirstOrDefaultAsync(
+        return await _context.UserWorkspaceEntryPreferences.FirstOrDefaultAsync(
             p =>
-                p.AdminId == adminId
+                p.UserId == adminId
                 && p.ContextKey == normalized
                 && p.WorkspaceId == workspaceId
                 && !p.IsDeleted,
@@ -80,8 +80,8 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     )
     {
         var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
-        return await _context.AdminWorkspaceEntryPreferences.FirstOrDefaultAsync(
-            p => p.AdminId == adminId && p.ContextKey == normalized && p.WorkspaceId == workspaceId,
+        return await _context.UserWorkspaceEntryPreferences.FirstOrDefaultAsync(
+            p => p.UserId == adminId && p.ContextKey == normalized && p.WorkspaceId == workspaceId,
             ct
         );
     }
@@ -92,12 +92,12 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
         CancellationToken ct = default
     )
     {
-        await _context.AdminWorkspaceEntryPreferences.AddAsync(preference, ct);
+        await _context.UserWorkspaceEntryPreferences.AddAsync(preference, ct);
     }
 
     /// <inheritdoc />
     public void Remove(UserWorkspaceEntryPreference preference)
     {
-        _context.AdminWorkspaceEntryPreferences.Remove(preference);
+        _context.UserWorkspaceEntryPreferences.Remove(preference);
     }
 }

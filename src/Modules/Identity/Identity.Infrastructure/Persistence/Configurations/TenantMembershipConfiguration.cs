@@ -16,16 +16,16 @@ public class TenantMembershipConfiguration : IEntityTypeConfiguration<TenantMemb
 
         builder.Property(m => m.EffectiveRoleCode).HasMaxLength(50);
 
-        builder.HasIndex(m => new { m.AdminId, m.MemberTenantId }).IsUnique();
-        builder.HasIndex(m => m.AdminId);
+        builder.HasIndex(m => new { m.UserId, m.MemberTenantId }).IsUnique();
+        builder.HasIndex(m => m.UserId);
         builder.HasIndex(m => m.MemberTenantId);
         builder.HasIndex(m => m.ExpiresAt);
         builder.HasIndex(m => m.IsDeleted);
 
         builder
-            .HasOne(m => m.Admin)
+            .HasOne(m => m.User)
             .WithMany()
-            .HasForeignKey(m => m.AdminId)
+            .HasForeignKey(m => m.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

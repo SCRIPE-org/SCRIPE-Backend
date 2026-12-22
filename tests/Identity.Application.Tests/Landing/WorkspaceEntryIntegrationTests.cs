@@ -52,11 +52,11 @@ public sealed class WorkspaceEntryIntegrationTests
             TenantId = tenantId,
             Username = "mgr",
             Email = "mgr@test.local",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = role.Id,
                     TenantId = tenantId,
                     Role = role,
@@ -395,11 +395,11 @@ public sealed class WorkspaceEntryIntegrationTests
             TenantId = childTenantId,
             Username = "branch_user",
             Email = "branch@test.local",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = ancestorRole.Id,
                     TenantId = parentTenantId,
                     InheritToChildren = true,
@@ -408,7 +408,7 @@ public sealed class WorkspaceEntryIntegrationTests
                 },
                 new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = childRole.Id,
                     TenantId = childTenantId,
                     Role = childRole,

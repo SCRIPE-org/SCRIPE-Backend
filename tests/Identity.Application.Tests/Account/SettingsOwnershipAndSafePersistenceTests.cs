@@ -246,7 +246,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         result.Value.RecordDisplay!.Global.ViewMode.Should().Be("adaptive");
         result.Value.RecordDisplay.Global.EditMode.Should().Be("adaptive");
         result.Value.RecordDisplay.Registries.Should().BeEmpty();
-        (await readDb.AdminPreferences.IgnoreQueryFilters().CountAsync()).Should().Be(0);
+        (await readDb.UserPreferences.IgnoreQueryFilters().CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
                 storedPref ??= new UserPreference
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = tenantA,
                     SavedPresetsJson =
                         """[{"id":"p1","name":"Saved View 1","module":"CRM","isDefault":true}]""",
@@ -776,7 +776,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var existingPref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             ThemeMode = "dark",
             RecordDisplayPreferencesJson =
@@ -875,7 +875,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var existingRow = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
         };
         existingRow.AdvanceRowVersion();
@@ -912,7 +912,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var stagedRow = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
         };
         var repoRace = Substitute.For<ISovereignAccountRepository>();

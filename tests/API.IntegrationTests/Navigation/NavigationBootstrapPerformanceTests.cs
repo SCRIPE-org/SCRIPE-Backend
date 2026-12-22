@@ -566,11 +566,11 @@ public sealed class NavigationBootstrapPerformanceTests
         };
         identityDb.Users.Add(admin);
 
-        identityDb.AdminRoles.Add(
+        identityDb.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = roleId,
                 TenantId = tenantId,
                 IsActive = true,

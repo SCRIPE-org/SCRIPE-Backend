@@ -26,7 +26,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (!string.IsNullOrWhiteSpace(request.RefreshToken))
         {
             var candidate = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
-            if (candidate?.ImpersonatorAdminId is not null)
+            if (candidate?.ImpersonatorUserId is not null)
             {
                 return Error.Forbidden(
                     ErrorCodes.ImpersonationWriteForbidden,

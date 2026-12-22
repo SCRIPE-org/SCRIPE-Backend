@@ -31,7 +31,7 @@ public partial class UserRepository
                 a.TenantId,
                 a.MustChangePassword,
                 DirectRoles = a
-                    .AdminRoles.Where(ar =>
+                    .UserRoles.Where(ar =>
                         ar.IsActive
                         && !ar.IsDeleted
                         && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
@@ -58,7 +58,7 @@ public partial class UserRepository
                     })
                     .ToList(),
                 GroupRoles = a
-                    .AdminUserGroups.Where(aug =>
+                    .UserGroupMemberships.Where(aug =>
                         !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
                     )
                     .SelectMany(aug => aug.UserGroup.UserGroupRoles.Where(ugr => !ugr.IsDeleted))
@@ -102,7 +102,7 @@ public partial class UserRepository
                 new UserRole
                 {
                     Id = d.Id,
-                    AdminId = projection.Id,
+                    UserId = projection.Id,
                     RoleId = d.RoleId,
                     TenantId = d.TenantId,
                     InheritToChildren = d.InheritToChildren,
@@ -137,7 +137,7 @@ public partial class UserRepository
                 new UserRole
                 {
                     Id = Guid.Empty,
-                    AdminId = projection.Id,
+                    UserId = projection.Id,
                     RoleId = g.RoleId,
                     TenantId = projection.TenantId,
                     InheritToChildren = false,
@@ -162,7 +162,7 @@ public partial class UserRepository
             );
         }
 
-        admin.AdminRoles = adminRoles;
+        admin.UserRoles = adminRoles;
         return new AdminActiveRoleSummariesLookup(Handled: true, Admin: admin);
     }
 }

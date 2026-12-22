@@ -6,7 +6,7 @@ namespace Identity.Domain.Entities;
 public class UserRole : AuditableEntity<Guid>
 {
     /// <summary>Identifier of the administrator.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>Identifier of the assigned role.</summary>
     public Guid RoleId { get; set; }
@@ -25,7 +25,7 @@ public class UserRole : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the assigned administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Navigation property to the assigned role.</summary>
     public virtual Role Role { get; set; } = null!;

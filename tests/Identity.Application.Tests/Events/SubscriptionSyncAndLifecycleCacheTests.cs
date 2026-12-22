@@ -614,11 +614,11 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "SALES",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();

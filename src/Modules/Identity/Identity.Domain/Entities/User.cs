@@ -193,10 +193,10 @@ public partial class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public virtual Tenant? Tenant { get; set; }
 
     /// <summary>Collection of administrative role assignments for this admin.</summary>
-    public virtual ICollection<UserRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<UserRole> UserRoles { get; set; } = [];
 
     /// <summary>Collection of administrative user group memberships for this admin.</summary>
-    public virtual ICollection<UserGroupMembership> AdminUserGroups { get; set; } = [];
+    public virtual ICollection<UserGroupMembership> UserGroupMemberships { get; set; } = [];
 
     /// <summary>
     /// Transient group restriction rules populated during authorization token generation.

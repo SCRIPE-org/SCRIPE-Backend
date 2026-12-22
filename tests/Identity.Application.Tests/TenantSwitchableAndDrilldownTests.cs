@@ -72,7 +72,7 @@ public sealed class TenantSwitchableAndDrilldownTests
                 new global::Identity.Domain.Entities.User
                 {
                     Id = eligibleAdminId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
@@ -103,7 +103,7 @@ public sealed class TenantSwitchableAndDrilldownTests
             );
         admins
             .GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = ineligibleAdminId, AdminRoles = [] });
+            .Returns(new global::Identity.Domain.Entities.User { Id = ineligibleAdminId, UserRoles = [] });
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
@@ -166,7 +166,7 @@ public sealed class TenantSwitchableAndDrilldownTests
             .Returns([grantedTenantId]);
         membershipRepo
             .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new TenantMembership { AdminId = adminId, MemberTenantId = memberTenantId }]);
+            .Returns([new TenantMembership { UserId = adminId, MemberTenantId = memberTenantId }]);
 
         tenantRepo
             .GetPagedAsync(
@@ -448,22 +448,22 @@ public sealed class TenantSwitchableAndDrilldownTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = activeTenantId,
                 EffectiveRoleCode = "TENANT_SUPPORT",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         db.TenantMemberships.Add(
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = suspendedTenantId,
                 EffectiveRoleCode = "TENANT_SUPPORT",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();

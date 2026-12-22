@@ -100,7 +100,7 @@ public class QrLoginSessionRepository : Repository<QrLoginSession, Guid>, IQrLog
                 setters =>
                     setters
                         .SetProperty(s => s.Status, QrSessionStatus.Approved)
-                        .SetProperty(s => s.ApprovedByAdminId, (Guid?)approvedByAdminId)
+                        .SetProperty(s => s.ApprovedByUserId, (Guid?)approvedByAdminId)
                         .SetProperty(s => s.ApprovedAt, (DateTime?)now)
                         .SetProperty(s => s.ModifiedAt, now),
                 ct

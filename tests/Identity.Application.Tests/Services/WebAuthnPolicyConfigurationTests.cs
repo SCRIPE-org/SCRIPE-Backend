@@ -173,7 +173,7 @@ public sealed class WebAuthnPolicyConfigurationTests
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         CredentialId = "AQIDBA",
                         PublicKey = "AQIDBA",
                         DeviceName = "Key 1",

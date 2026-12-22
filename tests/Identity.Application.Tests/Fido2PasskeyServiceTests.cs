@@ -465,7 +465,7 @@ public sealed class Fido2PasskeyServiceTests
         var entity = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             CredentialId = "cred1234567890",
             PublicKey = "pub",
             DeviceName = "MacBook Touch ID",
@@ -505,7 +505,7 @@ public sealed class Fido2PasskeyServiceTests
         var sudoChallenge = new WebAuthnChallenge
         {
             Id = Guid.NewGuid(),
-            AdminId = ownerId,
+            UserId = ownerId,
             Challenge = "sudo-chal-1",
             ChallengeToken = "tok-sudo-1",
             CeremonyType = "sudo",
@@ -517,7 +517,7 @@ public sealed class Fido2PasskeyServiceTests
         var anonAuthChallenge = new WebAuthnChallenge
         {
             Id = Guid.NewGuid(),
-            AdminId = null,
+            UserId = null,
             Challenge = "anon-auth-1",
             ChallengeToken = "tok-anon-1",
             CeremonyType = "authentication",
@@ -636,7 +636,7 @@ public sealed class Fido2PasskeyServiceTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Challenge = challengeB64Url,
                     CeremonyType = "sudo",
                     ChallengeToken = "expected-server-token",
@@ -681,7 +681,7 @@ public sealed class Fido2PasskeyServiceTests
             new WebAuthnChallenge
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 Challenge = "bound-chal-1",
                 ChallengeToken = "tok-bound-1",
                 CeremonyType = "registration",
@@ -789,11 +789,11 @@ public sealed class Fido2PasskeyServiceTests
                     IsAccountActivated = true,
                 }
             );
-            seedDb.AdminPasskeys.Add(
+            seedDb.UserPasskeys.Add(
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     CredentialId = WebAuthnChallengeHelper.ToBase64Url(regVerified.CredentialId),
                     PublicKey = WebAuthnChallengeHelper.ToBase64Url(regVerified.PublicKey),
                     SignatureCounter = regVerified.SignCount,

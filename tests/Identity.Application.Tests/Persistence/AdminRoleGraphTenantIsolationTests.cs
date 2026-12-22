@@ -203,23 +203,23 @@ public sealed class AdminRoleGraphTenantIsolationTests
                 RestrictedFieldsJson = """["margin"]""",
             }
         );
-        db.AdminUserGroups.AddRange(
+        db.UserGroupMemberships.AddRange(
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = globalGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = foreignGroup.Id,
             }
         );
@@ -230,10 +230,10 @@ public sealed class AdminRoleGraphTenantIsolationTests
 
         loaded.Should().NotBeNull();
         loaded!
-            .AdminRoles.Select(ar => ar.Role.Code)
+            .UserRoles.Select(ar => ar.Role.Code)
             .Should()
             .BeEquivalentTo(["HOME_REP", "GLOBAL_SUPPORT"]);
-        loaded.AdminRoles.Select(ar => ar.Role.Code).Should().NotContain("FOREIGN_MANAGER");
+        loaded.UserRoles.Select(ar => ar.Role.Code).Should().NotContain("FOREIGN_MANAGER");
 
         loaded
             .GroupRestrictions.Select(gr => gr.PermissionCode)

@@ -517,7 +517,7 @@ public sealed class WorkspaceEntryResolutionTests
         // Explicit menu:<slug> on login beats RoleWorkspaceEntryPolicy
         var pref = new UserPreference
         {
-            AdminId = adminId,
+            UserId = adminId,
             StartupPreferencesJson = StartupPreferencesHelper.ApplyAndSerialize(
                 null,
                 tenantId.ToString("D"),

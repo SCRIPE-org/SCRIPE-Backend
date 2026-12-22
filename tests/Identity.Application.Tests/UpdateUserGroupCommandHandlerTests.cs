@@ -241,12 +241,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -327,12 +327,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -423,12 +423,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -538,12 +538,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
             NameEn = "Old",
             NameAr = "Old",
             IsActive = true,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = GroupId,
                 },
             ],

@@ -84,7 +84,7 @@ public sealed partial class GetAccountPlanQueryHandler
         var mapped = _mapper.Map<UserResponse>(admin);
         var effectivePermissions = mapped?.Permissions
             ?? admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
                 )
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])

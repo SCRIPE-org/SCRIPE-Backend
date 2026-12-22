@@ -8,6 +8,5 @@ public class ExternalLoginConfiguration : IEntityTypeConfiguration<ExternalLogin
 {
     public void Configure(EntityTypeBuilder<ExternalLogin> builder)
     {
-        builder.Property(login => login.UserId).HasColumnName("AdminId");
     }
 }

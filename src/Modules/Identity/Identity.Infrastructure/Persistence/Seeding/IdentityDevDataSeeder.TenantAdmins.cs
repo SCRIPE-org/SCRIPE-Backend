@@ -55,11 +55,11 @@ public partial class IdentityDevDataSeeder
             await context.SaveChangesAsync(ct);
             actualSuperAdminId = admin.Id;
 
-            await context.AdminRoles.AddAsync(
+            await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     RoleId = superRoleId,
                     TenantId = tc.TenantId,
                     InheritToChildren = true,
@@ -87,18 +87,18 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
+                    .UserRoles.IgnoreQueryFilters()
                     .AnyAsync(
-                        ar => ar.AdminId == actualSuperAdminId && ar.RoleId == superRoleId,
+                        ar => ar.UserId == actualSuperAdminId && ar.RoleId == superRoleId,
                         ct
                     )
             )
             {
-                await context.AdminRoles.AddAsync(
+                await context.UserRoles.AddAsync(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = actualSuperAdminId,
+                        UserId = actualSuperAdminId,
                         RoleId = superRoleId,
                         TenantId = tc.TenantId,
                         InheritToChildren = true,
@@ -146,11 +146,11 @@ public partial class IdentityDevDataSeeder
             await context.Users.AddAsync(pendingAdmin, ct);
             await context.SaveChangesAsync(ct);
 
-            await context.AdminRoles.AddAsync(
+            await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = pendingAdmin.Id,
+                    UserId = pendingAdmin.Id,
                     RoleId = venueMgrRoleId,
                     TenantId = tc.TenantId,
                     InheritToChildren = false,
@@ -180,18 +180,18 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
+                    .UserRoles.IgnoreQueryFilters()
                     .AnyAsync(
-                        ar => ar.AdminId == existingPending.Id && ar.RoleId == venueMgrRoleId,
+                        ar => ar.UserId == existingPending.Id && ar.RoleId == venueMgrRoleId,
                         ct
                     )
             )
             {
-                await context.AdminRoles.AddAsync(
+                await context.UserRoles.AddAsync(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = existingPending.Id,
+                        UserId = existingPending.Id,
                         RoleId = venueMgrRoleId,
                         TenantId = tc.TenantId,
                         InheritToChildren = false,

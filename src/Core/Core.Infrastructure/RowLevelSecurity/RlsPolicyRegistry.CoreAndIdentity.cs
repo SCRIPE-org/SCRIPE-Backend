@@ -80,8 +80,8 @@ internal static class RlsCoreAndIdentityManifest
             )
         );
 
-        builder.Child("Identity", "UserGroupMembership", "User", "AdminId");
-        builder.Child("Identity", "UserWorkspaceEntryPreference", "User", "AdminId");
+        builder.Child("Identity", "UserGroupMembership", "User", "UserId");
+        builder.Child("Identity", "UserWorkspaceEntryPreference", "User", "UserId");
         builder.Child(
             "Identity",
             "ExternalLogin",
@@ -112,9 +112,9 @@ internal static class RlsCoreAndIdentityManifest
             "Identity",
             "WebAuthnChallenge",
             "User",
-            "AdminId",
+            "UserId",
             allowPlatformScope: false,
-            notes: "AdminId is nullable for discoverable passkeys; NULL AdminId rows are strictly denied unless PreAuthLookup/bypass is active."
+            notes: "UserId is nullable for discoverable passkeys; NULL UserId rows are strictly denied unless PreAuthLookup/bypass is active."
         );
 
         builder.PlatformOnly(

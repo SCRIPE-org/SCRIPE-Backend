@@ -27,11 +27,11 @@ public partial class UserRepository
         var query = AsNoTrackingIgnoreFilters()
             .AsSplitQuery()
             .Include(a => a.Tenant)
-            .Include(a => a.AdminRoles)
+            .Include(a => a.UserRoles)
                 .ThenInclude(ar => ar.Role)
-            .Include(a => a.AdminRoles)
+            .Include(a => a.UserRoles)
                 .ThenInclude(ar => ar.Tenant)
-            .Include(a => a.AdminUserGroups)
+            .Include(a => a.UserGroupMemberships)
                 .ThenInclude(aug => aug.UserGroup)
             .AsQueryable();
 

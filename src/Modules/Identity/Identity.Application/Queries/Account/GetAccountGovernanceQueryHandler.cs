@@ -144,13 +144,13 @@ public sealed class GetAccountGovernanceQueryHandler
         foreach (var d in delegations)
         {
             var grantorName = await _sovereignRepository.ResolveAdminDisplayNameAsync(
-                d.PrincipalAdminId,
+                d.PrincipalUserId,
                 ct
             ) ?? "Grantor Admin";
             var delegateName = !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
                 ? d.DelegateDisplayName
                 : (
-                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateAdminId, ct)
+                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateUserId, ct)
                     ?? "Delegate Admin"
                 );
 
@@ -169,9 +169,9 @@ public sealed class GetAccountGovernanceQueryHandler
             delegationDtos.Add(
                 new AccountDelegationItemDto(
                     _idEncryption.Encrypt(d.Id),
-                    _idEncryption.Encrypt(d.PrincipalAdminId),
+                    _idEncryption.Encrypt(d.PrincipalUserId),
                     grantorName,
-                    _idEncryption.Encrypt(d.DelegateAdminId),
+                    _idEncryption.Encrypt(d.DelegateUserId),
                     delegateName,
                     perms,
                     d.StartsAtUtc,

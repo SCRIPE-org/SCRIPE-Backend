@@ -155,10 +155,10 @@ public sealed class CreateAdminCommandHandlerTests
         requestedRoleIds.Should().BeEquivalentTo(new[] { roleId });
         requestedGroupIds.Should().BeEquivalentTo(new[] { groupId });
         createdAdmin.Should().NotBeNull();
-        createdAdmin!.AdminRoles.Should().ContainSingle();
-        createdAdmin.AdminRoles.Single().RoleId.Should().Be(roleId);
-        createdAdmin.AdminUserGroups.Should().ContainSingle();
-        createdAdmin.AdminUserGroups.Single().UserGroupId.Should().Be(groupId);
+        createdAdmin!.UserRoles.Should().ContainSingle();
+        createdAdmin.UserRoles.Single().RoleId.Should().Be(roleId);
+        createdAdmin.UserGroupMemberships.Should().ContainSingle();
+        createdAdmin.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
     }
 
     /// <summary>
@@ -312,12 +312,12 @@ public sealed class CreateAdminCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -416,12 +416,12 @@ public sealed class CreateAdminCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -532,12 +532,12 @@ public sealed class CreateAdminCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -593,7 +593,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         createdAdmin.Should().NotBeNull();
-        createdAdmin!.AdminRoles.Single().RoleId.Should().Be(roleId);
+        createdAdmin!.UserRoles.Single().RoleId.Should().Be(roleId);
     }
 
     /// <summary>
@@ -883,12 +883,12 @@ public sealed class CreateAdminCommandHandlerTests
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -944,7 +944,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         createdAdmin.Should().NotBeNull();
-        createdAdmin!.AdminUserGroups.Single().UserGroupId.Should().Be(groupId);
+        createdAdmin!.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
     }
 
     [Fact]

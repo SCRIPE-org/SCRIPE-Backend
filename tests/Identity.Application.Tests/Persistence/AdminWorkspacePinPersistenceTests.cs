@@ -225,9 +225,9 @@ public sealed class AdminWorkspacePinPersistenceTests
 
             // Confirm row was reactivated in place (no duplicate rows created)
             var totalRowsForCrm = await verifyDb
-                .AdminWorkspacePins.AsNoTracking()
+                .UserWorkspacePins.AsNoTracking()
                 .CountAsync(p =>
-                    p.AdminId == adminId && p.TenantId == tenantId && p.WorkspaceId == crmWs.Id
+                    p.UserId == adminId && p.TenantId == tenantId && p.WorkspaceId == crmWs.Id
                 );
             totalRowsForCrm.Should().Be(1);
 

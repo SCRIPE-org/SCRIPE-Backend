@@ -107,9 +107,9 @@ public sealed class UserReader : IUserReader
                     a.IsSuperAdmin
                     || a.IsProtected
                     || _context
-                        .AdminRoles.IgnoreQueryFilters()
+                        .UserRoles.IgnoreQueryFilters()
                         .Any(ar =>
-                            ar.AdminId == a.Id
+                            ar.UserId == a.Id
                             && !ar.IsDeleted
                             && ar.IsActive
                             && grantingRoleIds.Contains(ar.RoleId)
@@ -167,16 +167,16 @@ public sealed class UserReader : IUserReader
             if (overrideRoleIds.Count > 0)
             {
                 var overrideMatches = await _context
-                    .AdminRoles.IgnoreQueryFilters()
+                    .UserRoles.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(ar =>
-                        restrictedAdminIds.Contains(ar.AdminId)
+                        restrictedAdminIds.Contains(ar.UserId)
                         && !ar.IsDeleted
                         && ar.IsActive
                         && overrideRoleIds.Contains(ar.RoleId)
                         && (ar.TenantId == null || ar.TenantId == tenantId)
                     )
-                    .Select(ar => ar.AdminId)
+                    .Select(ar => ar.UserId)
                     .Distinct()
                     .ToListAsync(ct);
 
@@ -188,7 +188,7 @@ public sealed class UserReader : IUserReader
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(g =>
-                    restrictedAdminIds.Contains(g.AdminId)
+                    restrictedAdminIds.Contains(g.UserId)
                     && g.TenantId == tenantId
                     && !g.IsDeleted
                     && !g.IsRevoked
@@ -197,7 +197,7 @@ public sealed class UserReader : IUserReader
                     && g.TargetId == branchId.Value
                     && (g.ExpiresAt == null || g.ExpiresAt > now)
                 )
-                .Select(g => g.AdminId)
+                .Select(g => g.UserId)
                 .Distinct()
                 .ToListAsync(ct);
 

@@ -58,11 +58,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             Username = "caller",
             Email = "caller@example.test",
         };
-        admin.AdminRoles.Add(
+        admin.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = role.Id,
                 Role = role,
                 IsActive = true,
@@ -85,12 +85,12 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             NameEn = "Restricted",
             NameAr = "مقيد",
             IsActive = true,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = groupId,
                 },
             ],

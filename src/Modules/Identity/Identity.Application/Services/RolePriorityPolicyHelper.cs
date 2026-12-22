@@ -39,7 +39,7 @@ internal static partial class RolePriorityPolicyHelper
         Guid? activeTenantId = null,
         bool isSystemProtectedAdmin = false
     ) =>
-        admin.AdminRoles.Where(ar =>
+        admin.UserRoles.Where(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > utcNow)

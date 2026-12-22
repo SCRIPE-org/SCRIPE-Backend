@@ -48,9 +48,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SET search_path = '';
 
-DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON {tablePrefix}admins;
+DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON {tablePrefix}users;
 CREATE TRIGGER tr_guardian_admin_delete
-BEFORE DELETE ON {tablePrefix}admins
+BEFORE DELETE ON {tablePrefix}users
 FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn();
 ",
             $@"

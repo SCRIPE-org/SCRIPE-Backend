@@ -36,10 +36,10 @@ public static partial class IdentityTenantBackfillSeeder
                     c.TenantId == null
                     && context
                         .Users.IgnoreQueryFilters()
-                        .Any(p => p.Id == c.AdminId && p.TenantId != null)
+                        .Any(p => p.Id == c.UserId && p.TenantId != null)
                 )
                 .OrderBy(c => c.Id),
-            c => c.AdminId,
+            c => c.UserId,
             _ => null,
             (c, tenantId) => c.TenantId = tenantId,
             ct
@@ -48,15 +48,15 @@ public static partial class IdentityTenantBackfillSeeder
         var adminPasskeys = await BackfillBatchAsync(
             context,
             context
-                .AdminPasskeys.IgnoreQueryFilters()
+                .UserPasskeys.IgnoreQueryFilters()
                 .Where(c =>
                     c.TenantId == null
                     && context
                         .Users.IgnoreQueryFilters()
-                        .Any(p => p.Id == c.AdminId && p.TenantId != null)
+                        .Any(p => p.Id == c.UserId && p.TenantId != null)
                 )
                 .OrderBy(c => c.Id),
-            c => c.AdminId,
+            c => c.UserId,
             _ => null,
             (c, tenantId) => c.TenantId = tenantId,
             ct

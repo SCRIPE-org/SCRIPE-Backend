@@ -433,13 +433,13 @@ namespace PartyKernel.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
-                    b.Property<Guid?>("LinkedAdminId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("linked_admin_id");
-
                     b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("uuid")
                         .HasColumnName("linked_customer_account_id");
+
+                    b.Property<Guid?>("LinkedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("linked_user_id");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")

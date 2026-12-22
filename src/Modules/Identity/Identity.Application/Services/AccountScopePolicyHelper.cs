@@ -77,7 +77,7 @@ internal static partial class AccountScopePolicyHelper
         {
             var now = DateTime.UtcNow;
             var activeRolePermissions = admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
                     && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)

@@ -30,7 +30,7 @@ public class WebAuthnChallengeRepository
         using var _ = BeginPreAuth(nameof(GetValidChallengeAsync));
         return await AsQueryable()
             .Where(c =>
-                c.AdminId == adminId
+                c.UserId == adminId
                 && c.CeremonyType == ceremonyType
                 && !c.IsUsed
                 && c.ExpiresAt > DateTime.UtcNow
@@ -180,7 +180,7 @@ public class WebAuthnChallengeRepository
 
         if (adminId.HasValue)
         {
-            query = query.Where(c => c.AdminId == adminId.Value);
+            query = query.Where(c => c.UserId == adminId.Value);
         }
 
         if (normalizedOrigin is not null)

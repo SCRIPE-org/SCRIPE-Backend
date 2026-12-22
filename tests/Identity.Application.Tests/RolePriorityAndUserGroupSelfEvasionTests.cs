@@ -58,7 +58,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             Email = "caller@example.test",
         };
         foreach (var r in roles)
-            admin.AdminRoles.Add(r);
+            admin.UserRoles.Add(r);
         return admin;
     }
 
@@ -104,7 +104,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = CallerId,
+                UserId = CallerId,
                 IsActive = false,
                 Role = new RoleEntity
                 {
@@ -116,7 +116,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = CallerId,
+                UserId = CallerId,
                 IsActive = true,
                 ExpiresAt = DateTime.UtcNow.AddMinutes(-5),
                 Role = new RoleEntity
@@ -129,7 +129,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = CallerId,
+                UserId = CallerId,
                 IsActive = true,
                 Role = new RoleEntity
                 {
@@ -311,7 +311,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = CallerId,
+                        UserId = CallerId,
                         IsActive = true,
                         Role = new RoleEntity
                         {
@@ -436,12 +436,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 NameEn = "Child Restricted",
                 NameAr = "مقيد",
                 IsActive = true,
-                AdminUserGroups =
+                UserGroupMemberships =
                 [
                     new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = CallerId,
+                        UserId = CallerId,
                         UserGroupId = childGroupId,
                     },
                 ],
@@ -464,12 +464,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 NameEn = "Old Member",
                 NameAr = "قديم",
                 IsActive = true,
-                AdminUserGroups =
+                UserGroupMemberships =
                 [
                     new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = CallerId,
+                        UserId = CallerId,
                         UserGroupId = deletedMembershipGroupId,
                         IsDeleted = true,
                     },
@@ -483,12 +483,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 NameEn = "Deleted",
                 NameAr = "محذوف",
                 IsDeleted = true,
-                AdminUserGroups =
+                UserGroupMemberships =
                 [
                     new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = CallerId,
+                        UserId = CallerId,
                         UserGroupId = deletedGroupId,
                     },
                 ],
@@ -643,7 +643,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = CallerId,
+                        UserId = CallerId,
                         TenantId = TenantA,
                         IsActive = true,
                         Role = new RoleEntity
@@ -694,7 +694,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = CallerId,
+                UserId = CallerId,
                 TenantId = TenantA,
                 InheritToChildren = false,
                 IsActive = true,
@@ -708,7 +708,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = CallerId,
+                UserId = CallerId,
                 TenantId = TenantB,
                 InheritToChildren = false,
                 IsActive = true,
@@ -760,12 +760,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 {
                     Id = groupId,
                     TenantId = TenantA,
-                    AdminUserGroups =
+                    UserGroupMemberships =
                     [
                         new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = memberId,
+                            UserId = memberId,
                             UserGroupId = groupId,
                         },
                     ],

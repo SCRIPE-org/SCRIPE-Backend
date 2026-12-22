@@ -47,7 +47,7 @@ public sealed class StopImpersonationCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             UserId = tokenAdminId,
-            ImpersonatorAdminId = Guid.NewGuid(),
+            ImpersonatorUserId = Guid.NewGuid(),
             Token = "dummy-refresh-token",
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddHours(1),

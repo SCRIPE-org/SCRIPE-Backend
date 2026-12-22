@@ -53,7 +53,7 @@ public class UserGroup : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public virtual Tenant? Tenant { get; set; }
 
     /// <summary>Administrators assigned to this user group.</summary>
-    public virtual ICollection<UserGroupMembership> AdminUserGroups { get; set; } = [];
+    public virtual ICollection<UserGroupMembership> UserGroupMemberships { get; set; } = [];
 
     /// <summary>Roles granted to members of this user group.</summary>
     public virtual ICollection<UserGroupRole> UserGroupRoles { get; set; } = [];

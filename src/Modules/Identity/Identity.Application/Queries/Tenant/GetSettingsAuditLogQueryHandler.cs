@@ -78,7 +78,7 @@ public sealed class GetSettingsAuditLogQueryHandler
             {
                 VersionNumber = x.VersionNumber,
                 ChangeType = x.ChangeType,
-                ChangedByAdminName = x.ChangedByAdmin?.Username,
+                ChangedByAdminName = x.ChangedByUser?.Username,
                 ChangedAt = x.ChangedAt,
             })
             .ToList();

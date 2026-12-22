@@ -135,18 +135,18 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 PermissionId = permViewId,
             }
         );
-        db.AdminRoles.AddRange(
+        db.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = tenantSuperRoleId,
                 IsActive = true,
             },
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = normalRoleId,
                 IsActive = true,
             }
@@ -162,11 +162,11 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 IsActive = true,
             }
         );
-        db.AdminUserGroups.Add(
+        db.UserGroupMemberships.Add(
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroupId,
             }
         );
@@ -183,7 +183,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = memberTenantId,
                 EffectiveRoleCode = null,
             }
@@ -353,7 +353,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             );
         admins
             .GetWithRolesAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = unprotectedSuperId, AdminRoles = [] });
+            .Returns(new global::Identity.Domain.Entities.User { Id = unprotectedSuperId, UserRoles = [] });
         admins
             .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = peerId, TenantId = tenantId });
@@ -371,7 +371,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 new OperationalScopeGrant
                 {
                     Id = grantId,
-                    AdminId = peerId,
+                    UserId = peerId,
                     TenantId = tenantId,
                     IsRevoked = false,
                 }

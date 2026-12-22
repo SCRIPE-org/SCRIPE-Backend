@@ -104,7 +104,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        var affectedAdminIds = details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList()
+        var affectedAdminIds = details?.UserGroupMemberships.Select(m => m.UserId).Distinct().ToList()
             ?? [];
 
         if (
@@ -123,7 +123,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             );
 
             var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                details.AdminUserGroups,
+                details.UserGroupMemberships,
                 callerMinPriority,
                 _adminRepository,
                 _l,

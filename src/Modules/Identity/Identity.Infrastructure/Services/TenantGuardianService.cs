@@ -159,7 +159,7 @@ public partial class TenantGuardianService : ITenantGuardianService
             .Select(a => new
             {
                 a.IsLastSuperAdminInTenant,
-                HasOtherSuperAdminRole = a.AdminRoles.Any(ar =>
+                HasOtherSuperAdminRole = a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.RoleId != roleId
                     && ar.Role != null

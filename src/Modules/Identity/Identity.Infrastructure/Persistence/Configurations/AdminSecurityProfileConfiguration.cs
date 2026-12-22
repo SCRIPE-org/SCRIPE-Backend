@@ -14,20 +14,20 @@ public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<UserSe
     /// </summary>
     public void Configure(EntityTypeBuilder<UserSecurityProfile> builder)
     {
-        builder.ToTable("admin_security_profiles");
+        builder.ToTable("user_security_profiles");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.AllowedCidrsJson).HasMaxLength(2000);
         builder.Property(x => x.SupportVerificationPin).HasMaxLength(16);
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
-        builder.HasIndex(x => x.AdminId).IsUnique();
+        builder.HasIndex(x => x.UserId).IsUnique();
         builder.HasIndex(x => x.TenantId);
 
         builder
-            .HasOne(x => x.Admin)
+            .HasOne(x => x.User)
             .WithOne()
-            .HasForeignKey<UserSecurityProfile>(x => x.AdminId)
+            .HasForeignKey<UserSecurityProfile>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

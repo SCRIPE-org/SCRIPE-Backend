@@ -41,7 +41,7 @@ public partial class UserRepository
                 g.Id,
                 IsSovereign = g.IsProtected && g.IsSuperAdmin && g.TenantId == null,
                 DirectPerms = g
-                    .AdminRoles.Where(ar =>
+                    .UserRoles.Where(ar =>
                         !ar.IsDeleted
                         && ar.IsActive
                         && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
@@ -81,7 +81,7 @@ public partial class UserRepository
 
     private static bool HasStandingBreakGlassEligibility(global::Identity.Domain.Entities.User admin)
     {
-        var isTenantSuperAdmin = admin.AdminRoles.Any(ar =>
+        var isTenantSuperAdmin = admin.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && ar.Role is { IsDeleted: false, IsTenantSuperAdmin: true }
@@ -92,7 +92,7 @@ public partial class UserRepository
         }
 
         return admin
-            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is { IsDeleted: false })
+            .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is { IsDeleted: false })
             .SelectMany(ar => ar.Role.RolePermissions)
             .Any(rp =>
                 !rp.IsDeleted
@@ -118,8 +118,8 @@ public partial class UserRepository
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(d =>
-                d.DelegateAdminId == id
-                && d.PrincipalAdminId != id
+                d.DelegateUserId == id
+                && d.PrincipalUserId != id
                 && d.TenantId == admin.TenantId
                 && !d.IsDeleted
                 && d.RevokedAtUtc == null
@@ -130,7 +130,7 @@ public partial class UserRepository
                     || d.DelegationType == "BreakGlassPolicy"
                 )
             )
-            .Select(d => new { d.PrincipalAdminId, d.GrantedScopesJson })
+            .Select(d => new { d.PrincipalUserId, d.GrantedScopesJson })
             .ToListAsync(ct);
 
         var ceiling = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -140,7 +140,7 @@ public partial class UserRepository
         }
 
         var custodyGrantorIds = custodyRows
-            .Select(r => r.PrincipalAdminId)
+            .Select(r => r.PrincipalUserId)
             .Where(pid => pid != Guid.Empty)
             .Distinct()
             .ToList();
@@ -153,7 +153,7 @@ public partial class UserRepository
                 continue;
             }
 
-            if (!custodyGrantors.TryGetValue(row.PrincipalAdminId, out var grantor))
+            if (!custodyGrantors.TryGetValue(row.PrincipalUserId, out var grantor))
             {
                 continue;
             }

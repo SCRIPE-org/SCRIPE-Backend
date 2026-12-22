@@ -158,7 +158,7 @@ public sealed class IdentityProvidersHardeningTests
             Email = "caller@ahly.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -306,17 +306,17 @@ public sealed class IdentityProvidersHardeningTests
 
         var staff2 = await db
             .Users.IgnoreQueryFilters()
-            .Include(a => a.AdminRoles)
-            .Include(a => a.AdminUserGroups)
+            .Include(a => a.UserRoles)
+            .Include(a => a.UserGroupMemberships)
             .SingleAsync(a => a.Email == "staff2@ahly.club");
 
         staff2
-            .AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
+            .UserRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
             .Select(ar => ar.RoleId)
             .Should()
             .BeEquivalentTo([roleB.Id]);
         staff2
-            .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.IsActive)
+            .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.IsActive)
             .Select(aug => aug.UserGroupId)
             .Should()
             .BeEquivalentTo([groupB.Id]);
@@ -607,7 +607,7 @@ public sealed class IdentityProvidersHardeningTests
             Email = "owner@home.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -625,7 +625,7 @@ public sealed class IdentityProvidersHardeningTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = actorId,
+                UserId = actorId,
                 MemberTenantId = foreignTenantId,
                 EffectiveRoleCode = "FOREIGN_OPS",
                 IsActive = true,

@@ -120,10 +120,10 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     new TenantMembership
                     {
                         Id = membershipId,
-                        AdminId = adminParentId,
+                        UserId = adminParentId,
                         MemberTenantId = memberTargetTenant,
                         GrantedAt = DateTime.UtcNow,
-                        GrantedByAdminId = adminPlatformId,
+                        GrantedByUserId = adminPlatformId,
                     }
                 );
                 await idMig.SaveChangesAsync();
@@ -447,7 +447,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
             cmd.CommandText = """
                 DELETE FROM crm.crm_leads WHERE id = ANY(@leadIds);
                 DELETE FROM identity.tenant_memberships WHERE id = @memId;
-                DELETE FROM identity.admins WHERE id = ANY(@adminIds);
+                DELETE FROM identity.users WHERE id = ANY(@adminIds);
                 DELETE FROM identity.tenants WHERE id = ANY(@tenantIds);
                 """;
             cmd.Parameters.AddWithValue("leadIds", allLeadIds);

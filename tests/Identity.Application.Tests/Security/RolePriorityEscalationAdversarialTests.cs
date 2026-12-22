@@ -77,7 +77,7 @@ public sealed class RolePriorityEscalationAdversarialTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            AdminRoles = [new UserRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
         var adminRepo = Substitute.For<IUserRepository>();

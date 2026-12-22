@@ -12,7 +12,7 @@ namespace Identity.Domain.Entities;
 public class UserPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>Admin who owns this passkey</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>Denormalized tenant identifier (mirrors owning <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
@@ -104,7 +104,7 @@ public class UserPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
 
     // Navigation
     /// <summary>Navigation property to the administrator who owns this passkey.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = default!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = default!;
 
     /// <summary>
     /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.

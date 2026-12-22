@@ -22,5 +22,5 @@ public sealed class AdminRoleByAdminSpec : Specification<UserRole>
     /// </summary>
     /// <returns>An expression matching <see cref="AdminRole"/> entities by admin ID.</returns>
     public override Expression<Func<UserRole, bool>> ToExpression() =>
-        ar => ar.AdminId == _adminId;
+        ar => ar.UserId == _adminId;
 }

@@ -661,28 +661,28 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             IsActive = true,
             IsDeleted = false,
         };
-        creator.AdminRoles.Add(
+        creator.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = superAdminRole.Id,
                 TenantId = tenantId,
-                Admin = creator,
+                User = creator,
                 Role = superAdminRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
                 IsDeleted = false,
             }
         );
-        creator.AdminRoles.Add(
+        creator.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = systemSuperAdminRole.Id,
                 TenantId = tenantId,
-                Admin = creator,
+                User = creator,
                 Role = systemSuperAdminRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
@@ -1313,14 +1313,14 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             GroupRestrictions = extraGroupRestrictions ?? [],
         };
 
-        admin.AdminRoles.Add(
+        admin.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = role.Id,
                 TenantId = isProtectedSuperAdmin ? null : tenantId,
-                Admin = admin,
+                User = admin,
                 Role = role,
                 Tenant = isProtectedSuperAdmin ? null : tenant,
                 IsActive = true,

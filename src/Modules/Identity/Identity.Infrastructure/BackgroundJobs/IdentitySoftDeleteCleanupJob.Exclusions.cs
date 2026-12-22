@@ -91,7 +91,7 @@ public partial class IdentitySoftDeleteCleanupJob
                     && !Context
                         .Users.IgnoreQueryFilters()
                         .Any(a =>
-                            a.Id == ar.AdminId
+                            a.Id == ar.UserId
                             && a.TenantId.HasValue
                             && internalIds.Contains(a.TenantId.Value)
                         )

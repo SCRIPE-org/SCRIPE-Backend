@@ -43,7 +43,7 @@ public sealed class SovereignAccountPlanAndPurityTests
                 new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     SupportVerificationPin = "991-204",
                 }
             );

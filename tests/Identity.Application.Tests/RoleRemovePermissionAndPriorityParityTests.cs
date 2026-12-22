@@ -155,12 +155,12 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             TenantId = TenantId,
             Username = "delegator",
             Email = "delegator@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = CallerId,
+                    UserId = CallerId,
                     TenantId = TenantId,
                     IsActive = true,
                     Role = new RoleEntity

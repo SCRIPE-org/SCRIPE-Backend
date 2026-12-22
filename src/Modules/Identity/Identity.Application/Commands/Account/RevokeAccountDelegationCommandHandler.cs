@@ -63,8 +63,8 @@ public sealed class RevokeAccountDelegationCommandHandler
             ct
         );
         var delegateAdminId = delegations
-            ?.FirstOrDefault(d => d.Id == delegationId && d.PrincipalAdminId == adminId)
-            ?.DelegateAdminId;
+            ?.FirstOrDefault(d => d.Id == delegationId && d.PrincipalUserId == adminId)
+            ?.DelegateUserId;
 
         var revoked = await _sovereignRepository.RevokeDelegationAsync(adminId, delegationId, ct);
         if (!revoked)

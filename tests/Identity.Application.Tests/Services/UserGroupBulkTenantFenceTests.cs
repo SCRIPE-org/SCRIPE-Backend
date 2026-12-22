@@ -86,7 +86,7 @@ public class UserGroupBulkTenantFenceTests
         var foreignJunction = new UserGroupMembership
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             UserGroupId = foreign.Id,
         };
         seeder.Set<UserGroupMembership>().Add(foreignJunction);

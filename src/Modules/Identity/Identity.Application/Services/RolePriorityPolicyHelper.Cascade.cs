@@ -23,7 +23,7 @@ internal static partial class RolePriorityPolicyHelper
         if (memberships.Count == 0)
             return Result.Success();
 
-        if (memberships.Any(static m => m.Admin is { IsProtected: true }))
+        if (memberships.Any(static m => m.User is { IsProtected: true }))
             return AccountScopePolicyHelper.Forbidden(localizer);
 
         if (
@@ -38,7 +38,7 @@ internal static partial class RolePriorityPolicyHelper
             );
 
         var now = DateTime.UtcNow;
-        foreach (var memberId in memberships.Select(static m => m.AdminId).Distinct())
+        foreach (var memberId in memberships.Select(static m => m.UserId).Distinct())
         {
             if (checkedAdminIds is not null && !checkedAdminIds.Add(memberId))
                 continue;

@@ -89,11 +89,11 @@ public sealed class OperationalScopeGrantCommandHandlerTests
             .AddAsync(
                 Arg.Is<OperationalScopeGrant>(grant =>
                     grant.TenantId == _tenantId
-                    && grant.AdminId == _recipientId
+                    && grant.UserId == _recipientId
                     && grant.TargetKind == OperationalScopeTargetKind.Facility
                     && grant.TargetId == _targetId
                     && grant.Reason == "temporary venue cover"
-                    && grant.GrantedByAdminId == _managerId
+                    && grant.GrantedByUserId == _managerId
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -146,7 +146,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<OperationalScopeGrant>(grant =>
-                    grant.AdminId == _recipientId
+                    grant.UserId == _recipientId
                     && grant.TenantId == _tenantId
                     && grant.TargetKind == OperationalScopeTargetKind.TenantContext
                     && grant.TargetId == _tenantId

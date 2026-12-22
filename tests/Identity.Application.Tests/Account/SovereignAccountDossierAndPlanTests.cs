@@ -50,7 +50,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new UserPreference { Id = Guid.NewGuid(), AdminId = adminId });
+            .Returns(new UserPreference { Id = Guid.NewGuid(), UserId = adminId });
         _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<AdminClubMembershipReadModel>());
 

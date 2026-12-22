@@ -28,7 +28,7 @@ public class UserWorkspacePin : AuditableEntity<Guid>
     private UserWorkspacePin() { }
 
     /// <summary>The admin who owns this pin.</summary>
-    public Guid AdminId { get; private set; }
+    public Guid UserId { get; private set; }
 
     /// <summary>
     /// The tenant context this pin belongs to.
@@ -52,7 +52,7 @@ public class UserWorkspacePin : AuditableEntity<Guid>
 
     // Navigation properties
     /// <summary>Navigation property to the administrator who created this pin.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; private set; } = default!;
+    public virtual global::Identity.Domain.Entities.User User { get; private set; } = default!;
 
     /// <summary>Navigation property to the pinned workspace.</summary>
     public virtual Workspace Workspace { get; private set; } = default!;
@@ -69,7 +69,7 @@ public class UserWorkspacePin : AuditableEntity<Guid>
         new()
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             WorkspaceId = workspaceId,
             SortOrder = sortOrder,
@@ -91,7 +91,7 @@ public class UserWorkspacePin : AuditableEntity<Guid>
         return new UserWorkspacePin
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             WorkspaceId = workspaceId,
             SortOrder = 0,

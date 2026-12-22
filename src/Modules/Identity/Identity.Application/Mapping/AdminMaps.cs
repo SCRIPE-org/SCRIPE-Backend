@@ -74,10 +74,10 @@ public static partial class AdminMaps
             ModifiedAt = entity.ModifiedAt,
             Notes = entity.Notes,
             Roles = mapper.Map<IReadOnlyList<UserRoleResponse>>(
-                entity.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
+                entity.UserRoles.Where(ar => !ar.IsDeleted).ToList()
             ),
             Permissions = entity
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+                .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])
                 .Where(rp => rp.Permission != null)
                 .Select(rp => rp.Permission.PermissionCode)

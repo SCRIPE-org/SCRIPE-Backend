@@ -110,9 +110,9 @@ public sealed partial class RefreshTokenCommandHandler
         }
 
         if (
-            token.ImpersonatorAdminId.HasValue
+            token.ImpersonatorUserId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
-                token.ImpersonatorAdminId.Value,
+                token.ImpersonatorUserId.Value,
                 token.CreatedAt,
                 ct
             )
@@ -155,7 +155,7 @@ public sealed partial class RefreshTokenCommandHandler
         string? editionName = null;
         Identity.Application.DTOs.User.UserResponse? userProfile = null;
 
-        var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
+        var isImpersonatedSession = token.ImpersonatorUserId.HasValue;
         var now = DateTime.UtcNow;
         var newRefreshToken = new RefreshToken
         {
@@ -165,7 +165,7 @@ public sealed partial class RefreshTokenCommandHandler
             TenantId = token.TenantId,
             // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
-            ImpersonatorAdminId = token.ImpersonatorAdminId,
+            ImpersonatorUserId = token.ImpersonatorUserId,
             Token = newRefreshTokenValue,
             CreatedAt = now,
             ExpiresAt = isImpersonatedSession
@@ -186,7 +186,7 @@ public sealed partial class RefreshTokenCommandHandler
         {
             var adminSession = await BuildAdminRefreshSessionAsync(
                 token.UserId.Value,
-                token.ImpersonatorAdminId,
+                token.ImpersonatorUserId,
                 request.RequestOrigin,
                 ct
             );

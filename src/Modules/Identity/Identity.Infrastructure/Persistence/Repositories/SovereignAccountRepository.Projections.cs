@@ -22,7 +22,7 @@ public sealed partial class SovereignAccountRepository
             .TenantMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m =>
-                m.AdminId == adminId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now)
+                m.UserId == adminId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now)
             )
             .OrderBy(m => m.GrantedAt)
             .Take(20)
@@ -181,9 +181,9 @@ public sealed partial class SovereignAccountRepository
                 );
 
         var activePasskeys = await _db
-            .AdminPasskeys.IgnoreQueryFilters()
+            .UserPasskeys.IgnoreQueryFilters()
             .AsNoTracking()
-            .CountAsync(p => p.AdminId == adminId && !p.IsDeleted, ct);
+            .CountAsync(p => p.UserId == adminId && !p.IsDeleted, ct);
 
         var activeBranches = tenantId is null
             ? 1

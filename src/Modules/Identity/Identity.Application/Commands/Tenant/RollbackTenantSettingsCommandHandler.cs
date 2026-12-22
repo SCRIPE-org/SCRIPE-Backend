@@ -167,7 +167,7 @@ public sealed class RollbackTenantSettingsCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = "rollback",
                 PreviousValueJson = previousBrandingSnapshot,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildPublishedBrandingSnapshot(

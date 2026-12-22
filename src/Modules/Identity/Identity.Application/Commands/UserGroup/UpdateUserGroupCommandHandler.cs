@@ -186,11 +186,11 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         if (_permissionCache != null)
         {
             var details = await _repo.GetByIdWithDetailsAsync(group.Id, ct);
-            if (details?.AdminUserGroups is { Count: > 0 })
+            if (details?.UserGroupMemberships is { Count: > 0 })
             {
-                foreach (var member in details.AdminUserGroups)
+                foreach (var member in details.UserGroupMemberships)
                 {
-                    _permissionCache.InvalidateAdmin(member.AdminId);
+                    _permissionCache.InvalidateAdmin(member.UserId);
                 }
             }
             else

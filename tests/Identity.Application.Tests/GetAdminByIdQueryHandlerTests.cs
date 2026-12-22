@@ -98,20 +98,20 @@ public sealed class GetAdminByIdQueryHandlerTests
             Username = "multi-tenant-admin",
             TenantId = null,
         };
-        admin.AdminRoles.Add(
+        admin.UserRoles.Add(
             new UserRole
             {
-                AdminId = _adminId,
+                UserId = _adminId,
                 RoleId = roleA.Id,
                 Role = roleA,
                 TenantId = _tenantA,
                 IsActive = true,
             }
         );
-        admin.AdminRoles.Add(
+        admin.UserRoles.Add(
             new UserRole
             {
-                AdminId = _adminId,
+                UserId = _adminId,
                 RoleId = roleB.Id,
                 Role = roleB,
                 TenantId = _tenantB,

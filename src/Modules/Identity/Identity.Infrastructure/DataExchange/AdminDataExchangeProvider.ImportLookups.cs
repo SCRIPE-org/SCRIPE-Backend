@@ -107,8 +107,8 @@ public sealed partial class AdminDataExchangeProvider
         {
             var batch = await db
                 .Users.IgnoreQueryFilters()
-                .Include(a => a.AdminRoles)
-                .Include(a => a.AdminUserGroups)
+                .Include(a => a.UserRoles)
+                .Include(a => a.UserGroupMemberships)
                 .Where(a =>
                     a.TenantId == context.TenantId && !a.IsDeleted && idBatch.Contains(a.Id)
                 )

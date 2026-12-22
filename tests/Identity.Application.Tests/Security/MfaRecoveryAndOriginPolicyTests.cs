@@ -171,7 +171,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = targetId,
+            UserId = targetId,
             CredentialId = "cred-1",
             PublicKey = "pk-1",
             DeviceName = "YubiKey",

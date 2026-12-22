@@ -10,10 +10,10 @@ namespace Identity.Domain.Entities;
 public class UserPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>The administrator who owns these workstation preferences.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>Navigation property to the owning administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Optional tenant scope for tenant-specific preference overrides.</summary>
     public Guid? TenantId { get; set; }

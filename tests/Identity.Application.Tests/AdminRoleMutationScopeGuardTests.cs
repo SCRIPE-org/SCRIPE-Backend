@@ -87,7 +87,7 @@ public sealed class AdminRoleMutationScopeGuardTests
             Username = "caller",
             Email = "caller@example.test",
             TenantId = tenantA,
-            AdminRoles = [new UserRole { Role = callerRole, IsActive = true }],
+            UserRoles = [new UserRole { Role = callerRole, IsActive = true }],
         };
         var role = new Role { Id = roleId, Priority = 10 };
 

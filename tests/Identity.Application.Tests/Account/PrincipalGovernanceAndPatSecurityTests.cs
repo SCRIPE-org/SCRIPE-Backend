@@ -98,10 +98,10 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
                 }
                 : null,
         };
-        admin.AdminRoles.Add(
+        admin.UserRoles.Add(
             new UserRole
             {
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = role.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -414,8 +414,8 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .Received(1)
             .AddDelegationAsync(
                 Arg.Is<UserDelegation>(d =>
-                    d.PrincipalAdminId == callerId
-                    && d.DelegateAdminId == colleagueId
+                    d.PrincipalUserId == callerId
+                    && d.DelegateUserId == colleagueId
                     && d.DelegationType != "BreakGlass"
                 ),
                 Arg.Any<CancellationToken>()
@@ -658,7 +658,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         var existingPat = new PersonalAccessToken
         {
             Id = Guid.NewGuid(),
-            AdminId = ownerId,
+            UserId = ownerId,
             TenantId = tenantId,
             Name = "CI Exporter",
             TokenPrefix = "scr_pat_old",

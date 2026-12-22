@@ -16,7 +16,7 @@ public partial class RoleRepository
     public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
-        return await context.AdminRoles.Where(new AdminRoleByRoleSpec(roleId)).CountAsync(ct);
+        return await context.UserRoles.Where(new AdminRoleByRoleSpec(roleId)).CountAsync(ct);
     }
 
     /// <summary>
@@ -57,8 +57,8 @@ public partial class RoleRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .AdminRoles.Where(new AdminRoleByRoleSpec(roleId))
-            .Select(ar => ar.AdminId)
+            .UserRoles.Where(new AdminRoleByRoleSpec(roleId))
+            .Select(ar => ar.UserId)
             .Distinct()
             .ToListAsync(ct);
     }
@@ -138,7 +138,7 @@ public partial class RoleRepository
                 && r.IsDeletable
                 && !r.IsTenantSuperAdmin
                 && !r.IsDefaultRole
-                && !context.AdminRoles.Any(ar => ar.RoleId == r.Id && ar.IsActive && !ar.IsDeleted)
+                && !context.UserRoles.Any(ar => ar.RoleId == r.Id && ar.IsActive && !ar.IsDeleted)
             )
             .ExecuteUpdateAsync(
                 setters =>

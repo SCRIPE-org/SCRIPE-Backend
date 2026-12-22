@@ -135,7 +135,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             TenantId = null,
             IsProtected = false,
             IsSuperAdmin = false,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
@@ -194,7 +194,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 IsActive = true,
             },
         ];
-        admin.AdminRoles =
+        admin.UserRoles =
         [
             new UserRole
             {
@@ -210,7 +210,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = TenantA,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchId,
@@ -221,7 +221,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             new ScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = TenantA,
                 PermissionId = perm.Id,
                 Permission = perm,
@@ -409,12 +409,12 @@ public sealed class BoundGrantAndSeedingHardeningTests
         {
             Id = callerAdminId,
             TenantId = TenantA,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = callerAdminId,
+                    UserId = callerAdminId,
                     RoleId = callerRole.Id,
                     Role = callerRole,
                     TenantId = TenantA,

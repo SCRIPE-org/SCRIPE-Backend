@@ -149,8 +149,8 @@ public sealed class AssignRoleToAdminPersistenceTests
             currentUser
         );
         var persisted = await verifyDb
-            .AdminRoles.AsNoTracking()
-            .SingleAsync(ar => ar.AdminId == adminId && ar.RoleId == roleId);
+            .UserRoles.AsNoTracking()
+            .SingleAsync(ar => ar.UserId == adminId && ar.RoleId == roleId);
         persisted.Id.Should().NotBe(Guid.Empty);
         persisted.TenantId.Should().Be(tenantId);
         persisted.InheritToChildren.Should().BeTrue();
@@ -310,15 +310,15 @@ public sealed class AssignRoleToAdminPersistenceTests
         );
         (
             await verifyDb
-                .AdminRoles.AsNoTracking()
-                .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == roleId)
+                .UserRoles.AsNoTracking()
+                .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == roleId)
         )
             .Should()
             .BeTrue();
         (
             await verifyDb
-                .AdminUserGroups.AsNoTracking()
-                .AnyAsync(aug => aug.AdminId == adminId && aug.UserGroupId == groupId)
+                .UserGroupMemberships.AsNoTracking()
+                .AnyAsync(aug => aug.UserId == adminId && aug.UserGroupId == groupId)
         )
             .Should()
             .BeTrue();

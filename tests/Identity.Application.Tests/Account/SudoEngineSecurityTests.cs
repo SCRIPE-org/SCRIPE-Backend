@@ -331,7 +331,7 @@ public sealed class SudoEngineSecurityTests
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = superId,
+                        UserId = superId,
                         CredentialId = "AQIDBAUGBwg",
                         PublicKey = "AQIDBAUGBwg",
                         DeviceName = "MacBook Pro Touch ID",
@@ -500,7 +500,7 @@ public sealed class SudoEngineSecurityTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = credB64Url,
             PublicKey = pubKeyB64Url,
             SignatureCounter = 4,
@@ -551,7 +551,7 @@ public sealed class SudoEngineSecurityTests
 
         Assert.True(beginResult.IsSuccess);
         Assert.NotNull(storedChallenge);
-        Assert.Equal(adminId, storedChallenge!.AdminId);
+        Assert.Equal(adminId, storedChallenge!.UserId);
         Assert.Equal("sudo", storedChallenge.CeremonyType);
         Assert.False(string.IsNullOrWhiteSpace(beginResult.Value.ChallengeToken));
         Assert.Equal(storedChallenge.ChallengeToken, beginResult.Value.ChallengeToken);
@@ -739,7 +739,7 @@ public sealed class SudoEngineSecurityTests
                     new()
                     {
                         Id = passkeyId,
-                        AdminId = adminId,
+                        UserId = adminId,
                         CredentialId = "AQID",
                         PublicKey = "AQID",
                         DeviceName = "Only Passkey",
@@ -812,7 +812,7 @@ public sealed class SudoEngineSecurityTests
             PasswordHash = "pw-hash",
             IsActive = true,
         };
-        var profile = new UserSecurityProfile { AdminId = adminId, TenantId = tenantId };
+        var profile = new UserSecurityProfile { UserId = adminId, TenantId = tenantId };
 
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);

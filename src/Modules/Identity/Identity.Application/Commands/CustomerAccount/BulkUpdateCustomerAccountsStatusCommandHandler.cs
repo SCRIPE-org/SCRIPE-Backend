@@ -107,12 +107,12 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
         }
         else
         {
-            var isGlobal = isProtected && admin.AdminRoles.Any(ar => ar.TenantId == null);
+            var isGlobal = isProtected && admin.UserRoles.Any(ar => ar.TenantId == null);
 
             if (!isGlobal)
             {
                 var explicitlyAssignedTenantIds = admin
-                    .AdminRoles.Where(ar => ar.TenantId.HasValue)
+                    .UserRoles.Where(ar => ar.TenantId.HasValue)
                     .Select(ar => ar.TenantId!.Value)
                     .Distinct()
                     .ToList();

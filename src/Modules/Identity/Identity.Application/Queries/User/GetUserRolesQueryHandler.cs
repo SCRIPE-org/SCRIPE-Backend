@@ -87,7 +87,7 @@ public sealed class GetUserRolesQueryHandler
             }
 
             var adminTenantIds = admin
-                .AdminRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
+                .UserRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId!.Value)
                 .ToList();
 
@@ -101,7 +101,7 @@ public sealed class GetUserRolesQueryHandler
         }
 
         var activeRoles = admin
-            .AdminRoles.Where(ar =>
+            .UserRoles.Where(ar =>
                 !ar.IsDeleted
                 && (
                     accessibleTenantIds == null

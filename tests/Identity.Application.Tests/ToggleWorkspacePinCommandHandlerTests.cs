@@ -101,7 +101,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Value.PinSortOrder.Should().Be(10);
 
         addedPin.Should().NotBeNull();
-        addedPin!.AdminId.Should().Be(adminId);
+        addedPin!.UserId.Should().Be(adminId);
         addedPin.TenantId.Should().Be(tenantId);
         addedPin.WorkspaceId.Should().Be(workspace.Id);
         addedPin.SortOrder.Should().Be(10);
@@ -318,7 +318,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Value.PinSortOrder.Should().Be(0);
 
         persistedPin.Should().NotBeNull();
-        persistedPin!.AdminId.Should().Be(adminId);
+        persistedPin!.UserId.Should().Be(adminId);
         persistedPin.TenantId.Should().Be(tenantId);
         persistedPin.WorkspaceId.Should().Be(adminWs.Id);
         persistedPin.SortOrder.Should().Be(0);

@@ -179,7 +179,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
             var passkey = new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId.Value,
+                UserId = adminId.Value,
                 TenantId = passkeyTenantId,
                 CredentialId = credentialIdB64Url,
                 PublicKey = publicKeyB64Url,

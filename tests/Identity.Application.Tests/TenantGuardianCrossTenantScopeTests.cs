@@ -210,18 +210,18 @@ public sealed class TenantGuardianCrossTenantScopeTests
             PasswordHash = "hash",
             IsLastSuperAdminInTenant = true,
         };
-        lastSuperAdmin.AdminRoles.Add(
+        lastSuperAdmin.UserRoles.Add(
             new UserRole
             {
-                AdminId = lastSuperAdminId,
+                UserId = lastSuperAdminId,
                 RoleId = activeSuperRoleId,
                 Role = activeSuperRole,
             }
         );
-        lastSuperAdmin.AdminRoles.Add(
+        lastSuperAdmin.UserRoles.Add(
             new UserRole
             {
-                AdminId = lastSuperAdminId,
+                UserId = lastSuperAdminId,
                 RoleId = deletedSuperRoleId,
                 Role = deletedSuperRole,
             }

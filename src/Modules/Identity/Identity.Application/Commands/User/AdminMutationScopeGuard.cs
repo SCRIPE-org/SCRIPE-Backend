@@ -58,19 +58,19 @@ public static class AdminMutationScopeGuard
         }
 
         // Role-free tenant accounts still belong to their home tenant.
-        if (admin.AdminRoles.Count == 0)
+        if (admin.UserRoles.Count == 0)
         {
             return accessibleTenantIds.Contains(admin.TenantId.Value);
         }
 
         // A global or foreign tenant role makes the account shared beyond this scope.
-        if (admin.AdminRoles.Any(role => !role.TenantId.HasValue))
+        if (admin.UserRoles.Any(role => !role.TenantId.HasValue))
         {
             return false;
         }
 
         var accountTenantIds = admin
-            .AdminRoles.Where(role => role.TenantId.HasValue)
+            .UserRoles.Where(role => role.TenantId.HasValue)
             .Select(role => role.TenantId!.Value)
             .ToHashSet();
 

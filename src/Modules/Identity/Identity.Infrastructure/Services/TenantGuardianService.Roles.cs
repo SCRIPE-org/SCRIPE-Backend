@@ -130,7 +130,7 @@ public partial class TenantGuardianService
             .Where(new ActiveAndNotDeletedSpec<global::Identity.Domain.Entities.User>())
             .Where(new AdminWithSuperAdminRoleSpec())
             .Where(a =>
-                a.AdminRoles.Any(ar =>
+                a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.Role != null
                     && !ar.Role.IsDeleted

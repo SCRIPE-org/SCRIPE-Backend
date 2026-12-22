@@ -118,8 +118,8 @@ public sealed class GetTenantByIdQueryHandler
 
         // Enrich with primary admin email (first active admin)
         var primaryAdminEmail = tenant
-            .AdminRoles.Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
-            .Select(ar => ar.Admin.Email)
+            .UserRoles.Where(ar => ar.User != null && !ar.User.IsDeleted)
+            .Select(ar => ar.User.Email)
             .FirstOrDefault();
         if (!string.IsNullOrEmpty(primaryAdminEmail))
         {

@@ -333,7 +333,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "P1",
                 TokenPrefix = "scr_pat_1",
@@ -343,7 +343,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "P2",
                 TokenPrefix = "scr_pat_2",
@@ -479,11 +479,11 @@ public sealed class AccountFeatureQuotaTests
                 },
             ],
         };
-        admin.AdminRoles =
+        admin.UserRoles =
         [
             new UserRole
             {
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = roleId,
                 TenantId = tenantId,
                 IsActive = true,

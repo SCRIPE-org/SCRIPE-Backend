@@ -149,7 +149,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
                     return AccountScopePolicyHelper.Forbidden(localizer);
 
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

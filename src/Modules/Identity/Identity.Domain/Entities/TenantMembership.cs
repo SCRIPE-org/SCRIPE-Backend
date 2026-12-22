@@ -14,7 +14,7 @@ namespace Identity.Domain.Entities;
 public class TenantMembership : AuditableEntity<Guid>
 {
     /// <summary>Identifier of the administrator granted cross-tenant membership.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>
     /// The tenant this membership grants access to. Deliberately NOT named "TenantId" —
@@ -39,11 +39,11 @@ public class TenantMembership : AuditableEntity<Guid>
     public DateTime? ExpiresAt { get; set; }
 
     /// <summary>Identifier of the administrator who granted this membership.</summary>
-    public Guid GrantedByAdminId { get; set; }
+    public Guid GrantedByUserId { get; set; }
 
     // Navigation
     /// <summary>Navigation property to the member administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Navigation property to the granted member tenant.</summary>
     public virtual Tenant MemberTenant { get; set; } = null!;

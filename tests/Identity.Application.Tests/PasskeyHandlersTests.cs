@@ -127,7 +127,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == adminId
+                    c.UserId == adminId
                     && c.Challenge == WebAuthnChallengeHelper.ToBase64Url(dummyChallenge)
                     && c.OptionsJson == "{\"rp\":{\"id\":\"localhost\"}}"
                 ),
@@ -150,7 +150,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = challengeB64Url,
-            AdminId = adminId,
+            UserId = adminId,
             CeremonyType = "registration",
             OptionsJson = optionsJson,
             Origin = "http://localhost:3000",
@@ -233,7 +233,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<UserPasskey>(p =>
-                    p.AdminId == adminId
+                    p.UserId == adminId
                     && p.DeviceName == "My Laptop"
                     && p.Aaguid == winHelloAaguid.ToString()
                     && p.Transports == "internal,hybrid"
@@ -276,7 +276,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = b64Url,
-            AdminId = adminId,
+            UserId = adminId,
             CeremonyType = "registration",
             OptionsJson = "{\"rp\":{\"id\":\"localhost\"}}",
         };
@@ -448,7 +448,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = Convert.ToBase64String(new byte[] { 1, 2, 3 }),
             PublicKey = Convert.ToBase64String(new byte[] { 4, 5, 6 }),
             SignatureCounter = 0,
@@ -620,7 +620,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 1, 2, 3, 4 }),
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 4, 5, 6, 7 }),
             SignatureCounter = 0,
@@ -758,7 +758,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = Convert.ToBase64String(new byte[] { 21, 22, 23 }),
             PublicKey = Convert.ToBase64String(new byte[] { 24, 25, 26 }),
             SignatureCounter = 0,
@@ -891,7 +891,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = Convert.ToBase64String(new byte[] { 31, 32, 33 }),
             PublicKey = Convert.ToBase64String(new byte[] { 34, 35, 36 }),
             SignatureCounter = 0,
@@ -1034,7 +1034,7 @@ public sealed class PasskeyHandlersTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 DeviceName = "YubiKey",
                 CredentialId = "cred-1",
                 CreatedAt = DateTime.UtcNow,
@@ -1071,7 +1071,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = adminId,
             DeviceName = "Old Name",
         };
         _passkeyRepository.GetByIdAsync(passkeyId, Arg.Any<CancellationToken>()).Returns(passkey);
@@ -1109,7 +1109,7 @@ public sealed class PasskeyHandlersTests
                 new UserPasskey
                 {
                     Id = otherPasskeyId,
-                    AdminId = Guid.NewGuid(),
+                    UserId = Guid.NewGuid(),
                     DeviceName = "Other",
                 }
             );
@@ -1155,7 +1155,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = adminId,
             DeviceName = "Touch ID",
         };
         _passkeyRepository.GetByIdAsync(passkeyId, Arg.Any<CancellationToken>()).Returns(passkey);
@@ -1198,7 +1198,7 @@ public sealed class PasskeyHandlersTests
                 new UserPasskey
                 {
                     Id = otherPasskeyId,
-                    AdminId = Guid.NewGuid(),
+                    UserId = Guid.NewGuid(),
                     DeviceName = "Foreign",
                 }
             );
@@ -1208,7 +1208,7 @@ public sealed class PasskeyHandlersTests
                 new UserPasskey
                 {
                     Id = passkeyId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     DeviceName = "Final Key",
                 }
             );
@@ -1270,7 +1270,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = credentialIdB64Url,
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(publicKeyBytes),
             DeviceName = "MacBook Pro Touch ID",
@@ -1285,7 +1285,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = challengeB64Url,
-            AdminId = adminId,
+            UserId = adminId,
             CeremonyType = "sudo",
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
@@ -1393,7 +1393,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = Convert.ToBase64String(credBytes),
             PublicKey = Convert.ToBase64String(new byte[] { 4, 5, 6 }),
             SignatureCounter = 0,
@@ -1426,7 +1426,7 @@ public sealed class PasskeyHandlersTests
         var dbChallenge = new WebAuthnChallenge
         {
             Id = dbChallengeId,
-            AdminId = adminId,
+            UserId = adminId,
             Challenge = b64Url,
             CeremonyType = "authentication",
             OptionsJson = "{\"rpId\":\"localhost\"}",
@@ -1594,7 +1594,7 @@ public sealed class PasskeyHandlersTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Challenge = challengeB64Url,
                     CeremonyType = "sudo",
                     OptionsJson = "{\"rpId\":\"localhost\"}",
@@ -1604,7 +1604,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             CredentialId = "other-cred",
             PublicKey = "other-key",
             DeviceName = "Alien YubiKey",
@@ -1733,7 +1733,7 @@ public sealed class PasskeyHandlersTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = tenantAdminId,
+                    UserId = tenantAdminId,
                     CredentialId = WebAuthnChallengeHelper.ToBase64Url(credBytes),
                     PublicKey = "pub",
                     DeviceName = "Al-Ahly YubiKey",
@@ -1782,7 +1782,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == tenantAdminId && c.CeremonyType == "authentication"
+                    c.UserId == tenantAdminId && c.CeremonyType == "authentication"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -1857,7 +1857,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == null && c.CeremonyType == "authentication"
+                    c.UserId == null && c.CeremonyType == "authentication"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -1896,7 +1896,7 @@ public sealed class PasskeyHandlersTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    AdminId = adminId,
+                    UserId = adminId,
                     CeremonyType = "sudo",
                     OptionsJson = null,
                 }
@@ -1941,7 +1941,7 @@ public sealed class PasskeyHandlersTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = credentialIdB64Url,
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 24, 25, 26 }),
             DeviceName = "Security Key",
@@ -1972,7 +1972,7 @@ public sealed class PasskeyHandlersTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    AdminId = adminId,
+                    UserId = adminId,
                     CeremonyType = "sudo",
                     OptionsJson = "{\"rpId\":\"localhost\"}",
                 }
@@ -2069,7 +2069,7 @@ public sealed class PasskeyHandlersTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Challenge = challengeB64Url,
                     CeremonyType = "registration",
                     ChallengeToken = "expected-reg-token",

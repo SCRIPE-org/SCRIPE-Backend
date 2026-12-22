@@ -32,13 +32,13 @@ public class AdminPasskeyConfiguration : IEntityTypeConfiguration<UserPasskey>
         // so soft-deleted passkeys never block re-registration of the same authenticator credential (PK-01).
 
         // Index for admin lookups (list passkeys, exclude during registration)
-        builder.HasIndex(p => p.AdminId);
-        builder.HasIndex(p => p.TenantId).HasDatabaseName("IX_admin_passkeys_tenant_id");
+        builder.HasIndex(p => p.UserId);
+        builder.HasIndex(p => p.TenantId).HasDatabaseName("IX_user_passkeys_tenant_id");
 
         builder
-            .HasOne(p => p.Admin)
+            .HasOne(p => p.User)
             .WithMany()
-            .HasForeignKey(p => p.AdminId)
+            .HasForeignKey(p => p.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

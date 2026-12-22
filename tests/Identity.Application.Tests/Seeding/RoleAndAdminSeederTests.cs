@@ -778,8 +778,8 @@ public sealed class RoleAndAdminSeederTests
             reloadedTenantAdmin.PasswordHash.Should().Be("HASHED::TenantExisting!2026");
 
             var tenantAdminPlatformRoles = await context
-                .AdminRoles.IgnoreQueryFilters()
-                .Where(ar => ar.AdminId == tenantScopedAdmin.Id)
+                .UserRoles.IgnoreQueryFilters()
+                .Where(ar => ar.UserId == tenantScopedAdmin.Id)
                 .ToListAsync();
             tenantAdminPlatformRoles.Should().BeEmpty();
         }

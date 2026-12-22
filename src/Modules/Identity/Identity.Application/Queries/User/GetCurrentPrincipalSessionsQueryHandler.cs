@@ -75,9 +75,9 @@ public sealed class GetCurrentPrincipalSessionsQueryHandler
                 t.CreatedAt,
                 t.ExpiresAt,
                 t.Token == currentTokenHash,
-                t.ImpersonatorAdminId.HasValue,
-                t.ImpersonatorAdminId.HasValue
-                    ? _idEncryption.Encrypt(t.ImpersonatorAdminId.Value)
+                t.ImpersonatorUserId.HasValue,
+                t.ImpersonatorUserId.HasValue
+                    ? _idEncryption.Encrypt(t.ImpersonatorUserId.Value)
                     : null
             ))
             .ToList();

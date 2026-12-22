@@ -28,7 +28,7 @@ public sealed partial class ImpersonateUserCommandHandler
             Id = Guid.NewGuid(),
             UserId = admin.Id,
             TenantId = admin.TenantId,
-            ImpersonatorAdminId = effectiveImpersonatorId,
+            ImpersonatorUserId = effectiveImpersonatorId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = now.AddHours(8),

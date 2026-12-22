@@ -99,7 +99,7 @@ public partial class UserRepository
                 !role.IsDeleted
                 && (!role.TenantId.HasValue || !tenantIds.Contains(role.TenantId.Value))
             )
-            .Select(role => role.AdminId);
+            .Select(role => role.UserId);
 
         return query.Where(admin => !outOfScopeAdminIds.Contains(admin.Id));
     }

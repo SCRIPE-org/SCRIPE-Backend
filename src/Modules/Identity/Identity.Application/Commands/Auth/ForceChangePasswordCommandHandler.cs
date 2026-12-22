@@ -206,7 +206,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         }
 
         var policyTenantId = admin.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         if (_passwordMutationService is null)
         {

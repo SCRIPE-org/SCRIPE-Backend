@@ -35,7 +35,7 @@ internal static class TenantUserLookupQueryHelper
                 a.Username,
                 a.Email,
                 PrimaryRole = a
-                    .AdminRoles.Where(ar => !ar.IsDeleted)
+                    .UserRoles.Where(ar => !ar.IsDeleted)
                     .Select(ar => ar.Role.NameEn)
                     .FirstOrDefault(),
             })

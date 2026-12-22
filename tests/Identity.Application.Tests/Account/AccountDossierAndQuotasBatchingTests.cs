@@ -25,7 +25,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
             Email = "tariq@alahly.example",
             Username = "tariq",
         };
-        var securityProfile = new UserSecurityProfile { AdminId = adminId, TenantId = tenantId };
+        var securityProfile = new UserSecurityProfile { UserId = adminId, TenantId = tenantId };
         var memberships = new List<AdminClubMembershipReadModel>
         {
             new(

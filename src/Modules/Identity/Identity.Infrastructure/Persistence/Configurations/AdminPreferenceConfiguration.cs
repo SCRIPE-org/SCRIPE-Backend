@@ -14,7 +14,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<UserPrefere
     /// </summary>
     public void Configure(EntityTypeBuilder<UserPreference> builder)
     {
-        builder.ToTable("admin_preferences");
+        builder.ToTable("user_preferences");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.SchemaVersion).HasDefaultValue(5);
@@ -46,13 +46,13 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<UserPrefere
             .HasDefaultValue("medium");
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
-        builder.HasIndex(x => x.AdminId).IsUnique();
+        builder.HasIndex(x => x.UserId).IsUnique();
         builder.HasIndex(x => x.TenantId);
 
         builder
-            .HasOne(x => x.Admin)
+            .HasOne(x => x.User)
             .WithOne()
-            .HasForeignKey<UserPreference>(x => x.AdminId)
+            .HasForeignKey<UserPreference>(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

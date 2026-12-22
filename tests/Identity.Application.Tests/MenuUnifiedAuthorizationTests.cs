@@ -226,11 +226,11 @@ public sealed class MenuUnifiedAuthorizationTests
                 new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
-                    AdminRoles =
+                    UserRoles =
                     [
                         new UserRole
                         {
-                            AdminId = adminId,
+                            UserId = adminId,
                             RoleId = roleId,
                             IsActive = true,
                         },

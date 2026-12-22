@@ -73,7 +73,7 @@ public sealed class GetOidcIdentityQueryHandler
             return Error.Problem(_l["auth.invalidRefreshToken"] ?? "Invalid refresh token");
         }
 
-        if (refreshToken.ImpersonatorAdminId.HasValue)
+        if (refreshToken.ImpersonatorUserId.HasValue)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,

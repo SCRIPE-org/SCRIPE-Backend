@@ -987,7 +987,7 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             );
         }
 
-        // 2. WebAuthnChallenge (Identity) MUST guard nullable AdminId IS NOT NULL and forbid unscoped/platform access without bypass
+        // 2. WebAuthnChallenge (Identity) MUST guard nullable UserId IS NOT NULL and forbid unscoped/platform access without bypass
         using (
             var idCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
                 RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Identity", "Oracle")!
@@ -1010,12 +1010,12 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             );
             // Outer FK column MUST be schema+table qualified and IS NOT NULL guarded
             Assert.Contains(
-                "\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\" IS NOT NULL AND EXISTS",
+                "\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"USER_ID\" IS NOT NULL AND EXISTS",
                 webAuthnFn.Sql,
                 StringComparison.OrdinalIgnoreCase
             );
             Assert.Contains(
-                "p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\"",
+                "p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"USER_ID\"",
                 webAuthnFn.Sql,
                 StringComparison.OrdinalIgnoreCase
             );

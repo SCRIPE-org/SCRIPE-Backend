@@ -134,10 +134,10 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
         if (_permissionCache != null)
         {
             var details = await _repo.GetByIdWithDetailsAsync(groupId, ct);
-            if (details?.AdminUserGroups is { Count: > 0 })
+            if (details?.UserGroupMemberships is { Count: > 0 })
             {
-                foreach (var member in details.AdminUserGroups)
-                    _permissionCache.InvalidateAdmin(member.AdminId);
+                foreach (var member in details.UserGroupMemberships)
+                    _permissionCache.InvalidateAdmin(member.UserId);
             }
             else
             {

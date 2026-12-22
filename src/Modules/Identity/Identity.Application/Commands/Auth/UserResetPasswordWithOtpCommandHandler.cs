@@ -82,7 +82,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var targetAdminId = credentialResult.TokenEntity?.TargetAdminId;
+        var targetAdminId = credentialResult.TokenEntity?.TargetUserId;
         var permittedAdmins = eligibleAdmins
             .Where(a =>
                 (

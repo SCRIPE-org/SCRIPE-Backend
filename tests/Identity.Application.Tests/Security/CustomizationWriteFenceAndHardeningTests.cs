@@ -1746,7 +1746,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = adminId,
+                ChangedByUserId = adminId,
                 ChangeType = "publish",
                 PreviousValueJson = originalLiveBranding,
                 NewValueJson = publishedV2Branding,
@@ -1777,7 +1777,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = adminId,
+                ChangedByUserId = adminId,
                 ChangeType = "preset-apply",
                 PreviousValueJson = """{"colorTheme":"blue"}""",
                 NewValueJson = """{"colorTheme":"slate"}""",
@@ -1833,7 +1833,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = sysAdminId,
+                ChangedByUserId = sysAdminId,
                 ChangeType = "safe-mode-off",
                 PreviousValueJson = null,
                 NewValueJson = null,
@@ -2603,7 +2603,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = "publish",
                     VersionNumber = 3,
                     PreviousValueJson =
@@ -2630,7 +2630,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = "publish",
                     VersionNumber = 2,
                     PreviousValueJson = """{"customCss":"","primaryColor":"#445566"}""",
@@ -2653,7 +2653,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = "publish",
                     VersionNumber = 1,
                     PreviousValueJson = null,
@@ -2680,7 +2680,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = "publish",
                     VersionNumber = 4,
                     PreviousValueJson = """

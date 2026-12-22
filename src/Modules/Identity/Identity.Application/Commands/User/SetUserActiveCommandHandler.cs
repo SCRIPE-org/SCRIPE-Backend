@@ -119,7 +119,7 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
         // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
         // on Tenant). Clear them first so only the Admin row itself gets attached.
         admin.Tenant = null;
-        admin.AdminRoles = [];
+        admin.UserRoles = [];
         _adminRepository.Update(admin);
         admin.AdvanceRowVersion();
         try

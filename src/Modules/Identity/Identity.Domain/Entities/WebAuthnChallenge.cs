@@ -23,7 +23,7 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     /// Admin ID for the ceremony. Null during discoverable authentication
     /// (where the admin is identified by the credential's userHandle).
     /// </summary>
-    public Guid? AdminId { get; set; }
+    public Guid? UserId { get; set; }
 
     /// <summary>
     /// Type of WebAuthn ceremony: "registration" or "authentication".
@@ -62,5 +62,5 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the administrator associated with this ceremony, if known.</summary>
-    public virtual global::Identity.Domain.Entities.User? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 }

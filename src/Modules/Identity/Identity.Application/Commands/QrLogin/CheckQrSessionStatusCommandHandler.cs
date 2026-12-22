@@ -139,7 +139,7 @@ public sealed class CheckQrSessionStatusCommandHandler
             QrSessionStatus.Consumed,
             ct
         );
-        if (!won || session.ApprovedByAdminId is not { } approverId)
+        if (!won || session.ApprovedByUserId is not { } approverId)
             return StatusOnly("consumed");
 
         // Re-validate the approving admin at the moment of delivery.

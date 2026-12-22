@@ -162,7 +162,7 @@ public sealed class AssignRoleToUserCommandHandler
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
         if (
-            adminWithRoles?.AdminRoles.Any(ar =>
+            adminWithRoles?.UserRoles.Any(ar =>
                 ar.RoleId == roleId.Value && ar.TenantId == tenantId
             ) == true
         )
@@ -173,7 +173,7 @@ public sealed class AssignRoleToUserCommandHandler
         var adminRole = new UserRole
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId.Value,
+            UserId = adminId.Value,
             RoleId = roleId.Value,
             TenantId = tenantId,
             InheritToChildren = request.InheritToChildren,

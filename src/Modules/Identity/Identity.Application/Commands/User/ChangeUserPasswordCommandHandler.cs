@@ -136,7 +136,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
             return scopeError;
 
         var policyTenantId = adminWithRoles.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",

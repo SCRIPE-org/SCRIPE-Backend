@@ -330,7 +330,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             Username = "shared-target",
             Email = "shared@example.test",
             TenantId = TenantA,
-            AdminRoles = [new UserRole { RoleId = roleId, TenantId = tenantB }],
+            UserRoles = [new UserRole { RoleId = roleId, TenantId = tenantB }],
         };
         var caller = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(TenantA);
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();

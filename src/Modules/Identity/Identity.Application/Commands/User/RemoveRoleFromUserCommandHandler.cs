@@ -122,7 +122,7 @@ public sealed class RemoveRoleFromUserCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
-        var assignment = admin.AdminRoles.FirstOrDefault(ar =>
+        var assignment = admin.UserRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId
         );
         if (assignment == null)
@@ -165,7 +165,7 @@ public sealed class RemoveRoleFromUserCommandHandler
             }
         }
 
-        admin.AdminRoles.Remove(assignment);
+        admin.UserRoles.Remove(assignment);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role removal

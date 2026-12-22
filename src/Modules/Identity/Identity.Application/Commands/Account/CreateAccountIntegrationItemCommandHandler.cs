@@ -219,7 +219,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         var pat = new PersonalAccessToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Name = p.Name.Trim(),
             Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),

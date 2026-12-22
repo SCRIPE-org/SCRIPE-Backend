@@ -40,10 +40,10 @@ public sealed partial class RefreshTokenCommandHandler
                     return originError;
             }
 
-            if (token.ImpersonatorAdminId.HasValue)
+            if (token.ImpersonatorUserId.HasValue)
             {
                 var impersonator = await _adminRepository.GetWithRolesAsync(
-                    token.ImpersonatorAdminId.Value,
+                    token.ImpersonatorUserId.Value,
                     ct
                 );
                 if (impersonator is null)
@@ -64,8 +64,8 @@ public sealed partial class RefreshTokenCommandHandler
                     ReplaceRefreshToken: token,
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
-                    ImpersonatorAdminId: token.ImpersonatorAdminId,
-                    CheckPasswordExpiry: !token.ImpersonatorAdminId.HasValue,
+                    ImpersonatorAdminId: token.ImpersonatorUserId,
+                    CheckPasswordExpiry: !token.ImpersonatorUserId.HasValue,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
                 ),

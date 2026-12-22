@@ -14,7 +14,7 @@ public class AdminConfiguration : IEntityTypeConfiguration<global::Identity.Doma
     /// </summary>
     public void Configure(EntityTypeBuilder<global::Identity.Domain.Entities.User> builder)
     {
-        builder.ToTable("Admins");
+        builder.ToTable("Users");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Username).IsRequired().HasMaxLength(100);
@@ -77,9 +77,9 @@ public class AdminConfiguration : IEntityTypeConfiguration<global::Identity.Doma
         builder.Property(a => a.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder
-            .HasMany(a => a.AdminRoles)
-            .WithOne(ar => ar.Admin)
-            .HasForeignKey(ar => ar.AdminId)
+            .HasMany(a => a.UserRoles)
+            .WithOne(ar => ar.User)
+            .HasForeignKey(ar => ar.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -217,8 +217,8 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingLinks = await context
-            .AdminRoles.IgnoreQueryFilters()
-            .Where(ar => trackedAdminIds.Contains(ar.AdminId) && ar.TenantId == scripeTenantId)
+            .UserRoles.IgnoreQueryFilters()
+            .Where(ar => trackedAdminIds.Contains(ar.UserId) && ar.TenantId == scripeTenantId)
             .ToListAsync(ct);
 
         var changes = 0;
@@ -230,14 +230,14 @@ public partial class IdentityDevDataSeeder
                 .Select(c => rolesByCode[c].Id)
                 .ToHashSet();
 
-            var adminLinks = existingLinks.Where(l => l.AdminId == adminId).ToList();
+            var adminLinks = existingLinks.Where(l => l.UserId == adminId).ToList();
             foreach (
                 var stale in adminLinks.Where(l =>
                     managedRoleIds.Contains(l.RoleId) && !desiredRoleIds.Contains(l.RoleId)
                 )
             )
             {
-                context.AdminRoles.Remove(stale);
+                context.UserRoles.Remove(stale);
                 changes++;
             }
 
@@ -246,11 +246,11 @@ public partial class IdentityDevDataSeeder
                 var match = adminLinks.FirstOrDefault(l => l.RoleId == roleId);
                 if (match is null)
                 {
-                    await context.AdminRoles.AddAsync(
+                    await context.UserRoles.AddAsync(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId,
+                            UserId = adminId,
                             RoleId = roleId,
                             TenantId = scripeTenantId,
                             IsDeleted = false,

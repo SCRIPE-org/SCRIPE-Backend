@@ -86,7 +86,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             IsAccountActivated = true,
             MustChangePassword = mustChangePassword,
             TenantId = tenantId,
-            AdminRoles = [],
+            UserRoles = [],
         };
 
     private void SetupTokenIssuance(global::Identity.Domain.Entities.User admin)

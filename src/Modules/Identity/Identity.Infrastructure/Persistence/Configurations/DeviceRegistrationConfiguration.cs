@@ -14,7 +14,6 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
     {
         builder.HasKey(d => d.Id);
 
-        builder.Property(d => d.UserId).HasColumnName("AdminId");
         builder.Property(d => d.DeviceIdentifier).IsRequired().HasMaxLength(200);
         builder.Property(d => d.DeviceName).HasMaxLength(100);
         builder.Property(d => d.Platform).HasMaxLength(20);

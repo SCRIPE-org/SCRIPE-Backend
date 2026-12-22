@@ -88,7 +88,7 @@ public sealed class RevokeScopedAccessCommandHandler
 
         if (
             !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && grant.GrantedByAdminId != _currentUser.Id.Value
+            && grant.GrantedByUserId != _currentUser.Id.Value
         )
         {
             if (_adminRepository == null)
@@ -96,7 +96,7 @@ public sealed class RevokeScopedAccessCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
             }
 
-            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.AdminId, ct);
+            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.UserId, ct);
             if (targetAdmin is null)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
@@ -126,7 +126,7 @@ public sealed class RevokeScopedAccessCommandHandler
         {
             await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
                 grant,
-                grant.RevokedByAdminId ?? _currentUser.Id.Value,
+                grant.RevokedByUserId ?? _currentUser.Id.Value,
                 _permissionCache,
                 _scopeCacheStamp,
                 _publisher,

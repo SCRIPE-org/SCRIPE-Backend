@@ -38,7 +38,7 @@ public sealed class AdminMutationScopeGuardTests
     public void CanMutateAccount_ShouldAllowRoleFreeTenantAccountInItsHomeTenant()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User { TenantId = tenantId, AdminRoles = [] };
+        var admin = new global::Identity.Domain.Entities.User { TenantId = tenantId, UserRoles = [] };
 
         AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
     }
@@ -59,7 +59,7 @@ public sealed class AdminMutationScopeGuardTests
         var tenantId = Guid.NewGuid();
         var admin = CreateAdmin(tenantId);
         admin.TenantId = tenantId;
-        admin.AdminRoles.Add(new UserRole { TenantId = null });
+        admin.UserRoles.Add(new UserRole { TenantId = null });
 
         AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
     }
@@ -98,7 +98,7 @@ public sealed class AdminMutationScopeGuardTests
         return new global::Identity.Domain.Entities.User
         {
             TenantId = tenantIds.Length > 0 ? tenantIds[0] : null,
-            AdminRoles = tenantIds
+            UserRoles = tenantIds
                 .Select(tenantId => new UserRole { TenantId = tenantId })
                 .ToList(),
         };

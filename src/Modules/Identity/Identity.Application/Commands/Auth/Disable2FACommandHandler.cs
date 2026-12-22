@@ -111,7 +111,7 @@ public sealed partial class Disable2FACommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var policyTenantId = adminWithRoles.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",

@@ -137,7 +137,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {

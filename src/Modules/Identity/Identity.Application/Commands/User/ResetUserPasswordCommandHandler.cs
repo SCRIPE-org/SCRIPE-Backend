@@ -192,7 +192,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         }
 
         var policyTenantId = admin.TenantId
-            ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,
@@ -252,8 +252,8 @@ public sealed partial class ResetUserPasswordCommandHandler
             AllowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds([
                 admin.TenantId,
             ]),
-            TargetAdminId = admin.Id,
-            InitiatedByAdminId = _currentUser.Id,
+            TargetUserId = admin.Id,
+            InitiatedByUserId = _currentUser.Id,
             ExpiresAt = now.AddMinutes(ttlMinutes),
         };
 

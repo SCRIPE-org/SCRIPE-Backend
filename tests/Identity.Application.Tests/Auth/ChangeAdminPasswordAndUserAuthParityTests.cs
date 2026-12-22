@@ -432,11 +432,11 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             IsAccountActivated = true,
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "S1",
-            AdminRoles =
+            UserRoles =
             [
                 new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     TenantId = tenantId,
                     RoleId = Guid.NewGuid(),
                 },

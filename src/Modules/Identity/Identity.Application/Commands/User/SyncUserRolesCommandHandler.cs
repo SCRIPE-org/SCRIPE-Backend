@@ -133,7 +133,7 @@ public sealed partial class SyncUserRolesCommandHandler
 
         // 5. Calculate Diff for Audit (Filter current roles by scope first!)
         var currentScopeRoles = admin
-            .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
+            .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
             .Where(ar => ar.TenantId == scopeTenantId); // Only compare against roles in this scope
 
         var currentRoleIds = currentScopeRoles.Select(ar => ar.RoleId).ToHashSet();
@@ -196,7 +196,7 @@ public sealed partial class SyncUserRolesCommandHandler
                         .Select(a => new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId.Value,
+                            UserId = adminId.Value,
                             RoleId = a.RoleId,
                             TenantId = a.TenantId,
                             InheritToChildren = a.InheritToChildren,

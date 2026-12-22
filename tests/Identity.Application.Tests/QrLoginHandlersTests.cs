@@ -328,7 +328,7 @@ public sealed class QrLoginHandlersTests
             Id = sessionId,
             SessionToken = "approved-token",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = approverId,
+            ApprovedByUserId = approverId,
             TenantId = tenantId,
             InitiatorIp = "10.0.0.1",
             InitiatorUserAgent = "Chrome",
@@ -405,7 +405,7 @@ public sealed class QrLoginHandlersTests
             Id = sessionId,
             SessionToken = "expired-approved",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = Guid.NewGuid(),
+            ApprovedByUserId = Guid.NewGuid(),
             ExpiresAt = DateTime.UtcNow.AddSeconds(-5),
         };
 

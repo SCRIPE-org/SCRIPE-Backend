@@ -167,7 +167,7 @@ internal static partial class MenuAccessEvaluationLoader
         var matching = new List<UserRole>();
         var ancestorCache = new Dictionary<Guid, bool>();
 
-        foreach (var ar in admin.AdminRoles)
+        foreach (var ar in admin.UserRoles)
         {
             if (
                 !ar.IsActive

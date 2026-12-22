@@ -15,7 +15,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
     public const string PlatformContextKey = "platform";
 
     /// <summary>Identifier of the administrator who owns this personal start-page preference.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>
     /// Operating context scope key: <c>"platform"</c> for platform context or lowercase hyphenated
@@ -36,7 +36,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>Navigation property to the owning administrator.</summary>
-    public virtual global::Identity.Domain.Entities.User? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the target workspace.</summary>
     public virtual Workspace? Workspace { get; set; }
@@ -79,7 +79,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
         new()
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             ContextKey = NormalizeContextKey(contextKey),
             WorkspaceId = workspaceId,
             MenuItemId = menuItemId,

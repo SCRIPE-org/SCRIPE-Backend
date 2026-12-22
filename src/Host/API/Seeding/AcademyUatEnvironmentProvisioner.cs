@@ -876,15 +876,15 @@ public static class AcademyUatEnvironmentProvisioner
         {
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == superAdmin.Id && ar.RoleId == sysSuperRole.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == superAdmin.Id && ar.RoleId == sysSuperRole.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
+                await context.UserRoles.AddAsync(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = superAdmin.Id,
+                        UserId = superAdmin.Id,
                         RoleId = sysSuperRole.Id,
                         TenantId = null,
                         IsActive = true,
@@ -1003,15 +1003,15 @@ public static class AcademyUatEnvironmentProvisioner
             if (roleMap.TryGetValue(p.RoleCode, out var assignedRole))
             {
                 var hasRole = await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == admin.Id && ar.RoleId == assignedRole.Id, ct);
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == admin.Id && ar.RoleId == assignedRole.Id, ct);
                 if (!hasRole)
                 {
-                    await context.AdminRoles.AddAsync(
+                    await context.UserRoles.AddAsync(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = admin.Id,
+                            UserId = admin.Id,
                             RoleId = assignedRole.Id,
                             TenantId = UatTenantId,
                             IsActive = true,
@@ -1042,7 +1042,7 @@ public static class AcademyUatEnvironmentProvisioner
                     .AnyAsync(
                         g =>
                             g.TenantId == UatTenantId
-                            && g.AdminId == admin.Id
+                            && g.UserId == admin.Id
                             && g.TargetKind == OperationalScopeTargetKind.Branch
                             && g.TargetId == branchId
                             && !g.IsDeleted
@@ -1057,13 +1057,13 @@ public static class AcademyUatEnvironmentProvisioner
                         {
                             Id = Guid.NewGuid(),
                             TenantId = UatTenantId,
-                            AdminId = admin.Id,
+                            UserId = admin.Id,
                             TargetKind = OperationalScopeTargetKind.Branch,
                             TargetId = branchId,
                             GrantedAt = DateTime.UtcNow,
                             ExpiresAt = null,
                             Reason = "Academy UAT persona branch operational scope grant",
-                            GrantedByAdminId = superAdmin.Id,
+                            GrantedByUserId = superAdmin.Id,
                             IsRevoked = false,
                             CreatedAt = DateTime.UtcNow,
                         },

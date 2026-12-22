@@ -20,7 +20,7 @@ public sealed partial class Disable2FACommandHandler
         if (admin.TenantId.HasValue)
             return admin.TenantId.Value == currentTenantId;
 
-        return adminWithRoles.AdminRoles.Any(ar =>
+        return adminWithRoles.UserRoles.Any(ar =>
             !ar.TenantId.HasValue || ar.TenantId == currentTenantId
         );
     }

@@ -289,7 +289,7 @@ public sealed class AccountStartupPreferencesTests
         var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantA,
             SchemaVersion = 4,
         };
@@ -412,7 +412,7 @@ public sealed class AccountStartupPreferencesTests
         var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             SchemaVersion = 5,
         };

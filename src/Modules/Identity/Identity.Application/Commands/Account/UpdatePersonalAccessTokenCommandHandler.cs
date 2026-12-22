@@ -99,7 +99,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
 
         var tenantId = admin?.TenantId ?? _currentUser.TenantId;
         var pat = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(patId, ct);
-        if (pat is null || pat.AdminId != adminId || pat.TenantId != tenantId)
+        if (pat is null || pat.UserId != adminId || pat.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
