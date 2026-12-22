@@ -28,6 +28,7 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
     private readonly ILogger<RecalculateDraftPayrollRunCommandHandler> _logger;
     private readonly ICurrentUser? _currentUser;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IEmploymentContractRepository? _contractRepository;
 
     public RecalculateDraftPayrollRunCommandHandler(
         IPayrollPeriodRepository periodRepository,
@@ -43,7 +44,8 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
         IHrmsUnitOfWork unitOfWork,
         ILogger<RecalculateDraftPayrollRunCommandHandler> logger,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IEmploymentContractRepository? contractRepository = null
     )
     {
         _periodRepository = periodRepository;
@@ -60,6 +62,7 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
         _logger = logger;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
+        _contractRepository = contractRepository;
     }
 
     public async Task<Result<PayrollRunListResponse>> Handle(
@@ -132,8 +135,16 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
 
         var staffIds = eligibleStaff.Select(s => s.Id).ToList();
 
-        var compRecords = await _compensationRepository.GetRatesForPeriodAsync(
+        var rawCompRecords = await _compensationRepository.GetRatesForPeriodAsync(
             staffIds,
+            period.StartDate,
+            period.EndDate,
+            ct
+        );
+        var compRecords = await ContractCompensationSyncHelper.MergeContractFallbacksAsync(
+            _contractRepository,
+            eligibleStaff,
+            rawCompRecords,
             period.StartDate,
             period.EndDate,
             ct

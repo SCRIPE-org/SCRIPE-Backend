@@ -121,7 +121,8 @@ public static partial class WorkScheduleMaps
         SecureIdMapper ids
     )
     {
-        var dto = entity.ToModel(ids).ToDto();
+        var model = entity.ToModel(ids);
+        var dto = model.ToDto();
         return new WorkScheduleListResponse(
             dto.Id,
             dto.Code,
@@ -130,7 +131,10 @@ public static partial class WorkScheduleMaps
             dto.IsActive,
             dto.WeeklyHours,
             dto.WorkingDaysCount,
-            dto.CreatedAt
+            dto.CreatedAt,
+            dto.GraceLateMinutes,
+            dto.GraceEarlyDepartureMinutes,
+            model.Days
         );
     }
 }

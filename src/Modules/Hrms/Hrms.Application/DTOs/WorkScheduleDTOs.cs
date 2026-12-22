@@ -31,7 +31,10 @@ public sealed record WorkScheduleListResponse(
     bool IsActive,
     decimal WeeklyHours,
     int WorkingDaysCount,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    int GraceLateMinutes = 0,
+    int GraceEarlyDepartureMinutes = 0,
+    IReadOnlyList<WorkScheduleDayDto>? Days = null
 );
 
 public sealed class CreateWorkScheduleRequest
