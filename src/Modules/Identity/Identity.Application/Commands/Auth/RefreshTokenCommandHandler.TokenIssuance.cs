@@ -26,8 +26,8 @@ public sealed partial class RefreshTokenCommandHandler
 
         var matches = request.ExpectedPrincipalType switch
         {
-            "admin" => token.AdminId.HasValue && !token.CustomerAccountId.HasValue,
-            "customer_account" => token.CustomerAccountId.HasValue && !token.AdminId.HasValue,
+            "admin" => token.UserId.HasValue && !token.CustomerAccountId.HasValue,
+            "customer_account" => token.CustomerAccountId.HasValue && !token.UserId.HasValue,
             _ => false,
         };
 
@@ -46,7 +46,7 @@ public sealed partial class RefreshTokenCommandHandler
             string? SubscriptionStatus,
             string? GracePhase,
             string? EditionName,
-            Identity.Application.DTOs.Admin.AdminResponse UserProfile
+            Identity.Application.DTOs.User.UserResponse UserProfile
         )>
     > BuildAdminRefreshSessionAsync(
         Guid adminId,
@@ -122,7 +122,7 @@ public sealed partial class RefreshTokenCommandHandler
         mustChangePassword = admin.MustChangePassword;
 
         // Map fresh UserProfile for returning in TokenResponse
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(admin);
         var restrictedFields =
             tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
         userProfile = userProfile with
@@ -159,7 +159,7 @@ public sealed partial class RefreshTokenCommandHandler
         );
     }
 
-    private Result ValidateAdminSessionEligibility(Identity.Domain.Entities.Admin admin)
+    private Result ValidateAdminSessionEligibility(Identity.Domain.Entities.User admin)
     {
         if (admin.TenantId.HasValue && admin.Tenant is { } tenant)
         {

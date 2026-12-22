@@ -49,7 +49,7 @@ public class IdentityAdminLookupProviderTests
         CallerTenant,
     ]);
 
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFields =
         Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -84,10 +84,10 @@ public class IdentityAdminLookupProviderTests
             );
 
     [Theory]
-    [InlineData(nameof(Admin.Email))]
-    [InlineData(nameof(Admin.FirstName))]
-    [InlineData(nameof(Admin.Username))]
-    [InlineData(nameof(Admin.IsActive))]
+    [InlineData(nameof(global::Identity.Domain.Entities.User.Email))]
+    [InlineData(nameof(global::Identity.Domain.Entities.User.FirstName))]
+    [InlineData(nameof(global::Identity.Domain.Entities.User.Username))]
+    [InlineData(nameof(global::Identity.Domain.Entities.User.IsActive))]
     public async Task Search_fails_closed_before_matching_or_counting_restricted_fields(
         string field
     )
@@ -119,7 +119,7 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task Resolve_does_not_return_a_label_when_a_projected_admin_field_is_restricted()
     {
-        Restrict(nameof(Admin.FirstName));
+        Restrict(nameof(global::Identity.Domain.Entities.User.FirstName));
         var admin = MakeAdmin();
         _admins
             .GetLookupByIdAsync(
@@ -180,7 +180,7 @@ public class IdentityAdminLookupProviderTests
             .Returns((IReadOnlyList<Guid>?)null);
     }
 
-    private static Admin MakeAdmin(
+    private static global::Identity.Domain.Entities.User MakeAdmin(
         string? first = "Sara",
         string? last = "Nabil",
         string username = "snabil",
@@ -199,7 +199,7 @@ public class IdentityAdminLookupProviderTests
         };
 
     /// <summary>A platform-owned admin: no tenant, super admin. The row this whole file is about.</summary>
-    private static Admin PlatformAdmin() =>
+    private static global::Identity.Domain.Entities.User PlatformAdmin() =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -213,9 +213,9 @@ public class IdentityAdminLookupProviderTests
             IsActive = true,
         };
 
-    private void Paged(params Admin[] items) => Paged(items.Length, items);
+    private void Paged(params global::Identity.Domain.Entities.User[] items) => Paged(items.Length, items);
 
-    private void Paged(int totalCount, params Admin[] items) =>
+    private void Paged(int totalCount, params global::Identity.Domain.Entities.User[] items) =>
         _admins
             .GetPagedAsync(
                 Arg.Any<int>(),
@@ -226,7 +226,7 @@ public class IdentityAdminLookupProviderTests
                 Arg.Any<bool>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(((IReadOnlyList<Admin>)items, totalCount));
+            .Returns(((IReadOnlyList<global::Identity.Domain.Entities.User>)items, totalCount));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
 
@@ -277,7 +277,7 @@ public class IdentityAdminLookupProviderTests
     [Fact]
     public async Task It_pushes_the_scopes_tenant_ids_into_the_repository()
     {
-        // Load-bearing here in a way it is not for any other provider: IAdminRepository.GetPagedAsync
+        // Load-bearing here in a way it is not for any other provider: IUserRepository.GetPagedAsync
         // reads through AsNoTrackingIgnoreFilters(), so accessibleTenantIds is the ONLY tenant predicate
         // on the query. Pass null and the SQL returns every admin in every tenant.
         Paged(MakeAdmin());
@@ -661,7 +661,7 @@ public class IdentityAdminLookupProviderTests
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var row = await Provider().ResolveAsync(AdminKey, Guid.NewGuid(), TenantScope, default);
 
@@ -845,7 +845,7 @@ public class IdentityAdminLookupProviderTests
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var foreign = await Registry().ResolveAsync(AdminKey, theirs.Id, default);
         var missing = await Registry().ResolveAsync(AdminKey, Guid.NewGuid(), default);

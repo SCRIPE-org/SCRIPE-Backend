@@ -7,10 +7,10 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for AdminUserGroup records.
 /// </summary>
-public class AdminUserGroupConfiguration : IEntityTypeConfiguration<AdminUserGroup>
+public class AdminUserGroupConfiguration : IEntityTypeConfiguration<UserGroupMembership>
 {
     /// <inheritdoc />
-    public void Configure(EntityTypeBuilder<AdminUserGroup> builder)
+    public void Configure(EntityTypeBuilder<UserGroupMembership> builder)
     {
         builder.HasKey(aug => aug.Id);
 

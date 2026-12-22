@@ -21,7 +21,7 @@ public sealed class DeactivateAccountCommandHandler
     : IRequestHandler<DeactivateAccountCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -40,7 +40,7 @@ public sealed class DeactivateAccountCommandHandler
     /// </summary>
     public DeactivateAccountCommandHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,

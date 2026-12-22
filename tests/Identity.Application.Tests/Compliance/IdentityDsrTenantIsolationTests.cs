@@ -37,8 +37,8 @@ public sealed class IdentityDsrTenantIsolationTests
         var protectedId = Guid.NewGuid();
 
         using var db = CreateBackgroundDb();
-        db.Admins.AddRange(
-            new Admin
+        db.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantA,
@@ -47,7 +47,7 @@ public sealed class IdentityDsrTenantIsolationTests
                 PasswordHash = "hash",
                 IsProtected = false,
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = protectedId,
                 TenantId = null,
@@ -91,7 +91,7 @@ public sealed class IdentityDsrTenantIsolationTests
         var platformAdminId = Guid.NewGuid();
 
         using var db = CreateBackgroundDb();
-        var adminA = new Admin
+        var adminA = new global::Identity.Domain.Entities.User
         {
             Id = adminAId,
             TenantId = tenantA,
@@ -101,7 +101,7 @@ public sealed class IdentityDsrTenantIsolationTests
             Username = "alice_a",
             PasswordHash = "hash",
         };
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = platformAdminId,
             TenantId = null,
@@ -113,12 +113,12 @@ public sealed class IdentityDsrTenantIsolationTests
             IsSuperAdmin = true,
             IsProtected = true,
         };
-        db.Admins.AddRange(adminA, platformAdmin);
+        db.Users.AddRange(adminA, platformAdmin);
         db.RefreshTokens.AddRange(
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminAId,
+                UserId = adminAId,
                 Token = "tok-a",
                 IpAddress = "198.51.100.10",
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -126,7 +126,7 @@ public sealed class IdentityDsrTenantIsolationTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = platformAdminId,
+                UserId = platformAdminId,
                 Token = "tok-root",
                 IpAddress = "198.51.100.99",
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -166,8 +166,8 @@ public sealed class IdentityDsrTenantIsolationTests
     {
         var protectedId = Guid.NewGuid();
         using var db = CreateBackgroundDb();
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = protectedId,
                 TenantId = null,

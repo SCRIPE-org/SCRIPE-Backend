@@ -148,7 +148,7 @@ public sealed class RoleTenantAuthorizationTests
         currentUser.HasPermissionForTenant("roles.create", (Guid?)null).Returns(false);
         var handler = new CreateRoleCommandHandler(
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<ITenantRepository>(),
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -185,7 +185,7 @@ public sealed class RoleTenantAuthorizationTests
         currentUser.HasPermissionForTenant("roles.update", (Guid?)null).Returns(false);
         var handler = new UpdateRoleCommandHandler(
             roles,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             CreateEncryption(),
             unitOfWork,
             Substitute.For<IDataScopeService>(),
@@ -221,7 +221,7 @@ public sealed class RoleTenantAuthorizationTests
         var guardian = Substitute.For<ITenantGuardianService>();
         var handler = new DeleteRoleCommandHandler(
             roles,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             CreateEncryption(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),

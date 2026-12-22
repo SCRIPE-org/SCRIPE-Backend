@@ -20,7 +20,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupImageTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
@@ -109,7 +109,7 @@ public sealed class AccountSetupImageTests
     [Fact]
     public async Task ActivateAccount_WhenProfileImageIsBase64_ProcessesAndSavesViaImageService()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -187,7 +187,7 @@ public sealed class AccountSetupImageTests
     [Fact]
     public async Task ActivateAccount_WhenProfileImageExceeds500CharsWithoutImageService_DoesNotExceedVarcharLimit()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,

@@ -30,7 +30,7 @@ public sealed class SettingsAuditLogSnapshotTests
     [Fact]
     public void BuildSanitizedEntitySnapshot_ExcludesAuditRedactedAndSecretProperties()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),

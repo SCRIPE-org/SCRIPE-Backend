@@ -1,7 +1,7 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -40,7 +40,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = session1Id,
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = currentHash,
                 DeviceInfo = "Chrome on Windows",
                 IpAddress = "192.168.1.10",
@@ -51,7 +51,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = session2Id,
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = "some-other-hashed-token-value-64-chars-long-abcdef012345678901234567",
                 DeviceInfo = "Safari on iOS",
                 IpAddress = "10.0.0.1",
@@ -93,7 +93,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = sessionId,
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = hashedToken,
                 DeviceInfo = "Firefox on Linux",
                 IpAddress = "127.0.0.1",
@@ -126,7 +126,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = sessionId,
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = "hash",
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),

@@ -209,7 +209,7 @@ public sealed class InternalTenantProtectionTests
         return new RegisterTenantSelfServiceCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),
@@ -270,7 +270,7 @@ public sealed class InternalTenantProtectionTests
         return new CreateTenantCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             idEncryption,
             passwordHasher,
             unitOfWork,

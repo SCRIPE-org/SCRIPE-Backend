@@ -16,7 +16,7 @@ namespace Identity.Application.Events;
 public sealed class SubscriptionCanceledEventHandler
     : IDomainEventHandler<SubscriptionCanceledEvent>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionCanceledEventHandler> _logger;
@@ -28,7 +28,7 @@ public sealed class SubscriptionCanceledEventHandler
     private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionCanceledEventHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
         ILogger<SubscriptionCanceledEventHandler> logger,

@@ -17,7 +17,7 @@ namespace Identity.Infrastructure.DataExchange;
 public sealed partial class AdminDataExchangeProvider(
     IdentityDbContext db,
     IRoleRepository roleRepository,
-    IAdminRepository adminRepository,
+    IUserRepository adminRepository,
     ICurrentUser currentUser,
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,

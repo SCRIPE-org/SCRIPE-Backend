@@ -2,7 +2,7 @@ using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -12,8 +12,8 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ForceChangePasswordCommandHandler
 {
     private async Task<Result<TokenResponse>> RotateLegacyFallbackAsync(
-        Identity.Domain.Entities.Admin admin,
-        Identity.Domain.Entities.Admin adminWithRoles,
+        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User adminWithRoles,
         Guid? policyTenantId,
         RefreshToken? existingToken,
         ForceChangePasswordCommand request,
@@ -31,7 +31,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             TenantId = admin.TenantId,
             ImpersonatorAdminId = null,
             Token = newRefreshTokenValue,
@@ -145,7 +145,7 @@ public sealed partial class ForceChangePasswordCommandHandler
             }
         }
 
-        var userProfile = _mapper.Map<AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<UserResponse>(adminWithRoles);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,

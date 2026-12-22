@@ -74,7 +74,7 @@ public sealed partial class SovereignAccountRepository
         if (result.Count == 0)
         {
             var admin = await _db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a => a.Id == adminId && !a.IsDeleted)
                 .Select(a => new
@@ -159,11 +159,11 @@ public sealed partial class SovereignAccountRepository
         using var _ = BeginSovereignScope(nameof(GetResourceUsageCountsAsync));
         var activeAdmins = tenantId is null
             ? await _db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .CountAsync(a => a.TenantId == null && !a.IsDeleted && a.IsActive, ct)
             : await _db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .CountAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.IsActive, ct);
 
@@ -214,7 +214,7 @@ public sealed partial class SovereignAccountRepository
     {
         using var _ = BeginSovereignScope(nameof(ResolveAdminDisplayNameAsync));
         var admin = await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new

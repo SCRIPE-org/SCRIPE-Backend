@@ -24,7 +24,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
@@ -50,7 +50,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
     /// </summary>
     public VerifyPasskeyAuthenticationHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
@@ -217,7 +217,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         );
     }
 
-    private async Task<AdminPasskey?> FindPasskeyByAnyEncodingAsync(
+    private async Task<UserPasskey?> FindPasskeyByAnyEncodingAsync(
         string credentialIdInput,
         CancellationToken ct
     )

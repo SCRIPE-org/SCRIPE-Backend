@@ -13,7 +13,7 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class AdminSecurityService : IAdminSecurityService
 {
     /// <inheritdoc />
-    public TokenGenerationModel ExtractTokenData(Admin admin)
+    public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User admin)
     {
         var now = DateTime.UtcNow;
 

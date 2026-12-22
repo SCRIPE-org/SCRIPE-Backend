@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -160,7 +160,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 
                     // Assign super admin role
                     superAdminUser.AdminRoles.Add(
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = adminId,
@@ -172,7 +172,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 
                     await _adminRepository.AddAsync(superAdminUser, cancellationToken);
                     await _passwordMutationService.RecordInitialPasswordHistoryAsync(
-                        PasswordPrincipalType.Admin,
+                        PasswordPrincipalType.User,
                         adminId,
                         passwordHash,
                         tenantId,

@@ -299,7 +299,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 
         var group = SomeGroup(groupId);
         group.AdminUserGroups.Add(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = memberId,

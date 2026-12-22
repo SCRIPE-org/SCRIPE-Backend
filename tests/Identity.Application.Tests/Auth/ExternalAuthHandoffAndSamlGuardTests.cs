@@ -446,7 +446,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             EnabledForAdmins = true,
         };
         var tenantId = Guid.NewGuid();
-        var tenantAdmin = new Admin
+        var tenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "alice",
@@ -458,7 +458,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(provider.Id, Arg.Any<CancellationToken>()).Returns(provider);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .FindByEmailAcrossTenantsAsync("alice@club.com", Arg.Any<CancellationToken>())
             .Returns([tenantAdmin]);

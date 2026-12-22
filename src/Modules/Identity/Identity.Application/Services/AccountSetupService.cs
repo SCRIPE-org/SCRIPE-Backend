@@ -16,7 +16,7 @@ public sealed class AccountSetupService : IAccountSetupService
     private const int CooldownSeconds = 60;
     private const int MaxEmailsPerHour = 3;
 
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IEmailSender _emailSender;
     private readonly ITenantUrlResolver _urlResolver;
@@ -25,7 +25,7 @@ public sealed class AccountSetupService : IAccountSetupService
 
     /// <summary>Initializes a new instance of <see cref="AccountSetupService"/>.</summary>
     public AccountSetupService(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
@@ -43,7 +43,7 @@ public sealed class AccountSetupService : IAccountSetupService
 
     /// <summary>Resends an account setup activation email if cooldown and hourly limits permit.</summary>
     public async Task<AccountSetupResendResult> ResendSetupEmailAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         CancellationToken ct = default
     )
     {
@@ -174,7 +174,7 @@ public sealed class AccountSetupService : IAccountSetupService
     }
 
     private async Task<bool> TryResolveAndSendSetupEmailAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         string rawToken,
         CancellationToken ct
     )
@@ -226,7 +226,7 @@ public sealed class AccountSetupService : IAccountSetupService
     private async Task RecordRateLimitWindowAsync(
         string rateLimitKey,
         AccountSetupRateLimitState? rateLimitState,
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         CancellationToken ct
     )
     {

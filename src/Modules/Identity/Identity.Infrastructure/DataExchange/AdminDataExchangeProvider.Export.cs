@@ -21,7 +21,7 @@ public sealed partial class AdminDataExchangeProvider
         var maxRows = Math.Clamp(query.MaxRows, 1, 50_000);
 
         var baseQuery = db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a => !a.IsDeleted && a.TenantId == query.TenantId);
 
         if (!string.IsNullOrWhiteSpace(query.Search))

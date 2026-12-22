@@ -20,7 +20,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     IDataScopeService dataScopeService,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
     IRoleRepository? roleRepository = null,
     IIdEncryptionService? idEncryption = null

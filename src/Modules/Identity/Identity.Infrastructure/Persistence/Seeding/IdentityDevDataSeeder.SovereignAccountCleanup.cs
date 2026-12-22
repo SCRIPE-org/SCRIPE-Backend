@@ -21,7 +21,7 @@ public partial class IdentityDevDataSeeder
     {
         var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
         var devAdminIds = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 !a.IsDeleted
                 && (

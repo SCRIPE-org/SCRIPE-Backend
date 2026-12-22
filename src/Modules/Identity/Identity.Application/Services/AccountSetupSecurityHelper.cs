@@ -53,7 +53,7 @@ public static class AccountSetupSecurityHelper
     /// so public setup endpoints never expose onboarding metadata for unavailable workspaces.
     /// </summary>
     public static async Task<bool> IsTenantUnavailableAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         Identity.Domain.Interfaces.ITenantRepository? tenantRepository,
         CancellationToken ct
     )

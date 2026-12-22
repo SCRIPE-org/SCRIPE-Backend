@@ -19,8 +19,8 @@ public sealed partial class AdminDataExchangeProvider
         IReadOnlyCollection<Guid> resolvedRoleIds,
         IReadOnlyCollection<Guid> resolvedGroupIds,
         ICollection<CollidingAdminProjection> collidingAdmins,
-        IDictionary<string, Admin> byEmail,
-        IDictionary<string, Admin> byUsername,
+        IDictionary<string, global::Identity.Domain.Entities.User> byEmail,
+        IDictionary<string, global::Identity.Domain.Entities.User> byUsername,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
             Guid AdminId,
@@ -106,7 +106,7 @@ public sealed partial class AdminDataExchangeProvider
             }
         }
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = context.TenantId,
@@ -136,7 +136,7 @@ public sealed partial class AdminDataExchangeProvider
         foreach (var roleId in resolvedRoleIds.Distinct())
         {
             admin.AdminRoles.Add(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
@@ -152,7 +152,7 @@ public sealed partial class AdminDataExchangeProvider
         foreach (var groupId in resolvedGroupIds)
         {
             admin.AdminUserGroups.Add(
-                new AdminUserGroup
+                new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
@@ -164,7 +164,7 @@ public sealed partial class AdminDataExchangeProvider
             );
         }
 
-        await db.Admins.AddAsync(admin, context.CancellationToken);
+        await db.Users.AddAsync(admin, context.CancellationToken);
         byEmail[email] = admin;
         byUsername[fullUsername.ToLowerInvariant()] = admin;
         collidingAdmins.Add(

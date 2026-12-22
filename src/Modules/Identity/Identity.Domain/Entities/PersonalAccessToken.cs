@@ -20,7 +20,7 @@ public class PersonalAccessToken : AuditableEntity<Guid>, IConcurrencyAwareEntit
     /// <summary>
     /// Navigation property to owning admin.
     /// </summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? Admin { get; set; }
 
     /// <summary>
     /// Tenant context under which the token operates (or null if platform-wide).

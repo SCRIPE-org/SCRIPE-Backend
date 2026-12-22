@@ -43,7 +43,7 @@ public sealed class TenantSwitchableAndDrilldownTests
         };
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
@@ -57,7 +57,7 @@ public sealed class TenantSwitchableAndDrilldownTests
         admins
             .GetByIdIgnoreFiltersAsync(eligibleAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = eligibleAdminId,
                     IsActive = true,
@@ -69,12 +69,12 @@ public sealed class TenantSwitchableAndDrilldownTests
         admins
             .GetWithRolesAsync(eligibleAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = eligibleAdminId,
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             IsActive = true,
                             Role = new Role
@@ -92,7 +92,7 @@ public sealed class TenantSwitchableAndDrilldownTests
         admins
             .GetByIdIgnoreFiltersAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = ineligibleAdminId,
                     IsActive = true,
@@ -103,7 +103,7 @@ public sealed class TenantSwitchableAndDrilldownTests
             );
         admins
             .GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = ineligibleAdminId, AdminRoles = [] });
+            .Returns(new global::Identity.Domain.Entities.User { Id = ineligibleAdminId, AdminRoles = [] });
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
@@ -390,7 +390,7 @@ public sealed class TenantSwitchableAndDrilldownTests
             ],
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "sup",
@@ -419,7 +419,7 @@ public sealed class TenantSwitchableAndDrilldownTests
 
         db.Permissions.AddRange(venuesView, billingManage, platformOnlyPerm);
         db.Tenants.AddRange(activeTenant, suspendedTenant);
-        db.Admins.Add(admin);
+        db.Users.Add(admin);
         db.Roles.Add(supportRole);
         // Active tenant is only entitled to venues.view (NOT billing.manage, and platformOnlyPerm is excluded)
         db.TenantPermissions.Add(

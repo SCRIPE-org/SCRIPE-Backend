@@ -440,7 +440,7 @@ public sealed class UatRemediationTests
         var svc = new StaffMemberCreationService(
             staffRepo,
             _enc,
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),

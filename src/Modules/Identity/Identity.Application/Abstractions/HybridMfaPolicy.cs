@@ -23,6 +23,6 @@ public static class HybridMfaPolicy
     /// <param name="admin">The authenticated admin.</param>
     /// <param name="trustIdpMfa">Provider-level "treat this IdP's login as MFA" flag (false for magic link / OTP).</param>
     /// <param name="mfaSatisfied">Whether the assertion/ID token proves MFA (false for magic link / OTP).</param>
-    public static bool RequiresSecondFactor(Admin admin, bool trustIdpMfa, bool mfaSatisfied) =>
+    public static bool RequiresSecondFactor(global::Identity.Domain.Entities.User admin, bool trustIdpMfa, bool mfaSatisfied) =>
         admin.IsTwoFactorEnabled && !(trustIdpMfa || mfaSatisfied);
 }

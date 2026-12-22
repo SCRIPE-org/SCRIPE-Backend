@@ -21,7 +21,7 @@ public sealed class SwitchTenantContextCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IAdminPasskeyRepository? _passkeyRepository;
 
     /// <summary>
@@ -34,7 +34,7 @@ public sealed class SwitchTenantContextCommandHandler
         IPublisher publisher,
         ILocalizer l,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IAdminPasskeyRepository? passkeyRepository = null
     )
     {

@@ -13,7 +13,7 @@ public sealed partial class CreateTenantCommandHandler
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Guid? resolvedParentId,
-        Identity.Domain.Entities.Admin superAdminUser,
+        Identity.Domain.Entities.User superAdminUser,
         string adminUsername,
         string rawToken,
         CancellationToken ct
@@ -99,7 +99,7 @@ public sealed partial class CreateTenantCommandHandler
     private async Task TrySaveAdminCustomFieldsAsync(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
-        Identity.Domain.Entities.Admin superAdminUser,
+        Identity.Domain.Entities.User superAdminUser,
         CancellationToken ct
     )
     {

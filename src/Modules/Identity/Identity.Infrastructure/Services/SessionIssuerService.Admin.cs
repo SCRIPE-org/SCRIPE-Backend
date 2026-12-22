@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -14,7 +14,7 @@ public sealed partial class SessionIssuerService
 {
     /// <inheritdoc />
     public async Task<Result<SessionIssueResult>> IssueAdminSessionAsync(
-        AdminSessionIssueRequest request,
+        UserSessionIssueRequest request,
         CancellationToken ct = default
     )
     {
@@ -145,7 +145,7 @@ public sealed partial class SessionIssuerService
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             TenantId = admin.TenantId,
             ImpersonatorAdminId = request.ImpersonatorAdminId,
             Token = refreshTokenValue,
@@ -218,7 +218,7 @@ public sealed partial class SessionIssuerService
         );
 
         adminWithRoles.MustChangePassword = mustChangePassword;
-        var userProfile = _mapper.Map<AdminResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<UserResponse>(adminWithRoles);
         if (userProfile is not null)
         {
             var expiryDays = policy.Password.ExpiryDays;

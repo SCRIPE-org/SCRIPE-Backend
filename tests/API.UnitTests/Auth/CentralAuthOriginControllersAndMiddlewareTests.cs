@@ -41,15 +41,15 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
     public async Task AdminAndUserControllers_ForwardOriginAndExpectedPrincipalTypeOnLoginAndRefresh()
     {
         var mediator = Substitute.For<ISender>();
-        AdminLoginCommand? capturedAdminLogin = null;
+        UserLoginCommand? capturedAdminLogin = null;
         CustomerAccountLoginCommand? capturedUserLogin = null;
         var capturedRefreshes = new List<RefreshTokenCommand>();
 
         mediator
-            .Send(Arg.Any<AdminLoginCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UserLoginCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                capturedAdminLogin = ci.ArgAt<AdminLoginCommand>(0);
+                capturedAdminLogin = ci.ArgAt<UserLoginCommand>(0);
                 return Result.Success(
                     new TokenResponse("at-a", "rt-a", DateTime.UtcNow.AddMinutes(15))
                 );
@@ -75,14 +75,14 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
 
         var adminHttp = new DefaultHttpContext();
         adminHttp.Request.Headers.Origin = AuthOrigin;
-        var adminController = new AdminAuthController(mediator)
+        var adminController = new UserAuthController(mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = adminHttp },
         };
 
         (
             await adminController.Login(
-                new AdminLoginRequest("admin@ahly.test", "Pass#1234", "enc-ahly", "Browser")
+                new UserLoginRequest("admin@ahly.test", "Pass#1234", "enc-ahly", "Browser")
             )
         )
             .Should()

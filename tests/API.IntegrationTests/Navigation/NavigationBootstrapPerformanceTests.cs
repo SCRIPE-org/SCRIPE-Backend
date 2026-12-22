@@ -92,7 +92,7 @@ public sealed class NavigationBootstrapPerformanceTests
         var loginSw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
             "/api/v1/auth/admin/login",
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: adminEmail,
                 Password: password,
                 TenantId: encryptedTenantId,
@@ -441,7 +441,7 @@ public sealed class NavigationBootstrapPerformanceTests
         var sw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
             "/api/v1/auth/admin/login",
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: adminEmail,
                 Password: password,
                 TenantId: encryptedTenantId,
@@ -549,7 +549,7 @@ public sealed class NavigationBootstrapPerformanceTests
             );
         }
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -564,10 +564,10 @@ public sealed class NavigationBootstrapPerformanceTests
             IsAccountActivated = true,
             MustChangePassword = false,
         };
-        identityDb.Admins.Add(admin);
+        identityDb.Users.Add(admin);
 
         identityDb.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,

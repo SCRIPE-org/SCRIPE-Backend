@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.Passkey;
 /// </summary>
 public sealed partial class BiometricSudoVerifyHandler
 {
-    private async Task<Domain.Entities.AdminPasskey?> FindOwnedPasskeyAsync(
+    private async Task<Domain.Entities.UserPasskey?> FindOwnedPasskeyAsync(
         string credentialIdInput,
         CancellationToken ct
     )

@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -151,12 +151,12 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         string refreshTokenValue;
         DateTime accessExpiresAt;
         bool requireMfaEnrollment = false;
-        Identity.Application.DTOs.Admin.AdminResponse? userProfile;
+        Identity.Application.DTOs.User.UserResponse? userProfile;
 
         if (_sessionIssuerService is not null)
         {
             var session = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: superAdminUser,
                     PreloadedAdminWithRoles: adminWithRoles,
                     StaySignedIn: false,
@@ -205,7 +205,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             var refreshToken = new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tokenData.TenantId ?? superAdminUser.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
@@ -228,7 +228,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 accessExpiresAt = now.AddMinutes(minutes);
             }
 
-            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+            userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
                 adminWithRoles
             );
         }

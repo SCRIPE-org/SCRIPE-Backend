@@ -9,7 +9,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
@@ -23,7 +23,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -63,7 +63,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var revCache = Substitute.For<IAccountRevocationCache>();
@@ -85,7 +85,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         caller.HasPermission("admins.update").Returns(true);
         caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
 
-        var handler = new ResetAdminMfaCommandHandler(
+        var handler = new ResetUserMfaCommandHandler(
             adminRepo,
             enc,
             scope,
@@ -98,7 +98,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             emailSender,
             caller,
             l,
-            NullLogger<ResetAdminMfaCommandHandler>.Instance,
+            NullLogger<ResetUserMfaCommandHandler>.Instance,
             passkeyRepo,
             sudo
         );
@@ -117,7 +117,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .GetWithRolesAsync(targetId, Arg.Any<CancellationToken>())
             .Returns(protectedTarget);
         var protectedRes = await handler.Handle(
-            new ResetAdminMfaCommand("enc-target", "Test"),
+            new ResetUserMfaCommand("enc-target", "Test"),
             CancellationToken.None
         );
         protectedRes.IsFailure.Should().BeTrue();
@@ -151,7 +151,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             );
 
         var ceilingRes = await handler.Handle(
-            new ResetAdminMfaCommand("enc-target", "Privilege check"),
+            new ResetUserMfaCommand("enc-target", "Privilege check"),
             CancellationToken.None
         );
         ceilingRes.IsFailure.Should().BeTrue();
@@ -168,7 +168,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "SECRET",
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
             AdminId = targetId,
@@ -196,7 +196,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         passkeyRepo.GetByAdminIdAsync(targetId, Arg.Any<CancellationToken>()).Returns([passkey]);
 
         var okRes = await handler.Handle(
-            new ResetAdminMfaCommand("enc-target", "Device stolen", RevokePasskeys: true),
+            new ResetUserMfaCommand("enc-target", "Device stolen", RevokePasskeys: true),
             CancellationToken.None
         );
 
@@ -244,7 +244,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -298,8 +298,8 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             );
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<Identity.Application.DTOs.Admin.AdminResponse>(admin)
-            .Returns((Identity.Application.DTOs.Admin.AdminResponse)null!);
+            .Map<Identity.Application.DTOs.User.UserResponse>(admin)
+            .Returns((Identity.Application.DTOs.User.UserResponse)null!);
 
         var issuer = new SessionIssuerService(
             adminRepo,
@@ -319,7 +319,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         );
 
         var sessionRes = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(Admin: admin, EnforceMfaChallenge: false),
+            new UserSessionIssueRequest(Admin: admin, EnforceMfaChallenge: false),
             CancellationToken.None
         );
 

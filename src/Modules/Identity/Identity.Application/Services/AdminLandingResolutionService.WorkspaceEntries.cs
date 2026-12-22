@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
 using Identity.Domain.Entities;
 
@@ -58,7 +58,7 @@ public sealed partial class AdminLandingResolutionService
 
         if (recordTelemetry && !wsEval.IsLocked && wsEval.IsIncludedInRail)
         {
-            var contextKey = AdminWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
+            var contextKey = UserWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
             RecordWorkspaceEntryTelemetry(adminId, contextKey, resolved, isImpersonating);
         }
 
@@ -164,7 +164,7 @@ public sealed partial class AdminLandingResolutionService
         }
 
         // Tier 2: Admin Personal Preference (context-scoped AdminWorkspaceEntryPreference)
-        var normalizedContextKey = AdminWorkspaceEntryPreference.NormalizeContextKey(
+        var normalizedContextKey = UserWorkspaceEntryPreference.NormalizeContextKey(
             effectiveTenantId
         );
         var personalPref = (evaluation.AdminWorkspaceEntryPreferences ?? []).FirstOrDefault(p =>

@@ -46,7 +46,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 NameEn = "Drill Down",
                 NameAr = "تبديل السياق",
             };
-            var preExistingSuperAdmin = new Admin
+            var preExistingSuperAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = persistedSuperAdminId,
                 Username = "superadmin",
@@ -72,9 +72,9 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                     IsActive = true,
                 }
             );
-            setupCtx.Admins.Add(preExistingSuperAdmin);
+            setupCtx.Users.Add(preExistingSuperAdmin);
             setupCtx.AdminRoles.Add(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = persistedSuperAdminId,
@@ -107,7 +107,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
 
         var opsAdmin = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Email == "opsadmin@scripe-dev.local");
         opsAdmin.Should().NotBeNull();
 
@@ -205,7 +205,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 options.IgnoringCollectionOrder()
             );
 
-        var adminRepo = new AdminRepository(verifyCtx, superAdminUser);
+        var adminRepo = new UserRepository(verifyCtx, superAdminUser);
         var verifier = new TenantContextGrantVerifier(adminRepo, grantRepo);
         (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.AhlyTenantId))
             .Should()

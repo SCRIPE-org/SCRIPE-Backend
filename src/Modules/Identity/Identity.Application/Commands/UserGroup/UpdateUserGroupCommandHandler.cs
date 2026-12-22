@@ -28,7 +28,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
@@ -41,7 +41,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,

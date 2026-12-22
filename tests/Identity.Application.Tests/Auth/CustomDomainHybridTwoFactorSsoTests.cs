@@ -14,7 +14,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -196,7 +196,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([admin]);
@@ -213,7 +213,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
@@ -326,7 +326,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([adminB]);
@@ -342,7 +342,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminB.Id,
+                    UserId = adminB.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
@@ -449,7 +449,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             ExternalAuthTokenHash.HashBase64Url(bindingNonce)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -466,7 +466,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -603,7 +603,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var adminA = Create2FaAdmin(clubA);
         var pendingToken = await pendingTickets.IssueAsync(adminA.Id, "saml", staySignedIn: false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(adminA.Id, Arg.Any<CancellationToken>())
             .Returns(adminA);
@@ -703,7 +703,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         await sessionIssuer
             .DidNotReceive()
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -713,7 +713,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     {
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var admin = Create2FaAdmin(clubA);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdentifierForLoginAsync(admin.Username, null, Arg.Any<CancellationToken>())
             .Returns(admin);

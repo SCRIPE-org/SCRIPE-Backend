@@ -17,7 +17,7 @@ public sealed class UpdatePartyCommandHandlerTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -115,7 +115,7 @@ public sealed class UpdatePartyCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _adminReader
             .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         var command = new UpdatePartyCommand(id, PartyType.Person, "New Name", adminId, null);
 
@@ -124,7 +124,7 @@ public sealed class UpdatePartyCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        existing.LinkedAdminId.Should().Be(adminId);
+        existing.LinkedUserId.Should().Be(adminId);
         await _unitOfWork.Received(1).SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -163,7 +163,7 @@ public sealed class UpdatePartyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.LinkedAdminId.Should().BeNull();
+        existing.LinkedUserId.Should().BeNull();
         await _unitOfWork.DidNotReceive().SavePartyUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -242,7 +242,7 @@ public sealed class UpdatePartyCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         existing.DisplayName.Should().Be("Old Name");
-        existing.LinkedAdminId.Should().BeNull();
+        existing.LinkedUserId.Should().BeNull();
         existing.LinkedCustomerAccountId.Should().BeNull();
         await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _customerAccountReader

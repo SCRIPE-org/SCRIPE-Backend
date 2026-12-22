@@ -91,7 +91,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             .BeTrue();
         (
             await idMig
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AnyAsync(a => a.Username == InternalTenantConstants.PlatformSuperAdminUsername)
         )
             .Should()
@@ -119,7 +119,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
         using var invalidReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
         RlsDualRoleHttpWebApplicationFactory.AddMutationSecurityHeaders(invalidReq);
         invalidReq.Content = JsonContent.Create(
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: InternalTenantConstants.ScripeTenantAdminUsername,
                 Password: "WrongPassword!999",
                 TenantId: null,

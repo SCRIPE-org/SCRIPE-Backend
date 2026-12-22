@@ -12,7 +12,7 @@ public sealed partial class RefreshTokenCommandHandler
 {
     private async Task RevokeAccountSessionsAsync(RefreshToken token, CancellationToken ct)
     {
-        var accountId = token.AdminId ?? token.CustomerAccountId;
+        var accountId = token.UserId ?? token.CustomerAccountId;
         using (
             var rlsScope = _rlsElevation?.Begin(
                 RlsElevationReason.PreAuthLookup,
@@ -23,10 +23,10 @@ public sealed partial class RefreshTokenCommandHandler
             await _unitOfWork.ExecuteInTransactionAsync(
                 async transactionCt =>
                 {
-                    if (token.AdminId.HasValue)
+                    if (token.UserId.HasValue)
                     {
                         await _refreshTokenRepository.RevokeAllForAdminAsync(
-                            token.AdminId.Value,
+                            token.UserId.Value,
                             "Refresh token reuse detected",
                             transactionCt
                         );
@@ -54,12 +54,12 @@ public sealed partial class RefreshTokenCommandHandler
             );
         }
 
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            _permissionCache.InvalidateAdmin(token.AdminId.Value);
-            _auditHubSubscriptions?.RequestAdminRevocation(token.AdminId.Value);
+            _permissionCache.InvalidateAdmin(token.UserId.Value);
+            _auditHubSubscriptions?.RequestAdminRevocation(token.UserId.Value);
             if (_sudoService is not null)
-                await _sudoService.LockAsync(token.AdminId.Value, ct);
+                await _sudoService.LockAsync(token.UserId.Value, ct);
         }
 
         if (_auditService is not null && accountId.HasValue)
@@ -70,7 +70,7 @@ public sealed partial class RefreshTokenCommandHandler
                     new
                     {
                         AccountId = accountId.Value,
-                        AdminId = token.AdminId,
+                        AdminId = token.UserId,
                         UserId = token.CustomerAccountId,
                         TokenId = token.Id,
                         DeviceInfo = token.DeviceInfo,

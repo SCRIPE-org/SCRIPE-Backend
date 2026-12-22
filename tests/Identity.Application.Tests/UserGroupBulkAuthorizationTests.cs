@@ -296,7 +296,7 @@ public sealed class UserGroupBulkAuthorizationTests
             TenantId = TenantId,
             AdminUserGroups =
             [
-                new Identity.Domain.Entities.AdminUserGroup
+                new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
                     AdminId = memberId,
@@ -437,7 +437,7 @@ public sealed class UserGroupBulkAuthorizationTests
             TenantId = TenantId,
             AdminUserGroups =
             [
-                new Identity.Domain.Entities.AdminUserGroup
+                new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
                     AdminId = memberId,
@@ -447,17 +447,17 @@ public sealed class UserGroupBulkAuthorizationTests
         };
         repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = callerId,
                     TenantId = TenantId,
                     AdminRoles =
                     [
-                        new Identity.Domain.Entities.AdminRole
+                        new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = callerId,
@@ -475,13 +475,13 @@ public sealed class UserGroupBulkAuthorizationTests
         adminRepo
             .GetWithRolesAsync(memberId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = memberId,
                     TenantId = TenantId,
                     AdminRoles =
                     [
-                        new Identity.Domain.Entities.AdminRole
+                        new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = memberId,

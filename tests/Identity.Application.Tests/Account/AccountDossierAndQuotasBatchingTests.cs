@@ -16,7 +16,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
         var ctx = new SovereignAccountTestContext();
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -25,7 +25,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
             Email = "tariq@alahly.example",
             Username = "tariq",
         };
-        var securityProfile = new AdminSecurityProfile { AdminId = adminId, TenantId = tenantId };
+        var securityProfile = new UserSecurityProfile { AdminId = adminId, TenantId = tenantId };
         var memberships = new List<AdminClubMembershipReadModel>
         {
             new(
@@ -88,7 +88,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
         var ctx = new SovereignAccountTestContext();
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,

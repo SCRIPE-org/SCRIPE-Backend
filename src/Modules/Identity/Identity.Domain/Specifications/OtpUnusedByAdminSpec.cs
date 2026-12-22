@@ -22,5 +22,5 @@ public sealed class OtpUnusedByAdminSpec : Specification<OtpCode>
     /// </summary>
     /// <returns>An expression matching unused <see cref="OtpCode"/> entities by admin ID.</returns>
     public override Expression<Func<OtpCode, bool>> ToExpression() =>
-        o => o.AdminId == _adminId && !o.IsUsed;
+        o => o.UserId == _adminId && !o.IsUsed;
 }

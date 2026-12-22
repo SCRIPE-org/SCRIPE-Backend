@@ -1,6 +1,6 @@
 using System.Text.Json;
 using AstraFlow.Mapper;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
@@ -14,7 +14,7 @@ public static partial class AdminMaps
     /// Maps an <see cref="AdminMapModel"/> to an <see cref="AdminMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial AdminMapDto ToDto(this AdminMapModel model);
+    public static partial UserMapDto ToDto(this AdminMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -34,8 +34,8 @@ public static partial class AdminMaps
     /// <summary>
     /// Identity converter for role response collections.
     /// </summary>
-    public static IReadOnlyList<AdminRoleResponse> IdentityRoles(
-        IReadOnlyList<AdminRoleResponse> value
+    public static IReadOnlyList<UserRoleResponse> IdentityRoles(
+        IReadOnlyList<UserRoleResponse> value
     ) => value;
 
     /// <summary>
@@ -53,7 +53,7 @@ public static partial class AdminMaps
     /// <summary>
     /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminMapModel"/>.
     /// </summary>
-    public static AdminMapModel ToModel(this Admin entity, SecureIdMapper ids, IMapper mapper)
+    public static AdminMapModel ToModel(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids, IMapper mapper)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -73,7 +73,7 @@ public static partial class AdminMaps
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,
             Notes = entity.Notes,
-            Roles = mapper.Map<IReadOnlyList<AdminRoleResponse>>(
+            Roles = mapper.Map<IReadOnlyList<UserRoleResponse>>(
                 entity.AdminRoles.Where(ar => !ar.IsDeleted).ToList()
             ),
             Permissions = entity
@@ -112,8 +112,8 @@ public static partial class AdminMaps
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminResponse"/> via <see cref="ToDto"/>,
     /// explicitly hydrating sensitive credential-lifecycle metadata outside the generated mapper.
     /// </summary>
-    public static AdminResponse ToResponse(
-        this Admin entity,
+    public static UserResponse ToResponse(
+        this global::Identity.Domain.Entities.User entity,
         SecureIdMapper ids,
         IMapper mapper,
         int? passwordExpiryDays = null
@@ -135,7 +135,7 @@ public static partial class AdminMaps
                 )
                 : null;
 
-        return new AdminResponse(
+        return new UserResponse(
             dto.Id,
             dto.Username,
             dto.FirstName,

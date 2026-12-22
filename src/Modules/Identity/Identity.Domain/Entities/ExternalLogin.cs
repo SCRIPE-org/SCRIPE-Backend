@@ -14,7 +14,7 @@ public class ExternalLogin : AuditableEntity<Guid>
     /// <summary>
     /// FK → Admin. Mutually exclusive with CustomerAccountId.
     /// </summary>
-    public Guid? AdminId { get; set; }
+    public Guid? UserId { get; set; }
 
     /// <summary>
     /// FK → CustomerAccount. Mutually exclusive with AdminId.
@@ -73,7 +73,7 @@ public class ExternalLogin : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the linked administrator, if any.</summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the linked end user, if any.</summary>
     public virtual CustomerAccount? CustomerAccount { get; set; }

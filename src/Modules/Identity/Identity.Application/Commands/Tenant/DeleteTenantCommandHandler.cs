@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Tenant;
 public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -42,7 +42,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     /// </summary>
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository roleRepository,
         ICustomerAccountRepository customerAccountRepository,
         IIdEncryptionService idEncryption,

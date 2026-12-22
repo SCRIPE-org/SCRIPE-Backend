@@ -30,8 +30,8 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
-            setupCtx.Admins.AddRange(
-                new Admin
+            setupCtx.Users.AddRange(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = activeAdminId,
                     TenantId = tenantA,
@@ -40,7 +40,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
                     PasswordHash = "hash",
                     IsActive = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = deletedAdminId,
                     TenantId = tenantA,
@@ -58,7 +58,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
         await using var tenantBContext = IdentityTestDbContextFactory.Create(tenantB, dbName);
         var currentUserB = Substitute.For<ICurrentUser>();
         currentUserB.TenantId.Returns(tenantB);
-        var repoB = new AdminRepository(tenantBContext, currentUserB);
+        var repoB = new UserRepository(tenantBContext, currentUserB);
 
         (await repoB.UsernameExistsAsync("ahly_coach")).Should().BeTrue();
         (await repoB.UsernameExistsAsync("ahly_coach", excludeId: activeAdminId))
@@ -137,7 +137,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
     {
         var targetTenantId = Guid.NewGuid();
         var roles = Substitute.For<IRoleRepository>();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var tenants = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();

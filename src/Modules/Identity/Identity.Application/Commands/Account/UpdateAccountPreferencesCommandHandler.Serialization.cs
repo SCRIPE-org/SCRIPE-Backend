@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Account;
 public sealed partial class UpdateAccountPreferencesCommandHandler
 {
     private Error? ApplyCollectionsAndRecordDisplay(
-        AdminPreference pref,
+        UserPreference pref,
         UpdateAccountPreferencesRequest payload
     )
     {

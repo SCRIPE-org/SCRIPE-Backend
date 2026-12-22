@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -25,7 +25,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
     // same-tenant sync, which is what every test in this file actually models.
     private static readonly Guid TenantA = Guid.NewGuid();
 
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -46,7 +46,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         var roleId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
         var callerRoleId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         IReadOnlyList<Guid>? requestedRoleIds = null;
-        IReadOnlyList<AdminRole>? insertedRoles = null;
+        IReadOnlyList<UserRole>? insertedRoles = null;
         // Priority 10, no permissions — the role being synced onto the target admin.
         var role = new Role
         {
@@ -87,7 +87,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "target",
@@ -98,14 +98,14 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = currentAdminId,
                     Username = "current",
                     Email = "current@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = currentAdminId,
@@ -128,7 +128,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
             .Returns(0);
         _adminRepository
             .AddRolesDirectAsync(
-                Arg.Do<IEnumerable<AdminRole>>(roles => insertedRoles = roles.ToArray()),
+                Arg.Do<IEnumerable<UserRole>>(roles => insertedRoles = roles.ToArray()),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.CompletedTask);
@@ -154,7 +154,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new SyncAdminRolesCommand(
+            new SyncUserRolesCommand(
                 "admin-token",
                 [
                     new RoleAssignmentDto("role-token", "tenant-a-token"),
@@ -221,7 +221,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "target",
@@ -233,14 +233,14 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = currentAdminId,
                     Username = "current",
                     Email = "current@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = currentAdminId,
@@ -258,7 +258,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new SyncAdminRolesCommand(
+            new SyncUserRolesCommand(
                 "admin-token",
                 [new RoleAssignmentDto("role-token", "tenant-a-token")],
                 "tenant-a-token"
@@ -292,19 +292,19 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "shared-target",
                     Email = "shared@example.test",
                     TenantId = TenantA,
-                    AdminRoles = [new AdminRole { TenantId = tenantB }],
+                    AdminRoles = [new UserRole { TenantId = tenantB }],
                 }
             );
 
         var result = await CreateHandler()
             .Handle(
-                new SyncAdminRolesCommand("admin-token", [], "tenant-b-token"),
+                new SyncUserRolesCommand("admin-token", [], "tenant-b-token"),
                 CancellationToken.None
             );
 
@@ -320,9 +320,9 @@ public sealed class SyncAdminRolesCommandHandlerTests
             .RemoveRolesByScopeAsync(adminId, tenantB, Arg.Any<CancellationToken>());
     }
 
-    private SyncAdminRolesCommandHandler CreateHandler()
+    private SyncUserRolesCommandHandler CreateHandler()
     {
-        return new SyncAdminRolesCommandHandler(
+        return new SyncUserRolesCommandHandler(
             _adminRepository,
             _roleRepository,
             _idEncryption,

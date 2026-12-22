@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -17,7 +17,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
     : IRequestHandler<GrantOperationalScopeCommand, Result<string>>
 {
     private readonly IOperationalScopeGrantRepository _grants;
-    private readonly IAdminRepository _admins;
+    private readonly IUserRepository _admins;
     private readonly ITenantMembershipRepository _memberships;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -33,7 +33,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
     /// </summary>
     public GrantOperationalScopeCommandHandler(
         IOperationalScopeGrantRepository grants,
-        IAdminRepository admins,
+        IUserRepository admins,
         ITenantMembershipRepository memberships,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,

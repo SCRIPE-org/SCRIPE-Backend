@@ -314,8 +314,8 @@ public sealed class RlsChildTableDirectIsolationTests
                         Code = $"ctb-{suffix}",
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminAId,
                         TenantId = tenantA,
@@ -323,7 +323,7 @@ public sealed class RlsChildTableDirectIsolationTests
                         Email = $"ch-adm-a-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminBId,
                         TenantId = tenantB,
@@ -380,7 +380,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new DeviceRegistration
                     {
                         Id = devAId,
-                        AdminId = adminAId,
+                        UserId = adminAId,
                         TenantId = tenantA,
                         DeviceIdentifier = $"dev-a-{suffix}",
                         RegisteredAt = DateTime.UtcNow,
@@ -389,7 +389,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new DeviceRegistration
                     {
                         Id = devBId,
-                        AdminId = adminBId,
+                        UserId = adminBId,
                         TenantId = tenantB,
                         DeviceIdentifier = $"dev-b-{suffix}",
                         RegisteredAt = DateTime.UtcNow,
@@ -400,7 +400,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new RefreshToken
                     {
                         Id = rtAId,
-                        AdminId = adminAId,
+                        UserId = adminAId,
                         TenantId = tenantA,
                         Token = $"rt-a-{suffix}",
                         ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -408,14 +408,14 @@ public sealed class RlsChildTableDirectIsolationTests
                     new RefreshToken
                     {
                         Id = rtBId,
-                        AdminId = adminBId,
+                        UserId = adminBId,
                         TenantId = tenantB,
                         Token = $"rt-b-{suffix}",
                         ExpiresAt = DateTime.UtcNow.AddDays(7),
                     }
                 );
                 idMig.AdminPasskeys.AddRange(
-                    new AdminPasskey
+                    new UserPasskey
                     {
                         Id = passkeyAId,
                         AdminId = adminAId,
@@ -424,7 +424,7 @@ public sealed class RlsChildTableDirectIsolationTests
                         PublicKey = "pub-a",
                         DeviceName = "Key A",
                     },
-                    new AdminPasskey
+                    new UserPasskey
                     {
                         Id = passkeyBId,
                         AdminId = adminBId,
@@ -471,13 +471,13 @@ public sealed class RlsChildTableDirectIsolationTests
                     }
                 );
                 idMig.AdminUserGroups.AddRange(
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = adminGroupAId,
                         AdminId = adminAId,
                         UserGroupId = groupAId,
                     },
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = adminGroupBId,
                         AdminId = adminBId,

@@ -418,7 +418,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             restrictedFieldsJson: "[\"estimatedValue\"]"
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(crossTenantCreator);
@@ -560,7 +560,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             extraGroupRestrictions: [("parties", "[\"nationalId\"]")]
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
@@ -662,7 +662,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             IsDeleted = false,
         };
         creator.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = creatorId,
@@ -676,7 +676,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
         creator.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = creatorId,
@@ -690,7 +690,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
@@ -1222,7 +1222,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         return httpCtx;
     }
 
-    private static Admin BuildCreatorAdminGraph(
+    private static global::Identity.Domain.Entities.User BuildCreatorAdminGraph(
         Guid creatorId,
         Guid tenantId,
         bool isActive,
@@ -1298,7 +1298,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = creatorId,
             Username = "crm.rep",
@@ -1314,7 +1314,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         };
 
         admin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = creatorId,

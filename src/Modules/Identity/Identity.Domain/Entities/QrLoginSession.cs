@@ -85,5 +85,5 @@ public class QrLoginSession : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the administrator who approved this QR login session.</summary>
-    public virtual Admin? ApprovedByAdmin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? ApprovedByAdmin { get; set; }
 }

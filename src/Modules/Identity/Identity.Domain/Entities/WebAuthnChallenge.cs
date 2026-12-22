@@ -62,5 +62,5 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the administrator associated with this ceremony, if known.</summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? Admin { get; set; }
 }

@@ -26,7 +26,7 @@ public sealed partial class SovereignAccountRepository
     {
         using var _ = BeginSovereignScope(nameof(CountActivePlatformSuperAdminsAsync));
         return await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(
                 a =>
@@ -46,7 +46,7 @@ public sealed partial class SovereignAccountRepository
     {
         using var _ = BeginSovereignScope(nameof(CountActiveTenantSuperAdminsAsync));
         return await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(
                 a =>
@@ -59,7 +59,7 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Admin>> SearchColleaguesAsync(
+    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> SearchColleaguesAsync(
         Guid? tenantId,
         bool platformScope,
         Guid excludeAdminId,
@@ -72,11 +72,11 @@ public sealed partial class SovereignAccountRepository
         var boundedLimit = Math.Clamp(limit, 1, 50);
         if (!platformScope && (!tenantId.HasValue || tenantId.Value == Guid.Empty))
         {
-            return Array.Empty<Admin>();
+            return Array.Empty<global::Identity.Domain.Entities.User>();
         }
 
         var query = _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(a => a.AdminRoles)
                 .ThenInclude(ar => ar.Role)
@@ -106,7 +106,7 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<Admin?> ResolveDelegationTargetAsync(
+    public async Task<global::Identity.Domain.Entities.User?> ResolveDelegationTargetAsync(
         Guid? tenantId,
         bool platformScope,
         Guid callerAdminId,
@@ -122,7 +122,7 @@ public sealed partial class SovereignAccountRepository
         }
 
         var query = _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => !a.IsDeleted && a.IsActive && a.Id != callerAdminId);
 

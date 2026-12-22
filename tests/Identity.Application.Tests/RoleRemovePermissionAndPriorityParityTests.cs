@@ -11,7 +11,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Tests;
@@ -147,7 +147,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
         bool expectedSuccess
     )
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var caller = new AdminEntity
         {
@@ -157,7 +157,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             Email = "delegator@scripe.test",
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = CallerId,

@@ -84,7 +84,7 @@ public sealed class TenantSuperAdminPriorityTests
         var handler = new CreateTenantCommandHandler(
             tenantRepo,
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             idEncryption,
             passwordHasher,
             unitOfWork,
@@ -224,7 +224,7 @@ public sealed class TenantSuperAdminPriorityTests
         var handler = new RegisterTenantSelfServiceCommandHandler(
             tenantRepo,
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),

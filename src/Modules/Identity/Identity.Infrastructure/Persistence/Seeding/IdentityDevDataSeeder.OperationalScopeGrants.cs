@@ -20,7 +20,7 @@ public partial class IdentityDevDataSeeder
     )
     {
         var superAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
@@ -36,7 +36,7 @@ public partial class IdentityDevDataSeeder
             );
 
         var opsAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
@@ -77,7 +77,7 @@ public partial class IdentityDevDataSeeder
                 continue;
 
             var grantingAdminId = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a =>
                     !a.IsDeleted
@@ -158,7 +158,7 @@ public partial class IdentityDevDataSeeder
 
         // Branch-scoped HRMS Manager (Gezira Main Campus only, proving multi-branch isolation)
         var ahlyGrantAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 a.TenantId == DevSeedConstants.AhlyTenantId && a.IsProtected && !a.IsDeleted
             )

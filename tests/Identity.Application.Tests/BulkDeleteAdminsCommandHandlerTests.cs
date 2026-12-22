@@ -1,6 +1,6 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using Xunit;
@@ -12,7 +12,7 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldResolveDeleteScopeAndForwardItToRepository()
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         var auditService = Substitute.For<IAuditService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var dataScopeService = Substitute.For<IDataScopeService>();
@@ -30,7 +30,7 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
             )
             .Returns(1);
 
-        var handler = new BulkDeleteAdminsCommandHandler(
+        var handler = new BulkDeleteUsersCommandHandler(
             adminRepository,
             auditService,
             permissionCache,
@@ -38,7 +38,7 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
         );
 
         var result = await handler.Handle(
-            new BulkDeleteAdminsCommand(Ids: [Guid.NewGuid()]),
+            new BulkDeleteUsersCommand(Ids: [Guid.NewGuid()]),
             CancellationToken.None
         );
 

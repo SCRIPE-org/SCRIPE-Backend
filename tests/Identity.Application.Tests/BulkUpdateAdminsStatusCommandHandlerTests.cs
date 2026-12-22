@@ -1,6 +1,6 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using Xunit;
@@ -12,7 +12,7 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRequestGuardianProtectionForManualDeactivation()
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         var auditService = Substitute.For<IAuditService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var dataScopeService = Substitute.For<IDataScopeService>();
@@ -33,7 +33,7 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(1);
-        var handler = new BulkUpdateAdminsStatusCommandHandler(
+        var handler = new BulkUpdateUsersStatusCommandHandler(
             adminRepository,
             auditService,
             permissionCache,
@@ -41,7 +41,7 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
         );
 
         var result = await handler.Handle(
-            new BulkUpdateAdminsStatusCommand([Guid.NewGuid()], false),
+            new BulkUpdateUsersStatusCommand([Guid.NewGuid()], false),
             CancellationToken.None
         );
 

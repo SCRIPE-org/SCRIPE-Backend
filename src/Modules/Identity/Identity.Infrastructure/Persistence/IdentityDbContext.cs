@@ -90,9 +90,9 @@ public abstract partial class IdentityDbContext
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             entity
-                .HasOne(e => e.Admin)
+                .HasOne(e => e.User)
                 .WithMany()
-                .HasForeignKey(e => e.AdminId)
+                .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity

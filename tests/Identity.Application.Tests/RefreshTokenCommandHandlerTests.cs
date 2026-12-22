@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -17,7 +17,7 @@ public sealed class RefreshTokenCommandHandlerTests
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _customerAccountRepository =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -59,11 +59,11 @@ public sealed class RefreshTokenCommandHandlerTests
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(call =>
             {
-                var admin = call.Arg<Admin>();
-                return new AdminResponse(
+                var admin = call.Arg<global::Identity.Domain.Entities.User>();
+                return new UserResponse(
                     admin.Id.ToString(),
                     admin.Username,
                     admin.FirstName,
@@ -76,7 +76,7 @@ public sealed class RefreshTokenCommandHandlerTests
                     admin.CreatedAt,
                     admin.ModifiedAt,
                     admin.Notes,
-                    Array.Empty<AdminRoleResponse>(),
+                    Array.Empty<UserRoleResponse>(),
                     Array.Empty<string>(),
                     admin.TenantId?.ToString(),
                     null,

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Queries.Menu;
@@ -29,7 +29,7 @@ internal static partial class MenuAccessEvaluationLoader
         bool isSystemProtectedAdmin,
         bool isMembershipContext,
         bool includeScopedRoles,
-        IAdminRepository? adminRepository,
+        IUserRepository? adminRepository,
         IRoleMenuItemRepository? roleMenuItemRepository,
         ITenantMembershipRepository? membershipRepository,
         IRoleRepository? roleRepository,
@@ -155,7 +155,7 @@ internal static partial class MenuAccessEvaluationLoader
         return (loadedAdmin, scopedRoles, explicitlyHiddenByRole);
     }
 
-    private static async Task<IReadOnlyList<AdminRole>> FilterActiveAdminRolesAsync(
+    private static async Task<IReadOnlyList<UserRole>> FilterActiveAdminRolesAsync(
         AdminEntity admin,
         Guid? effectiveTenantId,
         DateTime now,
@@ -164,7 +164,7 @@ internal static partial class MenuAccessEvaluationLoader
         CancellationToken ct
     )
     {
-        var matching = new List<AdminRole>();
+        var matching = new List<UserRole>();
         var ancestorCache = new Dictionary<Guid, bool>();
 
         foreach (var ar in admin.AdminRoles)
@@ -251,7 +251,7 @@ internal static partial class MenuAccessEvaluationLoader
     }
 
     private static async Task<AdminEntity?> LoadAdminRoleSummariesAsync(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         Guid adminId,
         CancellationToken ct
     )

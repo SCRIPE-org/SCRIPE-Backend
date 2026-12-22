@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.TenantDomain;
 using Identity.Application.Queries.TenantDomain;
 using Identity.Application.Services;
@@ -82,13 +82,13 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(SyncAdminRolesCommandHandler),
+        typeof(SyncUserRolesCommandHandler),
         "a null-tenant caller may load and nuke-and-pave another admin's roles unless the caller is the system protected admin"
     )]
     public async Task SyncAdminRoles_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
         var adminId = Guid.NewGuid();
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "target",
@@ -98,7 +98,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.Authenticated();
 
         var result = await BuildSyncAdminRolesHandler(caller, target)
-            .Handle(new SyncAdminRolesCommand(adminId.ToString(), []), CancellationToken.None);
+            .Handle(new SyncUserRolesCommand(adminId.ToString(), []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         // Pinning the message, not just the code: SyncAdminRolesCommandHandler returns
@@ -113,7 +113,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     public async Task SyncAdminRoles_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
         var adminId = Guid.NewGuid();
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "target",
@@ -123,7 +123,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.SystemProtectedAdmin();
 
         var result = await BuildSyncAdminRolesHandler(caller, target)
-            .Handle(new SyncAdminRolesCommand(adminId.ToString(), []), CancellationToken.None);
+            .Handle(new SyncUserRolesCommand(adminId.ToString(), []), CancellationToken.None);
 
         // An empty assignment list against an admin with no existing roles is a legitimately
         // successful no-op sync, so this reaches all the way through rather than needing a
@@ -131,12 +131,12 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         result.IsSuccess.Should().BeTrue();
     }
 
-    private SyncAdminRolesCommandHandler BuildSyncAdminRolesHandler(
+    private SyncUserRolesCommandHandler BuildSyncAdminRolesHandler(
         ICurrentUser caller,
-        Admin target
+        global::Identity.Domain.Entities.User target
     )
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
         adminRepository
             .RemoveRolesByScopeAsync(target.Id, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -171,7 +171,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
             )
             .Returns(Task.CompletedTask);
 
-        return new SyncAdminRolesCommandHandler(
+        return new SyncUserRolesCommandHandler(
             adminRepository,
             roleRepository,
             _enc,
@@ -263,7 +263,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     {
         var adminId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "target",
@@ -276,7 +276,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var handler = BuildRemoveRoleFromAdminHandler(caller, target, unitOfWork);
 
         var result = await handler.Handle(
-            new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), null),
+            new RemoveRoleFromUserCommand(adminId.ToString(), roleId.ToString(), null),
             CancellationToken.None
         );
 
@@ -292,7 +292,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     {
         var adminId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "target",
@@ -308,7 +308,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         );
 
         var result = await handler.Handle(
-            new RemoveRoleFromAdminCommand(adminId.ToString(), roleId.ToString(), null),
+            new RemoveRoleFromUserCommand(adminId.ToString(), roleId.ToString(), null),
             CancellationToken.None
         );
 
@@ -324,13 +324,13 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var adminId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "shared-target",
             Email = "shared@example.test",
             TenantId = TenantA,
-            AdminRoles = [new AdminRole { RoleId = roleId, TenantId = tenantB }],
+            AdminRoles = [new UserRole { RoleId = roleId, TenantId = tenantB }],
         };
         var caller = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(TenantA);
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -341,7 +341,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
 
         var handler = BuildRemoveRoleFromAdminHandler(caller, target, unitOfWork, dataScope);
         var result = await handler.Handle(
-            new RemoveRoleFromAdminCommand(
+            new RemoveRoleFromUserCommand(
                 adminId.ToString(),
                 roleId.ToString(),
                 tenantB.ToString()
@@ -354,17 +354,17 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    private RemoveRoleFromAdminCommandHandler BuildRemoveRoleFromAdminHandler(
+    private RemoveRoleFromUserCommandHandler BuildRemoveRoleFromAdminHandler(
         ICurrentUser caller,
-        Admin target,
+        global::Identity.Domain.Entities.User target,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService? dataScopeService = null
     )
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
 
-        return new RemoveRoleFromAdminCommandHandler(
+        return new RemoveRoleFromUserCommandHandler(
             adminRepository,
             Substitute.For<IRoleRepository>(),
             _enc,
@@ -385,7 +385,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     public async Task TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
         var toAdminId = Guid.NewGuid();
-        var toAdmin = new Admin
+        var toAdmin = new global::Identity.Domain.Entities.User
         {
             Id = toAdminId,
             Username = "target",
@@ -417,7 +417,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
     public async Task TransferProtection_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
         var toAdminId = Guid.NewGuid();
-        var toAdmin = new Admin
+        var toAdmin = new global::Identity.Domain.Entities.User
         {
             Id = toAdminId,
             Username = "target",
@@ -448,11 +448,11 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
 
     private TransferProtectionCommandHandler BuildTransferProtectionHandler(
         ICurrentUser caller,
-        Admin toAdmin,
+        global::Identity.Domain.Entities.User toAdmin,
         IIdentityUnitOfWork unitOfWork
     )
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository
             .GetByIdIgnoreFiltersAsync(toAdmin.Id, Arg.Any<CancellationToken>())
             .Returns(toAdmin);

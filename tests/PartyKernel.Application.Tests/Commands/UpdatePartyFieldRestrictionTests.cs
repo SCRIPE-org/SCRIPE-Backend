@@ -34,7 +34,7 @@ public sealed class UpdatePartyFieldRestrictionTests
 {
     private readonly IPartyRepository _repository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();

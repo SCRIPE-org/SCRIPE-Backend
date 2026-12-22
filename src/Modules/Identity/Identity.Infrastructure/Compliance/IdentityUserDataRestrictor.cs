@@ -27,7 +27,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
             if (subjectType == SubjectType.Admin)
             {
                 var targetAdmin = await context
-                    .Admins.AsNoTracking()
+                    .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
@@ -46,7 +46,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
                     );
 
                 await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId
                         && !a.IsProtected
@@ -90,7 +90,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
         {
             if (subjectType == SubjectType.Admin)
                 await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId
                         && !a.IsProtected

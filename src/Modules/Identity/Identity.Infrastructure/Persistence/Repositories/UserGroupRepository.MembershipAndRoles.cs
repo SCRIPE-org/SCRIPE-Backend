@@ -26,7 +26,7 @@ public partial class UserGroupRepository
 
         var newMembers = adminIds
             .Where(id => !existingAdminIds.Contains(id))
-            .Select(adminId => new AdminUserGroup
+            .Select(adminId => new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,

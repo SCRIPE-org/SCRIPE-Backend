@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Role;
 public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -34,7 +34,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     /// </summary>
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,

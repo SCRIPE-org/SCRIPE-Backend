@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class ResendAccountSetupEmailCommandHandler
     : IRequestHandler<ResendAccountSetupEmailCommand, Result>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantHierarchyService _tenantHierarchyService;
@@ -30,7 +30,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
     /// Initializes a new instance of the <see cref="ResendAccountSetupEmailCommandHandler"/> class.
     /// </summary>
     public ResendAccountSetupEmailCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ITenantHierarchyService tenantHierarchyService,
@@ -71,7 +71,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
         var adminId = decryptedAdminId.Value;
 
         // === 2. LOAD ADMIN WITH TENANT (scoped lookup so hierarchy check can validate target tenant) ===
-        Identity.Domain.Entities.Admin? admin;
+        Identity.Domain.Entities.User? admin;
         using (
             var lookupScope = _rlsElevation?.Begin(
                 RlsElevationReason.IdentityResolution,

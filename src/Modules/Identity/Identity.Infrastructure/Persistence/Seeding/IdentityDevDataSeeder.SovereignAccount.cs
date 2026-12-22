@@ -40,7 +40,7 @@ public partial class IdentityDevDataSeeder
         foreach (var target in targetAdmins)
         {
             var admin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Include(a => a.Tenant)
                 .FirstOrDefaultAsync(a => a.Id == target.AdminId, ct);
 
@@ -78,7 +78,7 @@ public partial class IdentityDevDataSeeder
                 }
 
                 await context.AdminSecurityProfiles.AddAsync(
-                    new AdminSecurityProfile
+                    new UserSecurityProfile
                     {
                         Id = Guid.NewGuid(),
                         AdminId = target.AdminId,
@@ -116,7 +116,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 await context.AdminPreferences.AddAsync(
-                    new AdminPreference
+                    new UserPreference
                     {
                         Id = Guid.NewGuid(),
                         AdminId = target.AdminId,
@@ -153,7 +153,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 var colleague = await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(a =>
                         !a.IsDeleted
@@ -175,7 +175,7 @@ public partial class IdentityDevDataSeeder
                         colleagueName = colleague.Username;
 
                     await context.AdminDelegations.AddAsync(
-                        new AdminDelegation
+                        new UserDelegation
                         {
                             Id = Guid.NewGuid(),
                             PrincipalAdminId = target.AdminId,

@@ -7,13 +7,14 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for Admin records.
 /// </summary>
-public class AdminConfiguration : IEntityTypeConfiguration<Admin>
+public class AdminConfiguration : IEntityTypeConfiguration<global::Identity.Domain.Entities.User>
 {
     /// <summary>
     /// Configures the <see cref="Admin"/> entity mapping.
     /// </summary>
-    public void Configure(EntityTypeBuilder<Admin> builder)
+    public void Configure(EntityTypeBuilder<global::Identity.Domain.Entities.User> builder)
     {
+        builder.ToTable("Admins");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Username).IsRequired().HasMaxLength(100);

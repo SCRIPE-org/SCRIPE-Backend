@@ -152,7 +152,7 @@ public sealed partial class RequireMfaEnrollmentMiddleware
             return false;
 
         var policyService = services?.GetService<ISecurityPolicyService>();
-        var adminRepo = services?.GetService<IAdminRepository>();
+        var adminRepo = services?.GetService<IUserRepository>();
         if (policyService is null || adminRepo is null)
             return false;
 
@@ -212,14 +212,14 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     }
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin/(?:refresh|logout|revoke)|customer-account/(?:refresh|logout))$",
+        @"^/api/(?:v\d+/)?auth/(?:user/(?:refresh|logout|revoke)|customer-account/(?:refresh|logout))$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex AuthSessionManagementRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|customer-account)/2fa/(?:enable|confirm)$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/2fa/(?:enable|confirm)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -240,7 +240,7 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     private static partial Regex SudoStepUpRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?(?:auth/admin/principal|customer-accounts/current)$",
+        @"^/api/(?:v\d+/)?(?:auth/user/principal|customer-accounts/current)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -268,14 +268,14 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     private static partial Regex PasskeysListRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/admin/2fa/status$",
+        @"^/api/(?:v\d+/)?auth/user/2fa/status$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex TwoFactorStatusRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|customer-account)/password-policy$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/password-policy$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

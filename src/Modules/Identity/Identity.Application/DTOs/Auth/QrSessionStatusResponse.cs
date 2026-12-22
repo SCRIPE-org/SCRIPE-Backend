@@ -19,7 +19,7 @@ public sealed record QrSessionStatusResponse(
     string? AccessToken,
     DateTime? ExpiresAt,
     string? ApproverName,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    Identity.Application.DTOs.User.UserResponse? UserProfile,
     string? DefaultRedirectPath,
     [property: JsonIgnore] string? RefreshToken = null,
     [property: JsonIgnore] bool StaySignedIn = false,

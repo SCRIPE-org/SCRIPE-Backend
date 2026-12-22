@@ -64,7 +64,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup());
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-group").Returns(GroupId);
         enc.TryDecrypt("enc-valid-role").Returns(validRoleId);
@@ -124,7 +124,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
                     },
                 }
             );
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-group").Returns(GroupId);
         enc.TryDecrypt("enc-role").Returns(roleId);
@@ -311,7 +311,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         var handler = new SetGroupRolesCommandHandler(
             repo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             currentUser,
             enc,
             CreateLocalizer()

@@ -4,9 +4,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
@@ -22,7 +22,7 @@ namespace Identity.Application.Tests.Queries.Admin;
 /// </summary>
 public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -78,7 +78,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 )
             );
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
 
         var result = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
@@ -164,7 +164,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 )
             );
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
 
         var membershipResult = await _handler.Handle(
@@ -197,7 +197,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
         _adminSecurityService
             .ExtractTokenData(admin)
@@ -288,7 +288,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 ["admins"] = ["staleMappedField"],
             },
         };
-        _mapper.Map<AdminResponse>(admin).Returns(mappedWithStale);
+        _mapper.Map<UserResponse>(admin).Returns(mappedWithStale);
         _adminSecurityService
             .ExtractTokenData(admin)
             .Returns(
@@ -329,7 +329,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
         _adminSecurityService
             .ExtractTokenData(admin)
@@ -392,7 +392,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         {
             Roles =
             [
-                new AdminRoleResponse(
+                new UserRoleResponse(
                     RoleId: Guid.NewGuid().ToString("N"),
                     RoleNameEn: "Home Super Admin",
                     RoleNameAr: "مدير",
@@ -406,7 +406,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         };
 
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _mapper.Map<AdminResponse>(admin).Returns(mappedWithHomeRoles);
+        _mapper.Map<UserResponse>(admin).Returns(mappedWithHomeRoles);
         _adminSecurityService
             .ExtractTokenData(admin)
             .Returns(
@@ -472,7 +472,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
         _adminSecurityService
             .ExtractTokenData(admin)
@@ -555,7 +555,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
         _adminSecurityService
             .ExtractTokenData(admin)
@@ -672,7 +672,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         await _adminRepository.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
     }
 
-    private static Identity.Domain.Entities.Admin CreateActiveAdmin(
+    private static Identity.Domain.Entities.User CreateActiveAdmin(
         Guid adminId,
         Guid? tenantId,
         bool isSuperAdmin
@@ -697,7 +697,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 : null,
         };
 
-    private static AdminResponse CreateMappedResponse(
+    private static UserResponse CreateMappedResponse(
         Guid adminId,
         Guid? tenantId,
         bool isSuperAdmin

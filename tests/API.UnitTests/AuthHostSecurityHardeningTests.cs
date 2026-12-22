@@ -333,7 +333,7 @@ public sealed class AuthHostSecurityHardeningTests
             mediator,
             editionProvider,
             idEncryption,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IAdminSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),

@@ -38,7 +38,7 @@ public sealed class SudoEngineSecurityTests
     private readonly IDistributedCache _distributedCache = new MemoryDistributedCache(
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly IAdminPasskeyRepository _passkeyRepo =
         Substitute.For<IAdminPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepo =
@@ -113,7 +113,7 @@ public sealed class SudoEngineSecurityTests
     public async Task GetStatus_ShouldDefaultToInactive_AndVerifyFailsWithoutSessionClaim()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "standard.admin",
@@ -125,7 +125,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
 
         SetSessionContext(adminId, "jti-session-001");
         var sudoService = CreateSudoService();
@@ -159,7 +159,7 @@ public sealed class SudoEngineSecurityTests
     {
         var adminId = Guid.NewGuid();
         var otherAdminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "std.operator",
@@ -171,7 +171,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _passwordHasher.Verify("StrongPass!2026", "hash-pw").Returns(true);
 
         SetSessionContext(adminId, "session-alpha");
@@ -311,7 +311,7 @@ public sealed class SudoEngineSecurityTests
     public async Task VerifyAndIssue_ShouldRefuseWeakerFactorDowngrade_UnderPasskeyAndTenant2FaPolicies()
     {
         var superId = Guid.NewGuid();
-        var superAdmin = new Admin
+        var superAdmin = new global::Identity.Domain.Entities.User
         {
             Id = superId,
             Username = "root.sovereign",
@@ -326,7 +326,7 @@ public sealed class SudoEngineSecurityTests
         _passkeyRepo
             .GetByAdminIdAsync(superId, Arg.Any<CancellationToken>())
             .Returns(
-                new List<AdminPasskey>
+                new List<UserPasskey>
                 {
                     new()
                     {
@@ -368,7 +368,7 @@ public sealed class SudoEngineSecurityTests
         // Tenant policy Require2FA without passkey -> TwoFactorRequired (refuses password, allows TOTP).
         var tenantId = Guid.NewGuid();
         var tenantAdminId = Guid.NewGuid();
-        var tenantAdmin = new Admin
+        var tenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = tenantAdminId,
             TenantId = tenantId,
@@ -384,7 +384,7 @@ public sealed class SudoEngineSecurityTests
             .Returns(tenantAdmin);
         _passkeyRepo
             .GetByAdminIdAsync(tenantAdminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(
@@ -424,7 +424,7 @@ public sealed class SudoEngineSecurityTests
     public async Task VerifyAndIssue_ShouldLockOutAfterFiveFailedAttempts()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "bruteforce.target",
@@ -435,7 +435,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _passwordHasher.Verify("RightPass!999", "real-hash").Returns(true);
 
         SetSessionContext(adminId, "jti-bf-1");
@@ -489,7 +489,7 @@ public sealed class SudoEngineSecurityTests
         var challengeBytes = Encoding.UTF8.GetBytes("sudo-challenge-32-bytes-entropy!!");
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "passkey.admin",
@@ -497,7 +497,7 @@ public sealed class SudoEngineSecurityTests
             IsSuperAdmin = true,
             IsActive = true,
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -512,7 +512,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey> { passkey });
+            .Returns(new List<UserPasskey> { passkey });
         _passkeyRepo
             .GetByCredentialIdAsync(credB64Url, Arg.Any<CancellationToken>())
             .Returns(passkey);
@@ -680,7 +680,7 @@ public sealed class SudoEngineSecurityTests
     {
         var adminId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "lock.test",
@@ -691,7 +691,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _passwordHasher.Verify("Pass!123", "pw-hash").Returns(true);
 
         SetSessionContext(adminId, "jti-lock-1");
@@ -734,7 +734,7 @@ public sealed class SudoEngineSecurityTests
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new List<AdminPasskey>
+                new List<UserPasskey>
                 {
                     new()
                     {
@@ -803,7 +803,7 @@ public sealed class SudoEngineSecurityTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -812,13 +812,13 @@ public sealed class SudoEngineSecurityTests
             PasswordHash = "pw-hash",
             IsActive = true,
         };
-        var profile = new AdminSecurityProfile { AdminId = adminId, TenantId = tenantId };
+        var profile = new UserSecurityProfile { AdminId = adminId, TenantId = tenantId };
 
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _passwordHasher.Verify("LockPass!1", "pw-hash").Returns(true);
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
@@ -917,7 +917,7 @@ public sealed class SudoEngineSecurityTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -935,7 +935,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _passwordHasher.Verify("Deactivate!1", "pw-hash").Returns(true);
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
@@ -1070,7 +1070,7 @@ public sealed class SudoEngineSecurityTests
     {
         var superId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var superAdmin = new Admin
+        var superAdmin = new global::Identity.Domain.Entities.User
         {
             Id = superId,
             TenantId = tenantId,
@@ -1086,7 +1086,7 @@ public sealed class SudoEngineSecurityTests
         _adminRepo.GetWithRolesAsync(superId, Arg.Any<CancellationToken>()).Returns(superAdmin);
         _passkeyRepo
             .GetByAdminIdAsync(superId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .Returns(new List<UserPasskey>());
         _tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(

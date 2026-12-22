@@ -92,7 +92,7 @@ public sealed class MagicLinkController : ControllerBase
 
         // Return the full auth response — CookieAuthMiddleware intercepts the body,
         // moves refreshToken into the httpOnly scr_refresh_token cookie, and strips it
-        // (and staySignedIn) from the response body. Same pattern as AdminAuthController.Login.
+        // (and staySignedIn) from the response body. Same pattern as UserAuthController.Login.
         // Challenge / workspace-picker responses carry an empty refreshToken and pass through untouched,
         // including requires2FA + twoFactorPendingToken.
         return this.ToIdempotentOkResult(result);

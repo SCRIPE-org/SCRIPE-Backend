@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand, Result<bool>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -36,7 +36,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
     /// </summary>
     public Confirm2FACommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,

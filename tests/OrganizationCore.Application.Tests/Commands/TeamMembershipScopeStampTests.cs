@@ -33,7 +33,7 @@ public sealed class TeamMembershipScopeStampTests
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
@@ -79,7 +79,7 @@ public sealed class TeamMembershipScopeStampTests
             .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
                 )
             );
 
@@ -174,7 +174,7 @@ public sealed class TeamMembershipScopeStampTests
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
@@ -222,7 +222,7 @@ public sealed class TeamMembershipScopeStampTests
             .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
                 )
             );
         membershipRepo
@@ -297,7 +297,7 @@ public sealed class TeamMembershipScopeStampTests
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
@@ -418,7 +418,7 @@ public sealed class TeamMembershipScopeStampTests
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
@@ -468,7 +468,7 @@ public sealed class TeamMembershipScopeStampTests
             .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
                 )
             );
 

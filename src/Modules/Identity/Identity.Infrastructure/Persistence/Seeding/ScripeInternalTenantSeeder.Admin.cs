@@ -30,7 +30,7 @@ public static partial class ScripeInternalTenantSeeder
     )
     {
         var existingAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
@@ -57,7 +57,7 @@ public static partial class ScripeInternalTenantSeeder
                 "SCRIPE internal tenant admin"
             );
 
-        var newAdmin = new Admin
+        var newAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = InternalTenantConstants.ScripeTenantAdminUsername,
@@ -76,7 +76,7 @@ public static partial class ScripeInternalTenantSeeder
             CreatedAt = DateTime.UtcNow,
         };
 
-        await context.Admins.AddAsync(newAdmin, ct);
+        await context.Users.AddAsync(newAdmin, ct);
         await SaveAndClearAsync(context, ct);
 
         logger.LogInformation(
@@ -119,7 +119,7 @@ public static partial class ScripeInternalTenantSeeder
         }
 
         var collidesWithPlatformAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AnyAsync(a => a.TenantId == null && a.Email.ToLower() == email, ct);
 
         if (collidesWithPlatformAdmin)
@@ -151,7 +151,7 @@ public static partial class ScripeInternalTenantSeeder
         if (existingLink is null)
         {
             await context.AdminRoles.AddAsync(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,

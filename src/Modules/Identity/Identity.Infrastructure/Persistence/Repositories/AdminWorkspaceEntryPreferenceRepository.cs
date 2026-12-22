@@ -20,13 +20,13 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminWorkspaceEntryPreference>> GetByAdminAndContextAsync(
+    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByAdminAndContextAsync(
         Guid adminId,
         string contextKey,
         CancellationToken ct = default
     )
     {
-        var normalized = AdminWorkspaceEntryPreference.NormalizeContextKey(contextKey);
+        var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context
             .AdminWorkspaceEntryPreferences.AsNoTracking()
             .Include(p => p.Workspace)
@@ -37,7 +37,7 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminWorkspaceEntryPreference>> GetByAdminIdAsync(
+    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -53,14 +53,14 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     }
 
     /// <inheritdoc />
-    public async Task<AdminWorkspaceEntryPreference?> GetAsync(
+    public async Task<UserWorkspaceEntryPreference?> GetAsync(
         Guid adminId,
         string contextKey,
         Guid workspaceId,
         CancellationToken ct = default
     )
     {
-        var normalized = AdminWorkspaceEntryPreference.NormalizeContextKey(contextKey);
+        var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context.AdminWorkspaceEntryPreferences.FirstOrDefaultAsync(
             p =>
                 p.AdminId == adminId
@@ -72,14 +72,14 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     }
 
     /// <inheritdoc />
-    public async Task<AdminWorkspaceEntryPreference?> GetIncludingDeletedAsync(
+    public async Task<UserWorkspaceEntryPreference?> GetIncludingDeletedAsync(
         Guid adminId,
         string contextKey,
         Guid workspaceId,
         CancellationToken ct = default
     )
     {
-        var normalized = AdminWorkspaceEntryPreference.NormalizeContextKey(contextKey);
+        var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context.AdminWorkspaceEntryPreferences.FirstOrDefaultAsync(
             p => p.AdminId == adminId && p.ContextKey == normalized && p.WorkspaceId == workspaceId,
             ct
@@ -88,7 +88,7 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
 
     /// <inheritdoc />
     public async Task AddAsync(
-        AdminWorkspaceEntryPreference preference,
+        UserWorkspaceEntryPreference preference,
         CancellationToken ct = default
     )
     {
@@ -96,7 +96,7 @@ public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPrefe
     }
 
     /// <inheritdoc />
-    public void Remove(AdminWorkspaceEntryPreference preference)
+    public void Remove(UserWorkspaceEntryPreference preference)
     {
         _context.AdminWorkspaceEntryPreferences.Remove(preference);
     }

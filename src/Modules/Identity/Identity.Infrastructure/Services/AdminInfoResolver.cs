@@ -9,13 +9,13 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class AdminInfoResolver : IAdminInfoResolver
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AdminInfoResolver"/>.
     /// </summary>
-    public AdminInfoResolver(IAdminRepository adminRepository, IDataScopeService dataScopeService)
+    public AdminInfoResolver(IUserRepository adminRepository, IDataScopeService dataScopeService)
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
@@ -51,7 +51,7 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         );
     }
 
-    private static bool CanAccessAdmin(Admin admin, IReadOnlyList<Guid>? accessibleTenantIds)
+    private static bool CanAccessAdmin(global::Identity.Domain.Entities.User admin, IReadOnlyList<Guid>? accessibleTenantIds)
     {
         // Null means true platform scope. Platform admins are visible only in this scope.
         if (accessibleTenantIds is null)
@@ -63,7 +63,7 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         return accessibleTenantIds.Contains(admin.TenantId.Value);
     }
 
-    private static string BuildDisplayName(Admin admin)
+    private static string BuildDisplayName(global::Identity.Domain.Entities.User admin)
     {
         var name = $"{admin.FirstName ?? string.Empty} {admin.LastName ?? string.Empty}".Trim();
         return string.IsNullOrWhiteSpace(name) ? admin.Username : name;

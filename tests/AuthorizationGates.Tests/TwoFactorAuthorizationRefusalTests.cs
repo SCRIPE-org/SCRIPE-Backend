@@ -33,7 +33,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
     [Fact]
     public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminWithoutManagePermission()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
@@ -53,7 +53,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
     [Fact]
     public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminEvenWithManagePermission()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
@@ -71,18 +71,18 @@ public sealed class TwoFactorAuthorizationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler),
+        typeof(Identity.Application.Commands.User.ResetUserMfaCommandHandler),
         "delegated ResetAdminMfa refuses cross-tenant target without tenant scope access"
     )]
     public async Task ResetAdminMfa_ShouldRefuse_WhenTargetIsOutsideCallerDataScope()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-target").Returns(TargetAdminId);
         admins
             .GetWithRolesAsync(TargetAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = TargetAdminId,
                     TenantId = TenantB,
@@ -105,7 +105,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 
-        var handler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
+        var handler = new Identity.Application.Commands.User.ResetUserMfaCommandHandler(
             admins,
             enc,
             scope,
@@ -122,12 +122,12 @@ public sealed class TwoFactorAuthorizationRefusalTests
                 .Extensions
                 .Logging
                 .Abstractions
-                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .NullLogger<Identity.Application.Commands.User.ResetUserMfaCommandHandler>
                 .Instance
         );
 
         var result = await handler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+            new Identity.Application.Commands.User.ResetUserMfaCommand(
                 "enc-target",
                 "Audit reason"
             ),
@@ -140,6 +140,6 @@ public sealed class TwoFactorAuthorizationRefusalTests
         admins.DidNotReceiveWithAnyArgs().Update(default!);
     }
 
-    private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IAdminRepository admins) =>
+    private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IUserRepository admins) =>
         new(admins, _hasher, _tfa, _uow, _audit, _l, currentUser: caller, sudoService: _sudo);
 }

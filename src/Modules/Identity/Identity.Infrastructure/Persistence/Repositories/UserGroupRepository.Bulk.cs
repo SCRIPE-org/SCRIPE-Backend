@@ -73,7 +73,7 @@ public partial class UserGroupRepository
             if (adminIdsToCascade.Count > 0)
             {
                 await context
-                    .Admins.Where(a =>
+                    .Users.Where(a =>
                         !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
                     )
                     .ExecuteUpdateAsync(
@@ -122,7 +122,7 @@ public partial class UserGroupRepository
             if (adminIdsToCascade.Count > 0)
             {
                 await context
-                    .Admins.Where(a =>
+                    .Users.Where(a =>
                         !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
                     )
                     .ExecuteUpdateAsync(
@@ -177,7 +177,7 @@ public partial class UserGroupRepository
         await context.SaveChangesAsync(ct);
 
         var adminsNeedingFallback = await context
-            .Admins.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
+            .Users.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
             .Where(a => !context.AdminRoles.Any(ar => ar.AdminId == a.Id && !ar.IsDeleted))
             .Where(a => !context.AdminUserGroups.Any(aug => aug.AdminId == a.Id && !aug.IsDeleted))
             .Select(a => a.Id)
@@ -193,7 +193,7 @@ public partial class UserGroupRepository
         if (defaultRole == null)
             return;
 
-        var newFallbackRoles = adminsNeedingFallback.Select(adminId => new AdminRole
+        var newFallbackRoles = adminsNeedingFallback.Select(adminId => new UserRole
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,

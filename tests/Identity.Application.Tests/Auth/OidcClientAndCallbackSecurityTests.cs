@@ -320,7 +320,7 @@ public sealed class OidcClientAndCallbackSecurityTests
         var idpId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -339,7 +339,7 @@ public sealed class OidcClientAndCallbackSecurityTests
 
         var oidc = Substitute.For<IOidcClientService>();
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByEmailAsync("alice@acme.org", tenantId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -433,7 +433,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     IdentityProviderId = idpId,
                     ProviderName = "okta",
                     ProviderKey = "sub-original",
@@ -471,7 +471,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     IdentityProviderId = idpId,
                     ProviderName = "okta",
                     ProviderKey = "sub-original",
@@ -601,7 +601,7 @@ public sealed class OidcClientAndCallbackSecurityTests
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             CreateIdEncryption(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IExternalLoginRepository>(),
             Substitute.For<IExternalAdminSessionService>(),
             CreateLocalizer()

@@ -48,7 +48,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 new RefreshToken
                 {
                     Id = tokenId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     Token = "hashed-relay-rt-1",
                 }
             );
@@ -100,8 +100,8 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         admin.TenantId = Guid.NewGuid(); // Home tenant differs from active switched tenant!
 
         // Ambient query filter hides GetByIdAsync (returns null), while IgnoreFilters finds admin.
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((Admin?)null);
+        var adminRepo = Substitute.For<IUserRepository>();
+        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -237,7 +237,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         caller.HasPermissionForTenant("admins.manage", tenantId).Returns(true);
         caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(targetId, Arg.Any<CancellationToken>())
@@ -290,7 +290,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 
-        var resetMfaHandler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
+        var resetMfaHandler = new Identity.Application.Commands.User.ResetUserMfaCommandHandler(
             adminRepo,
             enc,
             dataScope,
@@ -307,12 +307,12 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 .Extensions
                 .Logging
                 .Abstractions
-                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .NullLogger<Identity.Application.Commands.User.ResetUserMfaCommandHandler>
                 .Instance,
             sudoService: sudo
         );
         var resetResult = await resetMfaHandler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+            new Identity.Application.Commands.User.ResetUserMfaCommand(
                 "enc-target",
                 "Lost authenticator"
             ),
@@ -336,7 +336,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         currentUser.Id.Returns(adminId);
         currentUser.IsImpersonating.Returns(false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -349,7 +349,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Token = "revoked-hash",
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
                     RevokedAt = DateTime.UtcNow.AddMinutes(-2),
@@ -403,7 +403,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Token = "h-1",
                 },
             ]);
@@ -425,7 +425,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         await sudo.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
     }
 
-    private static Admin CreateActiveAdmin(Guid adminId) =>
+    private static global::Identity.Domain.Entities.User CreateActiveAdmin(Guid adminId) =>
         new()
         {
             Id = adminId,

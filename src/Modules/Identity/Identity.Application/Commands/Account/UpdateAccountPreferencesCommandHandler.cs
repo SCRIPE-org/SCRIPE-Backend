@@ -74,7 +74,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
 
         var p = request.Payload;
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
-        Identity.Domain.Entities.AdminPreference pref;
+        Identity.Domain.Entities.UserPreference pref;
         var allowInsertRaceConflict = false;
 
         var requiresRowVersionOnExisting =

@@ -22,5 +22,5 @@ public sealed class RefreshTokenNonRevokedByAdminSpec : Specification<RefreshTok
     /// </summary>
     /// <returns>An expression matching non-revoked <see cref="RefreshToken"/> entities by admin ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
-        rt => rt.AdminId == _adminId && rt.RevokedAt == null;
+        rt => rt.UserId == _adminId && rt.RevokedAt == null;
 }

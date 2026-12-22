@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Role;
 public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -29,7 +29,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
     /// </summary>
     public UpdateRoleCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,

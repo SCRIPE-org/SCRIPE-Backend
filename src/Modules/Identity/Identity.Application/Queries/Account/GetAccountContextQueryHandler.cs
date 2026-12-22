@@ -7,7 +7,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
@@ -20,7 +20,7 @@ public sealed class GetAccountContextQueryHandler
     : IRequestHandler<GetAccountContextQuery, Result<AccountContextDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
@@ -40,7 +40,7 @@ public sealed class GetAccountContextQueryHandler
     /// </summary>
     public GetAccountContextQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
@@ -88,7 +88,7 @@ public sealed class GetAccountContextQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var mapped = _mapper.Map<AdminResponse>(admin);
+        var mapped = _mapper.Map<UserResponse>(admin);
         var sessions = (await _refreshTokenRepository.GetActiveByAdminIdAsync(adminId, ct)) ?? [];
         var passkeys = (await _passkeyRepository.GetByAdminIdAsync(adminId, ct)) ?? [];
         var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
@@ -252,7 +252,7 @@ public sealed class GetAccountContextQueryHandler
     }
 
     internal static int ComputeSecurityScore(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         int passkeysCount,
         int? backupCodesRemaining,
         int? passwordExpiryDays = null

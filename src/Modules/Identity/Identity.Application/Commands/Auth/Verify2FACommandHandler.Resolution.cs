@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 

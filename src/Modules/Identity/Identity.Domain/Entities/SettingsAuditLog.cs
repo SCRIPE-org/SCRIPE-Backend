@@ -55,5 +55,5 @@ public class SettingsAuditLog : AuditableEntity<Guid>
     public virtual Tenant? Tenant { get; set; }
 
     /// <summary>Navigation property to the administrator who made the change.</summary>
-    public virtual Admin? ChangedByAdmin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? ChangedByAdmin { get; set; }
 }

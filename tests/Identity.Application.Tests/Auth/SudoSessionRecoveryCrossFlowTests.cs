@@ -8,7 +8,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
@@ -45,7 +45,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             .IsValid.Should()
             .BeTrue();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -67,7 +67,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
 
-        var handler = new ChangeAdminPasswordCommandHandler(
+        var handler = new ChangeUserPasswordCommandHandler(
             adminRepo,
             idEnc,
             hasher,
@@ -79,14 +79,14 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             revCache,
             Substitute.For<IAuditHubSubscriptionRegistry>(),
             emailSender,
-            NullLogger<ChangeAdminPasswordCommandHandler>.Instance,
+            NullLogger<ChangeUserPasswordCommandHandler>.Instance,
             l,
             currentUser,
             sudoService: sudo
         );
 
         var changeResult = await handler.Handle(
-            new ChangeAdminPasswordCommand("enc-admin", "Old!Pass1", "New!StrongPass2"),
+            new ChangeUserPasswordCommand("enc-admin", "Old!Pass1", "New!StrongPass2"),
             CancellationToken.None
         );
         changeResult.IsSuccess.Should().BeTrue();
@@ -119,7 +119,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var reusedToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "hashed-old-rt",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -141,7 +141,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             uow,
@@ -227,13 +227,13 @@ public sealed class SudoSessionRecoveryCrossFlowTests
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         Token = currentRtHash,
                     },
                     new()
                     {
                         Id = siblingTokenId,
-                        AdminId = adminId,
+                        UserId = adminId,
                         Token = "sibling-hash",
                     },
                 }
@@ -274,7 +274,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var logoutToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = currentRtHash,
         };
         refreshRepo
@@ -317,7 +317,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             .BeFalse();
     }
 
-    private static Admin CreateActiveAdmin(Guid adminId) =>
+    private static global::Identity.Domain.Entities.User CreateActiveAdmin(Guid adminId) =>
         new()
         {
             Id = adminId,

@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -20,7 +20,7 @@ public sealed class TenantDrilldownTenantAccessTests
     [Fact]
     public async Task GetTenantAdmins_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted()
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         var tenantRepository = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("tenant").Returns(TenantId);
@@ -166,7 +166,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var handler = new CreateTenantCommandHandler(
             tenantRepository,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -247,7 +247,7 @@ public sealed class TenantDrilldownTenantAccessTests
 
         var handler = new DeleteTenantCommandHandler(
             tenantRepository,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             encryption,

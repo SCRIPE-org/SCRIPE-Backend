@@ -7,7 +7,7 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="AdminRole"/> entities by role ID.
 /// </summary>
-public sealed class AdminRoleByRoleSpec : Specification<AdminRole>
+public sealed class AdminRoleByRoleSpec : Specification<UserRole>
 {
     private readonly Guid _roleId;
 
@@ -21,5 +21,5 @@ public sealed class AdminRoleByRoleSpec : Specification<AdminRole>
     /// Builds the predicate expression matching admin assignments for the specified role.
     /// </summary>
     /// <returns>An expression matching <see cref="AdminRole"/> entities by role ID.</returns>
-    public override Expression<Func<AdminRole, bool>> ToExpression() => ar => ar.RoleId == _roleId;
+    public override Expression<Func<UserRole, bool>> ToExpression() => ar => ar.RoleId == _roleId;
 }

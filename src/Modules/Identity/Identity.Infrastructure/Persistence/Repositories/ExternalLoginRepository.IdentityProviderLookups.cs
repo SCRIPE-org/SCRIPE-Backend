@@ -50,7 +50,7 @@ public partial class ExternalLoginRepository
         return await AsNoTracking()
             .FirstOrDefaultAsync(
                 e =>
-                    e.AdminId == adminId
+                    e.UserId == adminId
                     && (
                         e.IdentityProviderId == identityProviderId
                         || (e.IdentityProviderId == null && e.ProviderName == providerName)

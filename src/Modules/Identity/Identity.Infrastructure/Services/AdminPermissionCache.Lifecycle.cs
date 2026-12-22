@@ -190,7 +190,7 @@ public sealed partial class AdminPermissionCache
                     RlsElevationReason.IdentityResolution,
                     "AdminPermissionCache.LoadAndCacheAsync"
                 );
-            var adminRepository = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
+            var adminRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
             var securityService = scope.ServiceProvider.GetRequiredService<IAdminSecurityService>();
 
             var admin = await adminRepository.GetWithRolesAsync(adminId, ct);

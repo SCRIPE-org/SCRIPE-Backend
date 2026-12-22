@@ -21,7 +21,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Verify2FACommandHandler
     : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
@@ -51,7 +51,7 @@ public sealed partial class Verify2FACommandHandler
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
     /// </summary>
     public Verify2FACommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
@@ -207,7 +207,7 @@ public sealed partial class Verify2FACommandHandler
         if (_sessionIssuerService is not null)
         {
             var session = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     StaySignedIn: staySignedIn,
                     EnforceMfaChallenge: false,

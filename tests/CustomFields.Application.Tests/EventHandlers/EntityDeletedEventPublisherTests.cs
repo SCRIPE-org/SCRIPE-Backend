@@ -63,7 +63,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var admin = new Identity.Domain.Entities.Admin
+        var admin = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -145,7 +145,7 @@ public class EntityDeletedEventPublisherTests
             ["identity.customer-account"] = Raise(
                 new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }
             ),
-            ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
+            ["identity.admin"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
             ),
@@ -170,7 +170,7 @@ public class EntityDeletedEventPublisherTests
         return SoleEventOf(u);
     }
 
-    private static EntityDeletedEvent Raise(Identity.Domain.Entities.Admin a)
+    private static EntityDeletedEvent Raise(Identity.Domain.Entities.User a)
     {
         a.RaiseDeletedEvent();
         return SoleEventOf(a);
@@ -220,7 +220,7 @@ public class EntityDeletedEventPublisherTests
     [Fact]
     public void RaiseDeletedEvent_PlatformAdminWithNoTenant_CarriesNullRatherThanSubstitutingAValue()
     {
-        var admin = new Identity.Domain.Entities.Admin { Id = Guid.NewGuid(), TenantId = null };
+        var admin = new Identity.Domain.Entities.User { Id = Guid.NewGuid(), TenantId = null };
 
         admin.RaiseDeletedEvent();
 
@@ -248,7 +248,7 @@ public class EntityDeletedEventPublisherTests
         var raisers = new[]
         {
             typeof(Identity.Domain.Entities.CustomerAccount),
-            typeof(Identity.Domain.Entities.Admin),
+            typeof(Identity.Domain.Entities.User),
             typeof(Hrms.Domain.Entities.StaffMember),
             typeof(PartyKernel.Domain.Entities.PartyPerson),
             typeof(OrganizationCore.Domain.Entities.Team),

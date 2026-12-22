@@ -266,8 +266,8 @@ public sealed class AdminWorkspacePinPersistenceTests
         await using (var seedDb = CreateDbContext(options, currentUser))
         {
             await seedDb.Database.EnsureCreatedAsync();
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = null,
@@ -386,8 +386,8 @@ public sealed class AdminWorkspacePinPersistenceTests
                 Code = "AHLY",
             }
         );
-        seedDb.Admins.Add(
-            new Admin
+        seedDb.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantId,
@@ -480,7 +480,7 @@ public sealed class AdminWorkspacePinPersistenceTests
         return new GetAuthorizedNavigationQueryHandler(
             new MenuItemRepository(db),
             new RoleMenuItemRepository(db),
-            new AdminRepository(db, currentUser),
+            new UserRepository(db, currentUser),
             new WorkspaceRepository(db),
             currentUser,
             featureChecker,

@@ -16,7 +16,7 @@ public sealed class MenuUnifiedAuthorizationTests
 {
     private readonly IMenuItemRepository _menus = Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenus = Substitute.For<IRoleMenuItemRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaces = Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
@@ -32,7 +32,7 @@ public sealed class MenuUnifiedAuthorizationTests
             .Returns(Array.Empty<RoleMenuItem>());
         _pins
             .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminWorkspacePin>());
+            .Returns(Array.Empty<UserWorkspacePin>());
         _permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
             .Returns(
@@ -223,12 +223,12 @@ public sealed class MenuUnifiedAuthorizationTests
         _admins
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             AdminId = adminId,
                             RoleId = roleId,

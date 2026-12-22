@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class RegenerateBackupCodesCommandHandler
     : IRequestHandler<RegenerateBackupCodesCommand, Result<IReadOnlyList<string>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -31,7 +31,7 @@ public sealed class RegenerateBackupCodesCommandHandler
     /// Initializes a new instance of the <see cref="RegenerateBackupCodesCommandHandler"/> class.
     /// </summary>
     public RegenerateBackupCodesCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,

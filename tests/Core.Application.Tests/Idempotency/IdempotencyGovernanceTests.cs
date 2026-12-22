@@ -439,7 +439,7 @@ public sealed class IdempotencyGovernanceTests
     {
         var secretCommandTypes = new[]
         {
-            typeof(Identity.Application.Commands.Auth.AdminLoginCommand),
+            typeof(Identity.Application.Commands.Auth.UserLoginCommand),
             typeof(Identity.Application.Commands.Auth.CompleteSamlLoginCommand),
             typeof(Identity.Application.Commands.Auth.AuthenticateExternalSamlUserCommand),
             typeof(Identity.Application.Commands.Auth.ExternalLoginCommand),

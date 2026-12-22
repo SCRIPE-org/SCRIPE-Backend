@@ -42,7 +42,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 IsActive = true,
             };
 
-            var ahlyAdmin = new Admin
+            var ahlyAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = customAhlyAdminId,
                 TenantId = DevSeedConstants.AhlyTenantId,
@@ -57,9 +57,9 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
             };
 
             setupCtx.Tenants.Add(ahlyTenant);
-            setupCtx.Admins.Add(ahlyAdmin);
+            setupCtx.Users.Add(ahlyAdmin);
             setupCtx.AdminPasskeys.AddRange(
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = customAhlyAdminId,
@@ -68,7 +68,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                     DeviceName = "QA Renamed Key 303307",
                     IsDiscoverable = true,
                 },
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = customAhlyAdminId,
@@ -77,7 +77,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                     DeviceName = "QA Platform Key 366985",
                     IsDiscoverable = true,
                 },
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = DevSeedConstants.AhlySuperAdminId,
@@ -86,7 +86,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                     DeviceName = "QA Platform Key 821523",
                     IsDiscoverable = true,
                 },
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = customAhlyAdminId,

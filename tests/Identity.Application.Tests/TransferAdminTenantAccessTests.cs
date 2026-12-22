@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -24,10 +24,10 @@ public sealed class TransferAdminTenantAccessTests
     [Fact]
     public async Task Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetByIdIgnoreFiltersAsync(AdminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = AdminId, TenantId = SourceTenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = AdminId, TenantId = SourceTenantId });
         var tenants = Substitute.For<ITenantRepository>();
         var roles = Substitute.For<IRoleRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
@@ -44,7 +44,7 @@ public sealed class TransferAdminTenantAccessTests
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
 
-        var handler = new TransferAdminCommandHandler(
+        var handler = new TransferUserCommandHandler(
             admins,
             tenants,
             roles,
@@ -59,7 +59,7 @@ public sealed class TransferAdminTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new TransferAdminCommand("admin", "target", "target-role"),
+            new TransferUserCommand("admin", "target", "target-role"),
             CancellationToken.None
         );
 
@@ -71,11 +71,11 @@ public sealed class TransferAdminTenantAccessTests
     [Fact]
     public async Task Transfer_DeniesSystemSuperAdminRoleForOrdinaryTargetAdmin()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetByIdIgnoreFiltersAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = AdminId,
                     TenantId = SourceTenantId,
@@ -112,7 +112,7 @@ public sealed class TransferAdminTenantAccessTests
         var localizer = Substitute.For<ILocalizer>();
         localizer["role.protectedRoleExclusive"].Returns("Protected role is exclusive");
 
-        var handler = new TransferAdminCommandHandler(
+        var handler = new TransferUserCommandHandler(
             admins,
             tenants,
             roles,
@@ -127,7 +127,7 @@ public sealed class TransferAdminTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new TransferAdminCommand("admin", "target", "role"),
+            new TransferUserCommand("admin", "target", "role"),
             CancellationToken.None
         );
 
@@ -148,11 +148,11 @@ public sealed class TransferAdminTenantAccessTests
     public async Task Transfer_DeniesRoleAtOrAboveCallerPrivilegeBeforeWrites()
     {
         var callerId = Guid.NewGuid();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetByIdIgnoreFiltersAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = AdminId,
                     TenantId = SourceTenantId,
@@ -162,12 +162,12 @@ public sealed class TransferAdminTenantAccessTests
         admins
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerId,
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             IsActive = true,
                             Role = new Role { Priority = 10 },
@@ -205,7 +205,7 @@ public sealed class TransferAdminTenantAccessTests
             .GetAccessibleTenantIdsAsync("admins.transfer", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>)[SourceTenantId, TargetTenantId]);
 
-        var handler = new TransferAdminCommandHandler(
+        var handler = new TransferUserCommandHandler(
             admins,
             tenants,
             roles,
@@ -220,7 +220,7 @@ public sealed class TransferAdminTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new TransferAdminCommand("admin", "target", "role"),
+            new TransferUserCommand("admin", "target", "role"),
             CancellationToken.None
         );
 

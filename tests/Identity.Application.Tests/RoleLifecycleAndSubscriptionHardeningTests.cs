@@ -47,7 +47,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     public async Task DeleteRole_WithFallback_TransfersAndDeletesTransactionally_InvalidatesAndAudits()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
@@ -312,7 +312,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     public async Task UpdateRole_InvalidatesRolePermissionCache_AndExposesAdminPrefix()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
@@ -380,7 +380,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
 
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             tenantRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -462,10 +462,10 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var navStamp = Substitute.For<INavigationCacheStampService>();
         var staticCatalog = Substitute.For<IStaticNavigationCatalogInvalidator>();
         var permCache = Substitute.For<IAdminPermissionCache>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetPagedAsync(1, 100)
-            .ReturnsForAnyArgs(((IReadOnlyList<Admin>)Array.Empty<Admin>(), 0));
+            .ReturnsForAnyArgs(((IReadOnlyList<global::Identity.Domain.Entities.User>)Array.Empty<global::Identity.Domain.Entities.User>(), 0));
 
         var changedHandler = new SubscriptionChangedEventHandler(
             Substitute.For<ITenantPermissionManager>(),

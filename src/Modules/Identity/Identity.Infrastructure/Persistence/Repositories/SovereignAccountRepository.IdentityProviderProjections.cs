@@ -55,7 +55,7 @@ public sealed partial class SovereignAccountRepository
         var links = await _db
             .ExternalLogins.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(l => l.AdminId == adminId && !l.IsDeleted)
+            .Where(l => l.UserId == adminId && !l.IsDeleted)
             .ToListAsync(ct);
 
         return providers

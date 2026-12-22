@@ -10,7 +10,7 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Features;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -41,7 +41,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 {
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -99,7 +99,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         const string clientIp = "198.51.100.42";
         const string userAgent = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36";
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -118,7 +118,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var tokenT1 = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Token = "tok-t1",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -129,7 +129,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var rotatedT1 = new RefreshToken
         {
             Id = tokenT1.Id,
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Token = "tok-t1",
             CreatedAt = tokenT1.CreatedAt,
@@ -149,7 +149,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         // Concurrent CAS failure from ISessionIssuerService
         _sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -205,7 +205,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Token = "expiring-t1",
             CreatedAt = DateTime.UtcNow.AddHours(-24),
@@ -214,7 +214,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var expiredAuthoritative = new RefreshToken
         {
             Id = token.Id,
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Token = "expiring-t1",
             CreatedAt = token.CreatedAt,
@@ -232,7 +232,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         _adminRepo
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -244,7 +244,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             );
         _sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -285,7 +285,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         {
             Id = Guid.NewGuid(),
             CustomerAccountId = Guid.NewGuid(),
-            AdminId = dualOwner ? Guid.NewGuid() : null,
+            UserId = dualOwner ? Guid.NewGuid() : null,
             Token = "customer-portal",
             CreatedAt = DateTime.UtcNow.AddMinutes(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -456,8 +456,8 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                             IsActive = true,
                         }
                     );
-                    seedCtx.Admins.Add(
-                        new Admin
+                    seedCtx.Users.Add(
+                        new global::Identity.Domain.Entities.User
                         {
                             Id = adminId,
                             TenantId = tenantId,
@@ -472,7 +472,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                         new RefreshToken
                         {
                             Id = tokenId,
-                            AdminId = adminId,
+                            UserId = adminId,
                             TenantId = tenantId,
                             Token = rawToken,
                             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -544,7 +544,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                     realRefreshRepo,
                     WaitAtInitialReadBarrierAsync
                 );
-                var adminRepo = new AdminRepository(ctx, preAuthUser);
+                var adminRepo = new UserRepository(ctx, preAuthUser);
                 var uow = new IdentityUnitOfWork(ctx);
                 var tenantRepo = Substitute.For<ITenantRepository>();
                 tenantRepo
@@ -643,7 +643,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             var allTokens = await verifyCtx
                 .RefreshTokens.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(t => t.AdminId == adminId)
+                .Where(t => t.UserId == adminId)
                 .ToListAsync();
             allTokens.Should().HaveCount(2);
             allTokens.Should().OnlyContain(t => t.RevokedAt != null);

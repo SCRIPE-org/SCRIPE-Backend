@@ -723,7 +723,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
         }
 
-        var adminRepo = scopedProvider?.GetService<IAdminRepository>();
+        var adminRepo = scopedProvider?.GetService<IUserRepository>();
         var securityService = scopedProvider?.GetService<IAdminSecurityService>();
         if (adminRepo is not null && securityService is not null)
         {

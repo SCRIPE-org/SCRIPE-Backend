@@ -28,7 +28,7 @@ namespace API.UnitTests.Auth;
 /// </summary>
 public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 {
-    private static AdminAuthController CreateAdminController(
+    private static UserAuthController CreateAdminController(
         ISender sender,
         bool centralFederationEnabled
     ) =>

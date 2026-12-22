@@ -16,7 +16,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -47,7 +47,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ISignupSessionRepository _signupSessionRepository;
     private readonly IJwtService _jwtService;
@@ -77,7 +77,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     public RegisterTenantSelfServiceCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ISignupSessionRepository signupSessionRepository,
         IJwtService jwtService,

@@ -12,7 +12,7 @@ internal static partial class MenuAccessEvaluationLoader
 {
     private static async Task<(
         IReadOnlyList<RoleWorkspaceEntryPolicy> RolePolicies,
-        IReadOnlyList<AdminWorkspaceEntryPreference> AdminPreferences
+        IReadOnlyList<UserWorkspaceEntryPreference> AdminPreferences
     )> LoadWorkspaceEntryRulesAsync(
         Guid? adminId,
         Guid? effectiveTenantId,
@@ -31,10 +31,10 @@ internal static partial class MenuAccessEvaluationLoader
             ) ?? [];
         }
 
-        IReadOnlyList<AdminWorkspaceEntryPreference> adminPreferences = [];
+        IReadOnlyList<UserWorkspaceEntryPreference> adminPreferences = [];
         if (adminId.HasValue && adminPreferenceRepository is not null)
         {
-            var contextKey = AdminWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
+            var contextKey = UserWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
             adminPreferences = await adminPreferenceRepository.GetByAdminAndContextAsync(
                 adminId.Value,
                 contextKey,

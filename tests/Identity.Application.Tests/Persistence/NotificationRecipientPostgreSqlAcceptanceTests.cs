@@ -34,13 +34,13 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
         var roleId = Guid.NewGuid();
         var adminA = CreateAdmin(tenantA, "tenant-a");
         var adminB = CreateAdmin(tenantB, "tenant-b");
-        var assignmentA = new AdminRole
+        var assignmentA = new UserRole
         {
             Id = Guid.NewGuid(),
             AdminId = adminA.Id,
             RoleId = roleId,
         };
-        var assignmentB = new AdminRole
+        var assignmentB = new UserRole
         {
             Id = Guid.NewGuid(),
             AdminId = adminB.Id,
@@ -59,7 +59,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                     CreateTenant(tenantA, "tenant-a"),
                     CreateTenant(tenantB, "tenant-b")
                 );
-                setup.Admins.AddRange(adminA, adminB);
+                setup.Users.AddRange(adminA, adminB);
                 setup.Roles.Add(
                     new Role
                     {
@@ -161,7 +161,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                 )
                 .ExecuteDeleteAsync();
             await cleanup
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Where(admin => admin.Id == adminA.Id || admin.Id == adminB.Id)
                 .ExecuteDeleteAsync();
             await cleanup
@@ -223,7 +223,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
         return connectionString;
     }
 
-    private static Admin CreateAdmin(Guid tenantId, string suffix) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid tenantId, string suffix) =>
         new()
         {
             Id = Guid.NewGuid(),

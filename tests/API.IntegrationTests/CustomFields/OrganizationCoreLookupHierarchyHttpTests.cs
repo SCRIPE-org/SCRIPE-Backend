@@ -408,7 +408,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             CreatedAt = DateTime.UtcNow,
             CreatedBy = LookupPermissionCache.GrantedAdminId,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -422,7 +422,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             CreatedAt = DateTime.UtcNow,
             CreatedBy = LookupPermissionCache.GrantedAdminId,
         };
-        var foreignAdmin = new Admin
+        var foreignAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = foreignTenantId,
@@ -436,7 +436,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             CreatedAt = DateTime.UtcNow,
             CreatedBy = LookupPermissionCache.GrantedAdminId,
         };
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = $"platform-admin-{Guid.NewGuid():N}",
@@ -492,7 +492,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                 scope.ServiceProvider.GetRequiredService<Identity.Infrastructure.Persistence.IdentityDbContext>();
             identity.Tenants.AddRange(tenant, foreignTenant);
             identity.CustomerAccounts.AddRange(user, foreignUser);
-            identity.Admins.AddRange(admin, foreignAdmin, platformAdmin);
+            identity.Users.AddRange(admin, foreignAdmin, platformAdmin);
             await identity.SaveChangesAsync();
 
             var hrms =
@@ -1320,14 +1320,14 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         List<string>
                     >
                     {
-                        ["admins"] = [nameof(Admin.Email)],
+                        ["admins"] = [nameof(global::Identity.Domain.Entities.User.Email)],
                     },
                     var id when id == AdminNameRestrictedAdminId => new Dictionary<
                         string,
                         List<string>
                     >
                     {
-                        ["admins"] = [nameof(Admin.FirstName)],
+                        ["admins"] = [nameof(global::Identity.Domain.Entities.User.FirstName)],
                     },
                     _ => new Dictionary<string, List<string>>(),
                 }

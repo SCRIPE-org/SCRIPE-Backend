@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Auth;
 /// <item>The <see cref="Identity.Domain.Entities.ExternalLogin"/> is resolved FIRST by
 /// <c>(IdentityProviderId, ProviderKey)</c> (with a tenant-scoped legacy fallback for pre-migration rows); an account that
 /// already has a login for this provider with a different NameID is rejected (blocks subject-swap takeover).</item>
-/// <item>E-mail auto-linking is tenant-scoped (<c>IAdminRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
+/// <item>E-mail auto-linking is tenant-scoped (<c>IUserRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
 /// <c>AdminId</c> and <c>UserId</c>.</item>
 /// <item>Admin lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
 /// the shared <see cref="IExternalAdminSessionService"/> so SAML and OIDC security rules never drift.</item>
@@ -32,7 +32,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private const string TwoFactorSource = "saml";
 
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
@@ -53,7 +53,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     /// </summary>
     public AuthenticateExternalSamlUserCommandHandler(
         IExternalLoginRepository externalLoginRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
@@ -129,14 +129,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         // 1. Resolve the ExternalLogin FIRST by (IdentityProviderId, ProviderKey == NameID).
         var matchedLogin = await FindExistingLoginAsync(provider, request.Subject, ct);
-        if (matchedLogin is { AdminId: not null, CustomerAccountId: not null })
+        if (matchedLogin is { UserId: not null, CustomerAccountId: not null })
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
             );
         }
 
-        Guid? adminId = matchedLogin?.AdminId;
+        Guid? adminId = matchedLogin?.UserId;
         Guid? userId = matchedLogin?.CustomerAccountId;
         var needsLink = false;
 

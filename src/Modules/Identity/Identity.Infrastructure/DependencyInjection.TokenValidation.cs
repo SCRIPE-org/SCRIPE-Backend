@@ -61,7 +61,7 @@ public static partial class DependencyInjection
             if (isAdmin)
             {
                 var adminActive = await dbContext
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(a => a.Id == id && !a.IsDeleted)
                     .Select(a =>

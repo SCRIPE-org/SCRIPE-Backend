@@ -32,7 +32,7 @@ public sealed class AccountBranchScopeParityTests
         var authorizedBranchId = Guid.NewGuid();
         var revokedBranchId = Guid.NewGuid();
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -147,7 +147,7 @@ public sealed class AccountBranchScopeParityTests
         var deniedBranchId = Guid.NewGuid();
         var foreignBranchId = Guid.NewGuid();
 
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = null,
@@ -155,7 +155,7 @@ public sealed class AccountBranchScopeParityTests
             Email = "root@scripe.test",
             PasswordHash = "hash",
         };
-        var tenantAdmin = new Admin
+        var tenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,

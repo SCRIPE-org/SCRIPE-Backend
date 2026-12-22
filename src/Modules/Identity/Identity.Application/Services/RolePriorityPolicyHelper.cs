@@ -33,8 +33,8 @@ internal static partial class RolePriorityPolicyHelper
     /// Filters an administrator's role assignments down to active, non-deleted, non-expired links
     /// referencing active, non-deleted roles within the caller's active tenant scope.
     /// </summary>
-    internal static IEnumerable<AdminRole> FilterScopedActiveAdminRoles(
-        Admin admin,
+    internal static IEnumerable<UserRole> FilterScopedActiveAdminRoles(
+        global::Identity.Domain.Entities.User admin,
         DateTime utcNow,
         Guid? activeTenantId = null,
         bool isSystemProtectedAdmin = false
@@ -59,7 +59,7 @@ internal static partial class RolePriorityPolicyHelper
     /// when none qualify.
     /// </summary>
     internal static int GetCallerMinActiveRolePriority(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         DateTime utcNow,
         Guid? activeTenantId = null,
         bool isSystemProtectedAdmin = false
@@ -129,7 +129,7 @@ internal static partial class RolePriorityPolicyHelper
     /// </summary>
     internal static async Task<int?> ResolveCallerMinPriorityAsync(
         ICurrentUser currentUser,
-        IAdminRepository? adminRepository,
+        IUserRepository? adminRepository,
         IRoleRepository? roleRepository,
         CancellationToken ct,
         bool failClosedWhenCallerMissing = false
@@ -185,7 +185,7 @@ internal static partial class RolePriorityPolicyHelper
     /// priority (failing closed whenever zero active scoped roles exist).
     /// </summary>
     internal static async Task<Result> ValidateRequestedPriorityAsync(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository? roleRepository,
         ICurrentUser currentUser,
         int requestedPriority,

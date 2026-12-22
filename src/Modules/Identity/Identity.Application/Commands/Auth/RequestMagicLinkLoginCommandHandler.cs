@@ -6,7 +6,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -47,7 +47,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class RequestMagicLinkLoginCommandHandler
     : IRequestHandler<RequestMagicLinkLoginCommand, Result<MagicLinkRequestResult>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantUrlResolver _tenantUrlResolver;
@@ -63,7 +63,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
     /// Initializes a new instance of the <see cref="RequestMagicLinkLoginCommandHandler"/> class.
     /// </summary>
     public RequestMagicLinkLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IEmailSender emailSender,
         IIdEncryptionService idEncryption,
         ITenantUrlResolver tenantUrlResolver,

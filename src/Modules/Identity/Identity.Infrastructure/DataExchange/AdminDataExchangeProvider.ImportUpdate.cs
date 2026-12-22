@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.DataExchange;
 public sealed partial class AdminDataExchangeProvider
 {
     private DataExchangeRowOutcome UpdateAdminFromRow(
-        Admin existing,
+        global::Identity.Domain.Entities.User existing,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
         string? phoneNumber,
@@ -84,7 +84,7 @@ public sealed partial class AdminDataExchangeProvider
             foreach (var roleId in desiredRoleIds.Where(rid => !seenRoleIds.Contains(rid)))
             {
                 db.AdminRoles.Add(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = existing.Id,
@@ -129,7 +129,7 @@ public sealed partial class AdminDataExchangeProvider
             foreach (var groupId in desiredGroupIds.Where(gid => !seenGroupIds.Contains(gid)))
             {
                 db.AdminUserGroups.Add(
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
                         AdminId = existing.Id,

@@ -207,8 +207,8 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     IsActive = true,
                 }
             );
-            seed.Admins.AddRange(
-                new Admin
+            seed.Users.AddRange(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = simpleAdminId,
                     TenantId = tenantId,
@@ -218,7 +218,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     IsActive = true,
                     IsAccountActivated = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = complexAdminId,
                     TenantId = tenantId,
@@ -228,7 +228,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     IsActive = true,
                     IsAccountActivated = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = grantorId,
                     TenantId = tenantId,
@@ -242,7 +242,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 }
             );
             seed.AdminRoles.AddRange(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = simpleAdminId,
@@ -250,7 +250,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     TenantId = tenantId,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = complexAdminId,
@@ -258,7 +258,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     TenantId = tenantId,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = grantorId,
@@ -286,7 +286,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 }
             );
             seed.AdminUserGroups.Add(
-                new AdminUserGroup
+                new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
                     AdminId = complexAdminId,
@@ -320,9 +320,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     GrantedByAdminId = grantorId,
                 }
             );
-            seed.Set<AdminDelegation>()
+            seed.Set<UserDelegation>()
                 .Add(
-                    new AdminDelegation
+                    new UserDelegation
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
@@ -341,7 +341,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
 
         var counter = new SqlCommandCountingInterceptor();
         await using var actDb = CreateSqliteContext(connection, preAuthUser, counter);
-        var repo = new AdminRepository(actDb, preAuthUser, _cacheService);
+        var repo = new UserRepository(actDb, preAuthUser, _cacheService);
 
         // Cold read primes TenantPermissions cache -> 4 SQL statements total
         var coldSimple = await repo.GetWithRolesAsync(simpleAdminId);
@@ -382,9 +382,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
 
         // Tenant A & B entitlements stay strictly isolated
         await _cacheService.SetAsync(
-            AdminRepository.BuildTenantEntitlementsCacheKey(tenantA),
-            new AdminRepository.CachedTenantPermissionList([
-                new AdminRepository.CachedTenantPermissionItem(
+            UserRepository.BuildTenantEntitlementsCacheKey(tenantA),
+            new UserRepository.CachedTenantPermissionList([
+                new UserRepository.CachedTenantPermissionItem(
                     Guid.NewGuid(),
                     tenantA,
                     perm1,
@@ -397,9 +397,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             ])
         );
         await _cacheService.SetAsync(
-            AdminRepository.BuildTenantEntitlementsCacheKey(childA),
-            new AdminRepository.CachedTenantPermissionList([
-                new AdminRepository.CachedTenantPermissionItem(
+            UserRepository.BuildTenantEntitlementsCacheKey(childA),
+            new UserRepository.CachedTenantPermissionList([
+                new UserRepository.CachedTenantPermissionItem(
                     Guid.NewGuid(),
                     childA,
                     perm1,
@@ -412,9 +412,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             ])
         );
         await _cacheService.SetAsync(
-            AdminRepository.BuildTenantEntitlementsCacheKey(tenantB),
-            new AdminRepository.CachedTenantPermissionList([
-                new AdminRepository.CachedTenantPermissionItem(
+            UserRepository.BuildTenantEntitlementsCacheKey(tenantB),
+            new UserRepository.CachedTenantPermissionList([
+                new UserRepository.CachedTenantPermissionItem(
                     Guid.NewGuid(),
                     tenantB,
                     perm2,
@@ -452,17 +452,17 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             Guid.NewGuid()
         );
 
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(tenantA)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(tenantA)))
             .Should()
             .BeFalse();
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(tenantB)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(tenantB)))
             .Should()
             .BeTrue();
 
         // Re-seed tenantA then verify UpdateTenantPermissionsCommandHandler evicts tenantA + cascaded childA, never tenantB
         await _cacheService.SetAsync(
-            AdminRepository.BuildTenantEntitlementsCacheKey(tenantA),
-            new AdminRepository.CachedTenantPermissionList([])
+            UserRepository.BuildTenantEntitlementsCacheKey(tenantA),
+            new UserRepository.CachedTenantPermissionList([])
         );
         var tenantRepo = Substitute.For<ITenantRepository>();
         var rolePermRepo = Substitute.For<IRolePermissionRepository>();
@@ -570,13 +570,13 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                     ? $"{res.Error.Code}: {res.Error.Message} | calls: {string.Join(",", tenantRepo.ReceivedCalls().Select(c => c.GetMethodInfo().Name))} | {string.Join(",", permRepo.ReceivedCalls().Select(c => c.GetMethodInfo().Name))} | {string.Join(",", ids.ReceivedCalls().Select(c => c.GetMethodInfo().Name))}"
                     : string.Empty
             );
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(tenantA)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(tenantA)))
             .Should()
             .BeFalse();
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childA)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(childA)))
             .Should()
             .BeFalse();
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(tenantB)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(tenantB)))
             .Should()
             .BeTrue();
     }

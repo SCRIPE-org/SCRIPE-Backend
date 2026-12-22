@@ -13,14 +13,14 @@ namespace API.UnitTests.Controllers;
 public sealed class AdminTwoFactorRateLimitingTests
 {
     [Theory]
-    [InlineData(nameof(AdminAuthController.Enable2FA))]
-    [InlineData(nameof(AdminAuthController.Confirm2FA))]
-    [InlineData(nameof(AdminAuthController.Verify2FA))]
-    [InlineData(nameof(AdminAuthController.Disable2FA))]
-    [InlineData(nameof(AdminAuthController.RegenerateBackupCodes))]
+    [InlineData(nameof(UserAuthController.Enable2FA))]
+    [InlineData(nameof(UserAuthController.Confirm2FA))]
+    [InlineData(nameof(UserAuthController.Verify2FA))]
+    [InlineData(nameof(UserAuthController.Disable2FA))]
+    [InlineData(nameof(UserAuthController.RegenerateBackupCodes))]
     public void TwoFactorEndpoints_ShouldDeclareLoginRateLimitingPolicy(string actionName)
     {
-        var method = typeof(AdminAuthController).GetMethod(actionName);
+        var method = typeof(UserAuthController).GetMethod(actionName);
         method.Should().NotBeNull();
 
         var attr = method!.GetCustomAttribute<EnableRateLimitingAttribute>();

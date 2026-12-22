@@ -34,7 +34,7 @@ public class IdentityUserDataAnonymizer(
             if (subjectType == SubjectType.Admin)
             {
                 var targetAdmin = await context
-                    .Admins.AsNoTracking()
+                    .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
@@ -58,7 +58,7 @@ public class IdentityUserDataAnonymizer(
                 }
 
                 var updated = await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId
                         && !a.IsProtected
@@ -81,13 +81,13 @@ public class IdentityUserDataAnonymizer(
                 var ipUpdated = await context
                     .RefreshTokens.IgnoreQueryFilters()
                     .Where(t =>
-                        t.AdminId == subjectId
+                        t.UserId == subjectId
                         && (
                             !tenantId.HasValue
                             || (
-                                t.Admin != null
-                                && t.Admin.TenantId == tenantId.Value
-                                && !t.Admin.IsProtected
+                                t.User != null
+                                && t.User.TenantId == tenantId.Value
+                                && !t.User.IsProtected
                             )
                         )
                         && (
@@ -108,13 +108,13 @@ public class IdentityUserDataAnonymizer(
                 var externalDeleted = await context
                     .ExternalLogins.IgnoreQueryFilters()
                     .Where(e =>
-                        e.AdminId == subjectId
+                        e.UserId == subjectId
                         && (
                             !tenantId.HasValue
                             || (
-                                e.Admin != null
-                                && e.Admin.TenantId == tenantId.Value
-                                && !e.Admin.IsProtected
+                                e.User != null
+                                && e.User.TenantId == tenantId.Value
+                                && !e.User.IsProtected
                             )
                         )
                     )

@@ -8,14 +8,14 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
 {
-    private readonly IAdminRepository _admins;
+    private readonly IUserRepository _admins;
     private readonly IOperationalScopeGrantRepository _grants;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantContextGrantVerifier"/>.
     /// </summary>
     public TenantContextGrantVerifier(
-        IAdminRepository admins,
+        IUserRepository admins,
         IOperationalScopeGrantRepository grants
     )
     {

@@ -34,7 +34,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 await context.AdminRoles.AddAsync(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = superAdminId,
@@ -55,7 +55,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 await context.AdminRoles.AddAsync(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = opsAdminId,
@@ -82,7 +82,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 await context.AdminRoles.AddAsync(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = auditorAdminId,
@@ -167,7 +167,7 @@ public partial class IdentityDevDataSeeder
         )
         {
             await context.AdminRoles.AddAsync(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = supportAdminId,
@@ -211,7 +211,7 @@ public partial class IdentityDevDataSeeder
         )
         {
             await context.AdminUserGroups.AddAsync(
-                new AdminUserGroup
+                new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
                     AdminId = opsAdminId,

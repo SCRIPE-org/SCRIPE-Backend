@@ -154,8 +154,8 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         PasswordHash = "hash-b",
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminAId,
                         TenantId = tenantA,
@@ -163,7 +163,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Email = $"admin-a-{suffix}@rls.test",
                         PasswordHash = "hash-a",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminBId,
                         TenantId = tenantB,
@@ -171,7 +171,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Email = $"admin-b-{suffix}@rls.test",
                         PasswordHash = "hash-b",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminPlatformId,
                         TenantId = null,
@@ -416,7 +416,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 users.Should().Equal(userAId);
 
                 var admins = await idApp
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a => a.Id == adminAId || a.Id == adminBId || a.Id == adminPlatformId)
                     .Select(a => a.Id)
                     .ToListAsync();

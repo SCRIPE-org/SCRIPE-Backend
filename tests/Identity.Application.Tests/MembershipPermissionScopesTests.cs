@@ -30,8 +30,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "support.agent",
@@ -152,8 +152,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "multi.role.admin",
@@ -229,7 +229,7 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -249,7 +249,7 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminUserGroups.Add(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -312,8 +312,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "scoped.admin",
@@ -400,14 +400,14 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminRoles.AddRange(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 RoleId = ownRoleId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -460,8 +460,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "group.member",
@@ -589,7 +589,7 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminRoles.AddRange(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -598,7 +598,7 @@ public sealed class MembershipPermissionScopesTests
                 InheritToChildren = true,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -607,7 +607,7 @@ public sealed class MembershipPermissionScopesTests
                 InheritToChildren = true,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -638,13 +638,13 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 UserGroupId = activeGroupId,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -728,8 +728,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "cross.group",
@@ -793,7 +793,7 @@ public sealed class MembershipPermissionScopesTests
             }
         );
         db.AdminUserGroups.Add(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,

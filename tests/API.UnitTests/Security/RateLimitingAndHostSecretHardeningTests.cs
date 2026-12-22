@@ -244,12 +244,12 @@ public sealed class RateLimitingAndHostSecretHardeningTests
     [InlineData(typeof(CustomerAccountAuthController), "Enable2FA", "Login")]
     [InlineData(typeof(CustomerAccountAuthController), "GetExternalLogins", "read-api")]
     [InlineData(typeof(CustomerAccountAuthController), "UnlinkExternalAccount", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetSessions", "read-api")]
-    [InlineData(typeof(AdminAuthController), "RevokeSession", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "RevokeAllSessions", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetExternalLogins", "read-api")]
-    [InlineData(typeof(AdminAuthController), "UnlinkExternalAccount", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetSecurityLog", "read-api")]
+    [InlineData(typeof(UserAuthController), "GetSessions", "read-api")]
+    [InlineData(typeof(UserAuthController), "RevokeSession", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "RevokeAllSessions", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "GetExternalLogins", "read-api")]
+    [InlineData(typeof(UserAuthController), "UnlinkExternalAccount", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "GetSecurityLog", "read-api")]
     public void AuthAndSignupControllers_ActionsCarryExpectedRateLimitingPolicy(
         Type controllerType,
         string methodName,

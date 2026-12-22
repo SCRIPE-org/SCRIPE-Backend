@@ -73,14 +73,14 @@ public sealed class RolePriorityEscalationAdversarialTests
             ],
         };
 
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            AdminRoles = [new AdminRole { IsActive = true, Role = callerRole }],
+            AdminRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo

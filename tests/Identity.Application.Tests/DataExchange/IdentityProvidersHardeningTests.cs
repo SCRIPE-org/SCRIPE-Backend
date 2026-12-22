@@ -150,7 +150,7 @@ public sealed class IdentityProvidersHardeningTests
         };
         db.UserGroups.AddRange(groupA, groupB);
 
-        var callerAdmin = new Admin
+        var callerAdmin = new global::Identity.Domain.Entities.User
         {
             Id = actorId,
             TenantId = tenantId,
@@ -160,7 +160,7 @@ public sealed class IdentityProvidersHardeningTests
             IsActive = true,
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -172,7 +172,7 @@ public sealed class IdentityProvidersHardeningTests
         };
 
         // Soft-deleted admin holding archived@ahly.club
-        var softDeletedAdmin = new Admin
+        var softDeletedAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -182,11 +182,11 @@ public sealed class IdentityProvidersHardeningTests
             IsDeleted = true,
             DeletedAt = DateTime.UtcNow,
         };
-        db.Admins.AddRange(callerAdmin, softDeletedAdmin);
+        db.Users.AddRange(callerAdmin, softDeletedAdmin);
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerAdmin);
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -305,7 +305,7 @@ public sealed class IdentityProvidersHardeningTests
         updRes.Outcomes[0].Success.Should().BeTrue();
 
         var staff2 = await db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Include(a => a.AdminRoles)
             .Include(a => a.AdminUserGroups)
             .SingleAsync(a => a.Email == "staff2@ahly.club");
@@ -599,7 +599,7 @@ public sealed class IdentityProvidersHardeningTests
             foreignAllowedSubsetRole
         );
 
-        var callerAdmin = new Admin
+        var callerAdmin = new global::Identity.Domain.Entities.User
         {
             Id = actorId,
             TenantId = homeTenantId,
@@ -609,7 +609,7 @@ public sealed class IdentityProvidersHardeningTests
             IsActive = true,
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = homeTenantId,
@@ -620,7 +620,7 @@ public sealed class IdentityProvidersHardeningTests
                 },
             ],
         };
-        db.Admins.Add(callerAdmin);
+        db.Users.Add(callerAdmin);
         db.TenantMemberships.Add(
             new TenantMembership
             {
@@ -634,7 +634,7 @@ public sealed class IdentityProvidersHardeningTests
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerAdmin);
 
         var currentUser = Substitute.For<ICurrentUser>();

@@ -142,7 +142,7 @@ public sealed partial class AdminDataExchangeProvider
                 context.CancellationToken
             );
             callerAdmin ??= await db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(a => a.AdminRoles)
                     .ThenInclude(ar => ar.Role)

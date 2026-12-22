@@ -17,7 +17,7 @@ internal static class WorkspaceEntryPolicySecurityHelper
         currentUser.ContextTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
 
     internal static string ResolveContextKey(ICurrentUser currentUser) =>
-        AdminWorkspaceEntryPreference.NormalizeContextKey(ResolveEffectiveTenantId(currentUser));
+        UserWorkspaceEntryPreference.NormalizeContextKey(ResolveEffectiveTenantId(currentUser));
 
     internal static bool IsSuperAdminImmuneInContext(
         bool isSystemProtectedAdmin,

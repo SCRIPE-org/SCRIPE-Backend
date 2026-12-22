@@ -15,7 +15,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     : IRequestHandler<BulkUpdateCustomerAccountsStatusCommand, Result<int>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -27,7 +27,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     /// </summary>
     public BulkUpdateCustomerAccountsStatusCommandHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,

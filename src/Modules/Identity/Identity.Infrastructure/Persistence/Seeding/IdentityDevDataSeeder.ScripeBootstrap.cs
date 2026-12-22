@@ -130,7 +130,7 @@ public partial class IdentityDevDataSeeder
     )
     {
         var admin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == scripeTenantId
@@ -144,7 +144,7 @@ public partial class IdentityDevDataSeeder
 
         if (admin is null)
         {
-            admin = new Admin
+            admin = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 Username = InternalTenantConstants.ScripeTenantAdminUsername,
@@ -166,7 +166,7 @@ public partial class IdentityDevDataSeeder
                 ActiveBranchName = "Cairo HQ & Showcase Hub",
                 CreatedAt = utcNow.AddMonths(-12),
             };
-            await context.Admins.AddAsync(admin, ct);
+            await context.Users.AddAsync(admin, ct);
         }
         else
         {
@@ -198,7 +198,7 @@ public partial class IdentityDevDataSeeder
         if (!hasRole)
         {
             await context.AdminRoles.AddAsync(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
@@ -234,7 +234,7 @@ public partial class IdentityDevDataSeeder
             return;
 
         var existingScripeAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == scripeTenantId.Value

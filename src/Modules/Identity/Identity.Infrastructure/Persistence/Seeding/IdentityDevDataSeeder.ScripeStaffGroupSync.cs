@@ -11,7 +11,7 @@ public partial class IdentityDevDataSeeder
     private static async Task<int> SyncScripeStaffGroupMembershipsAsync(
         IdentityDbContext context,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, Admin> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
         IReadOnlyDictionary<string, UserGroup> groupsByCode,
         IReadOnlyList<Guid> trackedAdminIds,
         HashSet<Guid> managedGroupIds,
@@ -51,7 +51,7 @@ public partial class IdentityDevDataSeeder
                 if (match is null)
                 {
                     await context.AdminUserGroups.AddAsync(
-                        new AdminUserGroup
+                        new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
                             AdminId = adminId,

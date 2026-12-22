@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class Enable2FACommandHandler
     : IRequestHandler<Enable2FACommand, Result<Enable2FAResult>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -29,7 +29,7 @@ public sealed class Enable2FACommandHandler
     /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
     /// </summary>
     public Enable2FACommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,

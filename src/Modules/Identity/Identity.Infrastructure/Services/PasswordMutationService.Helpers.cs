@@ -185,7 +185,7 @@ public sealed partial class PasswordMutationService
     }
 
     private static PasswordValidationContext BuildAdminValidationContext(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         PasswordValidationContext? overrideContext
     ) =>
         new(

@@ -22,7 +22,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     : IRequestHandler<ForceChangePasswordCommand, Result<TokenResponse>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITenantPasswordValidator _passwordValidator;
@@ -47,7 +47,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     /// </summary>
     public ForceChangePasswordCommandHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         ITenantPasswordValidator passwordValidator,

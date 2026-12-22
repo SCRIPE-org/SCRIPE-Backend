@@ -7,12 +7,12 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminSecurityProfile records in the identity schema.
 /// </summary>
-public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminSecurityProfile>
+public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<UserSecurityProfile>
 {
     /// <summary>
     /// Configures the <see cref="AdminSecurityProfile"/> entity mapping.
     /// </summary>
-    public void Configure(EntityTypeBuilder<AdminSecurityProfile> builder)
+    public void Configure(EntityTypeBuilder<UserSecurityProfile> builder)
     {
         builder.ToTable("admin_security_profiles");
         builder.HasKey(x => x.Id);
@@ -27,7 +27,7 @@ public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminS
         builder
             .HasOne(x => x.Admin)
             .WithOne()
-            .HasForeignKey<AdminSecurityProfile>(x => x.AdminId)
+            .HasForeignKey<UserSecurityProfile>(x => x.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

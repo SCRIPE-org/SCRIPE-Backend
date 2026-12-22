@@ -34,12 +34,12 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(
+    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetDeletedAdminsAsync(
         Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
-        var query = _context.Admins.IgnoreQueryFilters().Where(new IsDeletedSpec<Admin>());
+        var query = _context.Users.IgnoreQueryFilters().Where(new IsDeletedSpec<global::Identity.Domain.Entities.User>());
         if (tenantId.HasValue)
         {
             query = query.Where(a => a.TenantId == tenantId.Value);

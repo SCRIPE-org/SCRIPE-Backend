@@ -201,7 +201,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
             IsDeleted = true,
         };
 
-        var lastSuperAdmin = new Admin
+        var lastSuperAdmin = new global::Identity.Domain.Entities.User
         {
             Id = lastSuperAdminId,
             TenantId = tenantId,
@@ -211,7 +211,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
             IsLastSuperAdminInTenant = true,
         };
         lastSuperAdmin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 AdminId = lastSuperAdminId,
                 RoleId = activeSuperRoleId,
@@ -219,7 +219,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
             }
         );
         lastSuperAdmin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 AdminId = lastSuperAdminId,
                 RoleId = deletedSuperRoleId,
@@ -228,8 +228,8 @@ public sealed class TenantGuardianCrossTenantScopeTests
         );
 
         db.Roles.AddRange(activeSuperRole, deletedSuperRole);
-        db.Admins.AddRange(
-            new Admin
+        db.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = regularAdminId,
                 TenantId = tenantId,
@@ -237,7 +237,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
                 Email = "regular@tenant.test",
                 PasswordHash = "hash",
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = protectedAdminId,
                 TenantId = tenantId,

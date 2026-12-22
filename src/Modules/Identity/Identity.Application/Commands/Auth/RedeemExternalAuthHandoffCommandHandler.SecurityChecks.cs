@@ -5,7 +5,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
@@ -100,7 +100,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             pendingLink.ProviderKey,
             ct
         );
-        if (bySubject.Any(l => l.AdminId != pendingLink.AdminId))
+        if (bySubject.Any(l => l.UserId != pendingLink.AdminId))
             return Error.Conflict(
                 "SSO_IDENTITY_LINKED_ELSEWHERE",
                 _l["sso.identityLinkedElsewhere"]
@@ -111,7 +111,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             pendingLink.ProviderKey,
             ct
         );
-        if (legacySubject.Any(l => l.AdminId != pendingLink.AdminId))
+        if (legacySubject.Any(l => l.UserId != pendingLink.AdminId))
             return Error.Conflict(
                 "SSO_IDENTITY_LINKED_ELSEWHERE",
                 _l["sso.identityLinkedElsewhere"]
@@ -138,7 +138,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             new ExternalLogin
             {
                 Id = Guid.NewGuid(),
-                AdminId = pendingLink.AdminId,
+                UserId = pendingLink.AdminId,
                 ProviderName = pendingLink.ProviderName,
                 IdentityProviderId = pendingLink.IdentityProviderId,
                 ProviderKey = pendingLink.ProviderKey,

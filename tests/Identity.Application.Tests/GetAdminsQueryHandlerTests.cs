@@ -1,8 +1,8 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
-using Identity.Application.DTOs.Admin;
-using Identity.Application.Queries.Admin;
+using Identity.Application.DTOs.User;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -12,21 +12,21 @@ namespace Identity.Application.Tests;
 
 public sealed class GetAdminsQueryHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
-    private readonly GetAdminsQueryHandler _handler;
+    private readonly GetUsersQueryHandler _handler;
 
     public GetAdminsQueryHandlerTests()
     {
-        _handler = new GetAdminsQueryHandler(_adminRepository, _dataScopeService, _mapper);
+        _handler = new GetUsersQueryHandler(_adminRepository, _dataScopeService, _mapper);
     }
 
     [Fact]
     public async Task Handle_ProtectedAdmin_CannotBeModified()
     {
         // Arrange
-        var protectedAdmin = new Admin
+        var protectedAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
@@ -34,7 +34,7 @@ public sealed class GetAdminsQueryHandlerTests
             IsSuperAdmin = true,
             TenantId = null,
         };
-        var entities = new List<Admin> { protectedAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { protectedAdmin };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
@@ -44,7 +44,7 @@ public sealed class GetAdminsQueryHandlerTests
             .GetPagedAsync(1, 20, null, null, null, false, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
-        var dtos = new List<AdminListResponse>
+        var dtos = new List<UserListResponse>
         {
             CreateDto(
                 protectedAdmin.Id,
@@ -54,11 +54,11 @@ public sealed class GetAdminsQueryHandlerTests
                 canModify: true
             ),
         };
-        _mapper.Map<List<AdminListResponse>>(entities).Returns(dtos);
+        _mapper.Map<List<UserListResponse>>(entities).Returns(dtos);
 
         // Act
         var result = await _handler.Handle(
-            new GetAdminsQuery(1, 20, null, null),
+            new GetUsersQuery(1, 20, null, null),
             CancellationToken.None
         );
 
@@ -71,7 +71,7 @@ public sealed class GetAdminsQueryHandlerTests
     public async Task Handle_SystemSuperAdmin_WhenLastInScope_CannotBeModified()
     {
         // Arrange
-        var superAdmin = new Admin
+        var superAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
@@ -79,7 +79,7 @@ public sealed class GetAdminsQueryHandlerTests
             IsSuperAdmin = true,
             TenantId = null,
         };
-        var entities = new List<Admin> { superAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { superAdmin };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
@@ -91,7 +91,7 @@ public sealed class GetAdminsQueryHandlerTests
 
         _adminRepository.CountSystemAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
 
-        var dtos = new List<AdminListResponse>
+        var dtos = new List<UserListResponse>
         {
             CreateDto(
                 superAdmin.Id,
@@ -101,11 +101,11 @@ public sealed class GetAdminsQueryHandlerTests
                 canModify: true
             ),
         };
-        _mapper.Map<List<AdminListResponse>>(entities).Returns(dtos);
+        _mapper.Map<List<UserListResponse>>(entities).Returns(dtos);
 
         // Act
         var result = await _handler.Handle(
-            new GetAdminsQuery(1, 20, null, null),
+            new GetUsersQuery(1, 20, null, null),
             CancellationToken.None
         );
 
@@ -118,7 +118,7 @@ public sealed class GetAdminsQueryHandlerTests
     public async Task Handle_SystemOperatorOrAuditor_EvenWhenSystemAdminCountIsOne_CanBeModified()
     {
         // Arrange
-        var opsAdmin = new Admin
+        var opsAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "opsadmin",
@@ -126,7 +126,7 @@ public sealed class GetAdminsQueryHandlerTests
             IsSuperAdmin = false,
             TenantId = null,
         };
-        var entities = new List<Admin> { opsAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { opsAdmin };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
@@ -138,7 +138,7 @@ public sealed class GetAdminsQueryHandlerTests
 
         _adminRepository.CountSystemAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
 
-        var dtos = new List<AdminListResponse>
+        var dtos = new List<UserListResponse>
         {
             CreateDto(
                 opsAdmin.Id,
@@ -148,11 +148,11 @@ public sealed class GetAdminsQueryHandlerTests
                 canModify: true
             ),
         };
-        _mapper.Map<List<AdminListResponse>>(entities).Returns(dtos);
+        _mapper.Map<List<UserListResponse>>(entities).Returns(dtos);
 
         // Act
         var result = await _handler.Handle(
-            new GetAdminsQuery(1, 20, null, null),
+            new GetUsersQuery(1, 20, null, null),
             CancellationToken.None
         );
 
@@ -166,7 +166,7 @@ public sealed class GetAdminsQueryHandlerTests
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var assistantAdmin = new Admin
+        var assistantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "assistant.admin",
@@ -174,7 +174,7 @@ public sealed class GetAdminsQueryHandlerTests
             IsSuperAdmin = false,
             TenantId = tenantId,
         };
-        var entities = new List<Admin> { assistantAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { assistantAdmin };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
@@ -186,7 +186,7 @@ public sealed class GetAdminsQueryHandlerTests
 
         _adminRepository.CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(3);
 
-        var dtos = new List<AdminListResponse>
+        var dtos = new List<UserListResponse>
         {
             CreateDto(
                 assistantAdmin.Id,
@@ -197,11 +197,11 @@ public sealed class GetAdminsQueryHandlerTests
                 tenantId: tenantId.ToString()
             ),
         };
-        _mapper.Map<List<AdminListResponse>>(entities).Returns(dtos);
+        _mapper.Map<List<UserListResponse>>(entities).Returns(dtos);
 
         // Act
         var result = await _handler.Handle(
-            new GetAdminsQuery(1, 20, null, null),
+            new GetUsersQuery(1, 20, null, null),
             CancellationToken.None
         );
 
@@ -210,7 +210,7 @@ public sealed class GetAdminsQueryHandlerTests
         result.Value.Items[0].CanModify.Should().BeTrue();
     }
 
-    private static AdminListResponse CreateDto(
+    private static UserListResponse CreateDto(
         Guid id,
         string username,
         bool isSuperAdmin,

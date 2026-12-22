@@ -1,6 +1,6 @@
 using API.Extensions;
 using global::Identity.Application.Commands.Account;
-using global::Identity.Application.Commands.Admin;
+using global::Identity.Application.Commands.User;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.DTOs.Auth;
@@ -77,7 +77,7 @@ public sealed partial class AccountController
 
         await using var stream = image.OpenReadStream();
         var result = await _sender.Send(
-            new UpdateAdminAvatarCommand(id, stream, image.FileName),
+            new UpdateUserAvatarCommand(id, stream, image.FileName),
             ct
         );
         return this.ToIdempotentOkResult(result, value => new { imageUrl = value });
@@ -93,7 +93,7 @@ public sealed partial class AccountController
         if (!TryGetAdminId(out var id))
             return Unauthorized();
 
-        var result = await _sender.Send(new RemoveAdminAvatarCommand(id), ct);
+        var result = await _sender.Send(new RemoveUserAvatarCommand(id), ct);
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 

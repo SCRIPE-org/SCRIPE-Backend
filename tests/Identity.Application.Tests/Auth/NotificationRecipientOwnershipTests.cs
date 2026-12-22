@@ -34,8 +34,8 @@ public sealed class NotificationRecipientOwnershipTests
         var id = Guid.NewGuid();
         if (hasAdmin)
         {
-            db.Admins.Add(
-                new Admin
+            db.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = id,
                     TenantId = Guid.NewGuid(),

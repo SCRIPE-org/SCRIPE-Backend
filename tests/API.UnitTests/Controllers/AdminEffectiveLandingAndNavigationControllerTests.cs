@@ -8,9 +8,9 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +21,7 @@ namespace API.UnitTests.Controllers;
 
 /// <summary>
 /// Unit tests verifying Task 6 routing/diagnostic contracts on
-/// <see cref="MenusController"/> and <see cref="AdminsController"/>.
+/// <see cref="MenusController"/> and <see cref="UsersController"/>.
 /// </summary>
 public sealed class AdminEffectiveLandingAndNavigationControllerTests
 {
@@ -83,8 +83,8 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
     [Fact]
     public async Task AdminsController_GetEffectiveLanding_EnforcesAdminsView_ForwardsTenantContextId_AndMapsNotFound()
     {
-        var method = typeof(AdminsController).GetMethod(
-            nameof(AdminsController.GetEffectiveLanding)
+        var method = typeof(UsersController).GetMethod(
+            nameof(UsersController.GetEffectiveLanding)
         )!;
         method.Should().NotBeNull();
         method
@@ -101,7 +101,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
         var streamSender = Substitute.For<IStreamSender>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        GetAdminEffectiveLandingQuery? captured = null;
+        GetUserEffectiveLandingQuery? captured = null;
 
         var diagnostic = new EffectiveLandingDiagnosticResponse(
             AdminId: "enc-admin",
@@ -136,10 +136,10 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
         );
 
         sender
-            .Send(Arg.Any<GetAdminEffectiveLandingQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetUserEffectiveLandingQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                captured = ci.Arg<GetAdminEffectiveLandingQuery>();
+                captured = ci.Arg<GetUserEffectiveLandingQuery>();
                 return captured.TenantContextId == "enc-out-of-scope"
                     ? Result.Failure<EffectiveLandingDiagnosticResponse>(
                         Error.NotFound("Admin.NotFound", "Admin not found.")
@@ -147,7 +147,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
                     : Result<EffectiveLandingDiagnosticResponse>.Success(diagnostic);
             });
 
-        var controller = new AdminsController(sender, streamSender, idEncryption, currentUser)
+        var controller = new UsersController(sender, streamSender, idEncryption, currentUser)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };

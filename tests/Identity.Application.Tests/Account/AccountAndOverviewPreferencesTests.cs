@@ -107,7 +107,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
         var localizer = CreateLocalizer();
 
-        var existing = new AdminPreference
+        var existing = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -624,8 +624,8 @@ public sealed class AccountAndOverviewPreferencesTests
                     Code = "TCLUB",
                 }
             );
-            db.Admins.Add(
-                new Admin
+            db.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -643,7 +643,7 @@ public sealed class AccountAndOverviewPreferencesTests
                 }
             );
             db.AdminPreferences.Add(
-                new AdminPreference
+                new UserPreference
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,

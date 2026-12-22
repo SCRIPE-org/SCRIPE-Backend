@@ -15,7 +15,7 @@ public sealed partial class AccountController
     /// for a single workspace within the current operating context.
     /// </summary>
     [HttpPut("preferences/workspace-entries/{workspaceKey}")]
-    [ProducesResponseType(typeof(AdminWorkspaceEntryPreferenceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UserWorkspaceEntryPreferenceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]

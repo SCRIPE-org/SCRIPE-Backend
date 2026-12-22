@@ -183,7 +183,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         sendTestResult.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
         // 5. PUT /customization/admins/settings
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var putAdminSettings = new UpdateCurrentAdminSettingsCommandHandler(
             adminRepo,
             uow,
@@ -262,7 +262,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         currentUser.ContextTenantId.Returns(tenantA);
         currentUser.IsImpersonating.Returns(false);
 
-        AdminPreference? storedPref = null;
+        UserPreference? storedPref = null;
         var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
         sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
@@ -276,7 +276,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             .Returns(_ =>
             {
                 var existed = storedPref is not null;
-                storedPref ??= new AdminPreference
+                storedPref ??= new UserPreference
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -436,7 +436,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         // 1. AdminSettings read exposes RowVersion & write rejects stale RowVersion (My Account legacy)
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -447,7 +447,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         admin.UpdateAdminSettings("""{"theme":"dark"}""");
         admin.AdvanceRowVersion();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -773,7 +773,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var tenantId = Guid.NewGuid();
         var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
 
-        var existingPref = new AdminPreference
+        var existingPref = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -872,7 +872,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var sender = Substitute.For<ISender>();
 
         // 1. Tracked lookup discovers an already-persisted row (TOCTOU closed) without RowVersion -> 409 Conflict
-        var existingRow = new AdminPreference
+        var existingRow = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -909,7 +909,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         await uowToctou.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         // 2. Concurrent first-insert unique constraint DbUpdateException -> mapped to 409 ConcurrencyConflict
-        var stagedRow = new AdminPreference
+        var stagedRow = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,

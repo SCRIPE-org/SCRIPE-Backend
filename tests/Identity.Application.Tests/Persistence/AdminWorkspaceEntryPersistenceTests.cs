@@ -55,13 +55,13 @@ public sealed class AdminWorkspaceEntryPersistenceTests
         policyUx.GetFilter().Should().BeNull();
         policyUx.Properties.Select(p => p.Name).Should().Equal(["RoleId", "WorkspaceId"]);
 
-        var prefType = db.Model.FindEntityType(typeof(AdminWorkspaceEntryPreference))!;
+        var prefType = db.Model.FindEntityType(typeof(UserWorkspaceEntryPreference))!;
         prefType.Should().NotBeNull();
         prefType.GetTableName().Should().Be("AdminWorkspaceEntryPreferences");
         prefType.GetSchema().Should().Be("identity");
 
         var contextKeyProp = prefType.FindProperty(
-            nameof(AdminWorkspaceEntryPreference.ContextKey)
+            nameof(UserWorkspaceEntryPreference.ContextKey)
         )!;
         contextKeyProp.IsNullable.Should().BeFalse();
         contextKeyProp.GetMaxLength().Should().Be(64);
@@ -120,8 +120,8 @@ public sealed class AdminWorkspaceEntryPersistenceTests
                     Code = "AHLY",
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -184,7 +184,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
         }
 
         // 1. Insert role policy + admin preferences across TWO contexts ("platform" & tenant)
-        var tenantCtx = AdminWorkspaceEntryPreference.NormalizeContextKey(tenantId);
+        var tenantCtx = UserWorkspaceEntryPreference.NormalizeContextKey(tenantId);
         Guid originalPolicyId;
         Guid originalPrefId;
 
@@ -197,7 +197,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
             originalPolicyId = pol.Id;
             await policyRepo.AddAsync(pol);
 
-            var tenantPref = AdminWorkspaceEntryPreference.Create(
+            var tenantPref = UserWorkspaceEntryPreference.Create(
                 adminId,
                 tenantId.ToString("D").ToUpperInvariant(),
                 wsId,
@@ -206,7 +206,7 @@ public sealed class AdminWorkspaceEntryPersistenceTests
             originalPrefId = tenantPref.Id;
             await prefRepo.AddAsync(tenantPref);
 
-            var platformPref = AdminWorkspaceEntryPreference.Create(
+            var platformPref = UserWorkspaceEntryPreference.Create(
                 adminId,
                 "platform",
                 wsId,

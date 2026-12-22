@@ -70,7 +70,7 @@ internal static class RoleWorkspaceEntryPolicyHelper
     internal static async Task<bool> ExceedsCallerPriorityAsync(
         Role role,
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository? roleRepository,
         CancellationToken ct
     )

@@ -153,8 +153,8 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                         Code = $"torb-{suffix}",
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminAId,
                         TenantId = tenantA,
@@ -162,7 +162,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                         Email = $"tor-adm-a-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminBId,
                         TenantId = tenantB,
@@ -170,7 +170,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                         Email = $"tor-adm-b-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminPlatformId,
                         TenantId = null,
@@ -272,7 +272,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                                 customConnectionString: pooledConnStr
                                             );
                                         var rows = await ctx
-                                            .Admins.IgnoreQueryFilters()
+                                            .Users.IgnoreQueryFilters()
                                             .AsNoTracking()
                                             .Where(a =>
                                                 a.Id == adminAId

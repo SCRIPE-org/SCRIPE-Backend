@@ -37,7 +37,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             CeremonyType = "authentication",
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -45,7 +45,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             PublicKey = "cHViLTE=",
             SignatureCounter = 7,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "pk.health",
@@ -55,7 +55,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -129,7 +129,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         adminRepo
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -239,7 +239,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
 
         await using var db = IdentityTestDbContextFactory.Create(null, dbName);
         db.AdminPasskeys.Add(
-            new AdminPasskey
+            new UserPasskey
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,

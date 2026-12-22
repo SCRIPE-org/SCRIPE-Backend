@@ -479,8 +479,8 @@ public sealed class AdminWorkspaceEntryCommandsTests
                     Code = "AHLY",
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = TenantA,
@@ -637,7 +637,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 CancellationToken.None
             );
             created.IsSuccess.Should().BeTrue();
-            created.Value.ContextKey.Should().Be(AdminWorkspaceEntryPreference.PlatformContextKey);
+            created.Value.ContextKey.Should().Be(UserWorkspaceEntryPreference.PlatformContextKey);
         }
 
         // 2. Save in TenantA context independently

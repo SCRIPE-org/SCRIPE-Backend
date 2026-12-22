@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using AdminEntity = global::Identity.Domain.Entities.Admin;
+using AdminEntity = global::Identity.Domain.Entities.User;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;

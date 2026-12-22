@@ -17,7 +17,7 @@ namespace Identity.Application.Tests;
 
 public sealed class VerifyMagicLinkLoginCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -76,7 +76,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "raw-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "mfa-admin",
@@ -89,7 +89,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         };
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
         _adminRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
@@ -130,7 +130,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "locked-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "locked-admin",
@@ -143,7 +143,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         };
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
 
         var result = await _handler.Handle(
             new VerifyMagicLinkLoginCommand(rawToken, null, "TestDevice", "127.0.0.1"),
@@ -165,7 +165,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "replayed-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "plain-admin",
@@ -177,7 +177,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         };
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
         _adminRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(0); // already consumed by a concurrent request
@@ -205,7 +205,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "raw-magic-link-token-2";
         var tokenHash = HashToken(rawToken);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "plain-admin",
@@ -218,7 +218,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         };
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
         _adminRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
@@ -251,7 +251,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == admin.Id
+                    rt.UserId == admin.Id
                     && rt.Token == "refresh-token-xyz"
                     && rt.StaySignedIn == staySignedIn
                     && rt.ExpiresAt >= before.AddDays(expectedDays).AddMinutes(-1)
@@ -288,7 +288,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         const string rawToken = "multi-ws-token";
         var tokenHash = HashToken(rawToken);
         var tenantId = Guid.NewGuid();
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "plat",
@@ -299,7 +299,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        var tenantAdmin = new Admin
+        var tenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "acme-user",
@@ -319,7 +319,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
 
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { platformAdmin, tenantAdmin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { platformAdmin, tenantAdmin });
         _idEncryption.Encrypt(tenantId).Returns("enc-acme");
 
         // Step 1: discovery returns picker and does NOT consume the link.
@@ -381,7 +381,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             subscriptionProvider
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,

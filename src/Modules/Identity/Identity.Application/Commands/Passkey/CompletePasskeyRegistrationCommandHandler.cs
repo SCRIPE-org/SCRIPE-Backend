@@ -36,7 +36,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
     private readonly ILocalizer? _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -55,7 +55,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
         ILocalizer? localizer = null,
-        IAdminRepository? adminRepository = null
+        IUserRepository? adminRepository = null
     )
     {
         _currentUser = currentUser;
@@ -163,7 +163,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
             var publicKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(verified.PublicKey);
             var aaguidString = verified.AaGuid.ToString("D");
 
-            Identity.Domain.Entities.Admin? owningAdmin = null;
+            Identity.Domain.Entities.User? owningAdmin = null;
             if (_adminRepository is not null)
             {
                 owningAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
@@ -176,7 +176,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
                 ? owningAdmin.TenantId
                 : (_currentUser.ClaimTenantId ?? _currentUser.TenantId);
 
-            var passkey = new AdminPasskey
+            var passkey = new UserPasskey
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId.Value,

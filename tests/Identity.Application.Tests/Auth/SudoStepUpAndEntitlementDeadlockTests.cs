@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.DTOs.Auth;
@@ -217,7 +217,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     {
         typeof(Enable2FACommand).IsAssignableTo(typeof(IRequireFeature)).Should().BeFalse();
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "platform.ops",
@@ -226,7 +226,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsSuperAdmin = false,
             IsActive = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var tfa = Substitute.For<ITfaService>();
         tfa.GenerateSetupInfo(admin.Username, Arg.Any<string>())
@@ -254,7 +254,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -262,8 +262,8 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             PasswordHash = "pw-hash",
             IsActive = true,
         };
-        var passkeys = new List<AdminPasskey>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var passkeys = new List<UserPasskey>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
@@ -322,7 +322,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         );
         pwTicket.IsSuccess.Should().BeTrue();
         passkeys.Add(
-            new AdminPasskey
+            new UserPasskey
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -351,7 +351,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -362,7 +362,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "SEC",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -422,7 +422,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -493,7 +493,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -503,7 +503,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc-sso").Returns(adminId);
@@ -518,7 +518,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var sudoSvc = Substitute.For<ISudoService>();
 
-        var handler = new ChangeAdminPasswordCommandHandler(
+        var handler = new ChangeUserPasswordCommandHandler(
             adminRepo,
             idEnc,
             hasher,
@@ -530,7 +530,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<IAuditHubSubscriptionRegistry>(),
             Substitute.For<IEmailSender>(),
-            NullLogger<ChangeAdminPasswordCommandHandler>.Instance,
+            NullLogger<ChangeUserPasswordCommandHandler>.Instance,
             CreateLocalizer(),
             current,
             sudoService: sudoSvc,
@@ -541,7 +541,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -560,7 +560,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
                 )
             );
         var denied = await handler.Handle(
-            new ChangeAdminPasswordCommand("enc-sso", null, "InitialPass!9"),
+            new ChangeUserPasswordCommand("enc-sso", null, "InitialPass!9"),
             CancellationToken.None
         );
         denied.IsFailure.Should().BeTrue();
@@ -579,7 +579,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
                 )
             );
         var ok = await handler.Handle(
-            new ChangeAdminPasswordCommand("enc-sso", null, "InitialPass!9"),
+            new ChangeUserPasswordCommand("enc-sso", null, "InitialPass!9"),
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();

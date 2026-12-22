@@ -20,7 +20,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         ExternalLogin? matchedLogin,
         bool needsLink,
         CancellationToken ct,
-        Identity.Domain.Entities.Admin? preloadedAdmin = null
+        Identity.Domain.Entities.User? preloadedAdmin = null
     )
     {
         var resolvedAdmin = preloadedAdmin

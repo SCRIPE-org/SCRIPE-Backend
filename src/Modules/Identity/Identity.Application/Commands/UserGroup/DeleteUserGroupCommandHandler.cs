@@ -25,7 +25,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IRoleRepository? _roleRepository;
 
@@ -39,7 +39,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         IIdEncryptionService idEncryption,
         ITenantQuotaService quotaService,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IRoleRepository? roleRepository = null
     )

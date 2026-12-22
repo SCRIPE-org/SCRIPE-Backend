@@ -74,7 +74,7 @@ public sealed class PartyKernelMalformedIdTests
         var handler = new UpdatePartyCommandHandler(
             Substitute.For<IPartyRepository>(),
             unitOfWork,
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             Localizer()
         );

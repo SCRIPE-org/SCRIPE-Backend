@@ -2,8 +2,8 @@ using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using Identity.Application.DTOs.Admin;
-using Identity.Application.Queries.Admin;
+using Identity.Application.DTOs.User;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -18,12 +18,12 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class GetAdminByIdQueryHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly GetAdminByIdQueryHandler _handler;
+    private readonly GetUserByIdQueryHandler _handler;
     private readonly Guid _adminId = Guid.NewGuid();
     private readonly Guid _tenantA = Guid.NewGuid();
     private readonly Guid _tenantB = Guid.NewGuid();
@@ -32,7 +32,7 @@ public sealed class GetAdminByIdQueryHandlerTests
     {
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(_adminId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _handler = new GetAdminByIdQueryHandler(
+        _handler = new GetUserByIdQueryHandler(
             _adminRepository,
             _idEncryption,
             _dataScopeService,
@@ -41,7 +41,7 @@ public sealed class GetAdminByIdQueryHandlerTests
         );
     }
 
-    private Admin BuildMultiTenantAdmin()
+    private global::Identity.Domain.Entities.User BuildMultiTenantAdmin()
     {
         var permissionA = new Permission
         {
@@ -92,14 +92,14 @@ public sealed class GetAdminByIdQueryHandlerTests
             }
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Username = "multi-tenant-admin",
             TenantId = null,
         };
         admin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 AdminId = _adminId,
                 RoleId = roleA.Id,
@@ -109,7 +109,7 @@ public sealed class GetAdminByIdQueryHandlerTests
             }
         );
         admin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 AdminId = _adminId,
                 RoleId = roleB.Id,
@@ -128,7 +128,7 @@ public sealed class GetAdminByIdQueryHandlerTests
     /// return this as-is for a tenant-restricted caller -- only its own post-mapping
     /// re-derivation (computed from real domain data, not the mapper) may narrow it.
     /// </summary>
-    private static AdminResponse StubUnfilteredResponse(Admin admin) =>
+    private static UserResponse StubUnfilteredResponse(global::Identity.Domain.Entities.User admin) =>
         new(
             Id: "encrypted-admin-id",
             Username: admin.Username,
@@ -160,11 +160,11 @@ public sealed class GetAdminByIdQueryHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA });
-        _mapper.Map<AdminResponse>(admin).Returns(StubUnfilteredResponse(admin));
+        _mapper.Map<UserResponse>(admin).Returns(StubUnfilteredResponse(admin));
         _mapper
-            .Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>())
+            .Map<IReadOnlyList<UserRoleResponse>>(Arg.Any<IReadOnlyList<UserRole>>())
             .Returns(
-                new List<AdminRoleResponse>
+                new List<UserRoleResponse>
                 {
                     new(
                         "encrypted-role-a",
@@ -180,7 +180,7 @@ public sealed class GetAdminByIdQueryHandlerTests
             );
 
         var result = await _handler.Handle(
-            new GetAdminByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-admin-id"),
             CancellationToken.None
         );
 
@@ -195,8 +195,8 @@ public sealed class GetAdminByIdQueryHandlerTests
 
         _mapper
             .Received(1)
-            .Map<IReadOnlyList<AdminRoleResponse>>(
-                Arg.Is<IReadOnlyList<AdminRole>>(roles =>
+            .Map<IReadOnlyList<UserRoleResponse>>(
+                Arg.Is<IReadOnlyList<UserRole>>(roles =>
                     roles.Count == 1 && roles[0].TenantId == _tenantA
                 )
             );
@@ -212,10 +212,10 @@ public sealed class GetAdminByIdQueryHandlerTests
             .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var unfiltered = StubUnfilteredResponse(admin);
-        _mapper.Map<AdminResponse>(admin).Returns(unfiltered);
+        _mapper.Map<UserResponse>(admin).Returns(unfiltered);
 
         var result = await _handler.Handle(
-            new GetAdminByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-admin-id"),
             CancellationToken.None
         );
 
@@ -223,7 +223,7 @@ public sealed class GetAdminByIdQueryHandlerTests
         result.Value.Should().Be(unfiltered);
         _mapper
             .DidNotReceive()
-            .Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>());
+            .Map<IReadOnlyList<UserRoleResponse>>(Arg.Any<IReadOnlyList<UserRole>>());
     }
 
     [Fact]
@@ -237,11 +237,11 @@ public sealed class GetAdminByIdQueryHandlerTests
             .Returns(new List<Guid> { Guid.NewGuid() });
 
         var result = await _handler.Handle(
-            new GetAdminByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-admin-id"),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
-        _mapper.DidNotReceiveWithAnyArgs().Map<AdminResponse>(default!);
+        _mapper.DidNotReceiveWithAnyArgs().Map<UserResponse>(default!);
     }
 }

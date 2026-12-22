@@ -26,7 +26,7 @@ public sealed class ConsumeSignupSessionCommandHandler
     : IRequestHandler<ConsumeSignupSessionCommand, Result<SignupCompleteResult>>
 {
     private readonly ISignupSessionRepository _sessions;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -43,7 +43,7 @@ public sealed class ConsumeSignupSessionCommandHandler
     /// </summary>
     public ConsumeSignupSessionCommandHandler(
         ISignupSessionRepository sessions,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
@@ -171,7 +171,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         if (_sessionIssuerService is not null)
         {
             var issued = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: admin,
                     StaySignedIn: false,
@@ -232,7 +232,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             TenantId = admin.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -252,7 +252,7 @@ public sealed class ConsumeSignupSessionCommandHandler
             admin.Id
         );
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(admin);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(admin);
 
         return new SignupCompleteResult(
             AccessToken: accessToken,

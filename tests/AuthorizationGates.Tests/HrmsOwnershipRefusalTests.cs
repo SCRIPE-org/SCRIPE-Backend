@@ -151,7 +151,7 @@ public sealed class HrmsOwnershipRefusalTests
             StaffRepoReturning(entity),
             _enc,
             Substitute.For<IHrmsUnitOfWork>(),
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),

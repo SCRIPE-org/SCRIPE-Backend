@@ -9,7 +9,7 @@ public sealed class AdminLogoutRateLimitTests
     [Fact]
     public void AdminLogout_UsesTokenRefreshRateLimit()
     {
-        var method = typeof(AdminAuthController).GetMethod(nameof(AdminAuthController.Logout));
+        var method = typeof(UserAuthController).GetMethod(nameof(UserAuthController.Logout));
 
         var limit = method?.GetCustomAttribute<EnableRateLimitingAttribute>();
 

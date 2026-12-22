@@ -13,7 +13,7 @@ namespace Identity.Application.Tests;
 public sealed class TenantQuotaServiceUnlimitedTests
 {
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserGroupRepository _userGroupRepository =
         Substitute.For<IUserGroupRepository>();

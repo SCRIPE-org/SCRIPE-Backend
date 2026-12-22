@@ -122,8 +122,8 @@ public sealed class AdminRoleGraphTenantIsolationTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = homeTenantId,
@@ -204,19 +204,19 @@ public sealed class AdminRoleGraphTenantIsolationTests
             }
         );
         db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 UserGroupId = homeGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 UserGroupId = globalGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -225,7 +225,7 @@ public sealed class AdminRoleGraphTenantIsolationTests
         );
         await db.SaveChangesAsync();
 
-        var repository = new AdminRepository(db, Substitute.For<ICurrentUser>());
+        var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var loaded = await repository.GetWithRolesAsync(adminId);
 
         loaded.Should().NotBeNull();

@@ -11,7 +11,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Auth;
@@ -30,7 +30,7 @@ public sealed class PasswordMutationServiceTests
         Substitute.For<ISecurityPolicyService>();
     private readonly IPasswordHistoryRepository _historyRepo =
         Substitute.For<IPasswordHistoryRepository>();
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
@@ -157,7 +157,7 @@ public sealed class PasswordMutationServiceTests
             );
         _historyRepo
             .GetRecentHashesAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 3,
                 Arg.Any<CancellationToken>()
@@ -183,7 +183,7 @@ public sealed class PasswordMutationServiceTests
         // When no history rows exist yet for count > 1, both previousHash and newHash are recorded and excess pruned
         _historyRepo
             .GetRecentHashesAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 3,
                 Arg.Any<CancellationToken>()
@@ -191,7 +191,7 @@ public sealed class PasswordMutationServiceTests
             .Returns([]);
         _historyRepo
             .GetRecentHashesAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 1,
                 Arg.Any<CancellationToken>()
@@ -235,7 +235,7 @@ public sealed class PasswordMutationServiceTests
         await _historyRepo
             .Received(1)
             .PruneExcessAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 1,
                 Arg.Any<CancellationToken>()

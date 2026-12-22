@@ -210,7 +210,7 @@ public sealed class CrossTenantMembershipIsolationTests
             }
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenantA,
@@ -219,9 +219,9 @@ public sealed class CrossTenantMembershipIsolationTests
             PasswordHash = "h",
             IsActive = true,
         };
-        db.Admins.Add(admin);
+        db.Users.Add(admin);
         db.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -259,19 +259,19 @@ public sealed class CrossTenantMembershipIsolationTests
         };
         db.UserGroups.AddRange(homeGroup, targetGroup, otherGroup);
         db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 UserGroupId = homeGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 UserGroupId = targetGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,

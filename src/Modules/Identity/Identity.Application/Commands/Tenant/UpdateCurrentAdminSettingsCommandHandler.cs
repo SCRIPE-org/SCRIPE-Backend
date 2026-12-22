@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Tenant;
 public sealed class UpdateCurrentAdminSettingsCommandHandler
     : IRequestHandler<UpdateCurrentAdminSettingsCommand, Result>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -27,7 +27,7 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
     /// Initializes a new instance of <see cref="UpdateCurrentAdminSettingsCommandHandler"/>.
     /// </summary>
     public UpdateCurrentAdminSettingsCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,

@@ -14,12 +14,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<
         Result<(
-            Identity.Domain.Entities.Admin Admin,
-            Identity.Domain.Entities.Admin? AdminWithRoles,
+            Identity.Domain.Entities.User Admin,
+            Identity.Domain.Entities.User? AdminWithRoles,
             bool MfaSatisfied
         )>
     > VerifyAssertionAndAccountHealthAsync(
-        AdminPasskey passkey,
+        UserPasskey passkey,
         WebAuthnChallenge consumedChallenge,
         byte[]? userHandleBytes,
         VerifyPasskeyAuthenticationCommand request,
@@ -283,7 +283,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         }
     }
 
-    private static bool VerifyUserHandleOwnership(AdminPasskey passkey, byte[]? userHandle)
+    private static bool VerifyUserHandleOwnership(UserPasskey passkey, byte[]? userHandle)
     {
         if (userHandle is null || userHandle.Length == 0)
             return true;

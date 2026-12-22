@@ -36,7 +36,7 @@ public sealed class OperationalScopeBranchTests
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IOperationalScopeGrantRepository _grants =
         Substitute.For<IOperationalScopeGrantRepository>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
@@ -60,7 +60,7 @@ public sealed class OperationalScopeBranchTests
             .Returns(CreateTenant(_tenantId, VenueOperatorScopeMode.Restricted));
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         _grants
             .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<OperationalScopeGrant>());
@@ -170,7 +170,7 @@ public sealed class OperationalScopeBranchTests
     {
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _adminId, TenantId = _tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId, TenantId = _tenantId });
         var resolver = CreateResolver();
 
         _currentUser.IsMembershipContext.Returns(false);
@@ -285,7 +285,7 @@ public sealed class OperationalScopeBranchTests
     public async Task GrantOperationalScope_BranchCeilingEnforcedBeforeNullCoordinatesBypass()
     {
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
@@ -302,7 +302,7 @@ public sealed class OperationalScopeBranchTests
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
         admins
             .GetByIdAsync(_peerId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _peerId, TenantId = _tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _peerId, TenantId = _tenantId });
 
         // Branch ownership verifiers intentionally return TargetCoordinates = null.
         verifier
@@ -422,14 +422,14 @@ public sealed class OperationalScopeBranchTests
         // 4. Non-PAT, non-membership owner has tenant-wide scope; PAT owner does not
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _adminId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId });
         (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeTrue();
         _currentUser.IsPersonalAccessToken.Returns(true);
         (await resolver.HasTenantWideScopeAsync(_tenantId)).Should().BeFalse();
         _currentUser.IsPersonalAccessToken.Returns(false);
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         // 5. Explicit branches.scope-override permission grants tenant-wide scope
         _currentUser.HasPermissionForTenant("branches.scope-override", _tenantId).Returns(true);
@@ -441,7 +441,7 @@ public sealed class OperationalScopeBranchTests
     {
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _adminId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId });
         _currentUser.IsPersonalAccessToken.Returns(true);
         var resolver = CreateResolver();
 
@@ -449,7 +449,7 @@ public sealed class OperationalScopeBranchTests
 
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         _currentUser.IsPersonalAccessToken.Returns(false);
 
         var futureGrant = new OperationalScopeGrant
@@ -550,7 +550,7 @@ public sealed class OperationalScopeBranchTests
             PermissionId = perm.Id,
             IsActive = true,
         };
-        var adminActiveGrant = new Admin
+        var adminActiveGrant = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
@@ -559,7 +559,7 @@ public sealed class OperationalScopeBranchTests
             PasswordHash = "x",
             IsActive = true,
         };
-        var adminFutureGrant = new Admin
+        var adminFutureGrant = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
@@ -569,7 +569,7 @@ public sealed class OperationalScopeBranchTests
             IsActive = true,
         };
 
-        var adminRevokedGrant = new Admin
+        var adminRevokedGrant = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
@@ -578,7 +578,7 @@ public sealed class OperationalScopeBranchTests
             PasswordHash = "x",
             IsActive = true,
         };
-        var adminDeletedGrant = new Admin
+        var adminDeletedGrant = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
@@ -592,14 +592,14 @@ public sealed class OperationalScopeBranchTests
         db.Permissions.Add(perm);
         db.Roles.Add(role);
         db.RolePermissions.Add(rolePerm);
-        db.Admins.AddRange(
+        db.Users.AddRange(
             adminActiveGrant,
             adminFutureGrant,
             adminRevokedGrant,
             adminDeletedGrant
         );
         db.AdminRoles.AddRange(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminActiveGrant.Id,
@@ -607,7 +607,7 @@ public sealed class OperationalScopeBranchTests
                 TenantId = _tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminFutureGrant.Id,
@@ -615,7 +615,7 @@ public sealed class OperationalScopeBranchTests
                 TenantId = _tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminRevokedGrant.Id,
@@ -623,7 +623,7 @@ public sealed class OperationalScopeBranchTests
                 TenantId = _tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminDeletedGrant.Id,
@@ -729,7 +729,7 @@ public sealed class OperationalScopeBranchTests
         activeGrants.Should().ContainSingle();
         activeGrants[0].TargetId.Should().Be(_branchA);
 
-        var adminReader = new AdminReader(Substitute.For<IAdminRepository>(), db);
+        var adminReader = new UserReader(Substitute.For<IUserRepository>(), db);
         var branchAdmins = await adminReader.GetAdminsWithPermissionAsync(
             _tenantId,
             "hrms.leave.approve",

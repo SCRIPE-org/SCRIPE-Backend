@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -43,8 +43,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 ct
             );
             var adminIds = prelinked
-                .Where(r => r.AdminId.HasValue)
-                .Select(r => r.AdminId!.Value)
+                .Where(r => r.UserId.HasValue)
+                .Select(r => r.UserId!.Value)
                 .Distinct()
                 .ToList();
 
@@ -61,7 +61,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (active.Count == 1)
                 {
                     var chosen = active[0];
-                    var chosenLogin = prelinked.First(r => r.AdminId == chosen.Id);
+                    var chosenLogin = prelinked.First(r => r.UserId == chosen.Id);
                     return new GlobalSamlResolution(
                         true,
                         AdminId: chosen.Id,

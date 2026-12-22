@@ -561,7 +561,7 @@ public sealed class LandingTargetAndSlugTests
 
         var detailDto = role.ToResponse(secureIds, mapper);
         var listDto = role.ToListItemResponse(secureIds);
-        var adminRoleDto = new AdminRole
+        var adminRoleDto = new UserRole
         {
             Id = Guid.NewGuid(),
             AdminId = Guid.NewGuid(),
@@ -724,7 +724,7 @@ public sealed class LandingTargetAndSlugTests
         var tenantId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -1032,7 +1032,7 @@ public sealed class LandingTargetAndSlugTests
         var roleId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var wsRepo = Substitute.For<IWorkspaceRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();

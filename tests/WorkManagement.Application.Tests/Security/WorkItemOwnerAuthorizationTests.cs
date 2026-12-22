@@ -154,7 +154,7 @@ public sealed class WorkItemOwnerAuthorizationTests
             _repository,
             _idEncryption,
             _unitOfWork,
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             _currentUser,
             _l,

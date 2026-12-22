@@ -132,9 +132,9 @@ public class AdminBuilder
         return this;
     }
 
-    public Admin Build()
+    public global::Identity.Domain.Entities.User Build()
     {
-        return new Admin
+        return new global::Identity.Domain.Entities.User
         {
             Id = _id,
             Username = _username,

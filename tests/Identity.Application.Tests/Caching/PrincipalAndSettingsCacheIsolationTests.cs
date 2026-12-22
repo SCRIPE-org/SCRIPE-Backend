@@ -6,13 +6,13 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Events;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Queries.Role;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -123,7 +123,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var impersonatorA = Guid.NewGuid();
         var impersonatorB = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         var mapper = Substitute.For<IMapper>();
         var localizer = Substitute.For<ILocalizer>();
@@ -132,7 +132,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        var admin = new Identity.Domain.Entities.Admin
+        var admin = new Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "platform-admin",
@@ -144,9 +144,9 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         };
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(
-                new AdminResponse(
+                new UserResponse(
                     Id: adminId.ToString("N"),
                     Username: "platform-admin",
                     FirstName: "Plat",
@@ -243,7 +243,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var permCache = Substitute.For<IAdminPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -255,7 +255,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         currentUser.TenantId.Returns(tenantId);
         currentUser.IsSystemProtectedAdmin.Returns(true);
 
-        var targetAdmin = new Identity.Domain.Entities.Admin
+        var targetAdmin = new Identity.Domain.Entities.User
         {
             Id = targetAdminId,
             Username = "op-user",
@@ -362,7 +362,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var permCache = Substitute.For<IAdminPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -376,7 +376,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         adminRepo
             .GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = targetAdminId,
                     Username = "op-user",
@@ -466,7 +466,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var permCache = Substitute.For<IAdminPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -737,7 +737,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var roleId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -764,7 +764,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         adminRepo
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -774,7 +774,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                     IsAccountActivated = true,
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             AdminId = adminId,
                             RoleId = roleId,
@@ -803,7 +803,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                 ci.Arg<Func<CancellationToken, Task<Result<bool>>>>()(ci.Arg<CancellationToken>())
             );
 
-        var handler = new SyncAdminRolesCommandHandler(
+        var handler = new SyncUserRolesCommandHandler(
             adminRepo,
             roleRepo,
             ids,
@@ -818,7 +818,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         );
 
         var res = await handler.Handle(
-            new SyncAdminRolesCommand(
+            new SyncUserRolesCommand(
                 "enc-admin",
                 [new RoleAssignmentDto("enc-role", "enc-tenant", InheritToChildren: true)],
                 "enc-tenant"
@@ -913,7 +913,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var roleId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var ids = Substitute.For<IIdEncryptionService>();
@@ -944,7 +944,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             TenantId = tenantId,
             Code = "MANAGER",
         };
-        var admin = new Identity.Domain.Entities.Admin
+        var admin = new Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -954,7 +954,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             IsAccountActivated = true,
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     AdminId = adminId,
                     RoleId = roleId,
@@ -969,8 +969,8 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .When(r => r.RemoveRolesByScopeAsync(adminId, tenantId, Arg.Any<CancellationToken>()))
             .Do(_ => admin.AdminRoles.Clear());
         adminRepo
-            .When(r => r.AddAdminRole(Arg.Any<AdminRole>()))
-            .Do(ci => admin.AdminRoles.Add(ci.Arg<AdminRole>()));
+            .When(r => r.AddAdminRole(Arg.Any<UserRole>()))
+            .Do(ci => admin.AdminRoles.Add(ci.Arg<UserRole>()));
         guardian
             .ValidateAdminRoleRemoval(adminId, roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
@@ -1002,7 +1002,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                 Task.FromException(new InvalidOperationException("Redis unavailable"))
             );
 
-        var syncHandler = new SyncAdminRolesCommandHandler(
+        var syncHandler = new SyncUserRolesCommandHandler(
             adminRepo,
             roleRepo,
             ids,
@@ -1015,7 +1015,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             localizer,
             navStamp
         );
-        var assignHandler = new AssignRoleToAdminCommandHandler(
+        var assignHandler = new AssignRoleToUserCommandHandler(
             adminRepo,
             roleRepo,
             tenantRepo,
@@ -1028,7 +1028,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             localizer,
             navStamp
         );
-        var removeHandler = new RemoveRoleFromAdminCommandHandler(
+        var removeHandler = new RemoveRoleFromUserCommandHandler(
             adminRepo,
             roleRepo,
             ids,
@@ -1043,7 +1043,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         (
             await syncHandler.Handle(
-                new SyncAdminRolesCommand("enc-admin", [], "enc-tenant"),
+                new SyncUserRolesCommand("enc-admin", [], "enc-tenant"),
                 CancellationToken.None
             )
         )
@@ -1051,7 +1051,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .BeTrue();
         (
             await assignHandler.Handle(
-                new AssignRoleToAdminCommand("enc-admin", "enc-role", "enc-tenant"),
+                new AssignRoleToUserCommand("enc-admin", "enc-role", "enc-tenant"),
                 CancellationToken.None
             )
         )
@@ -1059,7 +1059,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .BeTrue();
         (
             await removeHandler.Handle(
-                new RemoveRoleFromAdminCommand("enc-admin", "enc-role", "enc-tenant"),
+                new RemoveRoleFromUserCommand("enc-admin", "enc-role", "enc-tenant"),
                 CancellationToken.None
             )
         )

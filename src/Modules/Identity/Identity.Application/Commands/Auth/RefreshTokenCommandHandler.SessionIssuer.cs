@@ -17,9 +17,9 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
+            var admin = await _adminRepository.GetWithRolesAsync(token.UserId.Value, ct);
             if (admin is null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
@@ -55,7 +55,7 @@ public sealed partial class RefreshTokenCommandHandler
             }
 
             var session = await _sessionIssuerService!.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: admin,
                     StaySignedIn: token.StaySignedIn,

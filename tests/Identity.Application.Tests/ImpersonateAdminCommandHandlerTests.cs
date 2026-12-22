@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -35,7 +35,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class ImpersonateAdminCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -66,7 +66,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     // and the ceiling comparisons below remain the only thing each test is actually proving.
     private static readonly Guid TenantA = Guid.NewGuid();
 
-    private ImpersonateAdminCommandHandler CreateHandler() =>
+    private ImpersonateUserCommandHandler CreateHandler() =>
         new(
             _adminRepository,
             _refreshTokens,
@@ -95,7 +95,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
         bool callerIsSystemProtected = false
     )
     {
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = TargetId,
             Username = "target",
@@ -150,7 +150,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
 
     private Task<Result<TokenResponse>> Act() =>
         CreateHandler()
-            .Handle(new ImpersonateAdminCommand(EncryptedTargetId), CancellationToken.None);
+            .Handle(new ImpersonateUserCommand(EncryptedTargetId), CancellationToken.None);
 
     // ── The bypass itself ────────────────────────────────────────────────────
 
@@ -318,7 +318,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     {
         // Pre-existing gate, kept: the ceiling is additive and must not have displaced it.
         Arrange(callerPermissions: ["admins.impersonate"], targetPermissions: []);
-        var inactive = new Admin
+        var inactive = new global::Identity.Domain.Entities.User
         {
             Id = TargetId,
             Username = "target",

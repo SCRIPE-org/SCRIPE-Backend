@@ -109,7 +109,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert
             var superAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
             superAdmin.Should().NotBeNull();
@@ -162,7 +162,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert
             var superAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
             superAdmin.Should().NotBeNull();
@@ -211,7 +211,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert
             var superAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
             superAdmin.Should().NotBeNull();
@@ -262,7 +262,7 @@ public sealed class RoleAndAdminSeederTests
             );
 
             var firstPassAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
             firstPassAdmin.Should().NotBeNull();
             firstPassAdmin!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
@@ -290,7 +290,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert password was NOT overwritten
             var secondPassAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
             secondPassAdmin.Should().NotBeNull();
             secondPassAdmin!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
@@ -340,7 +340,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert
             var superAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
             superAdmin.Should().NotBeNull();
@@ -467,7 +467,7 @@ public sealed class RoleAndAdminSeederTests
 
         // Pre-create protected superadmin with customized username and email
         var customSuperAdminId = Guid.NewGuid();
-        var existingCustomAdmin = new Admin
+        var existingCustomAdmin = new global::Identity.Domain.Entities.User
         {
             Id = customSuperAdminId,
             Username = "corp-admin-custom",
@@ -482,7 +482,7 @@ public sealed class RoleAndAdminSeederTests
             IsProtected = true,
             IsAccountActivated = true,
         };
-        await context.Admins.AddAsync(existingCustomAdmin);
+        await context.Users.AddAsync(existingCustomAdmin);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -514,7 +514,7 @@ public sealed class RoleAndAdminSeederTests
 
             // Assert
             var loadedAdmin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Id == customSuperAdminId);
 
             loadedAdmin.Should().NotBeNull();
@@ -523,7 +523,7 @@ public sealed class RoleAndAdminSeederTests
             loadedAdmin.PasswordHash.Should().Be("HASHED::ExistingImmutablePassword!1");
 
             // Ensure no duplicate 'superadmin' was created
-            var count = await context.Admins.CountAsync();
+            var count = await context.Users.CountAsync();
             count.Should().Be(1);
         }
         finally
@@ -569,7 +569,7 @@ public sealed class RoleAndAdminSeederTests
             );
 
             var superAdmin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
 
@@ -664,7 +664,7 @@ public sealed class RoleAndAdminSeederTests
                 );
 
                 var created = await firstContext
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .FirstAsync(a => a.Username == "superadmin");
                 created.MustChangePassword.Should().BeTrue();
                 created.PasswordHash = hasher.Hash("RotatedSuperSecret!2026");
@@ -690,7 +690,7 @@ public sealed class RoleAndAdminSeederTests
             );
 
             var reloaded = await restartContext
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
             reloaded.PasswordHash.Should().Be("HASHED::RotatedSuperSecret!2026");
@@ -721,7 +721,7 @@ public sealed class RoleAndAdminSeederTests
                 CreatedAt = DateTime.UtcNow,
             }
         );
-        var tenantScopedAdmin = new Admin
+        var tenantScopedAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -734,7 +734,7 @@ public sealed class RoleAndAdminSeederTests
             IsAccountActivated = true,
             CreatedAt = DateTime.UtcNow,
         };
-        await context.Admins.AddAsync(tenantScopedAdmin);
+        await context.Users.AddAsync(tenantScopedAdmin);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -764,7 +764,7 @@ public sealed class RoleAndAdminSeederTests
             );
 
             var platformSuperAdmin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.TenantId == null && a.Username == "superadmin");
             platformSuperAdmin.Should().NotBeNull();
@@ -772,7 +772,7 @@ public sealed class RoleAndAdminSeederTests
             platformSuperAdmin.MustChangePassword.Should().BeTrue();
 
             var reloadedTenantAdmin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Id == tenantScopedAdmin.Id);
             reloadedTenantAdmin.PasswordHash.Should().Be("HASHED::TenantExisting!2026");
@@ -822,7 +822,7 @@ public sealed class RoleAndAdminSeederTests
             );
 
             var superAdmin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
             superAdmin.PasswordHash.Should().Be("HASHED::DevLocalPassword!1");

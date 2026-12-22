@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.ValidateOidcTokenPrincipal;
 public sealed class ValidateOidcTokenPrincipalQueryHandler
     : IRequestHandler<ValidateOidcTokenPrincipalQuery, Result>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IOAuthApplicationRepository _oauthApplicationRepository;
@@ -23,7 +23,7 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
     /// Initializes a new instance of <see cref="ValidateOidcTokenPrincipalQueryHandler"/>.
     /// </summary>
     public ValidateOidcTokenPrincipalQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IOAuthApplicationRepository oauthApplicationRepository,

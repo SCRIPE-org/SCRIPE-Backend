@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -28,7 +28,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly INotificationService? _notificationService;
@@ -46,7 +46,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         INotificationService? notificationService = null,

@@ -82,8 +82,8 @@ public sealed class ScripeInternalDevDataSeederTests
                 }
             );
 
-            await setupCtx.Admins.AddAsync(
-                new Admin
+            await setupCtx.Users.AddAsync(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = tenantCopyAdminId,
                     TenantId = DevSeedConstants.AhlyTenantId,
@@ -114,7 +114,7 @@ public sealed class ScripeInternalDevDataSeederTests
         await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
 
         var tenantLookalike = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstAsync(a => a.Id == tenantCopyAdminId);
         tenantLookalike.PasswordHash.Should().Be("preserve-tenant-hash");
@@ -123,7 +123,7 @@ public sealed class ScripeInternalDevDataSeederTests
         tenantLookalike.MustChangePassword.Should().BeTrue();
 
         var platformSuper = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.TenantId == null && a.Username == "superadmin");
         platformSuper.Should().NotBeNull();
@@ -190,7 +190,7 @@ public sealed class ScripeInternalDevDataSeederTests
                 );
 
                 var prodSuper = await prodCtx
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .FirstAsync(a => a.TenantId == null && a.Username == "superadmin");
                 var prodScripeTenant = await prodCtx
@@ -198,7 +198,7 @@ public sealed class ScripeInternalDevDataSeederTests
                     .AsNoTracking()
                     .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
                 var prodScripe = await prodCtx
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .FirstAsync(a =>
                         a.TenantId == prodScripeTenant.Id
@@ -219,7 +219,7 @@ public sealed class ScripeInternalDevDataSeederTests
 
             await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
             var devSuper = await verifyCtx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.TenantId == null && a.Username == "superadmin");
             var devScripeTenant = await verifyCtx
@@ -227,7 +227,7 @@ public sealed class ScripeInternalDevDataSeederTests
                 .AsNoTracking()
                 .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
             var devScripe = await verifyCtx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a =>
                     a.TenantId == devScripeTenant.Id
@@ -349,7 +349,7 @@ public sealed class ScripeInternalDevDataSeederTests
         scripeId.Should().NotBe(Guid.Empty);
 
         var scripeAdmins = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => a.TenantId == scripeId && !a.IsDeleted)
             .ToListAsync();
         scripeAdmins.Should().HaveCount(21);

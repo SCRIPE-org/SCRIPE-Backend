@@ -13,7 +13,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
@@ -190,7 +190,7 @@ public sealed class IdentityAuthOriginRefusalTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = AdminAId,
+                    UserId = AdminAId,
                     TenantId = TenantA,
                     Token = "rt-admin",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -203,7 +203,7 @@ public sealed class IdentityAuthOriginRefusalTests
             .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(AdminAId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var handler = new RefreshTokenCommandHandler(

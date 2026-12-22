@@ -7,7 +7,7 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="Admin"/> entities by active/blocked status.
 /// </summary>
-public sealed class AdminStatusSpec : Specification<Admin>
+public sealed class AdminStatusSpec : Specification<global::Identity.Domain.Entities.User>
 {
     private readonly bool _isActive;
 
@@ -21,5 +21,5 @@ public sealed class AdminStatusSpec : Specification<Admin>
     /// Builds the predicate expression filtering admins by active status.
     /// </summary>
     /// <returns>An expression matching <see cref="Admin"/> entities with the requested active state.</returns>
-    public override Expression<Func<Admin, bool>> ToExpression() => a => a.IsActive == _isActive;
+    public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() => a => a.IsActive == _isActive;
 }

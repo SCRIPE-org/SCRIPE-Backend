@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
@@ -19,7 +19,7 @@ public sealed class GetAccountDossierQueryHandler
     : IRequestHandler<GetAccountDossierQuery, Result<AccountDossierDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
@@ -34,7 +34,7 @@ public sealed class GetAccountDossierQueryHandler
     /// </summary>
     public GetAccountDossierQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
@@ -72,7 +72,7 @@ public sealed class GetAccountDossierQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var mapped = _mapper.Map<AdminResponse>(admin);
+        var mapped = _mapper.Map<UserResponse>(admin);
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
         var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
         var principalContext = _principalResolver is not null

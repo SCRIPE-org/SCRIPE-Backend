@@ -13,14 +13,14 @@ public interface IAccountPrincipalContextResolver
     /// <summary>
     /// Computes canonical principal context for the supplied administrator entity.
     /// </summary>
-    Task<AccountPrincipalContextDto> ResolveAsync(Admin admin, CancellationToken ct = default);
+    Task<AccountPrincipalContextDto> ResolveAsync(global::Identity.Domain.Entities.User admin, CancellationToken ct = default);
 
     /// <summary>
     /// Computes canonical principal context reusing caller-loaded club memberships to avoid
     /// duplicate database queries within the same request handler.
     /// </summary>
     Task<AccountPrincipalContextDto> ResolveAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
     ) => ResolveAsync(admin, ct);

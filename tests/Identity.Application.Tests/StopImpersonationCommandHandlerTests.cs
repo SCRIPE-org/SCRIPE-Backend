@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -12,7 +12,7 @@ namespace Identity.Application.Tests;
 
 public sealed class StopImpersonationCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -46,7 +46,7 @@ public sealed class StopImpersonationCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = tokenAdminId,
+            UserId = tokenAdminId,
             ImpersonatorAdminId = Guid.NewGuid(),
             Token = "dummy-refresh-token",
             CreatedAt = DateTime.UtcNow,

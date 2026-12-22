@@ -45,7 +45,7 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingSuper = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
@@ -60,7 +60,7 @@ public partial class IdentityDevDataSeeder
         Guid superAdminId;
         if (existingSuper == null)
         {
-            var superAdmin = new Admin
+            var superAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 Username = "superadmin",
@@ -77,7 +77,7 @@ public partial class IdentityDevDataSeeder
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.Admins.AddAsync(superAdmin, ct);
+            await context.Users.AddAsync(superAdmin, ct);
             superAdminId = superAdmin.Id;
             logger.LogInformation("Seeded Platform SuperAdmin (superadmin@scripe-dev.local)");
         }
@@ -94,7 +94,7 @@ public partial class IdentityDevDataSeeder
         }
 
         var existingOps = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
@@ -108,7 +108,7 @@ public partial class IdentityDevDataSeeder
         Guid opsAdminId;
         if (existingOps == null)
         {
-            var opsAdmin = new Admin
+            var opsAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = DevSeedConstants.PlatformOpsAdminId,
                 Username = "opsadmin",
@@ -125,7 +125,7 @@ public partial class IdentityDevDataSeeder
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-6),
             };
-            await context.Admins.AddAsync(opsAdmin, ct);
+            await context.Users.AddAsync(opsAdmin, ct);
             opsAdminId = opsAdmin.Id;
             logger.LogInformation("Seeded Platform OpsAdmin (opsadmin@scripe-dev.local)");
         }
@@ -142,7 +142,7 @@ public partial class IdentityDevDataSeeder
         }
 
         var existingAuditor = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
@@ -152,7 +152,7 @@ public partial class IdentityDevDataSeeder
         Guid auditorAdminId;
         if (existingAuditor == null)
         {
-            var auditorAdmin = new Admin
+            var auditorAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = DevSeedConstants.PlatformAuditorAdminId,
                 Username = "auditor",
@@ -169,7 +169,7 @@ public partial class IdentityDevDataSeeder
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-3),
             };
-            await context.Admins.AddAsync(auditorAdmin, ct);
+            await context.Users.AddAsync(auditorAdmin, ct);
             auditorAdminId = auditorAdmin.Id;
             logger.LogInformation("Seeded Platform Auditor (auditor@scripe-dev.local)");
         }
@@ -186,7 +186,7 @@ public partial class IdentityDevDataSeeder
         }
 
         var existingSupport = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
@@ -199,7 +199,7 @@ public partial class IdentityDevDataSeeder
         Guid supportAdminId;
         if (existingSupport == null)
         {
-            var supportAdmin = new Admin
+            var supportAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = DevSeedConstants.PlatformSupportAdminId,
                 Username = "platformsupport",
@@ -216,7 +216,7 @@ public partial class IdentityDevDataSeeder
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-3),
             };
-            await context.Admins.AddAsync(supportAdmin, ct);
+            await context.Users.AddAsync(supportAdmin, ct);
             supportAdminId = supportAdmin.Id;
             logger.LogInformation(
                 "Seeded Platform Support Specialist (platform.support@scripe-dev.local)"
@@ -243,7 +243,7 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     ) =>
         await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a =>
                 !a.IsDeleted

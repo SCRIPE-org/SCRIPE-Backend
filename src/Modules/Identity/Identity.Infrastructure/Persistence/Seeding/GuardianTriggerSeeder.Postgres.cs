@@ -13,7 +13,7 @@ public static partial class GuardianTriggerSeeder
     private static async Task EnsurePostgreSqlAsync(IdentityDbContext context, CancellationToken ct)
     {
         var schema = SqlIdentifier.Require(
-            context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
+            context.Model.FindEntityType(typeof(Identity.Domain.Entities.User))?.GetSchema()
                 ?? "identity"
         );
         foreach (var sql in GetPostgreSqlTriggerStatements(schema))

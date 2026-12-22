@@ -52,7 +52,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             PasswordHash = "synthetic-test-hash",
             FirstName = "Synthetic Search",
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -82,7 +82,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             {
                 context.Tenants.Add(tenant);
                 context.CustomerAccounts.Add(user);
-                context.Admins.Add(admin);
+                context.Users.Add(admin);
                 await context.SaveChangesAsync();
 
                 var userProvider = new IdentityCustomerAccountLookupProvider(
@@ -90,7 +90,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     restrictions
                 );
                 var adminProvider = new IdentityAdminLookupProvider(
-                    new AdminRepository(context, currentUser),
+                    new UserRepository(context, currentUser),
                     restrictions
                 );
                 var scope = EntityLookupScope.ForTenants([tenantId]);
@@ -132,7 +132,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     .Returns(
                         Task.FromResult(
                             new HashSet<string>(
-                                [nameof(Admin.Email)],
+                                [nameof(global::Identity.Domain.Entities.User.Email)],
                                 StringComparer.OrdinalIgnoreCase
                             )
                         )
@@ -183,7 +183,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == user.Id);
                 var persistedAdmin = await verificationContext
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == admin.Id);
                 Assert.Equal(user.Email, persistedUser.Email);
@@ -198,7 +198,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 .Where(row => row.Id == user.Id)
                 .ExecuteDeleteAsync();
             await cleanup
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Where(row => row.Id == admin.Id)
                 .ExecuteDeleteAsync();
             await cleanup

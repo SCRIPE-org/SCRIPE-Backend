@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
@@ -13,7 +13,7 @@ public static partial class AdminListMaps
     /// Maps an <see cref="AdminListMapModel"/> to an <see cref="AdminListMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial AdminListMapDto ToDto(this AdminListMapModel model);
+    public static partial UserListMapDto ToDto(this AdminListMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -33,7 +33,7 @@ public static partial class AdminListMaps
     /// <summary>
     /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminListMapModel"/>.
     /// </summary>
-    public static AdminListMapModel ToModel(this Admin entity, SecureIdMapper ids)
+    public static AdminListMapModel ToModel(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -79,10 +79,10 @@ public static partial class AdminListMaps
     /// <summary>
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminListResponse"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static AdminListResponse ToListResponse(this Admin entity, SecureIdMapper ids)
+    public static UserListResponse ToListResponse(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new AdminListResponse(
+        return new UserListResponse(
             dto.Id,
             dto.Username,
             dto.FirstName,

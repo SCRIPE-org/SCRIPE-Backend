@@ -338,8 +338,8 @@ public sealed class TierCTenantBackfillSeederTests
         var platformAdminId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        ctx.Admins.AddRange(
-            new Admin
+        ctx.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = tenantAdminId,
                 TenantId = tenantId,
@@ -347,7 +347,7 @@ public sealed class TierCTenantBackfillSeederTests
                 Email = "ta@example.test",
                 PasswordHash = "hash",
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = platformAdminId,
                 TenantId = null,
@@ -397,7 +397,7 @@ public sealed class TierCTenantBackfillSeederTests
             }
         );
         ctx.AdminPasskeys.AddRange(
-            new AdminPasskey
+            new UserPasskey
             {
                 Id = pkTenantId,
                 AdminId = tenantAdminId,
@@ -405,7 +405,7 @@ public sealed class TierCTenantBackfillSeederTests
                 CredentialId = "c1",
                 PublicKey = "p1",
             },
-            new AdminPasskey
+            new UserPasskey
             {
                 Id = pkPlatId,
                 AdminId = platformAdminId,
@@ -418,7 +418,7 @@ public sealed class TierCTenantBackfillSeederTests
             new RefreshToken
             {
                 Id = rtAdminId,
-                AdminId = tenantAdminId,
+                UserId = tenantAdminId,
                 TenantId = null,
                 Token = "tok1",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
@@ -434,7 +434,7 @@ public sealed class TierCTenantBackfillSeederTests
             new RefreshToken
             {
                 Id = rtPlatId,
-                AdminId = platformAdminId,
+                UserId = platformAdminId,
                 TenantId = null,
                 Token = "tok3",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
@@ -444,7 +444,7 @@ public sealed class TierCTenantBackfillSeederTests
             new OtpCode
             {
                 Id = otpAdminId,
-                AdminId = tenantAdminId,
+                UserId = tenantAdminId,
                 TenantId = null,
                 Code = "123456",
                 Email = "ta@example.test",
@@ -464,7 +464,7 @@ public sealed class TierCTenantBackfillSeederTests
             new DeviceRegistration
             {
                 Id = devAdminId,
-                AdminId = tenantAdminId,
+                UserId = tenantAdminId,
                 TenantId = null,
                 DeviceIdentifier = "d1",
             },
@@ -478,7 +478,7 @@ public sealed class TierCTenantBackfillSeederTests
             new DeviceRegistration
             {
                 Id = devPlatId,
-                AdminId = platformAdminId,
+                UserId = platformAdminId,
                 TenantId = null,
                 DeviceIdentifier = "d3",
             }

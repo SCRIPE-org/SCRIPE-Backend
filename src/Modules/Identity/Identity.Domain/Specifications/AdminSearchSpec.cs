@@ -9,7 +9,7 @@ namespace Identity.Domain.Specifications;
 /// database's default collation for case-insensitive matching. Optional email aliases support equivalent
 /// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
-public sealed class AdminSearchSpec : Specification<Admin>
+public sealed class AdminSearchSpec : Specification<global::Identity.Domain.Entities.User>
 {
     private readonly string _search;
     private readonly string? _emailSearchAlias1;
@@ -37,7 +37,7 @@ public sealed class AdminSearchSpec : Specification<Admin>
     /// Builds the predicate expression matching admins against the search term and email aliases.
     /// </summary>
     /// <returns>An expression matching <see cref="Admin"/> entities by profile fields or email aliases.</returns>
-    public override Expression<Func<Admin, bool>> ToExpression() =>
+    public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() =>
         a =>
             a.Username.ToLower().Contains(_search)
             || (a.FirstName != null && a.FirstName.ToLower().Contains(_search))

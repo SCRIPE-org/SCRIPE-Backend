@@ -203,7 +203,7 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
             );
         tenantRepo.GetDescendantIdsAsync(tenantId, Arg.Any<CancellationToken>()).Returns([childId]);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetPagedAsync(
                 page: 1,
@@ -212,7 +212,7 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
                 accessibleTenantIds: Arg.Any<Guid[]>(),
                 ct: Arg.Any<CancellationToken>()
             )
-            .Returns((Array.Empty<Admin>(), 0));
+            .Returns((Array.Empty<global::Identity.Domain.Entities.User>(), 0));
 
         var suspendHandler = new SubscriptionSuspendedEventHandler(
             adminRepo,

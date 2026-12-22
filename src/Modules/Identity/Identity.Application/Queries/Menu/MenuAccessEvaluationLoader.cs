@@ -21,7 +21,7 @@ internal static partial class MenuAccessEvaluationLoader
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository,
-        IAdminRepository? adminRepository,
+        IUserRepository? adminRepository,
         IAdminPermissionCache? permissionCache,
         IMenuAccessEvaluator? evaluator,
         CancellationToken ct,

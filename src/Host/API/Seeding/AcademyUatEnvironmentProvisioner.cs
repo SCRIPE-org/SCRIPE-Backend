@@ -600,7 +600,7 @@ public static class AcademyUatEnvironmentProvisioner
 
         // 1d. Ensure Platform Super Admin (resolved dynamically; never via a hardcoded seed GUID)
         var superAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     !a.IsDeleted
@@ -615,7 +615,7 @@ public static class AcademyUatEnvironmentProvisioner
             );
         if (superAdmin == null)
         {
-            superAdmin = new Admin
+            superAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 Username = InternalTenantConstants.PlatformSuperAdminUsername,
@@ -630,7 +630,7 @@ public static class AcademyUatEnvironmentProvisioner
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow,
             };
-            await context.Admins.AddAsync(superAdmin, ct);
+            await context.Users.AddAsync(superAdmin, ct);
             await context.SaveChangesAsync(ct);
         }
         // If superAdmin already exists, NEVER overwrite its password, active status, or account state.
@@ -881,7 +881,7 @@ public static class AcademyUatEnvironmentProvisioner
             )
             {
                 await context.AdminRoles.AddAsync(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = superAdmin.Id,
@@ -968,7 +968,7 @@ public static class AcademyUatEnvironmentProvisioner
         foreach (var p in adminPersonas)
         {
             var admin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a => a.TenantId == UatTenantId && a.Username == p.Username,
                     ct
@@ -976,7 +976,7 @@ public static class AcademyUatEnvironmentProvisioner
 
             if (admin == null)
             {
-                admin = new Admin
+                admin = new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
@@ -989,7 +989,7 @@ public static class AcademyUatEnvironmentProvisioner
                     IsAccountActivated = true,
                     CreatedAt = DateTime.UtcNow,
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(admin, ct);
                 await context.SaveChangesAsync(ct);
             }
             else
@@ -1008,7 +1008,7 @@ public static class AcademyUatEnvironmentProvisioner
                 if (!hasRole)
                 {
                     await context.AdminRoles.AddAsync(
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = admin.Id,
@@ -1831,7 +1831,7 @@ public static class AcademyUatEnvironmentProvisioner
 
         var adminsByUsername = (
             await idCtx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Where(a => a.TenantId == UatTenantId && !a.IsDeleted)
                 .Select(a => new { a.Id, a.Username })
                 .ToListAsync(ct)

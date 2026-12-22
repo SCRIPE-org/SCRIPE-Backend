@@ -21,7 +21,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminWorkspacePinRepository _pinRepository;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
@@ -42,7 +42,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         IIdEncryptionService idEncryption,
         IAdminWorkspacePinRepository pinRepository,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,

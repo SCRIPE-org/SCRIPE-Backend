@@ -281,11 +281,11 @@ public sealed class IdentityWorkspaceEntryRefusalTests
 
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = caller.Id.Value,
                     TenantId = TenantA,
@@ -293,7 +293,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
                     Email = "mgr@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             IsActive = true,
                             Role = new Role
@@ -363,11 +363,11 @@ public sealed class IdentityWorkspaceEntryRefusalTests
 
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = caller.Id.Value,
                     TenantId = TenantA,
@@ -375,7 +375,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
                     Email = "mgr@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             IsActive = true,
                             Role = new Role

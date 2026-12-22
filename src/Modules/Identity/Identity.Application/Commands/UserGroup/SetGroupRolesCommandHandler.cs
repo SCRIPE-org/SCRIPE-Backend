@@ -22,7 +22,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -34,7 +34,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
     public SetGroupRolesCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,

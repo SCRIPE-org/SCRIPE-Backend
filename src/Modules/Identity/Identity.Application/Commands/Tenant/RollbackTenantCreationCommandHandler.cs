@@ -22,7 +22,7 @@ public sealed class RollbackTenantCreationCommandHandler
     : IRequestHandler<RollbackTenantCreationCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -39,7 +39,7 @@ public sealed class RollbackTenantCreationCommandHandler
     /// </summary>
     public RollbackTenantCreationCommandHandler(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,

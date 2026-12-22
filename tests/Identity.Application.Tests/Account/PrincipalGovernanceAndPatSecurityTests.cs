@@ -6,7 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Enums;
 using Identity.Application.Commands.Account;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -23,7 +23,7 @@ namespace Identity.Application.Tests.Account;
 public sealed class PrincipalGovernanceAndPatSecurityTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ISovereignAccountRepository _sovereignRepo =
         Substitute.For<ISovereignAccountRepository>();
     private readonly IPermissionRepository _permissionRepo =
@@ -47,7 +47,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         };
     }
 
-    private static Admin MakeAdminWithPermissions(
+    private static global::Identity.Domain.Entities.User MakeAdminWithPermissions(
         Guid adminId,
         Guid? tenantId,
         string username,
@@ -76,7 +76,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             );
         }
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -99,7 +99,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
                 : null,
         };
         admin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 AdminId = adminId,
                 RoleId = role.Id,
@@ -314,7 +314,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         _permissionRepo
             .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
             .Returns([permView, permDeleteAll]);
@@ -413,7 +413,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         await _sovereignRepo
             .Received(1)
             .AddDelegationAsync(
-                Arg.Is<AdminDelegation>(d =>
+                Arg.Is<UserDelegation>(d =>
                     d.PrincipalAdminId == callerId
                     && d.DelegateAdminId == colleagueId
                     && d.DelegationType != "BreakGlass"
@@ -951,7 +951,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         Assert.Equal(ErrorType.Forbidden, blockedResult.Error.Type);
         await _sovereignRepo
             .DidNotReceive()
-            .AddDelegationAsync(Arg.Any<AdminDelegation>(), Arg.Any<CancellationToken>());
+            .AddDelegationAsync(Arg.Any<UserDelegation>(), Arg.Any<CancellationToken>());
 
         // 2. Break-Glass is NOT gated by Identity.VacationDelegation.
         var breakGlassAttempt = await handler.Handle(
@@ -1063,6 +1063,6 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _sovereignRepo
             .DidNotReceive()
-            .AddDelegationAsync(Arg.Any<AdminDelegation>(), Arg.Any<CancellationToken>());
+            .AddDelegationAsync(Arg.Any<UserDelegation>(), Arg.Any<CancellationToken>());
     }
 }

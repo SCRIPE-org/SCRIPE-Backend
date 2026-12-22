@@ -38,7 +38,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
     IIdEncryptionService idEncryption,
-    IAdminRepository adminRepository,
+    IUserRepository adminRepository,
     IJwtService jwtService,
     IAdminSecurityService adminSecurityService,
     IAdminPermissionCache permissionCache,
@@ -322,7 +322,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
                         false
                     );
 
-                    var userProfile = mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+                    var userProfile = mapper.Map<Identity.Application.DTOs.User.UserResponse>(
                         adminWithRoles
                     );
 

@@ -64,7 +64,7 @@ public class ScopeGrant : AggregateRoot<Guid>
 
     // Navigation
     /// <summary>Navigation property to the grantee administrator.</summary>
-    public virtual Admin Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
 
     /// <summary>Navigation property to the overridden permission.</summary>
     public virtual Permission Permission { get; set; } = null!;

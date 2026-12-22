@@ -22,7 +22,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
@@ -130,7 +130,7 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ValidateToken_WhenValid_ReturnsAdminInfoAndProfileFields()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -174,7 +174,7 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ValidateToken_WhenExpired_ReturnsInvalidWithErrorMessage()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -210,7 +210,7 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ActivateAccount_WhenValid_UpdatesPasswordAndProfileFieldsAndClearsToken()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Username = "johndoe",
@@ -295,7 +295,7 @@ public sealed class AccountSetupCommandHandlerTests
         bool isActive
     )
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -344,14 +344,14 @@ public sealed class AccountSetupCommandHandlerTests
 
         var candidates = new[]
         {
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = _adminId,
                 IsActive = false,
                 AccountSetupTokenHash = _tokenHash,
                 AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = _adminId,
                 IsActive = true,
@@ -359,7 +359,7 @@ public sealed class AccountSetupCommandHandlerTests
                 AccountSetupTokenHash = _tokenHash,
                 AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = _adminId,
                 IsActive = true,
@@ -435,7 +435,7 @@ public sealed class AccountSetupCommandHandlerTests
             imageService
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Username = "johndoe",

@@ -105,7 +105,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             request.Subject,
             ct
         );
-        if (bySubject.Any(l => l.AdminId != adminId))
+        if (bySubject.Any(l => l.UserId != adminId))
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"])
@@ -113,7 +113,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         var legacyBySubject = await FindLegacyLoginsAsync(provider, request.Subject, ct);
-        if (legacyBySubject.Any(l => l.AdminId != adminId))
+        if (legacyBySubject.Any(l => l.UserId != adminId))
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"])
@@ -170,7 +170,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             if (provider.TenantId is null)
                 return row;
 
-            if (row.AdminId is { } adminId)
+            if (row.UserId is { } adminId)
             {
                 var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
                 if (admin is not null && admin.TenantId == provider.TenantId)

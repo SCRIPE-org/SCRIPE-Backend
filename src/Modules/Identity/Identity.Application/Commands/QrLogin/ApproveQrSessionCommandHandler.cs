@@ -46,7 +46,7 @@ public sealed partial class ApproveQrSessionCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IAuditService _auditService;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILocalizer _l;
@@ -58,7 +58,7 @@ public sealed partial class ApproveQrSessionCommandHandler
     public ApproveQrSessionCommandHandler(
         ICurrentUser currentUser,
         IQrLoginSessionRepository sessionRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IAuditService auditService,
         IIdEncryptionService idEncryptionService,
         ILocalizer localizer,

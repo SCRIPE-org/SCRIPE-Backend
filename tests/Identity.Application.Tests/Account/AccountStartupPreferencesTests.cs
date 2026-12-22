@@ -286,7 +286,7 @@ public sealed class AccountStartupPreferencesTests
         cmd.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
         cmd.CachePrefixesToInvalidate.Should().Contain("AccountPreferences:");
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -409,7 +409,7 @@ public sealed class AccountStartupPreferencesTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,

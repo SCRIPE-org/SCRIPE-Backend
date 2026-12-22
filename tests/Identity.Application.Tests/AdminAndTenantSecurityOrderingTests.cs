@@ -5,14 +5,14 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.UserGroup;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Tests;
@@ -48,7 +48,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
     [Fact]
     public async Task UpdateAdmin_CrossTenantCallerWithStaleRowVersion_ReturnsNotFoundBeforeConflict()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -70,7 +70,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
-        var handler = new UpdateAdminCommandHandler(
+        var handler = new UpdateUserCommandHandler(
             adminRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -79,7 +79,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         );
 
         var result = await handler.Handle(
-            new UpdateAdminCommand("enc-admin", "X", null, null, null, null, null)
+            new UpdateUserCommand("enc-admin", "X", null, null, null, null, null)
             {
                 RowVersion = [9, 9, 9, 9],
             },
@@ -103,7 +103,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         var permCache = Substitute.For<IAdminPermissionCache>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
-        var protectedRepo = Substitute.For<IAdminRepository>();
+        var protectedRepo = Substitute.For<IUserRepository>();
         protectedRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -117,7 +117,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
                     IsActive = true,
                 }
             );
-        var protectedHandler = new UpdateAdminCommandHandler(
+        var protectedHandler = new UpdateUserCommandHandler(
             protectedRepo,
             enc,
             uow,
@@ -128,7 +128,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         );
 
         var blocked = await protectedHandler.Handle(
-            new UpdateAdminCommand("enc-admin", null, null, null, null, null, IsActive: false),
+            new UpdateUserCommand("enc-admin", null, null, null, null, null, IsActive: false),
             CancellationToken.None
         );
         blocked.IsFailure.Should().BeTrue();
@@ -141,7 +141,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
                 Arg.Any<CancellationToken>()
             );
 
-        var normalRepo = Substitute.For<IAdminRepository>();
+        var normalRepo = Substitute.For<IUserRepository>();
         normalRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -155,7 +155,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
                     IsActive = true,
                 }
             );
-        var normalHandler = new UpdateAdminCommandHandler(
+        var normalHandler = new UpdateUserCommandHandler(
             normalRepo,
             enc,
             uow,
@@ -165,7 +165,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             permCache
         );
         var ok = await normalHandler.Handle(
-            new UpdateAdminCommand("enc-admin", null, null, null, null, null, IsActive: false),
+            new UpdateUserCommand("enc-admin", null, null, null, null, null, IsActive: false),
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();
@@ -182,7 +182,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
     [Fact]
     public async Task SetAdminActive_AndResetAdminMfa_EnforceDataScopeBeforeRowVersionOrState()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -205,7 +205,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
-        var setActiveHandler = new SetAdminActiveCommandHandler(
+        var setActiveHandler = new SetUserActiveCommandHandler(
             adminRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -215,7 +215,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             CreateLocalizer()
         );
         var activeRes = await setActiveHandler.Handle(
-            new SetAdminActiveCommand("enc-admin", false) { RowVersion = [9, 9, 9, 9] },
+            new SetUserActiveCommand("enc-admin", false) { RowVersion = [9, 9, 9, 9] },
             CancellationToken.None
         );
         activeRes.IsFailure.Should().BeTrue();
@@ -224,7 +224,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(Guid.NewGuid());
         caller.IsImpersonating.Returns(false);
-        var resetMfaHandler = new ResetAdminMfaCommandHandler(
+        var resetMfaHandler = new ResetUserMfaCommandHandler(
             adminRepo,
             enc,
             scope,
@@ -237,10 +237,10 @@ public sealed class AdminAndTenantSecurityOrderingTests
             Substitute.For<IEmailSender>(),
             caller,
             CreateLocalizer(),
-            Substitute.For<Microsoft.Extensions.Logging.ILogger<ResetAdminMfaCommandHandler>>()
+            Substitute.For<Microsoft.Extensions.Logging.ILogger<ResetUserMfaCommandHandler>>()
         );
         var resetMfaRes = await resetMfaHandler.Handle(
-            new ResetAdminMfaCommand("enc-admin", "Scope check"),
+            new ResetUserMfaCommand("enc-admin", "Scope check"),
             CancellationToken.None
         );
         resetMfaRes.IsFailure.Should().BeTrue();
@@ -255,8 +255,8 @@ public sealed class AdminAndTenantSecurityOrderingTests
         enc.TryDecrypt("enc-role").Returns(RoleId);
         enc.TryDecrypt("corrupted-tenant").Returns((Guid?)null);
 
-        var handler = new RemoveRoleFromAdminCommandHandler(
-            Substitute.For<IAdminRepository>(),
+        var handler = new RemoveRoleFromUserCommandHandler(
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             enc,
             Substitute.For<ICurrentUser>(),
@@ -268,7 +268,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         );
 
         var result = await handler.Handle(
-            new RemoveRoleFromAdminCommand("enc-admin", "enc-role", "corrupted-tenant"),
+            new RemoveRoleFromUserCommand("enc-admin", "enc-role", "corrupted-tenant"),
             CancellationToken.None
         );
 
@@ -279,7 +279,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
     [Fact]
     public async Task BulkDeleteAdmins_HonorsExplicitTenantId_AndRejectsInvalidOrOutOfScopeTenant()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .BulkDeleteAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
@@ -297,7 +297,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         enc.TryDecrypt("enc-tenant-a").Returns(TenantA);
         enc.TryDecrypt("bad-tenant").Returns((Guid?)null);
 
-        var handler = new BulkDeleteAdminsCommandHandler(
+        var handler = new BulkDeleteUsersCommandHandler(
             adminRepo,
             Substitute.For<IAuditService>(),
             Substitute.For<IAdminPermissionCache>(),
@@ -307,14 +307,14 @@ public sealed class AdminAndTenantSecurityOrderingTests
         );
 
         var bad = await handler.Handle(
-            new BulkDeleteAdminsCommand(TenantId: "bad-tenant"),
+            new BulkDeleteUsersCommand(TenantId: "bad-tenant"),
             CancellationToken.None
         );
         bad.IsFailure.Should().BeTrue();
         bad.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
         var ok = await handler.Handle(
-            new BulkDeleteAdminsCommand(TenantId: "enc-tenant-a"),
+            new BulkDeleteUsersCommand(TenantId: "enc-tenant-a"),
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();

@@ -17,7 +17,7 @@ public sealed class AdminPreferenceSchemaVersionTests
     [Fact]
     public async Task Defaults_UseSchemaVersion5_OnEntityAndReadQuery()
     {
-        var preference = new AdminPreference();
+        var preference = new UserPreference();
         preference.SchemaVersion.Should().Be(5);
 
         var adminId = Guid.NewGuid();
@@ -26,7 +26,7 @@ public sealed class AdminPreferenceSchemaVersionTests
         var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
         sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
         var localizer = Substitute.For<ILocalizer>();
 
         var handler = new GetAccountPreferencesQueryHandler(currentUser, sovereignRepo, localizer);

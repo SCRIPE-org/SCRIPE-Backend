@@ -10,8 +10,8 @@ namespace Identity.Application.Services;
 /// stored <c>EntityReference</c> to an admin can render a name.
 ///
 /// <para>
-/// Reads through <see cref="IAdminRepository.GetPagedAsync"/> and
-/// <see cref="IAdminRepository.GetLookupByIdAsync"/> — matching the Identity admin list and detail
+/// Reads through <see cref="IUserRepository.GetPagedAsync"/> and
+/// <see cref="IUserRepository.GetLookupByIdAsync"/> — matching the Identity admin list and detail
 /// screens while delegating permission and scope enforcement to <see cref="IEntityLookupRegistry"/>.
 /// </para>
 ///
@@ -25,7 +25,7 @@ namespace Identity.Application.Services;
 /// </para>
 /// </summary>
 public sealed partial class IdentityAdminLookupProvider(
-    IAdminRepository admins,
+    IUserRepository admins,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {

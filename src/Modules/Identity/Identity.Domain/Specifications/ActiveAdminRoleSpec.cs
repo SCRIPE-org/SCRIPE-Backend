@@ -7,7 +7,7 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="AdminRole"/> entities that are active, not deleted, and not expired.
 /// </summary>
-public sealed class ActiveAdminRoleSpec : Specification<AdminRole>
+public sealed class ActiveAdminRoleSpec : Specification<UserRole>
 {
     private readonly DateTime _now;
 
@@ -21,6 +21,6 @@ public sealed class ActiveAdminRoleSpec : Specification<AdminRole>
     /// Builds the predicate expression matching active, non-expired admin role assignments.
     /// </summary>
     /// <returns>An expression matching active <see cref="AdminRole"/> entities.</returns>
-    public override Expression<Func<AdminRole, bool>> ToExpression() =>
+    public override Expression<Func<UserRole, bool>> ToExpression() =>
         ar => ar.IsActive && !ar.IsDeleted && (!ar.ExpiresAt.HasValue || ar.ExpiresAt.Value > _now);
 }

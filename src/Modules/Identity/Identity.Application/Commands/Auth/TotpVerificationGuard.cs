@@ -20,7 +20,7 @@ public static class TotpVerificationGuard
     /// and persisted code-hash replay checks without overwriting replay state on rejected codes.
     /// </summary>
     public static Task<TotpVerificationStatus> VerifyAndTrackAdminTotpAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         string? code,
         ITfaService tfaService,
         IDistributedCache? distributedCache,

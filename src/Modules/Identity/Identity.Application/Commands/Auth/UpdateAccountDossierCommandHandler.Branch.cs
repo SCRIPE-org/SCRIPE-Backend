@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
 {
     private async Task<Error?> ApplyBranchSelectionAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         UpdateAccountDossierCommand request,
         List<string> changes,
         CancellationToken ct

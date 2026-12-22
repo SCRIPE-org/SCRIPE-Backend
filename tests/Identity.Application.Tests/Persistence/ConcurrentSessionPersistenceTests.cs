@@ -38,8 +38,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     Code = "SESSION",
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -57,8 +57,8 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var first = CreateContext(options, currentUser);
         await using var second = CreateContext(options, currentUser);
-        var firstRepository = new AdminRepository(first, currentUser);
-        var secondRepository = new AdminRepository(second, currentUser);
+        var firstRepository = new UserRepository(first, currentUser);
+        var secondRepository = new UserRepository(second, currentUser);
 
         var firstLoaded = await firstRepository.GetByUsernameOrEmailAsync("parallel-admin");
         var secondLoaded = await secondRepository.GetByUsernameOrEmailAsync("parallel-admin");
@@ -91,13 +91,13 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var verify = CreateContext(options, currentUser);
         var persisted = await verify
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(a => a.Id == adminId);
         persisted.LastLoginAt.Should().Be(secondStamp);
         persisted.FailedLoginAttempts.Should().Be(0);
         persisted.LockoutEnd.Should().BeNull();
-        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.AdminId == adminId))
+        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == adminId))
             .Should()
             .Be(2);
     }
@@ -197,8 +197,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     Code = "NOOP",
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -234,7 +234,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using (var act = CreateContext(options, currentUser))
         {
-            await new AdminRepository(act, currentUser).RecordSuccessfulSessionAsync(
+            await new UserRepository(act, currentUser).RecordSuccessfulSessionAsync(
                 adminId,
                 DateTime.UtcNow,
                 recordLoginActivity: false,
@@ -250,7 +250,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var verify = CreateContext(options, currentUser);
         var adminRow = await verify
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(a => a.Id == adminId);
         adminRow.MustChangePassword.Should().BeFalse();
@@ -291,8 +291,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     Code = "ROWV",
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -309,7 +309,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using (var ctx = CreateContext(options, currentUser))
         {
-            var repo = new AdminRepository(ctx, currentUser);
+            var repo = new UserRepository(ctx, currentUser);
             var trackedAdmin = await repo.GetByUsernameOrEmailAsync("rowver-admin");
             trackedAdmin.Should().NotBeNull();
 
@@ -323,7 +323,7 @@ public sealed class ConcurrentSessionPersistenceTests
             await using (var verifyStamp = CreateContext(options, currentUser))
             {
                 var stamped = await verifyStamp
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(a => a.Id == adminId);
                 stamped.ModifiedAt.Should().Be(stamp);
@@ -336,7 +336,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var verify = CreateContext(options, currentUser);
         var persisted = await verify
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(a => a.Id == adminId);
         persisted.FirstName.Should().Be("After");
@@ -368,8 +368,8 @@ public sealed class ConcurrentSessionPersistenceTests
                     Code = "TX01",
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -393,7 +393,7 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using (var actCtx = CreateContext(failingOptions, currentUser))
         {
-            var repo = new AdminRepository(actCtx, currentUser);
+            var repo = new UserRepository(actCtx, currentUser);
             var uow = new IdentityUnitOfWork(actCtx);
 
             var act = async () =>
@@ -420,14 +420,14 @@ public sealed class ConcurrentSessionPersistenceTests
 
         await using var verify = CreateContext(CreateOptions(connection), currentUser);
         var persisted = await verify
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .SingleAsync(a => a.Id == adminId);
         persisted.LastLoginAt.Should().Be(priorLogin);
         persisted.FailedLoginAttempts.Should().Be(4);
         persisted.LockoutEnd.Should().Be(priorLockout);
         persisted.MustChangePassword.Should().BeFalse();
-        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.AdminId == adminId))
+        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == adminId))
             .Should()
             .Be(0);
     }
@@ -454,7 +454,7 @@ public sealed class ConcurrentSessionPersistenceTests
         new()
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             Token = token,
             CreatedAt = DateTime.UtcNow,

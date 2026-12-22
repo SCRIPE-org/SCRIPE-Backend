@@ -4,7 +4,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -119,7 +119,7 @@ public sealed partial class Verify2FACommandHandler
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
@@ -135,7 +135,7 @@ public sealed partial class Verify2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
             adminWithRoles
         );
 

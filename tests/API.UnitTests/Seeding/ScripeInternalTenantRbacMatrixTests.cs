@@ -489,7 +489,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         )> ResolveAsync(string username)
         {
             var admin = await verifyDb
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.TenantId == scripeId && a.Username == username);
 

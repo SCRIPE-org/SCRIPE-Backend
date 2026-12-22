@@ -59,7 +59,7 @@ public abstract partial class IdentityDbContext
         modelBuilder.Entity<ExternalLogin>(entity =>
         {
             entity.HasIndex(e => new { e.ProviderName, e.ProviderKey });
-            entity.HasIndex(e => e.AdminId);
+            entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => e.CustomerAccountId);
             entity.HasIndex(e => e.IdentityProviderId);
         });
@@ -86,7 +86,7 @@ public abstract partial class IdentityDbContext
             entity.HasIndex(a => new { a.TenantId, a.VersionNumber });
         });
 
-        modelBuilder.Entity<AdminWorkspacePin>(entity =>
+        modelBuilder.Entity<UserWorkspacePin>(entity =>
         {
             entity
                 .HasIndex(p => new
@@ -123,7 +123,7 @@ public abstract partial class IdentityDbContext
                 .IsUnique();
 
             modelBuilder
-                .Entity<AdminPasskey>()
+                .Entity<UserPasskey>()
                 .HasIndex(p => p.CredentialId)
                 .HasFilter("\"IsDeleted\" = 0")
                 .IsUnique();
@@ -144,7 +144,7 @@ public abstract partial class IdentityDbContext
                 .IsUnique();
 
             modelBuilder
-                .Entity<AdminPasskey>()
+                .Entity<UserPasskey>()
                 .HasIndex(p => p.CredentialId)
                 .HasFilter("\"is_deleted\" = false")
                 .IsUnique();
@@ -161,7 +161,7 @@ public abstract partial class IdentityDbContext
             // Oracle does not support EF Core HasFilter SQL on unique indexes; active-only uniqueness is
             // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID, and
             // DeviceRegistration uniqueness uses composite IX_dev_regs_tenant_device plus application checks.
-            modelBuilder.Entity<AdminPasskey>().HasIndex(p => p.CredentialId);
+            modelBuilder.Entity<UserPasskey>().HasIndex(p => p.CredentialId);
         }
     }
 }

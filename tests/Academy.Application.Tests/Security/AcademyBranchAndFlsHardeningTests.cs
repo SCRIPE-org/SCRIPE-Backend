@@ -1841,7 +1841,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         await using var db = CreateInMemoryDb();
         var notificationService = Substitute.For<INotificationService>();
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var logger = Substitute.For<ILogger<SessionLifecycleNotificationService>>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -1943,7 +1943,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             .Returns(
                 new[]
                 {
-                    new AdminSummary(adminUserId, TenantA, "director", "dir@academy.test", "en"),
+                    new UserSummary(adminUserId, TenantA, "director", "dir@academy.test", "en"),
                 }
             );
         adminReader
@@ -1954,7 +1954,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new[] { new AdminSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") }
+                new[] { new UserSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") }
             );
 
         var service = new SessionLifecycleNotificationService(

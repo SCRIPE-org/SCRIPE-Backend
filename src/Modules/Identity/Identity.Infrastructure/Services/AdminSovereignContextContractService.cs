@@ -26,7 +26,7 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
     )
     {
         var admin = await _dbContext
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new

@@ -7,10 +7,10 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminDelegation records in the identity schema.
 /// </summary>
-public class AdminDelegationConfiguration : IEntityTypeConfiguration<AdminDelegation>
+public class AdminDelegationConfiguration : IEntityTypeConfiguration<UserDelegation>
 {
     /// <inheritdoc />
-    public void Configure(EntityTypeBuilder<AdminDelegation> builder)
+    public void Configure(EntityTypeBuilder<UserDelegation> builder)
     {
         builder.ToTable("admin_delegations");
         builder.HasKey(x => x.Id);

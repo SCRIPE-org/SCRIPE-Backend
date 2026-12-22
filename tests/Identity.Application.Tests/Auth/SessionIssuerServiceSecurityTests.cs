@@ -7,7 +7,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -26,7 +26,7 @@ namespace Identity.Application.Tests.Auth;
 /// </summary>
 public sealed class SessionIssuerServiceSecurityTests
 {
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
@@ -64,10 +64,10 @@ public sealed class SessionIssuerServiceSecurityTests
             )
             .Returns("jwt-admin-token");
         _adminSec
-            .ExtractTokenData(Arg.Any<Admin>())
+            .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(c =>
             {
-                var a = c.Arg<Admin>();
+                var a = c.Arg<global::Identity.Domain.Entities.User>();
                 return new TokenGenerationModel(
                     [],
                     [],
@@ -139,7 +139,7 @@ public sealed class SessionIssuerServiceSecurityTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "ops",
@@ -156,7 +156,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var older = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "old-1",
             CreatedAt = DateTime.UtcNow.AddHours(-3),
             ExpiresAt = DateTime.UtcNow.AddHours(3),
@@ -164,7 +164,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var newer = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "old-2",
             CreatedAt = DateTime.UtcNow.AddHours(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(5),
@@ -182,7 +182,7 @@ public sealed class SessionIssuerServiceSecurityTests
             .Do(c => persisted = c.Arg<RefreshToken>());
 
         var result = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, StaySignedIn: false)
+            new UserSessionIssueRequest(admin, admin, StaySignedIn: false)
         );
 
         result.IsSuccess.Should().BeTrue();
@@ -221,7 +221,7 @@ public sealed class SessionIssuerServiceSecurityTests
     public async Task IssueAdminSession_Rotation_ShouldPreserveAbsoluteCeiling_AndRejectWhenAbsoluteCeilingElapsed()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "rot",
@@ -237,13 +237,13 @@ public sealed class SessionIssuerServiceSecurityTests
         var expiredCeilingToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "rt-expired",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
             AbsoluteExpiresAt = DateTime.UtcNow.AddMinutes(-1),
         };
         var rejected = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, ReplaceRefreshToken: expiredCeilingToken)
+            new UserSessionIssueRequest(admin, admin, ReplaceRefreshToken: expiredCeilingToken)
         );
         rejected.IsFailure.Should().BeTrue();
         rejected.Error.Code.Should().Be(ErrorCodes.SessionExpired);
@@ -252,7 +252,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var activeCeilingToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "rt-active",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
             AbsoluteExpiresAt = fixedCeiling,
@@ -271,7 +271,7 @@ public sealed class SessionIssuerServiceSecurityTests
             .Do(c => rotated = c.Arg<RefreshToken>());
 
         var ok = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, ReplaceRefreshToken: activeCeilingToken)
+            new UserSessionIssueRequest(admin, admin, ReplaceRefreshToken: activeCeilingToken)
         );
         ok.IsSuccess.Should().BeTrue();
         rotated!.AbsoluteExpiresAt.Should().Be(fixedCeiling);
@@ -285,7 +285,7 @@ public sealed class SessionIssuerServiceSecurityTests
     public async Task IssueAdminSession_ShouldOrderMustChangePasswordBeforeMfaEnrollment_UnlessPasskeyExists()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "stage",
@@ -300,7 +300,7 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(Policy(require2Fa: true));
 
         var mcpPhase = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin)
+            new UserSessionIssueRequest(admin, admin)
         );
         mcpPhase.IsSuccess.Should().BeTrue();
         mcpPhase.Value.Tokens.MustChangePassword.Should().BeTrue();
@@ -308,7 +308,7 @@ public sealed class SessionIssuerServiceSecurityTests
 
         admin.MustChangePassword = false;
         var enrollPhase = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin)
+            new UserSessionIssueRequest(admin, admin)
         );
         enrollPhase.IsSuccess.Should().BeTrue();
         enrollPhase.Value.Tokens.RequireMfaEnrollment.Should().BeTrue();
@@ -316,7 +316,7 @@ public sealed class SessionIssuerServiceSecurityTests
         _passkeyRepo
             .GetByAdminIdAsync(admin.Id, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = admin.Id,
@@ -325,7 +325,7 @@ public sealed class SessionIssuerServiceSecurityTests
                 },
             ]);
         var withPasskey = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin)
+            new UserSessionIssueRequest(admin, admin)
         );
         withPasskey.Value.Tokens.RequireMfaEnrollment.Should().BeFalse();
     }
@@ -335,7 +335,7 @@ public sealed class SessionIssuerServiceSecurityTests
     {
         var adminId = Guid.NewGuid();
         var roleTenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "forceadmin",
@@ -347,7 +347,7 @@ public sealed class SessionIssuerServiceSecurityTests
             TenantId = null,
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     AdminId = adminId,
                     TenantId = roleTenantId,
@@ -389,7 +389,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var mutationSvc = Substitute.For<IPasswordMutationService>();
         mutationSvc
             .ValidatePasswordCandidateAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 adminId,
                 "old-hash",
                 "StrongPass!9",
@@ -410,7 +410,7 @@ public sealed class SessionIssuerServiceSecurityTests
                 Result.Success(
                     new PasswordMutationOutcome(
                         adminId,
-                        PasswordPrincipalType.Admin,
+                        PasswordPrincipalType.User,
                         DateTime.UtcNow,
                         null
                     )
@@ -419,7 +419,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var revokedAt = new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero);
         mutationSvc
             .PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 adminId,
                 "fa@t.test",
                 Arg.Any<string>(),
@@ -433,10 +433,10 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(revokedAt);
 
         var sessionSvc = Substitute.For<ISessionIssuerService>();
-        AdminSessionIssueRequest? captured = null;
+        UserSessionIssueRequest? captured = null;
         sessionSvc
             .IssueAdminSessionAsync(
-                Arg.Do<AdminSessionIssueRequest>(r => captured = r),
+                Arg.Do<UserSessionIssueRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -507,7 +507,7 @@ public sealed class SessionIssuerServiceSecurityTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "sw",
@@ -523,7 +523,7 @@ public sealed class SessionIssuerServiceSecurityTests
 
         var ceiling = DateTime.UtcNow.AddHours(6);
         var capped = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(
+            new UserSessionIssueRequest(
                 admin,
                 admin,
                 StaySignedIn: true,
@@ -535,10 +535,10 @@ public sealed class SessionIssuerServiceSecurityTests
         capped.Value.IssuedRefreshToken.ExpiresAt.Should().Be(ceiling);
 
         var sessionMock = Substitute.For<ISessionIssuerService>();
-        AdminSessionIssueRequest? refreshReq = null;
+        UserSessionIssueRequest? refreshReq = null;
         sessionMock
             .IssueAdminSessionAsync(
-                Arg.Do<AdminSessionIssueRequest>(r => refreshReq = r),
+                Arg.Do<UserSessionIssueRequest>(r => refreshReq = r),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -559,7 +559,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var rt = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "rt-1",
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(1),

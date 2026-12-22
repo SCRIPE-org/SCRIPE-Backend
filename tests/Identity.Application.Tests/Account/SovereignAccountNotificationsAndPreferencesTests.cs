@@ -188,7 +188,7 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,

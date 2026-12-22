@@ -5,7 +5,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -16,7 +16,7 @@ namespace Identity.Application.Tests;
 
 public sealed class CreateAdminCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserGroupRepository _userGroupRepository =
         Substitute.For<IUserGroupRepository>();
@@ -31,8 +31,8 @@ public sealed class CreateAdminCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ITenantUrlResolver _urlResolver = Substitute.For<ITenantUrlResolver>();
-    private readonly ILogger<CreateAdminCommandHandler> _logger = Substitute.For<
-        ILogger<CreateAdminCommandHandler>
+    private readonly ILogger<CreateUserCommandHandler> _logger = Substitute.For<
+        ILogger<CreateUserCommandHandler>
     >();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -71,7 +71,7 @@ public sealed class CreateAdminCommandHandlerTests
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        Admin? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdAdmin = null;
         IReadOnlyList<Guid>? requestedRoleIds = null;
         IReadOnlyList<Guid>? requestedGroupIds = null;
 
@@ -87,7 +87,7 @@ public sealed class CreateAdminCommandHandlerTests
             .Returns(false);
         _adminRepository
             .GetByEmailAsync("admin@example.test", null, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         // request.TenantId defaults to null (system-level admin) in this test, so the
         // referenced role/group must also be global (TenantId = null) to pass the new
         // RoleAssignabilityGuard tenant-compatibility check.
@@ -121,8 +121,8 @@ public sealed class CreateAdminCommandHandlerTests
                 };
             });
         _adminRepository
-            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
             .ExecuteInTransactionAsync(
@@ -137,7 +137,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -195,7 +195,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -211,7 +211,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -263,7 +263,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -307,14 +307,14 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = callerAdminId,
@@ -334,7 +334,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -350,7 +350,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -411,14 +411,14 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = callerAdminId,
@@ -449,7 +449,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -465,7 +465,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -478,7 +478,7 @@ public sealed class CreateAdminCommandHandlerTests
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var callerAdminId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        Admin? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdAdmin = null;
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
@@ -527,14 +527,14 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = callerAdminId,
@@ -562,8 +562,8 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
             .ExecuteInTransactionAsync(
@@ -578,7 +578,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -606,7 +606,7 @@ public sealed class CreateAdminCommandHandlerTests
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var callerAdminId = Guid.NewGuid();
-        Admin? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdAdmin = null;
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
@@ -640,7 +640,7 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
@@ -648,8 +648,8 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
             .ExecuteInTransactionAsync(
@@ -664,7 +664,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -703,7 +703,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -720,7 +720,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -776,7 +776,7 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
@@ -787,7 +787,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -803,7 +803,7 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<Admin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -817,7 +817,7 @@ public sealed class CreateAdminCommandHandlerTests
         var groupRoleId = Guid.NewGuid();
         var callerAdminId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        Admin? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdAdmin = null;
 
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
@@ -878,14 +878,14 @@ public sealed class CreateAdminCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
                     AdminRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = callerAdminId,
@@ -913,8 +913,8 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<Admin>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
             .ExecuteInTransactionAsync(
@@ -929,7 +929,7 @@ public sealed class CreateAdminCommandHandlerTests
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "admin",
                 FirstName: "Ada",
                 LastName: "Lovelace",
@@ -952,7 +952,7 @@ public sealed class CreateAdminCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        Admin? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdAdmin = null;
         EmailMessage? queuedMessage = null;
         var emailQueue = Substitute.For<IEmailQueue>();
         emailQueue
@@ -995,13 +995,13 @@ public sealed class CreateAdminCommandHandlerTests
             .Returns(false);
         _adminRepository
             .GetByEmailAsync("Invite@Ahly.Test", tenantId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         _quotaService
             .CanCreateAdminAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _adminRepository
-            .AddAsync(Arg.Do<Admin>(a => createdAdmin = a), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult(call.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(a => createdAdmin = a), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
             .ExecuteInTransactionAsync(
@@ -1023,7 +1023,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         var handler = CreateHandler(emailQueue);
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "coach",
                 FirstName: "Marcel",
                 LastName: "Koller",
@@ -1056,8 +1056,8 @@ public sealed class CreateAdminCommandHandlerTests
     [Fact]
     public async Task ValidatorAndHandler_WhenEmailMissingOrInvalid_RejectsRequest()
     {
-        var validator = new CreateAdminCommandValidator();
-        var missingEmailCmd = new CreateAdminCommand(
+        var validator = new CreateUserCommandValidator();
+        var missingEmailCmd = new CreateUserCommand(
             Username: "coach",
             FirstName: "Test",
             LastName: "Admin",
@@ -1070,7 +1070,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         var validation = validator.Validate(missingEmailCmd);
         validation.IsValid.Should().BeFalse();
-        validation.Errors.Should().Contain(e => e.PropertyName == nameof(CreateAdminCommand.Email));
+        validation.Errors.Should().Contain(e => e.PropertyName == nameof(CreateUserCommand.Email));
 
         var handler = CreateHandler();
         var handlerResult = await handler.Handle(missingEmailCmd, CancellationToken.None);
@@ -1105,7 +1105,7 @@ public sealed class CreateAdminCommandHandlerTests
 
         var handler = CreateHandler();
         var result = await handler.Handle(
-            new CreateAdminCommand(
+            new CreateUserCommand(
                 Username: "orphan",
                 FirstName: "Orphan",
                 LastName: "Admin",
@@ -1124,9 +1124,9 @@ public sealed class CreateAdminCommandHandlerTests
         result.Error.Type.Should().Be(ErrorType.NotFound);
     }
 
-    private CreateAdminCommandHandler CreateHandler(IEmailQueue? emailQueue = null)
+    private CreateUserCommandHandler CreateHandler(IEmailQueue? emailQueue = null)
     {
-        return new CreateAdminCommandHandler(
+        return new CreateUserCommandHandler(
             _adminRepository,
             _roleRepository,
             _userGroupRepository,

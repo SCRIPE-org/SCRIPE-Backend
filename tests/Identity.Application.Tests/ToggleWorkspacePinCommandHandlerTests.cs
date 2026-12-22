@@ -63,7 +63,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Error.Code.Should().Be("workspace.locked");
         await _pinRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<UserWorkspacePin>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -80,14 +80,14 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
             .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
-            .Returns((AdminWorkspacePin?)null);
+            .Returns((UserWorkspacePin?)null);
         _pinRepository
             .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(10);
 
-        AdminWorkspacePin? addedPin = null;
+        UserWorkspacePin? addedPin = null;
         await _pinRepository.AddAsync(
-            Arg.Do<AdminWorkspacePin>(p => addedPin = p),
+            Arg.Do<UserWorkspacePin>(p => addedPin = p),
             Arg.Any<CancellationToken>()
         );
 
@@ -123,7 +123,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
                 Arg.Any<Guid>(),
                 Arg.Any<CancellationToken>()
             );
-        _pinRepository.DidNotReceive().Remove(Arg.Any<AdminWorkspacePin>());
+        _pinRepository.DidNotReceive().Remove(Arg.Any<UserWorkspacePin>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -133,7 +133,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         var adminId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var activePin = AdminWorkspacePin.Create(adminId, tenantId, workspace.Id, sortOrder: 10);
+        var activePin = UserWorkspacePin.Create(adminId, tenantId, workspace.Id, sortOrder: 10);
 
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -158,7 +158,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _pinRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<UserWorkspacePin>(), Arg.Any<CancellationToken>());
         await _pinRepository
             .DidNotReceive()
             .GetNextSortOrderAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
@@ -170,7 +170,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         var adminId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var softDeletedPin = AdminWorkspacePin.Create(
+        var softDeletedPin = UserWorkspacePin.Create(
             adminId,
             tenantId,
             workspace.Id,
@@ -215,8 +215,8 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _pinRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
-        _pinRepository.DidNotReceive().Remove(Arg.Any<AdminWorkspacePin>());
+            .AddAsync(Arg.Any<UserWorkspacePin>(), Arg.Any<CancellationToken>());
+        _pinRepository.DidNotReceive().Remove(Arg.Any<UserWorkspacePin>());
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         var adminId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var racedActivePin = AdminWorkspacePin.Create(
+        var racedActivePin = UserWorkspacePin.Create(
             adminId,
             tenantId,
             workspace.Id,
@@ -240,7 +240,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
             .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
-            .Returns((AdminWorkspacePin?)null);
+            .Returns((UserWorkspacePin?)null);
         _pinRepository
             .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(30);
@@ -297,14 +297,14 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         _workspaceRepository.GetByKeyAsync("admin", Arg.Any<CancellationToken>()).Returns(adminWs);
         _pinRepository
             .GetIncludingDeletedAsync(adminId, tenantId, adminWs.Id, Arg.Any<CancellationToken>())
-            .Returns((AdminWorkspacePin?)null);
+            .Returns((UserWorkspacePin?)null);
         _pinRepository
             .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(0);
 
-        AdminWorkspacePin? persistedPin = null;
+        UserWorkspacePin? persistedPin = null;
         await _pinRepository.AddAsync(
-            Arg.Do<AdminWorkspacePin>(p => persistedPin = p),
+            Arg.Do<UserWorkspacePin>(p => persistedPin = p),
             Arg.Any<CancellationToken>()
         );
 
@@ -360,14 +360,14 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             .Returns(new List<Workspace> { adminWs, crmWs });
         _pinRepository
             .GetIncludingDeletedAsync(adminId, tenantId, crmWs.Id, Arg.Any<CancellationToken>())
-            .Returns((AdminWorkspacePin?)null);
+            .Returns((UserWorkspacePin?)null);
         _pinRepository
             .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
             .Returns(0);
 
-        var addedPins = new List<AdminWorkspacePin>();
+        var addedPins = new List<UserWorkspacePin>();
         await _pinRepository.AddAsync(
-            Arg.Do<AdminWorkspacePin>(p => addedPins.Add(p)),
+            Arg.Do<UserWorkspacePin>(p => addedPins.Add(p)),
             Arg.Any<CancellationToken>()
         );
 

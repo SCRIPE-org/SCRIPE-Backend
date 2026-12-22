@@ -26,7 +26,7 @@ public sealed class CreateWorkItemCommandHandler
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IEntityExistenceRegistry _entityExistence;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _adminReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -38,7 +38,7 @@ public sealed class CreateWorkItemCommandHandler
         IWorkManagementUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
-        IAdminReader adminReader,
+        IUserReader adminReader,
         ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,

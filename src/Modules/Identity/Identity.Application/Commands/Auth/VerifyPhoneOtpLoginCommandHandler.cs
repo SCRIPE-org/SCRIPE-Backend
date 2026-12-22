@@ -8,7 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -42,7 +42,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
     /// <summary>Source tag stored in the 2FA pending ticket for phone-OTP logins.</summary>
     public const string TwoFactorSource = "phone-otp";
 
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IOtpService _otpService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IAuditService _auditService;
@@ -55,7 +55,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
     /// Initializes a new instance of the <see cref="VerifyPhoneOtpLoginCommandHandler"/> class.
     /// </summary>
     public VerifyPhoneOtpLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IOtpService otpService,
         IJwtService jwtService,

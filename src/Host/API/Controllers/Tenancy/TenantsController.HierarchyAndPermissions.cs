@@ -2,7 +2,7 @@ using API.Extensions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Commands.Tenant;
-using global::Identity.Application.DTOs.Admin;
+using global::Identity.Application.DTOs.User;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
@@ -178,7 +178,7 @@ public sealed partial class TenantsController
     /// <returns>A paginated list of tenant administrators.</returns>
     [HttpGet("{id}/admins")]
     [PermissionRequired("tenants.view_admins")]
-    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTenantAdmins(
         string id,

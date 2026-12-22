@@ -83,7 +83,7 @@ public sealed partial class SudoService
         );
     }
 
-    private async Task<AdminPasskey?> FindOwnedPasskeyAsync(
+    private async Task<UserPasskey?> FindOwnedPasskeyAsync(
         string credentialIdInput,
         CancellationToken ct
     )

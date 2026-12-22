@@ -139,7 +139,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                                 )
                             )
                         );
-                    var ctrl = new AdminAuthController(mediator, branding)
+                    var ctrl = new UserAuthController(mediator, branding)
                     {
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };

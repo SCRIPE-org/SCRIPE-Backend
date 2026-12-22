@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 

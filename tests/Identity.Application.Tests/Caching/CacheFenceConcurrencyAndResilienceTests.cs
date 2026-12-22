@@ -300,8 +300,8 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                     IsActive = true,
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -313,7 +313,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 }
             );
             seed.AdminRoles.Add(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -354,7 +354,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             new DatabaseOptions { Provider = "SqlServer" },
             preAuthUser
         );
-        var racingRepo = new AdminRepository(readerCtx, preAuthUser, pausedReaderCache);
+        var racingRepo = new UserRepository(readerCtx, preAuthUser, pausedReaderCache);
         var inFlightLoad = racingRepo.GetWithRolesAsync(adminId);
         await dbSnapshotReadDone.Task;
 
@@ -416,7 +416,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             new DatabaseOptions { Provider = "SqlServer" },
             preAuthUser
         );
-        var freshRepo = new AdminRepository(verifyCtx, preAuthUser, _cacheService);
+        var freshRepo = new UserRepository(verifyCtx, preAuthUser, _cacheService);
         var firstFresh = await freshRepo.GetWithRolesAsync(adminId);
         var secondWarm = await freshRepo.GetWithRolesAsync(adminId);
 
@@ -437,9 +437,9 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         foreach (var id in new[] { parentId, childId, grandchildId, unrelatedId })
         {
             await _cacheService.SetAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(id),
-                new AdminRepository.CachedTenantPermissionList([
-                    new AdminRepository.CachedTenantPermissionItem(
+                UserRepository.BuildTenantEntitlementsCacheKey(id),
+                new UserRepository.CachedTenantPermissionList([
+                    new UserRepository.CachedTenantPermissionItem(
                         Guid.NewGuid(),
                         id,
                         removedPermId,
@@ -597,12 +597,12 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             )
         );
 
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(childId)))
             .Should()
             .BeTrue();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+                UserRepository.BuildTenantEntitlementsCacheKey(grandchildId)
             )
         )
             .Should()
@@ -615,22 +615,22 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         );
         retry.IsSuccess.Should().BeTrue();
 
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(parentId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(parentId)))
             .Should()
             .BeFalse();
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(childId)))
             .Should()
             .BeFalse();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+                UserRepository.BuildTenantEntitlementsCacheKey(grandchildId)
             )
         )
             .Should()
             .BeFalse();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(unrelatedId)
+                UserRepository.BuildTenantEntitlementsCacheKey(unrelatedId)
             )
         )
             .Should()

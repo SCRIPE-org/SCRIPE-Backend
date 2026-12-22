@@ -28,14 +28,14 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<Admin?> RestoreAdminAsync(
+    public async Task<global::Identity.Domain.Entities.User?> RestoreAdminAsync(
         Guid id,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
         var entity = await _context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.Id == id
@@ -170,7 +170,7 @@ public partial class RecycleBinRepository
                 if (adminIdsInGroup.Count > 0)
                 {
                     await _context
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Where(a =>
                             a.IsDeleted
                             && adminIdsInGroup.Contains(a.Id)

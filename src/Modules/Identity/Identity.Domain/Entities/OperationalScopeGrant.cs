@@ -44,7 +44,7 @@ public class OperationalScopeGrant : AuditableEntity<Guid>
     public Guid? RevokedByAdminId { get; set; }
 
     /// <summary>Navigation property to the grantee administrator.</summary>
-    public virtual Admin Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
 
     /// <summary>Navigation property to the scoped tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;

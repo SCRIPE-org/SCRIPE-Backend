@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Admin Passkey Repository component within the identity, billing, or system layers.
 /// </summary>
-public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPasskeyRepository
+public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IAdminPasskeyRepository
 {
     /// <summary>
     /// Initializes a new instance of <see cref="AdminPasskeyRepository"/>.
@@ -19,7 +19,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
         : base(context) { }
 
     /// <inheritdoc />
-    public async Task<AdminPasskey?> GetByCredentialIdAsync(
+    public async Task<UserPasskey?> GetByCredentialIdAsync(
         string credentialId,
         CancellationToken ct = default
     )
@@ -50,7 +50,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
     }
 
     /// <inheritdoc />
-    public async Task<List<AdminPasskey>> GetByAdminIdAsync(
+    public async Task<List<UserPasskey>> GetByAdminIdAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -118,7 +118,7 @@ public class AdminPasskeyRepository : Repository<AdminPasskey, Guid>, IAdminPass
     }
 
     /// <inheritdoc />
-    public async Task<List<AdminPasskey>> GetByAdminUserHandleAsync(
+    public async Task<List<UserPasskey>> GetByAdminUserHandleAsync(
         Guid adminId,
         CancellationToken ct = default
     )

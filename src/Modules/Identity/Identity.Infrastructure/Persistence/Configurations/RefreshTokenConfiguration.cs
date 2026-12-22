@@ -14,6 +14,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
     {
         builder.HasKey(rt => rt.Id);
 
+        builder.Property(rt => rt.UserId).HasColumnName("AdminId");
         builder.Property(rt => rt.Token).IsRequired().HasMaxLength(500);
         builder.Property(rt => rt.DeviceInfo).HasMaxLength(RefreshToken.MaxDeviceInfoLength);
         builder.Property(rt => rt.IpAddress).HasMaxLength(50);
@@ -25,7 +26,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.HasIndex(rt => rt.Token);
         builder.HasIndex(rt => rt.TenantId).HasDatabaseName("IX_refresh_tokens_tenant_id");
         builder.HasIndex(rt => rt.CustomerAccountId);
-        builder.HasIndex(rt => rt.AdminId);
+        builder.HasIndex(rt => rt.UserId);
         builder.HasIndex(rt => rt.ExpiresAt);
 
         builder
@@ -35,9 +36,9 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
-            .HasOne(rt => rt.Admin)
+            .HasOne(rt => rt.User)
             .WithMany()
-            .HasForeignKey(rt => rt.AdminId)
+            .HasForeignKey(rt => rt.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

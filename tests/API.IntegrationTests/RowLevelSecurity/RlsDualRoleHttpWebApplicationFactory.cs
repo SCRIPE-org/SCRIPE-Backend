@@ -192,7 +192,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
         AddMutationSecurityHeaders(loginReq);
         loginReq.Content = JsonContent.Create(
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: "superadmin",
                 Password: password,
                 TenantId: null,
@@ -234,7 +234,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
     {
         await using var idMig = dbFixture.CreateMigratorContext<PostgreSqlIdentityDbContext>();
         var superAdminId = await idMig
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && !a.TenantId.HasValue && a.Username == "superadmin")
             .Select(a => a.Id)
             .SingleAsync();
@@ -251,7 +251,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         )
             return;
         var grantorId = await idMig
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && a.TenantId == tenantId)
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync()

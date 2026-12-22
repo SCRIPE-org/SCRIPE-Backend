@@ -6,7 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -19,7 +19,7 @@ namespace Identity.Application.Tests;
 public sealed class ForceChangePasswordCommandHandlerTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
@@ -73,7 +73,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
     }
 
-    private static Admin CreateAdmin(Guid id, bool mustChangePassword, Guid? tenantId = null) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid id, bool mustChangePassword, Guid? tenantId = null) =>
         new()
         {
             Id = id,
@@ -89,7 +89,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             AdminRoles = [],
         };
 
-    private void SetupTokenIssuance(Admin admin)
+    private void SetupTokenIssuance(global::Identity.Domain.Entities.User admin)
     {
         var tokenData = new TokenGenerationModel(
             Roles: ["SuperAdmin"],
@@ -100,7 +100,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             PermissionScopes: new Dictionary<string, string>(),
             IsSystemProtectedAdmin: false
         );
-        _adminSecurityService.ExtractTokenData(Arg.Any<Admin>()).Returns(tokenData);
+        _adminSecurityService.ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>()).Returns(tokenData);
         _jwtService
             .GenerateAdminToken(
                 admin.Id,
@@ -116,11 +116,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
             .Returns("rotated-access-jwt");
         _jwtService.GenerateRefreshToken().Returns("rotated-refresh-token");
         _mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(call =>
             {
-                var mapped = call.Arg<Admin>();
-                return new AdminResponse(
+                var mapped = call.Arg<global::Identity.Domain.Entities.User>();
+                return new UserResponse(
                     Id: "enc-admin-id",
                     Username: mapped.Username,
                     FirstName: mapped.FirstName,
@@ -133,7 +133,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
                     CreatedAt: DateTime.UtcNow,
                     ModifiedAt: null,
                     Notes: null,
-                    Roles: Array.Empty<AdminRoleResponse>(),
+                    Roles: Array.Empty<UserRoleResponse>(),
                     Permissions: Array.Empty<string>(),
                     TenantId: mapped.TenantId?.ToString(),
                     TenantName: null,
@@ -164,7 +164,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         var existingRefresh = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "old-hashed-token",
             ExpiresAt = DateTime.UtcNow.AddDays(3),
             StaySignedIn = true,
@@ -221,7 +221,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == adminId && rt.Token == "rotated-refresh-token"
+                    rt.UserId == adminId && rt.Token == "rotated-refresh-token"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -264,7 +264,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == adminId && rt.Token == "rotated-refresh-token"
+                    rt.UserId == adminId && rt.Token == "rotated-refresh-token"
                 ),
                 Arg.Any<CancellationToken>()
             );

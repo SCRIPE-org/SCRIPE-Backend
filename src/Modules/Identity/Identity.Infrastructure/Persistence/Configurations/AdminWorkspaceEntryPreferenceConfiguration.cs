@@ -10,13 +10,13 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// so <c>BaseDbContext</c> assigns <c>identity</c> (SQL Server / PostgreSQL) or <c>IDENTITY</c> (Oracle) uniformly.
 /// </summary>
 public class AdminWorkspaceEntryPreferenceConfiguration
-    : IEntityTypeConfiguration<AdminWorkspaceEntryPreference>
+    : IEntityTypeConfiguration<UserWorkspaceEntryPreference>
 {
     /// <summary>
     /// Configures table mapping, non-nullable ASCII <c>ContextKey</c>, foreign keys, concurrency,
     /// and multi-DB indexes for <see cref="AdminWorkspaceEntryPreference"/>.
     /// </summary>
-    public void Configure(EntityTypeBuilder<AdminWorkspaceEntryPreference> builder)
+    public void Configure(EntityTypeBuilder<UserWorkspaceEntryPreference> builder)
     {
         builder.ToTable("admin_workspace_entry_preferences");
         builder.HasKey(p => p.Id);

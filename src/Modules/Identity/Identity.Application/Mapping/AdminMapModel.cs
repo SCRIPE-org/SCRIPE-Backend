@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 
 namespace Identity.Application.Mapping;
 
@@ -46,7 +46,7 @@ public sealed class AdminMapModel
     public string? Notes { get; set; }
 
     /// <summary>Gets or sets assigned roles.</summary>
-    public IReadOnlyList<AdminRoleResponse> Roles { get; set; } = [];
+    public IReadOnlyList<UserRoleResponse> Roles { get; set; } = [];
 
     /// <summary>Gets or sets resolved permission codes.</summary>
     public IReadOnlyList<string> Permissions { get; set; } = [];

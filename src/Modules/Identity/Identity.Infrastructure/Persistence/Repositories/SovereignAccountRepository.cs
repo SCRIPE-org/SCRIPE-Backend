@@ -24,7 +24,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public async Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(
+    public async Task<UserSecurityProfile> GetOrCreateSecurityProfileAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -60,7 +60,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             return existing;
         }
 
-        var created = new AdminSecurityProfile
+        var created = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -75,7 +75,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public async Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
+    public async Task<UserSecurityProfile?> GetSecurityProfileReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -88,7 +88,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public async Task<AdminPreference> GetOrCreatePreferenceAsync(
+    public async Task<UserPreference> GetOrCreatePreferenceAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -96,7 +96,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<(
-        AdminPreference Preference,
+        UserPreference Preference,
         bool AlreadyExisted
     )> GetOrCreatePreferenceTrackedAsync(
         Guid adminId,
@@ -112,7 +112,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         if (existing is not null)
             return (existing, true);
 
-        var created = new AdminPreference
+        var created = new UserPreference
         {
             Id = Guid.NewGuid(),
             AdminId = adminId,
@@ -143,7 +143,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public async Task<AdminPreference?> GetPreferenceReadOnlyAsync(
+    public async Task<UserPreference?> GetPreferenceReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -156,7 +156,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(
+    public async Task<IReadOnlyList<UserDelegation>> GetDelegationsAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -177,8 +177,8 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
-    public Task<AdminDelegation> AddDelegationAsync(
-        AdminDelegation delegation,
+    public Task<UserDelegation> AddDelegationAsync(
+        UserDelegation delegation,
         CancellationToken ct = default
     )
     {

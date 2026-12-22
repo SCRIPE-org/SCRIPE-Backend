@@ -20,7 +20,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminWorkspacePin>> GetByAdminIdAsync(
+    public async Task<IReadOnlyList<UserWorkspacePin>> GetByAdminIdAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -35,7 +35,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task<AdminWorkspacePin?> GetAsync(
+    public async Task<UserWorkspacePin?> GetAsync(
         Guid adminId,
         Guid? tenantId,
         Guid workspaceId,
@@ -53,7 +53,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task<AdminWorkspacePin?> GetIncludingDeletedAsync(
+    public async Task<UserWorkspacePin?> GetIncludingDeletedAsync(
         Guid adminId,
         Guid? tenantId,
         Guid workspaceId,
@@ -97,13 +97,13 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
+    public async Task AddAsync(UserWorkspacePin pin, CancellationToken ct = default)
     {
         await _context.AdminWorkspacePins.AddAsync(pin, ct);
     }
 
     /// <inheritdoc />
-    public void Remove(AdminWorkspacePin pin)
+    public void Remove(UserWorkspacePin pin)
     {
         _context.AdminWorkspacePins.Remove(pin);
     }

@@ -43,7 +43,7 @@ public sealed partial class SudoService : ISudoService
     private const string SudoCookieName = "scripe_sudo_token";
 
     private readonly IDistributedCache _distributedCache;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -68,7 +68,7 @@ public sealed partial class SudoService : ISudoService
     /// </summary>
     public SudoService(
         IDistributedCache distributedCache,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         ITenantRepository tenantRepository,

@@ -376,7 +376,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
                 validator,
                 policySvc,
                 Substitute.For<IPasswordHistoryRepository>(),
-                Substitute.For<IAdminRepository>(),
+                Substitute.For<IUserRepository>(),
                 userRepo,
                 Substitute.For<IRefreshTokenRepository>(),
                 uow,

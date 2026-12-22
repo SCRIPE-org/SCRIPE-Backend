@@ -12,9 +12,9 @@ internal static partial class RolePriorityPolicyHelper
     /// fails closed when caller priority is unverifiable, and refuses cascading peers or superiors.
     /// </summary>
     internal static async Task<Result> ValidateCascadeAdminsAsync(
-        ICollection<AdminUserGroup> memberships,
+        ICollection<UserGroupMembership> memberships,
         int? callerMinPriority,
-        IAdminRepository? adminRepository,
+        IUserRepository? adminRepository,
         ILocalizer localizer,
         HashSet<Guid>? checkedAdminIds,
         CancellationToken ct

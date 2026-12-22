@@ -350,8 +350,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Settings = null,
         };
         harness.SeedContext.Tenants.Add(tenant);
-        harness.SeedContext.Admins.AddRange(
-            new Admin
+        harness.SeedContext.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = tenantAdminId,
                 TenantId = tenantId,
@@ -360,7 +360,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 PasswordHash = "H",
                 IsActive = true,
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = sysAdminId,
                 TenantId = null,
@@ -743,11 +743,11 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         // #4907313986: UpdateCurrentAdminSettings rejects payload that expands past 10000 after JsonSerializer escaping
         var adminId = Guid.NewGuid();
         var adminCaller = FakeCurrentUser.Authenticated().WithId(adminId);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "a",
@@ -1223,8 +1223,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 },
             }
         );
-        harness.SeedContext.Admins.Add(
-            new Admin
+        harness.SeedContext.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantId,
@@ -1531,7 +1531,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         {
             var createRoleRes = await new CreateRoleCommandHandler(
                 new RoleRepository(roleDb),
-                new AdminRepository(roleDb, internalCaller),
+                new UserRepository(roleDb, internalCaller),
                 new TenantRepository(roleDb),
                 idEnc,
                 new IdentityUnitOfWork(roleDb),
@@ -1719,8 +1719,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 },
             }
         );
-        harness.SeedContext.Admins.AddRange(
-            new Admin
+        harness.SeedContext.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantId,
@@ -1729,7 +1729,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 PasswordHash = "H",
                 IsActive = true,
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = sysAdminId,
                 TenantId = null,
@@ -2130,8 +2130,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 },
             }
         );
-        harness.SeedContext.Admins.Add(
-            new Admin
+        harness.SeedContext.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantId,
@@ -2205,8 +2205,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                     },
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,

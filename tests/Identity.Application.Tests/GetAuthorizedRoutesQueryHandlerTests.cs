@@ -14,7 +14,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItemRepository =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();

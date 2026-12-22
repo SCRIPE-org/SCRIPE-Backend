@@ -50,7 +50,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            AdminId = _adminId,
+            UserId = _adminId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
@@ -85,7 +85,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            AdminId = _adminId,
+            UserId = _adminId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -125,7 +125,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            AdminId = _adminId,
+            UserId = _adminId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -160,7 +160,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
@@ -186,7 +186,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            AdminId = _adminId,
+            UserId = _adminId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };

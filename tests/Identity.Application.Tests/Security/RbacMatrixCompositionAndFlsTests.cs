@@ -133,13 +133,13 @@ public sealed class RbacMatrixCompositionAndFlsTests
             Action = "read",
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     IsActive = true,
                     Role = new Role

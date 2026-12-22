@@ -445,7 +445,7 @@ public sealed class Fido2WildcardOriginPolicyTests
     [Fact]
     public async Task BeginPasskeyAuthenticationHandler_ReturnsValidationFailure_WhenOriginRejected()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();

@@ -77,7 +77,7 @@ public partial class IdentityDevDataSeeder
             )
             {
                 await context.AdminUserGroups.AddAsync(
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
                         AdminId = actualSuperAdminId,

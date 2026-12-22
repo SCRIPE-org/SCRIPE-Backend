@@ -403,7 +403,7 @@ public sealed class AccountFeatureQuotaTests
 
     private void SetupContextMocks(
         Guid adminId,
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         IReadOnlyList<AdminIdentityProviderLinkReadModel> idps
     )
     {
@@ -421,7 +421,7 @@ public sealed class AccountFeatureQuotaTests
             .Returns(idps);
     }
 
-    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, Admin admin)
+    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, global::Identity.Domain.Entities.User admin)
     {
         var crmPerm = new Permission
         {
@@ -481,7 +481,7 @@ public sealed class AccountFeatureQuotaTests
         };
         admin.AdminRoles =
         [
-            new AdminRole
+            new UserRole
             {
                 AdminId = adminId,
                 RoleId = roleId,
@@ -556,7 +556,7 @@ public sealed class AccountFeatureQuotaTests
             _quotaCounter
         );
 
-    private static Admin CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
         new()
         {
             Id = id,

@@ -13,7 +13,7 @@ namespace Identity.Application.Events;
 /// </summary>
 public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<SubscriptionExpiredEvent>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionExpiredEventHandler> _logger;
@@ -25,7 +25,7 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
     private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionExpiredEventHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
         ILogger<SubscriptionExpiredEventHandler> logger,

@@ -23,7 +23,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly ICurrentUser _currentUser;
@@ -36,7 +36,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
     public CreateCurrentTenantUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         ICurrentUser currentUser,

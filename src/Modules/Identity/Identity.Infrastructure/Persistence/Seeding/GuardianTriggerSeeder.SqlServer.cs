@@ -13,7 +13,7 @@ public static partial class GuardianTriggerSeeder
     private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)
     {
         var schema = SqlIdentifier.RequireOptional(
-            context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
+            context.Model.FindEntityType(typeof(Identity.Domain.Entities.User))?.GetSchema()
         );
         foreach (var sql in GetSqlServerTriggerStatements(schema))
         {

@@ -16,7 +16,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class SessionIssuerService : ISessionIssuerService
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _adminPasskeyRepository;
@@ -37,7 +37,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     /// Initializes a new instance of <see cref="SessionIssuerService"/>.
     /// </summary>
     public SessionIssuerService(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository adminPasskeyRepository,

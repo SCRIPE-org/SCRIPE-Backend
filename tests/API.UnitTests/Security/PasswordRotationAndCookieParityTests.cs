@@ -9,10 +9,10 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -28,7 +28,7 @@ namespace API.UnitTests.Security;
 
 /// <summary>
 /// Regression tests verifying controller + cookie/middleware parity for Pair B:
-/// <see cref="AdminsController.ChangePassword"/> rotated <see cref="TokenResponse"/> (<c>HIGH-07</c>),
+/// <see cref="UsersController.ChangePassword"/> rotated <see cref="TokenResponse"/> (<c>HIGH-07</c>),
 /// <see cref="CookieAuthMiddleware"/> interception across admin/user password-rotation routes,
 /// <see cref="CustomerAccountAuthController"/> parity endpoints, and <c>Confirm2FA</c> <c>refreshRequired</c> signaling.
 /// </summary>
@@ -38,10 +38,10 @@ public sealed class PasswordRotationAndCookieParityTests
     public async Task AdminsController_ChangePassword_ShouldReturn200TokenResponse_WithCookieRefreshTokenFallback()
     {
         var sender = Substitute.For<ISender>();
-        ChangeAdminPasswordCommand? captured = null;
+        ChangeUserPasswordCommand? captured = null;
         sender
             .Send(
-                Arg.Do<ChangeAdminPasswordCommand>(c => captured = c),
+                Arg.Do<ChangeUserPasswordCommand>(c => captured = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -55,7 +55,7 @@ public sealed class PasswordRotationAndCookieParityTests
                 )
             );
 
-        var controller = new AdminsController(
+        var controller = new UsersController(
             sender,
             Substitute.For<IStreamSender>(),
             Substitute.For<IIdEncryptionService>(),
@@ -201,7 +201,7 @@ public sealed class PasswordRotationAndCookieParityTests
         );
         Assert.IsType<TokenResponse>(userForce.Value).RequireMfaEnrollment.Should().BeTrue();
 
-        var adminCtrl = new AdminAuthController(mediator)
+        var adminCtrl = new UserAuthController(mediator)
         {
             ControllerContext = new ControllerContext
             {
@@ -245,7 +245,7 @@ public sealed class PasswordRotationAndCookieParityTests
         var sender = Substitute.For<ISender>();
         RevokeRefreshTokenCommand? revoked = null;
         ChangeCustomerAccountPasswordCommand? userChange = null;
-        ChangeAdminPasswordCommand? adminChange = null;
+        ChangeUserPasswordCommand? adminChange = null;
         sender
             .Send(Arg.Do<RevokeRefreshTokenCommand>(c => revoked = c), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
@@ -259,7 +259,7 @@ public sealed class PasswordRotationAndCookieParityTests
             );
         sender
             .Send(
-                Arg.Do<ChangeAdminPasswordCommand>(c => adminChange = c),
+                Arg.Do<ChangeUserPasswordCommand>(c => adminChange = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -292,7 +292,7 @@ public sealed class PasswordRotationAndCookieParityTests
         );
         userChange!.RefreshToken.Should().Be("custom-user-rt");
 
-        var adminsCtrl = new AdminsController(
+        var adminsCtrl = new UsersController(
             sender,
             Substitute.For<IStreamSender>(),
             Substitute.For<IIdEncryptionService>(),
@@ -367,11 +367,11 @@ public sealed class PasswordRotationAndCookieParityTests
                     new(10, 10, 3, 15, 5, 60)
                 )
             );
-        var adminRepo = Substitute.For<global::Identity.Domain.Interfaces.IAdminRepository>();
+        var adminRepo = Substitute.For<global::Identity.Domain.Interfaces.IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new global::Identity.Domain.Entities.Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     IsActive = true,

@@ -21,7 +21,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
     private readonly AcademyDbContext _dbContext;
     private readonly INotificationService _notificationService;
     private readonly IPersonnelDirectoryReader _personnelDirectory;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _adminReader;
     private readonly ILogger<SessionLifecycleNotificationService> _logger;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantInfoResolver _tenantInfoResolver;
@@ -30,7 +30,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         AcademyDbContext dbContext,
         INotificationService notificationService,
         IPersonnelDirectoryReader personnelDirectory,
-        IAdminReader adminReader,
+        IUserReader adminReader,
         ILogger<SessionLifecycleNotificationService> logger,
         IIdEncryptionService idEncryption,
         ITenantInfoResolver tenantInfoResolver

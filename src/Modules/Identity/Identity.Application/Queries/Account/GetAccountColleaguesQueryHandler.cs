@@ -15,7 +15,7 @@ public sealed class GetAccountColleaguesQueryHandler
     : IRequestHandler<GetAccountColleaguesQuery, Result<IReadOnlyList<AccountColleagueOptionDto>>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
 
@@ -24,7 +24,7 @@ public sealed class GetAccountColleaguesQueryHandler
     /// </summary>
     public GetAccountColleaguesQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption
     )

@@ -20,7 +20,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _adminReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -30,7 +30,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
-        IAdminReader adminReader,
+        IUserReader adminReader,
         ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,

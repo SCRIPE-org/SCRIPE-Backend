@@ -53,8 +53,8 @@ public sealed class RuntimeSecurityEnforcementTests
                     IsActive = true,
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -245,8 +245,8 @@ public sealed class RuntimeSecurityEnforcementTests
                     PermissionId = permBreak.Id,
                 }
             );
-            seedDb.Admins.AddRange(
-                new Admin
+            seedDb.Users.AddRange(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = principalId,
                     TenantId = tenantId,
@@ -255,7 +255,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     PasswordHash = "h",
                     IsActive = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = delegateId,
                     TenantId = tenantId,
@@ -266,7 +266,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 }
             );
             seedDb.AdminRoles.AddRange(
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = principalId,
@@ -274,7 +274,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     TenantId = tenantId,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     AdminId = delegateId,
@@ -287,7 +287,7 @@ public sealed class RuntimeSecurityEnforcementTests
             var now = DateTime.UtcNow;
             seedDb.AdminDelegations.AddRange(
                 // Active vacation delegation (valid!)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -299,7 +299,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     ExpiresAtUtc = now.AddMinutes(10),
                 },
                 // Pre-approved BreakGlass custody policy from active grantor (ceiling only; never grants directly)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -311,7 +311,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     ExpiresAtUtc = now.AddHours(1),
                 },
                 // Active BreakGlass elevation (valid via BreakGlassPolicy ceiling!)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -323,7 +323,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     ExpiresAtUtc = now.AddMinutes(20),
                 },
                 // Expired (must NOT apply)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -335,7 +335,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     ExpiresAtUtc = now.AddMinutes(-1),
                 },
                 // Revoked (must NOT apply)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -348,7 +348,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     RevokedAtUtc = now,
                 },
                 // SuccessionCustody policy only (must NOT grant active permissions)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -365,7 +365,7 @@ public sealed class RuntimeSecurityEnforcementTests
 
         await using var db = IdentityTestDbContextFactory.Create(null, dbName);
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminRepo = new AdminRepository(db, currentUser);
+        var adminRepo = new UserRepository(db, currentUser);
         var admin = await adminRepo.GetWithRolesAsync(delegateId);
         admin.Should().NotBeNull();
 
@@ -388,11 +388,11 @@ public sealed class RuntimeSecurityEnforcementTests
         currentUser.Id.Returns(adminId);
         currentUser.IpAddress.Returns("203.0.113.45");
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "admin",
@@ -404,7 +404,7 @@ public sealed class RuntimeSecurityEnforcementTests
         sovRepo
             .GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,

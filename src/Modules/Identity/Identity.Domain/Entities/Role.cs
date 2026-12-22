@@ -80,7 +80,7 @@ public class Role : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
 
     /// <summary>Administrators holding this role.</summary>
-    public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<UserRole> AdminRoles { get; set; } = [];
 
     /// <summary>Menu items accessible via this role.</summary>
     public virtual ICollection<RoleMenuItem> RoleMenuItems { get; set; } = [];

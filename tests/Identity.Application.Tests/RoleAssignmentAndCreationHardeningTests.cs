@@ -681,8 +681,8 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "crm.view");
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var delegatedAdmin = new Identity.Domain.Entities.Admin
+        var adminRepo = Substitute.For<IUserRepository>();
+        var delegatedAdmin = new Identity.Domain.Entities.User
         {
             Id = caller.Id!.Value,
             TenantId = TenantA,
@@ -690,7 +690,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             Email = "delegated@example.test",
         };
         delegatedAdmin.AdminRoles.Add(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = caller.Id!.Value,
@@ -805,11 +805,11 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         ICurrentUser caller,
         ISudoService? sudoService = null,
         string? workspaceRequiredPermission = null,
-        IAdminRepository? adminRepository = null
+        IUserRepository? adminRepository = null
     )
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = adminRepository ?? Substitute.For<IAdminRepository>();
+        var adminRepo = adminRepository ?? Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();

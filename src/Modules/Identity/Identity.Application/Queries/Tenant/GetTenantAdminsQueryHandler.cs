@@ -4,7 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -14,9 +14,9 @@ namespace Identity.Application.Queries.Tenant;
 /// Requires: tenants.view_admins permission
 /// </summary>
 public sealed class GetTenantAdminsQueryHandler
-    : IRequestHandler<GetTenantAdminsQuery, Result<PagedResult<AdminListResponse>>>
+    : IRequestHandler<GetTenantAdminsQuery, Result<PagedResult<UserListResponse>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
@@ -35,7 +35,7 @@ public sealed class GetTenantAdminsQueryHandler
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetTenantAdminsQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
@@ -59,7 +59,7 @@ public sealed class GetTenantAdminsQueryHandler
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
-    public async Task<Result<PagedResult<AdminListResponse>>> Handle(
+    public async Task<Result<PagedResult<UserListResponse>>> Handle(
         GetTenantAdminsQuery request,
         CancellationToken ct
     )
@@ -112,7 +112,7 @@ public sealed class GetTenantAdminsQueryHandler
             ct
         );
 
-        var dtos = _mapper.Map<List<AdminListResponse>>(items);
-        return new PagedResult<AdminListResponse>(dtos, totalCount, request.Page, request.PageSize);
+        var dtos = _mapper.Map<List<UserListResponse>>(items);
+        return new PagedResult<UserListResponse>(dtos, totalCount, request.Page, request.PageSize);
     }
 }

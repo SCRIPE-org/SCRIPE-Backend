@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -132,7 +132,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             ? $"Scheduled {delegationType} Authority Delegation"
             : p.Justification.Trim();
 
-        var delegation = new AdminDelegation
+        var delegation = new UserDelegation
         {
             Id = Guid.NewGuid(),
             PrincipalAdminId = caller.Id,
@@ -211,7 +211,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     private async Task<HashSet<string>> BuildBreakGlassScopeCeilingAsync(
         AdminEntity caller,
         AccountScopePolicyHelper.CallerCapabilityContext capability,
-        List<AdminDelegation> custodyGrants,
+        List<UserDelegation> custodyGrants,
         bool isTenantSuperAdmin,
         CancellationToken ct
     )

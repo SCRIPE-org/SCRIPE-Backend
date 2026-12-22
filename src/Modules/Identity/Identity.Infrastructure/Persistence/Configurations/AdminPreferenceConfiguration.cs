@@ -7,12 +7,12 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminPreference records in the identity schema.
 /// </summary>
-public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPreference>
+public class AdminPreferenceConfiguration : IEntityTypeConfiguration<UserPreference>
 {
     /// <summary>
     /// Configures the <see cref="AdminPreference"/> entity mapping.
     /// </summary>
-    public void Configure(EntityTypeBuilder<AdminPreference> builder)
+    public void Configure(EntityTypeBuilder<UserPreference> builder)
     {
         builder.ToTable("admin_preferences");
         builder.HasKey(x => x.Id);
@@ -52,7 +52,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<AdminPrefer
         builder
             .HasOne(x => x.Admin)
             .WithOne()
-            .HasForeignKey<AdminPreference>(x => x.AdminId)
+            .HasForeignKey<UserPreference>(x => x.AdminId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

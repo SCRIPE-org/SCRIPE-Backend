@@ -150,7 +150,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         };
         tenantB.Settings.TenantId = tenantB.Id;
 
-        var adminA = new Admin
+        var adminA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA.Id,
@@ -197,7 +197,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
             setupCtx.Tenants.AddRange(tenantA, tenantB);
-            setupCtx.Admins.Add(adminA);
+            setupCtx.Users.Add(adminA);
             setupCtx.CustomerAccounts.Add(userB);
             setupCtx.IdentityProviders.AddRange(
                 new IdentityProvider
@@ -225,7 +225,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
 
         await using var ctx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var oauthRepo = new OAuthApplicationRepository(ctx);
-        var adminRepo = new AdminRepository(ctx, Substitute.For<ICurrentUser>());
+        var adminRepo = new UserRepository(ctx, Substitute.For<ICurrentUser>());
         var userRepo = new CustomerAccountRepository(ctx);
         var tenantRepo = new TenantRepository(ctx);
         var loc = CreateLocalizer();

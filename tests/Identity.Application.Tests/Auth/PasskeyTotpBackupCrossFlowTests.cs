@@ -33,7 +33,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
-        var passkeys = new List<AdminPasskey>
+        var passkeys = new List<UserPasskey>
         {
             new()
             {
@@ -44,7 +44,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
                 DeviceName = "YubiKey 5C",
             },
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -58,7 +58,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -148,7 +148,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -163,7 +163,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -227,7 +227,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
 
     private static SudoService CreateSudo(
         Guid adminId,
-        IAdminRepository adminRepo,
+        IUserRepository adminRepo,
         IAdminPasskeyRepository passkeyRepo,
         ISecurityPolicyService? policySvc,
         IPasswordHasher hasher,

@@ -77,7 +77,7 @@ public sealed class AccountScopePolicyHelperTests
             ],
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -86,7 +86,7 @@ public sealed class AccountScopePolicyHelperTests
             PasswordHash = "x",
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     IsActive = true,
                     RoleId = role.Id,

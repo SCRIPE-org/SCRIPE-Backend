@@ -10,7 +10,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence.Repositories;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 using UserGroupEntity = Identity.Domain.Entities.UserGroup;
@@ -48,7 +48,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         return enc;
     }
 
-    private static AdminEntity AdminWithRoles(params AdminRole[] roles)
+    private static AdminEntity AdminWithRoles(params UserRole[] roles)
     {
         var admin = new AdminEntity
         {
@@ -91,7 +91,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public async Task CreateRole_FailsClosed_WhenCallerHasOnlyZeroOrExpiredOrInactiveRoles()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var quota = Substitute.For<ITenantQuotaService>();
@@ -101,7 +101,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             .Returns([TenantA]);
 
         var expiredAndInactive = AdminWithRoles(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = CallerId,
@@ -113,7 +113,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     IsActive = true,
                 },
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = CallerId,
@@ -126,7 +126,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     IsActive = true,
                 },
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = CallerId,
@@ -176,7 +176,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public async Task CreateRole_ForeignTenantWithPriorityZero_StillReturnsNotFound_WithoutAuthorityLeak()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var quota = Substitute.For<ITenantQuotaService>();
@@ -218,7 +218,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public async Task CreateRole_SystemProtectedAdmin_CanCreatePriorityZeroRole()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
@@ -280,7 +280,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var sourceRoleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -308,7 +308,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(
                 AdminWithRoles(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = CallerId,
@@ -354,7 +354,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var groupId = Guid.NewGuid();
         var repo = Substitute.For<IUserGroupRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var group = new UserGroupEntity
         {
             Id = groupId,
@@ -438,7 +438,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 IsActive = true,
                 AdminUserGroups =
                 [
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
                         AdminId = CallerId,
@@ -466,7 +466,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 IsActive = true,
                 AdminUserGroups =
                 [
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
                         AdminId = CallerId,
@@ -485,7 +485,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 IsDeleted = true,
                 AdminUserGroups =
                 [
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
                         AdminId = CallerId,
@@ -520,7 +520,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var sourceRoleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -596,7 +596,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -640,7 +640,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(
                 AdminWithRoles(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
                         AdminId = CallerId,
@@ -691,7 +691,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public void RolePriorityPolicyHelper_NonMembershipCaller_IgnoresForeignNonInheritingTenantRole()
     {
         var admin = AdminWithRoles(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = CallerId,
@@ -705,7 +705,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     IsActive = true,
                 },
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = CallerId,
@@ -762,7 +762,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     TenantId = TenantA,
                     AdminUserGroups =
                     [
-                        new AdminUserGroup
+                        new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
                             AdminId = memberId,
@@ -772,7 +772,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 }
             );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns((AdminEntity?)null);

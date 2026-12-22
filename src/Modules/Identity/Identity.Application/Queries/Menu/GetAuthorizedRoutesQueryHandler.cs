@@ -13,7 +13,7 @@ public sealed class GetAuthorizedRoutesQueryHandler
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -29,7 +29,7 @@ public sealed class GetAuthorizedRoutesQueryHandler
     public GetAuthorizedRoutesQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,

@@ -32,7 +32,7 @@ public class IdentityUserDataProvider(
         if (subjectType == SubjectType.Admin)
         {
             var admin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(a =>
                     a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
@@ -56,10 +56,10 @@ public class IdentityUserDataProvider(
                     .RefreshTokens.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(t =>
-                        t.AdminId == subjectId
+                        t.UserId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value)
+                            || (t.User != null && t.User.TenantId == tenantId.Value)
                         )
                     )
                     .Select(t => new
@@ -78,10 +78,10 @@ public class IdentityUserDataProvider(
                     .ExternalLogins.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(e =>
-                        e.AdminId == subjectId
+                        e.UserId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value)
+                            || (e.User != null && e.User.TenantId == tenantId.Value)
                         )
                     )
                     .Select(e => new

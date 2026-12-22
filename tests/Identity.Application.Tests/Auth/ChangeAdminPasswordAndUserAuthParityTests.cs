@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.DTOs.Auth;
@@ -25,7 +25,7 @@ namespace Identity.Application.Tests.Auth;
 /// </summary>
 public sealed class ChangeAdminPasswordAndUserAuthParityTests
 {
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
@@ -75,7 +75,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             );
     }
 
-    private ChangeAdminPasswordCommandHandler CreateAdminChangeHandler() =>
+    private ChangeUserPasswordCommandHandler CreateAdminChangeHandler() =>
         new(
             _adminRepo,
             _idEnc,
@@ -88,7 +88,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             _revCache,
             _hubSubs,
             _email,
-            NullLogger<ChangeAdminPasswordCommandHandler>.Instance,
+            NullLogger<ChangeUserPasswordCommandHandler>.Instance,
             _l,
             _currentUser,
             null,
@@ -109,7 +109,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
 
         var impResult = await CreateAdminChangeHandler()
             .Handle(
-                new ChangeAdminPasswordCommand(
+                new ChangeUserPasswordCommand(
                     "enc-adm",
                     "Old!1",
                     "NewStrong!2",
@@ -122,7 +122,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         impResult.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
         _currentUser.IsImpersonating.Returns(false);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -143,7 +143,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
 
         var replayResult = await CreateAdminChangeHandler()
             .Handle(
-                new ChangeAdminPasswordCommand(
+                new ChangeUserPasswordCommand(
                     "enc-adm",
                     "Old!1",
                     "NewStrong!2",
@@ -158,7 +158,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         _tfa.HashCode("111222").Returns("FRESH-HASH");
         _mutationSvc
             .ValidatePasswordCandidateAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 adminId,
                 "old-h",
                 "NewStrong!2",
@@ -179,7 +179,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
                 Result.Success(
                     new PasswordMutationOutcome(
                         adminId,
-                        PasswordPrincipalType.Admin,
+                        PasswordPrincipalType.User,
                         DateTime.UtcNow,
                         null
                     )
@@ -188,7 +188,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         var cutoff = new DateTimeOffset(2026, 11, 23, 14, 0, 0, TimeSpan.Zero);
         _mutationSvc
             .PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 adminId,
                 "sec@t.test",
                 Arg.Any<string>(),
@@ -204,7 +204,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         var currentRt = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "rt-old",
             StaySignedIn = true,
             ExpiresAt = DateTime.UtcNow.AddDays(5),
@@ -214,10 +214,10 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             .TryRevokeAsync(currentRt.Id, Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(true);
 
-        AdminSessionIssueRequest? capturedSession = null;
+        UserSessionIssueRequest? capturedSession = null;
         _sessionSvc
             .IssueAdminSessionAsync(
-                Arg.Do<AdminSessionIssueRequest>(r => capturedSession = r),
+                Arg.Do<UserSessionIssueRequest>(r => capturedSession = r),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -238,7 +238,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
 
         var ok = await CreateAdminChangeHandler()
             .Handle(
-                new ChangeAdminPasswordCommand(
+                new ChangeUserPasswordCommand(
                     "enc-adm",
                     "Old!1",
                     "NewStrong!2",
@@ -409,7 +409,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         SetupCommonDefaults();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -422,7 +422,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
         };
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
-        var multiTenantAdmin = new Admin
+        var multiTenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -434,7 +434,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             TwoFactorSecret = "S1",
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     AdminId = adminId,
                     TenantId = tenantId,

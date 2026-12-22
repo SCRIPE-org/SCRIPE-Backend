@@ -9,7 +9,7 @@ namespace Identity.Application.Services;
 public sealed class IdentityEntityExistenceChecker(
     ICustomerAccountRepository users,
     IUserGroupRepository userGroups,
-    IAdminRepository admins
+    IUserRepository admins
 ) : IEntityExistenceChecker
 {
     /// <summary>Gets the entity type keys handled by this existence checker.</summary>

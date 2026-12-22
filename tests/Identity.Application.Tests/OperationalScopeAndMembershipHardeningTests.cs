@@ -56,8 +56,8 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = homeTenantId,
@@ -136,14 +136,14 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             }
         );
         db.AdminRoles.AddRange(
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
                 RoleId = tenantSuperRoleId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -163,7 +163,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             }
         );
         db.AdminUserGroups.Add(
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
                 AdminId = adminId,
@@ -213,7 +213,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         var outOfScopeSiteId = Guid.NewGuid();
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -235,7 +235,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
 
         admins
             .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = peerId, TenantId = tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = peerId, TenantId = tenantId });
         verifier
             .VerifyAsync(tenantId, "Site", foreignSiteId, Arg.Any<CancellationToken>())
             .Returns(new OperationalScopeTargetOwnershipResult(false));
@@ -318,7 +318,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         var grantId = Guid.NewGuid();
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -342,7 +342,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         admins
             .GetByIdIgnoreFiltersAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = unprotectedSuperId,
                     IsActive = true,
@@ -353,10 +353,10 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             );
         admins
             .GetWithRolesAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = unprotectedSuperId, AdminRoles = [] });
+            .Returns(new global::Identity.Domain.Entities.User { Id = unprotectedSuperId, AdminRoles = [] });
         admins
             .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = peerId, TenantId = tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = peerId, TenantId = tenantId });
         verifier
             .VerifyAsync(tenantId, "Site", siteId, Arg.Any<CancellationToken>())
             .Returns(

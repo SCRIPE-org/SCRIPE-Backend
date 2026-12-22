@@ -16,7 +16,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
 {
-    private readonly IAdminRepository _adminRepo;
+    private readonly IUserRepository _adminRepo;
     private readonly IRoleRepository _roleRepo;
     private readonly IUserGroupRepository _userGroupRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -26,7 +26,7 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
     /// Initializes a new instance of <see cref="OverflowResourceDeactivator"/>.
     /// </summary>
     public OverflowResourceDeactivator(
-        IAdminRepository adminRepo,
+        IUserRepository adminRepo,
         IRoleRepository roleRepo,
         IUserGroupRepository userGroupRepo,
         IIdentityUnitOfWork unitOfWork,

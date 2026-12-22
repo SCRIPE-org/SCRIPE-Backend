@@ -267,7 +267,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ProviderKey = request.Subject,
             Email = email,
             DisplayName = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name,
-            AdminId = adminId,
+            UserId = adminId,
             CustomerAccountId = userId,
             LinkedAt = now,
             LastUsedAt = now,

@@ -14,11 +14,12 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
     {
         builder.HasKey(o => o.Id);
 
+        builder.Property(o => o.UserId).HasColumnName("AdminId");
         builder.Property(o => o.Code).IsRequired().HasMaxLength(10);
 
         builder.HasIndex(o => o.TenantId).HasDatabaseName("IX_otp_codes_tenant_id");
         builder.HasIndex(o => o.CustomerAccountId);
-        builder.HasIndex(o => o.AdminId);
+        builder.HasIndex(o => o.UserId);
         builder.HasIndex(o => o.ExpiresAt);
 
         builder
@@ -28,9 +29,9 @@ public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
-            .HasOne(o => o.Admin)
+            .HasOne(o => o.User)
             .WithMany()
-            .HasForeignKey(o => o.AdminId)
+            .HasForeignKey(o => o.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

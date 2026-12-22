@@ -22,7 +22,7 @@ internal static class TenantUserLookupQueryHelper
     )
     {
         var fuzzyPool = await dbContext
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a => a.TenantId != null && a.TenantId == tenantId && !a.IsDeleted && a.IsActive)
             .OrderBy(a => a.FirstName)
             .ThenBy(a => a.LastName)

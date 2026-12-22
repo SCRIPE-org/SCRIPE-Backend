@@ -56,8 +56,8 @@ public sealed class RegisterDeviceCommandHandler
         if (existing is not null)
         {
             var isOwner = _currentUser.IsAdmin
-                ? existing.AdminId == _currentUser.Id && existing.CustomerAccountId is null
-                : existing.CustomerAccountId == _currentUser.Id && existing.AdminId is null;
+                ? existing.UserId == _currentUser.Id && existing.CustomerAccountId is null
+                : existing.CustomerAccountId == _currentUser.Id && existing.UserId is null;
             if (!isOwner)
             {
                 return Error.Forbidden(
@@ -79,7 +79,7 @@ public sealed class RegisterDeviceCommandHandler
 
         var device = new DeviceRegistration
         {
-            AdminId = _currentUser.IsAdmin ? _currentUser.Id : null,
+            UserId = _currentUser.IsAdmin ? _currentUser.Id : null,
             CustomerAccountId = _currentUser.IsAdmin ? null : _currentUser.Id,
             TenantId = callerTenantId,
             DeviceIdentifier = request.DeviceIdentifier,

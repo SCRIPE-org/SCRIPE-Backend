@@ -80,7 +80,7 @@ public sealed class TotpReplayWindowAndLockingTests
     [Fact]
     public async Task TotpVerificationGuard_ShouldEnforceMonotonicStepProgression_AndNotClobberStateOnInvalidCode()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "step.guard",
@@ -172,7 +172,7 @@ public sealed class TotpReplayWindowAndLockingTests
     public async Task SudoAndConfirm2FA_ShouldAcquireSharedLockKey_AndRecordLockoutFailures()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "lock.admin",
@@ -181,7 +181,7 @@ public sealed class TotpReplayWindowAndLockingTests
             IsTwoFactorEnabled = false,
             TwoFactorSecret = "SECRET",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var tfa = Substitute.For<ITfaService>();
         tfa.VerifyCode("SECRET", "000000").Returns(false);
@@ -343,7 +343,7 @@ public sealed class TotpReplayWindowAndLockingTests
     public async Task RegenerateBackupCodes_ShouldAcquireSharedLock_RecordFailures_AndBlockLockedAdmin()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "regen.lock",
@@ -351,7 +351,7 @@ public sealed class TotpReplayWindowAndLockingTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var distLock = Substitute.For<IDistributedLock>();
         distLock
@@ -435,7 +435,7 @@ public sealed class TotpReplayWindowAndLockingTests
             .ToLowerInvariant();
         tfa.VerifyBackupCode("LEGACY88", [legacySha]).Should().BeTrue();
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(new[] { hmacHash, legacySha }),
@@ -462,13 +462,13 @@ public sealed class TotpReplayWindowAndLockingTests
     {
         var tfa = CreateHardenedTfaService();
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "adm.enc",
             IsActive = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var enableAdmin = new Enable2FACommandHandler(

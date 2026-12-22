@@ -11,7 +11,7 @@ public sealed class IdentityEntityExistenceCheckerTests
     private readonly ICustomerAccountRepository _users =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IUserGroupRepository _userGroups = Substitute.For<IUserGroupRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IdentityEntityExistenceChecker _checker;
 
     public IdentityEntityExistenceCheckerTests()

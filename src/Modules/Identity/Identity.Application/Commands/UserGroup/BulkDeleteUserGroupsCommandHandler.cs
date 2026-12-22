@@ -19,7 +19,7 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
     IDataScopeService? dataScopeService = null,
     IRoleRepository? roleRepository = null

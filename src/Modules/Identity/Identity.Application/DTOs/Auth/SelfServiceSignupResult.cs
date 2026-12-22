@@ -32,7 +32,7 @@ public sealed record SelfServiceSignupResult(
     string? TenantCode,
     string? TenantName,
     string? RedirectUrl,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    Identity.Application.DTOs.User.UserResponse? UserProfile,
     // â”€â”€ checkout mode fields â”€â”€
     string? CheckoutUrl,
     string? SignupRef,

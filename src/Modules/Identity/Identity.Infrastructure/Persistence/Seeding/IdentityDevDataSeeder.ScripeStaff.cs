@@ -29,7 +29,7 @@ public partial class IdentityDevDataSeeder
         var specEmails = specs.Select(s => s.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existingAdmins = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 a.TenantId == scripeTenantId
                 && (
@@ -41,7 +41,7 @@ public partial class IdentityDevDataSeeder
             .ToListAsync(ct);
 
         var adminIds = new List<Guid>(specs.Count);
-        var adminsBySpec = new Dictionary<Guid, Admin>();
+        var adminsBySpec = new Dictionary<Guid, global::Identity.Domain.Entities.User>();
         var adminChanges = 0;
 
         foreach (var spec in specs)
@@ -54,7 +54,7 @@ public partial class IdentityDevDataSeeder
 
             if (admin is null)
             {
-                admin = new Admin
+                admin = new global::Identity.Domain.Entities.User
                 {
                     Id = spec.AdminId,
                     Username = spec.Username,
@@ -75,7 +75,7 @@ public partial class IdentityDevDataSeeder
                     ActiveBranchName = "Cairo HQ & Showcase Hub",
                     CreatedAt = utcNow.AddMonths(-6),
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(admin, ct);
                 adminChanges++;
             }
             else if (ApplyScripeStaffDefaults(admin, spec, hashedPassword))
@@ -134,7 +134,7 @@ public partial class IdentityDevDataSeeder
     }
 
     private static bool ApplyScripeStaffDefaults(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         ScripeInternalStaffAccountSpec spec,
         string hashedPassword
     )
@@ -208,7 +208,7 @@ public partial class IdentityDevDataSeeder
         IdentityDbContext context,
         Guid scripeTenantId,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, Admin> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
         IReadOnlyDictionary<string, Role> rolesByCode,
         IReadOnlyList<Guid> trackedAdminIds,
         HashSet<Guid> managedRoleIds,
@@ -247,7 +247,7 @@ public partial class IdentityDevDataSeeder
                 if (match is null)
                 {
                     await context.AdminRoles.AddAsync(
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
                             AdminId = adminId,

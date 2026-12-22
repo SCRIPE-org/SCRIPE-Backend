@@ -24,7 +24,7 @@ internal static partial class AccountScopePolicyHelper
     );
 
     internal static async Task<CallerCapabilityContext> ResolveCallerCapabilitiesAsync(
-        Admin? admin,
+        global::Identity.Domain.Entities.User? admin,
         ICurrentUser currentUser,
         IPermissionRepository? permissionRepository,
         ITenantPermissionRepository? tenantPermissionRepository,

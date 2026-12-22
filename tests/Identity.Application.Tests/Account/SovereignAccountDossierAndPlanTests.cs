@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
 using Identity.Application.Queries.Account;
@@ -36,7 +36,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         var tenantId = Guid.NewGuid();
         _ctx.CurrentUser.Id.Returns(adminId);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -50,7 +50,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminPreference { Id = Guid.NewGuid(), AdminId = adminId });
+            .Returns(new UserPreference { Id = Guid.NewGuid(), AdminId = adminId });
         _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<AdminClubMembershipReadModel>());
 
@@ -155,7 +155,7 @@ public sealed class SovereignAccountDossierAndPlanTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -218,7 +218,7 @@ public sealed class SovereignAccountDossierAndPlanTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -323,7 +323,7 @@ public sealed class SovereignAccountDossierAndPlanTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -362,7 +362,7 @@ public sealed class SovereignAccountDossierAndPlanTests
 
         _ctx.AdminRepo.GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -459,7 +459,7 @@ public sealed class SovereignAccountDossierAndPlanTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -521,7 +521,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         // Email mode rejects duplicate email owned by another admin in same workspace.
         _ctx.AdminRepo.GetByEmailAsync("taken@al-ahly.org", tenantId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -588,7 +588,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         Assert.Contains("\"OrganizationMemberships\":", dossierJson);
         Assert.Contains("\"ClubMemberships\":", dossierJson);
 
-        var adminResp = new AdminResponse(
+        var adminResp = new UserResponse(
             "a1",
             "ops",
             "Laila",
@@ -674,7 +674,7 @@ public sealed class SovereignAccountDossierAndPlanTests
 
         Assert.True(regResult.IsSuccess);
         Assert.NotNull(persisted);
-        Assert.Null(persisted!.AdminId);
+        Assert.Null(persisted!.UserId);
         Assert.Equal(userId, persisted.CustomerAccountId);
 
         devicesRepo

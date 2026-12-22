@@ -21,7 +21,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         bool staySignedIn,
         string? ipAddress,
         CancellationToken ct,
-        Identity.Domain.Entities.Admin? preloadedAdmin = null
+        Identity.Domain.Entities.User? preloadedAdmin = null
     )
     {
         var admin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);

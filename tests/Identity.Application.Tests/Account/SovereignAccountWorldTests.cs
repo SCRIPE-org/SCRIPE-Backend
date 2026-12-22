@@ -35,7 +35,7 @@ public sealed class SovereignAccountWorldTests
         var adminId = Guid.NewGuid();
         _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -136,7 +136,7 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -150,7 +150,7 @@ public sealed class SovereignAccountWorldTests
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
+            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
@@ -290,7 +290,7 @@ public sealed class SovereignAccountWorldTests
                 },
             ],
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -299,7 +299,7 @@ public sealed class SovereignAccountWorldTests
             PasswordHash = "hash",
             AdminRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     AdminId = adminId,
                     RoleId = role.Id,

@@ -10,7 +10,7 @@ using Core.Application.Localization;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Mapping;
 using Identity.Application.Options;
@@ -462,7 +462,7 @@ public sealed class Fido2PasskeyServiceTests
     public void AdminPasskeyMaps_ToResponse_ShouldProjectAllFields_UsingCompileTimeMapper()
     {
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        var entity = new AdminPasskey
+        var entity = new UserPasskey
         {
             Id = Guid.NewGuid(),
             AdminId = Guid.NewGuid(),
@@ -777,8 +777,8 @@ public sealed class Fido2PasskeyServiceTests
                     IsSuspended = false,
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -790,7 +790,7 @@ public sealed class Fido2PasskeyServiceTests
                 }
             );
             seedDb.AdminPasskeys.Add(
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
                     AdminId = adminId,
@@ -817,7 +817,7 @@ public sealed class Fido2PasskeyServiceTests
         var anonCurrentUser = Substitute.For<ICurrentUser>();
         anonCurrentUser.TenantId.Returns((Guid?)null);
 
-        var adminRepo = new AdminRepository(loginDb, anonCurrentUser);
+        var adminRepo = new UserRepository(loginDb, anonCurrentUser);
         var passkeyRepo = new AdminPasskeyRepository(loginDb);
         var challengeRepo = new WebAuthnChallengeRepository(loginDb);
         var refreshRepo = new RefreshTokenRepository(loginDb);
@@ -856,7 +856,7 @@ public sealed class Fido2PasskeyServiceTests
 
         var securityService = Substitute.For<IAdminSecurityService>();
         securityService
-            .ExtractTokenData(Arg.Any<Identity.Domain.Entities.Admin>())
+            .ExtractTokenData(Arg.Any<Identity.Domain.Entities.User>())
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["TenantAdmin"],

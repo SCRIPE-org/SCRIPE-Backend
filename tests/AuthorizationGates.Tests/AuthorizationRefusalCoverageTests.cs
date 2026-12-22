@@ -599,7 +599,7 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::GetDefaultPipeline_WithoutReadPermission_ShouldReturnForbidden",
         [typeof(Core.Application.Features.Notification.Commands.SendNotificationCommandHandler)] =
             "tests/Communication.Application.Tests/SendNotificationCommandHandlerTests.cs::Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess",
-        [typeof(Identity.Application.Commands.Admin.TransferAdminCommandHandler)] =
+        [typeof(Identity.Application.Commands.User.TransferUserCommandHandler)] =
             "tests/Identity.Application.Tests/TransferAdminTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
         [typeof(Identity.Application.Commands.Role.AssignPermissionsToRoleCommandHandler)] =
             "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::AssignPermissions_DeniesSystemRoleBeforePermissionMutation",
@@ -753,11 +753,11 @@ public sealed class AuthorizationRefusalCoverageTests
             + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
 
         // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
-        [typeof(Identity.Application.Commands.Admin.RemoveRoleFromAdminCommandHandler)] =
+        [typeof(Identity.Application.Commands.User.RemoveRoleFromUserCommandHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
             + "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
-        [typeof(Identity.Application.Commands.Admin.TransferProtectionCommandHandler)] =
+        [typeof(Identity.Application.Commands.User.TransferProtectionCommandHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
             + "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",

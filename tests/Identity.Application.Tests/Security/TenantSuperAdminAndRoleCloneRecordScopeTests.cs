@@ -42,8 +42,8 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "club.founder",

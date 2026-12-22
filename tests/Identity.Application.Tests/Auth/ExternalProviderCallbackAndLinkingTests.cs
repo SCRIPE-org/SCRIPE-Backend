@@ -71,7 +71,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             Settings = new TenantSettings { IdentityProviderMode = "inherit" },
         };
 
-        var falconAdmin = new Admin
+        var falconAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = falcon.Id,
@@ -80,7 +80,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var ahlyAdmin = new Admin
+        var ahlyAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = ahly.Id,
@@ -103,7 +103,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
 
         var oidcClient = Substitute.For<IOidcClientService>();
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
 
@@ -117,7 +117,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = falconAdmin.Id,
+                    UserId = falconAdmin.Id,
                     IdentityProviderId = globalIdpId,
                     ProviderKey = "sub-falcon",
                 },
@@ -275,17 +275,17 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     ProviderKey = "shared-sub",
                 }
             );
-        var adminLinkRepo = Substitute.For<IAdminRepository>();
+        var adminLinkRepo = Substitute.For<IUserRepository>();
         adminLinkRepo.GetByIdAsync(ahlyAdmin.Id, Arg.Any<CancellationToken>()).Returns(ahlyAdmin);
 
-        var linkHandler = new LinkAdminExternalAccountCommandHandler(
+        var linkHandler = new LinkUserExternalAccountCommandHandler(
             linkExt,
             idpRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             adminLinkRepo
         );
         var linkResult = await linkHandler.Handle(
-            new LinkAdminExternalAccountCommand(
+            new LinkUserExternalAccountCommand(
                 ahlyAdmin.Id,
                 oktaBId,
                 "okta",
@@ -342,7 +342,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             Name = "Club A",
             IsActive = true,
         };
-        var adminNoNav = new Admin
+        var adminNoNav = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = club.Id,
@@ -375,12 +375,12 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminNoNav.Id,
+                    UserId = adminNoNav.Id,
                     IdentityProviderId = samlProvider.Id,
                     ProviderKey = "saml-sub-1",
                 },
             ]);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdIgnoreFiltersAsync(adminNoNav.Id, Arg.Any<CancellationToken>())
             .Returns(adminNoNav);

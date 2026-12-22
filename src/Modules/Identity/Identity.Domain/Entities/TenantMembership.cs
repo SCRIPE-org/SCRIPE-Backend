@@ -43,7 +43,7 @@ public class TenantMembership : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the member administrator.</summary>
-    public virtual Admin Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User Admin { get; set; } = null!;
 
     /// <summary>Navigation property to the granted member tenant.</summary>
     public virtual Tenant MemberTenant { get; set; } = null!;
