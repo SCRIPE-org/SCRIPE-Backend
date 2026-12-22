@@ -331,7 +331,25 @@ public sealed class CreateGovernedEnrollmentCommandHandler
                 );
             }
 
-            priceAmount = request.PriceAmount ?? 0m;
+            if (!request.PriceAmount.HasValue)
+            {
+                if (request.SettlementMode != CommercialSettlementMode.FreeNonCommercial)
+                {
+                    return Result.Failure<EnrollmentDto>(
+                        Error.Validation(
+                            ErrorCodes.Required,
+                            "An explicit PriceAmount is required when CatalogPricing is unavailable, unless SettlementMode is FreeNonCommercial."
+                        )
+                    );
+                }
+
+                priceAmount = 0m;
+            }
+            else
+            {
+                priceAmount = request.PriceAmount.Value;
+            }
+
             if (priceAmount < 0m)
             {
                 return Result.Failure<EnrollmentDto>(
@@ -340,9 +358,22 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             }
 
             quoteId = null;
-            priceCurrency = string.IsNullOrWhiteSpace(request.PriceCurrency)
-                ? "SAR"
-                : request.PriceCurrency.Trim().ToUpperInvariant();
+            var trimmedCurrency = request.PriceCurrency?.Trim().ToUpperInvariant();
+            if (
+                string.IsNullOrWhiteSpace(trimmedCurrency)
+                || trimmedCurrency.Length != 3
+                || !trimmedCurrency.All(char.IsLetter)
+            )
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        "A valid three-letter ISO 4217 PriceCurrency is required for governed enrollment."
+                    )
+                );
+            }
+
+            priceCurrency = trimmedCurrency;
         }
 
         var modeResult = await EnrollmentCommercialHelper.ResolveSettlementModeAsync(

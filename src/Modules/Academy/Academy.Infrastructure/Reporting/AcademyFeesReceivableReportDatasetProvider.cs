@@ -504,7 +504,12 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
     )
     {
         var primary = summaries.FirstOrDefault();
-        var cur = primary?.CurrencyCode ?? "SAR";
+        var cur = string.IsNullOrWhiteSpace(primary?.CurrencyCode) ? null : primary.CurrencyCode;
+        var curLabel = cur is not null ? $" ({cur})" : string.Empty;
+        var invoicedText = cur is not null ? $"{cur} {(primary?.TotalInvoiced ?? 0m):N2}" : "—";
+        var outstandingText = cur is not null
+            ? $"{cur} {(primary?.TotalOutstanding ?? 0m):N2}"
+            : "—";
         var cards = new List<ReportKpiCard>
         {
             new(
@@ -517,10 +522,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 true
             ),
             new(
-                isAr ? $"إجمالي المفوتر ({cur})" : $"Invoiced ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalInvoiced ?? 0m):N2}",
+                isAr ? $"إجمالي المفوتر{curLabel}" : $"Invoiced{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : invoicedText,
                 isAr
                     ? $"{primary?.InvoicedCount ?? 0} فاتورة"
                     : $"{primary?.InvoicedCount ?? 0} invoiced",
@@ -529,10 +532,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 hideTotals
             ),
             new(
-                isAr ? $"المتبقي ({cur})" : $"Outstanding ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalOutstanding ?? 0m):N2}",
+                isAr ? $"المتبقي{curLabel}" : $"Outstanding{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : outstandingText,
                 isAr
                     ? $"{primary?.OutstandingCount ?? 0} قيد التحصيل"
                     : $"{primary?.OutstandingCount ?? 0} open",

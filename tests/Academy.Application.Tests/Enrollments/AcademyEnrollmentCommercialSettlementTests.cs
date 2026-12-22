@@ -112,6 +112,59 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
     }
 
     [Fact]
+    public async Task CreateEnrollment_WithoutCatalogPricing_MissingPriceOrInvalidCurrency_FailsValidationWithoutFabricatingZeroOrSar()
+    {
+        var handler = CreateEnrollmentHandler(
+            pricingContract: null,
+            capabilityResolver: new StubCapabilityResolver(
+                new CommercialCapabilities(
+                    _tenantId,
+                    CatalogPricingDeployed: false,
+                    CatalogPricingEnabled: false,
+                    FinanceDeployed: false,
+                    FinanceEnabled: false,
+                    VenueDeployed: false,
+                    VenueEnabled: false,
+                    SportsCoreDeployed: true,
+                    SportsCoreEnabled: true
+                )
+            ),
+            onAdded: _ => { },
+            out _,
+            out _,
+            out _,
+            out _,
+            out _
+        );
+
+        var missingPriceResult = await handler.Handle(
+            new CreateGovernedEnrollmentCommand(
+                _athleteId,
+                _offeringId,
+                PriceAmount: null,
+                PriceCurrency: "EGP",
+                SettlementMode: CommercialSettlementMode.ExternalSettlement
+            ),
+            CancellationToken.None
+        );
+        missingPriceResult.IsFailure.Should().BeTrue();
+        missingPriceResult.Error.Code.Should().Be(ErrorCodes.Required);
+
+        var missingCurrencyResult = await handler.Handle(
+            new CreateGovernedEnrollmentCommand(
+                _athleteId,
+                _offeringId,
+                PriceAmount: 300m,
+                PriceCurrency: "",
+                SettlementMode: CommercialSettlementMode.ExternalSettlement
+            ),
+            CancellationToken.None
+        );
+        missingCurrencyResult.IsFailure.Should().BeTrue();
+        missingCurrencyResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
     public async Task CreateEnrollment_CatalogPricingAndBillingBypassGuards_EnforceAuthority()
     {
         var pricingMock = Substitute.For<ICatalogPricingContract>();
