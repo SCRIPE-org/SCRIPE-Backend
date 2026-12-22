@@ -20,7 +20,12 @@ namespace API.Controllers.CatalogPricing;
 [EnableRateLimiting("per-user")]
 public sealed class ResourceRentalPricingController(ISender mediator) : ControllerBase
 {
-    /// <summary>Returns the authoritative configured standard rate for one operationally scoped resource.</summary>
+    /// <summary>
+    /// Returns the authoritative standard-rate configuration state for one operationally scoped resource:
+    /// <c>200 OK</c> with <c>configured: true</c> when priced, <c>200 OK</c> with <c>configured: false</c>
+    /// when the authorized resource exists without a rental rate, or <c>404 Not Found</c> only when the
+    /// resource does not exist or is outside the caller's tenant/operational scope.
+    /// </summary>
     [HttpGet("{schedulableResourceId}")]
     [PermissionRequired("catalog-pricing.view-commercials.view")]
     [ProducesResponseType(
@@ -28,6 +33,7 @@ public sealed class ResourceRentalPricingController(ISender mediator) : Controll
         StatusCodes.Status200OK
     )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Get(
         string schedulableResourceId,
         CancellationToken ct = default
