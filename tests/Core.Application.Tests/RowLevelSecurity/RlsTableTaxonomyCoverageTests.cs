@@ -264,17 +264,17 @@ public sealed class RlsTableTaxonomyCoverageTests
         foreach (
             var sovereignEntity in new[]
             {
-                "Admin",
-                "AdminDelegation",
-                "AdminPreference",
-                "AdminRole",
-                "AdminSecurityProfile",
-                "AdminWorkspacePin",
+                "User",
+                "UserDelegation",
+                "UserPreference",
+                "UserRole",
+                "UserSecurityProfile",
+                "UserWorkspacePin",
                 "PersonalAccessToken",
                 "DeviceRegistration",
                 "RefreshToken",
                 "OtpCode",
-                "AdminPasskey",
+                "UserPasskey",
                 "ScopeGrant",
             }
         )
@@ -482,7 +482,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             ("Identity", "DeviceRegistration"),
             ("Identity", "RefreshToken"),
             ("Identity", "OtpCode"),
-            ("Identity", "AdminPasskey"),
+            ("Identity", "UserPasskey"),
             ("Identity", "ScopeGrant"),
             ("CRM", "CrmLead"),
             ("Venue", "Reservation"),
