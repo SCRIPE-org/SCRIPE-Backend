@@ -539,4 +539,27 @@ public class CatalogPricingContractIntegrityTests
             .AddAsync(Arg.Any<PriceQuoteLine>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("US")]
+    [InlineData("12A")]
+    public async Task ValidateOrResolveQuote_WhenCurrencyMissingOrInvalid_FailsValidationWithoutFabricatingSar(
+        string invalidCurrency
+    )
+    {
+        var result = await _sut.ValidateOrResolveQuoteAsync(
+            Guid.NewGuid(),
+            null,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            invalidCurrency,
+            null
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _quotes.DidNotReceive().AddAsync(Arg.Any<PriceQuote>(), Arg.Any<CancellationToken>());
+    }
 }

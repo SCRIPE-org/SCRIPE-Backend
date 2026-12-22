@@ -18,8 +18,8 @@ public partial class Reservation
         Guid? branchId,
         Guid? siteId,
         Guid? departmentId,
-        string currencyCode,
-        decimal totalAmount,
+        string? currencyCode,
+        decimal? totalAmount,
         string idempotencyKey,
         string? inlineExternalReference,
         Guid? confirmedByActorId,
@@ -34,6 +34,34 @@ public partial class Reservation
         {
             throw new InvalidOperationException(
                 "A commercial commitment event requires a confirmed, tenant-owned reservation."
+            );
+        }
+
+        if (totalAmount.HasValue && totalAmount.Value < 0m)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(totalAmount),
+                "Reservation commercial commitment amount cannot be negative."
+            );
+        }
+
+        string? normalizedCurrency = null;
+        if (!string.IsNullOrWhiteSpace(currencyCode))
+        {
+            normalizedCurrency = currencyCode.Trim().ToUpperInvariant();
+            if (normalizedCurrency.Length != 3 || !normalizedCurrency.All(char.IsLetter))
+            {
+                throw new ArgumentException(
+                    "Currency code must be a three-letter ISO 4217 code.",
+                    nameof(currencyCode)
+                );
+            }
+        }
+        else if (totalAmount.HasValue && totalAmount.Value > 0m)
+        {
+            throw new ArgumentException(
+                "A three-letter ISO 4217 currency code is required for a priced reservation commitment.",
+                nameof(currencyCode)
             );
         }
 
@@ -99,9 +127,7 @@ public partial class Reservation
                 departmentId,
                 PriceSnapshotId,
                 SettlementMode,
-                string.IsNullOrWhiteSpace(currencyCode)
-                    ? "SAR"
-                    : currencyCode.Trim().ToUpperInvariant(),
+                normalizedCurrency,
                 totalAmount,
                 RequestedStartUtc,
                 RequestedEndUtc,

@@ -83,7 +83,12 @@ public sealed partial class PriceSnapshotCaptureService
         if (existing is not null)
         {
             return MatchesCaptureIntent(existing, request, normalizedSourceTypeKey)
-                ? new PriceSnapshotCaptureResult(existing.Id, WasIdempotentReplay: true)
+                ? new PriceSnapshotCaptureResult(
+                    existing.Id,
+                    WasIdempotentReplay: true,
+                    existing.CurrencyCode,
+                    existing.GrandTotal
+                )
                 : Error.Conflict(
                     ErrorCodes.OperationConflict,
                     _l["pricing.snapshotIdempotencyConflict"]
@@ -179,7 +184,12 @@ public sealed partial class PriceSnapshotCaptureService
                 replay is not null
                 && MatchesCaptureIntent(replay, request, normalizedSourceTypeKey)
             )
-                return new PriceSnapshotCaptureResult(replay.Id, WasIdempotentReplay: true);
+                return new PriceSnapshotCaptureResult(
+                    replay.Id,
+                    WasIdempotentReplay: true,
+                    replay.CurrencyCode,
+                    replay.GrandTotal
+                );
 
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
@@ -194,7 +204,12 @@ public sealed partial class PriceSnapshotCaptureService
             request.ReservationId,
             quote.Id
         );
-        return new PriceSnapshotCaptureResult(snapshot.Id, WasIdempotentReplay: false);
+        return new PriceSnapshotCaptureResult(
+            snapshot.Id,
+            WasIdempotentReplay: false,
+            snapshot.CurrencyCode,
+            snapshot.GrandTotal
+        );
     }
 
     public async Task<Result> MarkBoundAsync(

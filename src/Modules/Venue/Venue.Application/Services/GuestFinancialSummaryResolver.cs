@@ -39,10 +39,10 @@ public static class GuestFinancialSummaryResolver
 
             return new GuestFinancialSummaryResponse(
                 InvoiceNumber: reservation.ExternalSettlementReference,
-                CurrencyCode: "SAR",
-                TotalAmount: 0m,
-                PaidAmount: 0m,
-                OutstandingAmount: 0m,
+                CurrencyCode: null,
+                TotalAmount: null,
+                PaidAmount: null,
+                OutstandingAmount: null,
                 Status: status
             );
         }
@@ -58,10 +58,10 @@ public static class GuestFinancialSummaryResolver
         {
             return new GuestFinancialSummaryResponse(
                 InvoiceNumber: null,
-                CurrencyCode: "SAR",
-                TotalAmount: 0m,
-                PaidAmount: 0m,
-                OutstandingAmount: 0m,
+                CurrencyCode: null,
+                TotalAmount: null,
+                PaidAmount: null,
+                OutstandingAmount: null,
                 Status: "Unavailable"
             );
         }
