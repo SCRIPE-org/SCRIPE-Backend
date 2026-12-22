@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountDossierQuery"/>.
-/// Loads personal B2B profile, multi-tenant/branch memberships, and dynamic custom fields for "identity.admin".
+/// Loads personal B2B profile, multi-tenant/branch memberships, and dynamic custom fields for "identity.user".
 /// </summary>
 public sealed class GetAccountDossierQueryHandler
     : IRequestHandler<GetAccountDossierQuery, Result<AccountDossierDto>>
@@ -103,7 +103,7 @@ public sealed class GetAccountDossierQueryHandler
         {
             customFields = (
                 await _customFieldService.GetFieldsForSetupAsync(
-                    "identity.admin",
+                    "identity.user",
                     admin.Id,
                     admin.TenantId,
                     ct

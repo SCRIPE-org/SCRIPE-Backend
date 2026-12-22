@@ -48,12 +48,12 @@ public sealed class StreamUsersQueryHandler
         var isSystemProtected = _currentUser.IsSystemProtectedAdmin;
         var effectiveScope =
             _dataScopeService != null
-                ? await _dataScopeService.GetEffectiveScopeAsync("admins.view", cancellationToken)
+                ? await _dataScopeService.GetEffectiveScopeAsync("users.view", cancellationToken)
                 : null;
         var accessibleTenantIds =
             _dataScopeService != null
                 ? await _dataScopeService.GetAccessibleTenantIdsAsync(
-                    "admins.view",
+                    "users.view",
                     cancellationToken
                 )
                 : null;

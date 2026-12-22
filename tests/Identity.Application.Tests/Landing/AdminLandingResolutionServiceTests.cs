@@ -935,7 +935,7 @@ public sealed class AdminLandingResolutionServiceTests
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var queryHandler = new GetUserEffectiveLandingQueryHandler(
@@ -1078,7 +1078,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1102,7 +1102,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1127,7 +1127,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-tenant-a").Returns(tenantA);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
         _security
             .ExtractTokenData(admin)
@@ -1247,7 +1247,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-member-tenant").Returns(memberTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         // Home token has CRM ONLY; does NOT have venue.bookings.view!
         _security
@@ -1350,7 +1350,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-sibling").Returns(siblingTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)
@@ -1439,7 +1439,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-other").Returns(otherTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)

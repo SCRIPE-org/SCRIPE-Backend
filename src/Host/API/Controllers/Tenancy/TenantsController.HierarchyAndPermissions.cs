@@ -62,7 +62,7 @@ public sealed partial class TenantsController
     /// <param name="search">Optional search filter.</param>
     /// <returns>The tenant subtree including the current tenant and descendants.</returns>
     [HttpGet("current-tenant/hierarchy")]
-    [PermissionRequired("admins.transfer")]
+    [PermissionRequired("users.transfer")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCurrentTenantHierarchy([FromQuery] string? search = null)
     {

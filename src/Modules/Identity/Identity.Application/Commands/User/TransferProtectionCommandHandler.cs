@@ -99,7 +99,7 @@ public sealed class TransferProtectionCommandHandler
             || (_currentUser.Id.HasValue && _currentUser.Id.Value == fromAdmin.Id);
         var hasAssignRoles =
             _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermissionForTenant("admins.assign_roles", toAdmin.TenantId);
+            || _currentUser.HasPermissionForTenant("users.assign_roles", toAdmin.TenantId);
         if (!isOwnerOrProtected || !hasAssignRoles)
             return AccountScopePolicyHelper.Forbidden(_l);
 

@@ -29,7 +29,7 @@ public sealed record CreateUserCommand(
     public string[] CachePrefixesToInvalidate => ["Admin:", "UserGroup:"];
 
     /// <summary>Gets the required feature gate name.</summary>
-    public string RequiredFeatureName => "Identity.Admins.Enabled";
+    public string RequiredFeatureName => "Identity.Users.Enabled";
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "admin.created";

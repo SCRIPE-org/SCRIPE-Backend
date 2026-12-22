@@ -67,7 +67,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
             && !currentUser.HasPermissionForTenant(
-                "admins.delete",
+                "users.delete",
                 tenantId ?? currentUser.TenantId
             )
         )

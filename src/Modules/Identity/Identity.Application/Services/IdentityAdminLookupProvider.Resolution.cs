@@ -19,7 +19,7 @@ public sealed partial class IdentityAdminLookupProvider
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminProjectionFields))
         {
             return null;
@@ -54,7 +54,7 @@ public sealed partial class IdentityAdminLookupProvider
             return result;
         }
 
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminSearchOrProjectionFields))
         {
             return result;

@@ -34,7 +34,7 @@ public partial class TenantQuotaService
 
         var maxAdmins = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             s => s?.MaxAdmins ?? -1,
             ct
         );
@@ -62,7 +62,7 @@ public partial class TenantQuotaService
         var currentSubTenants = await _tenantRepository.CountChildrenAsync(tenantId, ct);
         var currentUserGroups = await _userGroupRepository.CountByTenantIdAsync(tenantId, ct);
 
-        var adminPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "admin", ct);
+        var adminPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "user", ct);
         var tenantPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "subtenant", ct);
 
         var status = new TenantQuotaStatus(

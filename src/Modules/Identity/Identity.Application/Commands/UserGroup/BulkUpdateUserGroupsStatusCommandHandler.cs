@@ -39,7 +39,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         if (
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant("admins.update", currentUser.TenantId)
+            && !currentUser.HasPermissionForTenant("users.update", currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 

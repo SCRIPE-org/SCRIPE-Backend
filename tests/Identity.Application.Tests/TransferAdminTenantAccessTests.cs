@@ -35,11 +35,11 @@ public sealed class TransferAdminTenantAccessTests
         encryption.TryDecrypt("target").Returns(TargetTenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(SourceTenantId);
-        currentUser.HasPermissionForTenant("admins.transfer", SourceTenantId).Returns(true);
-        currentUser.HasPermissionForTenant("admins.transfer", TargetTenantId).Returns(false);
+        currentUser.HasPermissionForTenant("users.transfer", SourceTenantId).Returns(true);
+        currentUser.HasPermissionForTenant("users.transfer", TargetTenantId).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.transfer", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.transfer", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>)[SourceTenantId]);
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
@@ -103,11 +103,11 @@ public sealed class TransferAdminTenantAccessTests
         encryption.TryDecrypt("role").Returns(RoleId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(SourceTenantId);
-        currentUser.HasPermissionForTenant("admins.transfer", SourceTenantId).Returns(true);
-        currentUser.HasPermissionForTenant("admins.transfer", TargetTenantId).Returns(true);
+        currentUser.HasPermissionForTenant("users.transfer", SourceTenantId).Returns(true);
+        currentUser.HasPermissionForTenant("users.transfer", TargetTenantId).Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.transfer", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.transfer", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>)[SourceTenantId, TargetTenantId]);
         var localizer = Substitute.For<ILocalizer>();
         localizer["role.protectedRoleExclusive"].Returns("Protected role is exclusive");
@@ -198,11 +198,11 @@ public sealed class TransferAdminTenantAccessTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(SourceTenantId);
-        currentUser.HasPermissionForTenant("admins.transfer", SourceTenantId).Returns(true);
-        currentUser.HasPermissionForTenant("admins.transfer", TargetTenantId).Returns(true);
+        currentUser.HasPermissionForTenant("users.transfer", SourceTenantId).Returns(true);
+        currentUser.HasPermissionForTenant("users.transfer", TargetTenantId).Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.transfer", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.transfer", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>)[SourceTenantId, TargetTenantId]);
 
         var handler = new TransferUserCommandHandler(

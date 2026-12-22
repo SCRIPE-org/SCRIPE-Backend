@@ -306,7 +306,7 @@ public sealed class TenantDrilldownTenantAccessTests
     {
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("admins.transfer").Returns(true);
+        currentUser.HasPermission("users.transfer").Returns(true);
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 

@@ -107,7 +107,7 @@ public sealed class CrossTenantMembershipIsolationTests
             new Permission
             {
                 Id = adminsPermId,
-                Resource = "admins",
+                Resource = "users",
                 Action = "view",
                 RequiredModule = "Identity",
                 IsActive = true,
@@ -318,7 +318,7 @@ public sealed class CrossTenantMembershipIsolationTests
             new StubProvider(
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("crm.opportunities", "read", "CRM", requiredFeature: "CRM.Enabled"),
-                Def("admins", "view", "Identity", isGloballyAvailable: true),
+                Def("users", "view", "Identity", isGloballyAvailable: true),
                 Def("parties", "view", "PartyKernel", isGloballyAvailable: true)
             ),
         ]);
@@ -340,8 +340,8 @@ public sealed class CrossTenantMembershipIsolationTests
             .Permissions.Should()
             .BeEquivalentTo(["crm.leads.view", "crm.opportunities.read"]);
         explicitCtx.RestrictedFields.Should().NotBeNull();
-        explicitCtx.RestrictedFields!.Should().ContainKey("admins");
-        explicitCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
+        explicitCtx.RestrictedFields!.Should().ContainKey("users");
+        explicitCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
         explicitCtx.RestrictedFields!.Should().NotContainKey("parties");
         explicitCtx.RestrictedFields!.Should().NotContainKey("crm.opportunities");
 
@@ -351,7 +351,7 @@ public sealed class CrossTenantMembershipIsolationTests
         var mirroredCtx = await resolver.ResolveAsync(adminId, targetTenantB);
         mirroredCtx.Should().NotBeNull();
         mirroredCtx!.RestrictedFields.Should().NotBeNull();
-        mirroredCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
+        mirroredCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
         mirroredCtx
             .RestrictedFields!["crm.opportunities"]
             .Should()

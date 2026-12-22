@@ -783,7 +783,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         user.EffectiveTenantId.Returns(TenantA);
         user.IsSystemProtectedAdmin.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantA).Returns(true);
-        user.HasPermissionForTenant("admins.delete", TenantA).Returns(true);
+        user.HasPermissionForTenant("users.delete", TenantA).Returns(true);
 
         var handler = new BulkDeleteUserGroupsCommandHandler(
             repository,

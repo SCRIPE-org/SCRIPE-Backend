@@ -40,11 +40,11 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Key = "identity.admin",
+                Key = "identity.user",
                 OwningModule = "Identity",
                 DisplayNameEn = "Administrator",
                 DisplayNameAr = "المسؤول",
-                PermissionResource = "admins",
+                PermissionResource = "users",
                 HasFrontendScreen = true,
                 CreatedAt = utcNow,
             },
@@ -136,7 +136,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 TenantId = null,
-                EntityTypeKey = "identity.admin",
+                EntityTypeKey = "identity.user",
                 StableKey = "b2b_admin_dossier",
                 LabelEn = "B2B Executive Governance",
                 LabelAr = "الحوكمة التنفيذية",
@@ -343,7 +343,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         {
             new(
                 Key: "employee_badge_number",
-                EntityTypeKey: "identity.admin",
+                EntityTypeKey: "identity.user",
                 LabelEn: "Corporate Employee Badge ID",
                 LabelAr: "رقم البطاقة المؤسسية للموظف",
                 Type: CustomFieldValueType.Text,
@@ -357,7 +357,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "executive_department",
-                EntityTypeKey: "identity.admin",
+                EntityTypeKey: "identity.user",
                 LabelEn: "Executive Division / Cost Center",
                 LabelAr: "القسم التنفيذي / مركز التكلفة",
                 Type: CustomFieldValueType.Text,
@@ -371,7 +371,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "office_location",
-                EntityTypeKey: "identity.admin",
+                EntityTypeKey: "identity.user",
                 LabelEn: "Office Location / Primary Desk",
                 LabelAr: "موقع المكتب / المقر الرئيسي",
                 Type: CustomFieldValueType.Text,
@@ -385,7 +385,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "emergency_contact",
-                EntityTypeKey: "identity.admin",
+                EntityTypeKey: "identity.user",
                 LabelEn: "Emergency Contact Name & Phone",
                 LabelAr: "جهة اتصال الطوارئ ورقم الهاتف",
                 Type: CustomFieldValueType.Text,
@@ -659,32 +659,32 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
-        // B2B Admins ("identity.admin")
+        // B2B Admins ("identity.user")
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AhlySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "employee_badge_number",
             v => v.ValueText = "EMP-AHLY-1042"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AhlySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "executive_department",
             v => v.ValueText = "Executive Commercial & Venue Operations"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AhlySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "office_location",
             v => v.ValueText = "Cairo HQ — Tower A, Floor 4"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AhlySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "emergency_contact",
             v => v.ValueText = "Nadia Morgan (+20 100 555 8899)"
         );
@@ -692,28 +692,28 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         EnsureValue(
             DevSeedConstants.CityTenantId,
             DevSeedConstants.CitySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "employee_badge_number",
             v => v.ValueText = "EMP-CITY-2010"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
             DevSeedConstants.CitySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "executive_department",
             v => v.ValueText = "Multi-Branch Facility Administration"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
             DevSeedConstants.CitySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "office_location",
             v => v.ValueText = "New Cairo Campus — Admin Wing"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
             DevSeedConstants.CitySuperAdminId,
-            "identity.admin",
+            "identity.user",
             "emergency_contact",
             v => v.ValueText = "Karim Hassan (+20 100 777 3322)"
         );
@@ -809,7 +809,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         EnsureValue(
             DevSeedConstants.ArabContractorsTenantId,
             DevSeedConstants.ArabContractorsSuperAdminId,
-            "identity.admin",
+            "identity.user",
             "emergency_contact",
             v => v.ValueText = "Coach Ahmed Hassan (+20 110 000 0001)"
         );

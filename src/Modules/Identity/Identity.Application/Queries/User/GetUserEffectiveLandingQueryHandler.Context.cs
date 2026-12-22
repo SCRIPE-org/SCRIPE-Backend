@@ -32,7 +32,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     )
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.view",
+            "users.view",
             ct
         );
 

@@ -31,7 +31,7 @@ public class FieldRestrictionEnforcementBehaviorTests
         : IRequest<Result<Guid>>,
             IHasRestrictableFields
     {
-        public string RestrictableResource => "admins";
+        public string RestrictableResource => "users";
     }
 
     private sealed record BlanketCommand(string Payload)
@@ -114,7 +114,7 @@ public class FieldRestrictionEnforcementBehaviorTests
     public async Task Handle_HasRestrictableFields_EmptyRestrictedSet_ShouldCallNext()
     {
         var resolver = BuildResolver(
-            "admins" /* no restricted fields */
+            "users" /* no restricted fields */
         );
         var behavior = BuildBehavior<FieldsCommand>(resolver);
 
@@ -161,7 +161,7 @@ public class FieldRestrictionEnforcementBehaviorTests
     [Fact]
     public async Task Handle_HasRestrictableFields_RestrictedPropertyAtDefault_ShouldCallNext()
     {
-        var resolver = BuildResolver("admins", "Email");
+        var resolver = BuildResolver("users", "Email");
         var behavior = BuildBehavior<FieldsCommand>(resolver);
 
         var expectedId = Guid.NewGuid();
@@ -186,7 +186,7 @@ public class FieldRestrictionEnforcementBehaviorTests
     [Fact]
     public async Task Handle_HasRestrictableFields_RestrictedPropertyWithRealValue_ShouldReturnForbiddenAndNeverCallNext()
     {
-        var resolver = BuildResolver("admins", "Email");
+        var resolver = BuildResolver("users", "Email");
         var behavior = BuildBehavior<FieldsCommand>(resolver);
 
         var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
@@ -211,7 +211,7 @@ public class FieldRestrictionEnforcementBehaviorTests
     [Fact]
     public async Task Handle_HasRestrictableFields_NonRestrictedPropertyWithRealValue_ShouldCallNext()
     {
-        var resolver = BuildResolver("admins", "Email");
+        var resolver = BuildResolver("users", "Email");
         var behavior = BuildBehavior<FieldsCommand>(resolver);
 
         var expectedId = Guid.NewGuid();

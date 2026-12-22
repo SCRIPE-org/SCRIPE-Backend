@@ -149,7 +149,7 @@ public sealed partial class ResetUserPasswordCommandHandler
             _dataScopeService,
             _auditService,
             admin,
-            "admins.reset_password",
+            "users.reset_password",
             _l,
             ct,
             errorKeyOverride: "admin.cannotResetHigherPrivilege"

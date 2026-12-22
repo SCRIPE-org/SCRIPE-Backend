@@ -89,7 +89,7 @@ public class PermissionAuthorizationHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var context = BuildContext("admins.create", adminId, tenantId);
+        var context = BuildContext("users.create", adminId, tenantId);
         _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
 
         await _sut.HandleAsync(context);
@@ -102,10 +102,10 @@ public class PermissionAuthorizationHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var context = BuildContext("admins.create", adminId, tenantId);
+        var context = BuildContext("users.create", adminId, tenantId);
         _permissionCache
             .GetPermissionsAsync(adminId)
-            .Returns(new HashSet<string> { "admins.create" });
+            .Returns(new HashSet<string> { "users.create" });
 
         await _sut.HandleAsync(context);
 
@@ -115,7 +115,7 @@ public class PermissionAuthorizationHandlerTests
     [Fact]
     public async Task HandleRequirementAsync_WhenNotAuthenticated_ShouldNotSucceed()
     {
-        var requirement = new PermissionRequiredAttribute("admins.create");
+        var requirement = new PermissionRequiredAttribute("users.create");
         var context = new AuthorizationHandlerContext(
             new[] { requirement },
             new ClaimsPrincipal(),
@@ -137,7 +137,7 @@ public class PermissionAuthorizationHandlerTests
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
-        var requirement = new PermissionRequiredAttribute("admins.create");
+        var requirement = new PermissionRequiredAttribute("users.create");
         var context = new AuthorizationHandlerContext(new[] { requirement }, principal, null);
 
         await _sut.HandleAsync(context);

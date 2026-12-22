@@ -95,7 +95,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
             .GetCustomAttributes<PermissionRequiredAttribute>()
             .Select(a => a.Permission)
             .Should()
-            .Contain("admins.view");
+            .Contain("users.view");
 
         var sender = Substitute.For<ISender>();
         var streamSender = Substitute.For<IStreamSender>();

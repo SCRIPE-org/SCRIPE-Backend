@@ -69,7 +69,7 @@ public sealed class CustomFieldRestrictionResolverTests
         var resolver = Build(
             new Dictionary<string, List<string>>
             {
-                ["admins"] = new() { "salary" },
+                ["users"] = new() { "salary" },
                 [HostResource] = new() { "nationalId" },
             }
         );
@@ -115,7 +115,7 @@ public sealed class CustomFieldRestrictionResolverTests
     public void GetRestrictedKeys_ShouldBeEmpty_WhenTheResourceHasNoEntry()
     {
         var resolver = Build(
-            new Dictionary<string, List<string>> { ["admins"] = new() { "salary" } }
+            new Dictionary<string, List<string>> { ["users"] = new() { "salary" } }
         );
 
         // Fail-open on an unknown resource, asserted deliberately: the alternative blanks

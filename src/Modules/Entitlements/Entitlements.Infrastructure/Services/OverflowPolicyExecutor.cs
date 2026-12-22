@@ -73,7 +73,7 @@ public sealed class OverflowPolicyExecutor : IOverflowPolicyExecutor
     {
         return overflow.ResourceType switch
         {
-            "admin" => await _deactivator.DeactivateExcessAdminsAsync(
+            "user" => await _deactivator.DeactivateExcessAdminsAsync(
                 tenantId,
                 overflow.OverflowCount,
                 ct

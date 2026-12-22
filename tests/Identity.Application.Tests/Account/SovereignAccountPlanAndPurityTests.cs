@@ -69,7 +69,7 @@ public sealed class SovereignAccountPlanAndPurityTests
         Assert.Equal("Platform Sovereign Control Plane", result.Value.EditionDisplayName);
         Assert.Null(result.Value.SupportVerificationPin);
         Assert.Contains(result.Value.Quotas, q =>
-            q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited
+            q.QuotaCode == "Identity.Users.MaxPerTenant" && q.IsUnlimited
         );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

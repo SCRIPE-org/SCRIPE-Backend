@@ -52,7 +52,7 @@ public sealed class AdminImportCrossTenantOracleTests
         var permView = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "view",
             NameEn = "View Admins",
             IsActive = true,

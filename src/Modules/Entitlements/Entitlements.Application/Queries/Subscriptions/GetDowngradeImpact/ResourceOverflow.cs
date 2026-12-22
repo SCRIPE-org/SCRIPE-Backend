@@ -13,7 +13,7 @@ namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 public sealed record ResourceOverflow(
     /// <summary>Entity name key for localization (e.g. "admin", "role")</summary>
     string ResourceType,
-    /// <summary>Feature name that defines the limit (e.g. "Identity.Admins.MaxPerTenant")</summary>
+    /// <summary>Feature name that defines the limit (e.g. "Identity.Users.MaxPerTenant")</summary>
     string FeatureName,
     /// <summary>Current count of this resource for the tenant</summary>
     int CurrentCount,

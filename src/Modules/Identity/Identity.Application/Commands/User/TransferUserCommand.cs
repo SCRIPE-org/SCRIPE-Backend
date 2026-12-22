@@ -23,5 +23,5 @@ public sealed record TransferUserCommand(
         ["Admin:", "AccountDossier:", "Tenant:", "Roles:", "UserGroup:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the required feature gate name.</summary>
-    public string RequiredFeatureName => "Identity.Admins.Transfer.Enabled";
+    public string RequiredFeatureName => "Identity.Users.Transfer.Enabled";
 }

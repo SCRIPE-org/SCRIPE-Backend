@@ -238,7 +238,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
         if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)
         {
             var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 admin.Id,
                 admin.TenantId,
                 request.CustomFields,

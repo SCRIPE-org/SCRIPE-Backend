@@ -34,8 +34,8 @@ namespace Identity.Application.Tests;
 /// </summary>
 public class IdentityAdminLookupProviderTests
 {
-    private const string AdminKey = "identity.admin";
-    private const string AdminPermission = "admins.view";
+    private const string AdminKey = "identity.user";
+    private const string AdminPermission = "users.view";
 
     private static readonly Guid CallerTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ForeignTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -68,7 +68,7 @@ public class IdentityAdminLookupProviderTests
     public IdentityAdminLookupProviderTests()
     {
         _restrictedFields
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         new IdentityEntityTypeCatalog().Register(_entityTypes);
         ScopedTo(DataScope.OwnTenant, CallerTenant);
@@ -78,7 +78,7 @@ public class IdentityAdminLookupProviderTests
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(_ =>
                 Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
             );
@@ -247,7 +247,7 @@ public class IdentityAdminLookupProviderTests
         var entityType = _entityTypes.Get(AdminKey);
 
         entityType.Should().NotBeNull();
-        entityType!.PermissionResource.Should().Be("admins");
+        entityType!.PermissionResource.Should().Be("users");
         entityType.OwningModule.Should().Be("Identity");
     }
 
@@ -452,7 +452,7 @@ public class IdentityAdminLookupProviderTests
 
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest("IDENTITY.ADMIN", null, 1, 20),
+                new EntityLookupRequest("IDENTITY.USER", null, 1, 20),
                 TenantScope,
                 default
             );
@@ -702,7 +702,7 @@ public class IdentityAdminLookupProviderTests
             )
             .Returns(admin);
 
-        var row = await Provider().ResolveAsync("IDENTITY.ADMIN", admin.Id, TenantScope, default);
+        var row = await Provider().ResolveAsync("IDENTITY.USER", admin.Id, TenantScope, default);
 
         row.Should().NotBeNull();
         row!.Item.DisplayName.Should().Be("Sara Nabil");

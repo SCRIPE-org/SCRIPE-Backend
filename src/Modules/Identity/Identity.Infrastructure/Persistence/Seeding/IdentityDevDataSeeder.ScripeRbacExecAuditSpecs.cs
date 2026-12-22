@@ -9,7 +9,7 @@ public partial class IdentityDevDataSeeder
         BuildRolePermissionMap(
             "hierarchy",
             """
-            admins.view admins.view_details analytics-events.view analytics.view
+            users.view users.view_details analytics-events.view analytics.view
             analytics.view_children audit.view branches.view business-units.view
             catalog-pricing.calculate-quote.view catalog-pricing.view-commercials.view
             compliance_dashboard.view compliance_regulations.view compliance_reports.view
@@ -40,7 +40,7 @@ public partial class IdentityDevDataSeeder
         BuildRolePermissionMap(
             "own_tenant",
             """
-            admins.view admins.view_details analytics-events.view analytics.view
+            users.view users.view_details analytics-events.view analytics.view
             analytics.view_children apikeys.view availability-calendars.view
             availability-exceptions.view availability-search.view blackouts.view
             booking-holds.view booking-requests.view branches.view business-units.view

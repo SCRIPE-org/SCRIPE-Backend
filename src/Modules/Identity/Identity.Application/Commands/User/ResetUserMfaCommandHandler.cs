@@ -103,7 +103,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "users.update",
             ct
         );
         if (!AdminMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
@@ -112,8 +112,8 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         if (
             !_currentUser.IsSystemProtectedAdmin
             && !_currentUser.IsSuperAdmin
-            && !_currentUser.HasPermissionForTenant("admins.update", targetWithRoles.TenantId)
-            && !_currentUser.HasPermission("admins.update")
+            && !_currentUser.HasPermissionForTenant("users.update", targetWithRoles.TenantId)
+            && !_currentUser.HasPermission("users.update")
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -125,7 +125,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             _dataScopeService,
             _auditService,
             targetWithRoles,
-            "admins.update",
+            "users.update",
             _l,
             ct
         );

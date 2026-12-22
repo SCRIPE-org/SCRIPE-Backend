@@ -14,7 +14,7 @@ public sealed class IdentityEntityExistenceChecker(
 {
     /// <summary>Gets the entity type keys handled by this existence checker.</summary>
     public IReadOnlyList<string> HandledKeys { get; } =
-    ["identity.customer-account", "identity.user-group", "identity.admin"];
+    ["identity.customer-account", "identity.user-group", "identity.user"];
 
     /// <summary>Checks whether the specified identity entity exists within the tenant context.</summary>
     public async Task<bool> ExistsAsync(
@@ -35,7 +35,7 @@ public sealed class IdentityEntityExistenceChecker(
             "identity.user-group" => await userGroups.GetByIdAsync(entityId, ct) is not null,
             // Admin: Uses IgnoreQueryFilters so upper/platform admins can verify existence across tenants,
             // with explicit tenantId scoping when a tenantId is provided.
-            "identity.admin" => await admins.ExistsIgnoreFiltersAsync(entityId, tenantId, ct),
+            "identity.user" => await admins.ExistsIgnoreFiltersAsync(entityId, tenantId, ct),
             _ => false,
         };
     }
@@ -63,7 +63,7 @@ public sealed class IdentityEntityExistenceChecker(
             "identity.user-group" => (await userGroups.FindAsync(e => entityIds.Contains(e.Id), ct))
                 .Select(e => e.Id)
                 .ToList(),
-            "identity.admin" => await admins.GetExistingIdsIgnoreFiltersAsync(
+            "identity.user" => await admins.GetExistingIdsIgnoreFiltersAsync(
                 entityIds,
                 tenantId,
                 ct

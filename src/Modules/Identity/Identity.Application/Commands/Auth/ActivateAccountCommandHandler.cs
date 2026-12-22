@@ -212,7 +212,7 @@ public sealed partial class ActivateAccountCommandHandler
                 if (request.CustomFieldValues is { Count: > 0 } && _customFieldService != null)
                 {
                     var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                        "identity.admin",
+                        "identity.user",
                         admin.Id,
                         admin.TenantId,
                         request.CustomFieldValues,

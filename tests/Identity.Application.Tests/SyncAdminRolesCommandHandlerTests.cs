@@ -82,7 +82,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _currentUser.TenantId.Returns(TenantA);
         _currentUser.CanAccessTenant(TenantA).Returns(true);
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
@@ -216,7 +216,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _currentUser.TenantId.Returns(TenantA);
         _currentUser.CanAccessTenant(TenantA).Returns(true);
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
@@ -287,7 +287,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
         _currentUser.TenantId.Returns(TenantA);
         _currentUser.CanAccessTenant(tenantB).Returns(true);
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
         _adminRepository
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())

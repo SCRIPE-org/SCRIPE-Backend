@@ -146,7 +146,7 @@ public sealed class AssignRoleToUserCommandHandler
         }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.assign_roles",
+            "users.assign_roles",
             ct
         );
         if (

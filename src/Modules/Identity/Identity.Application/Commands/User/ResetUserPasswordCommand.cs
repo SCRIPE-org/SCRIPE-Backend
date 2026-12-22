@@ -36,7 +36,7 @@ public sealed record ResetUserPasswordCommand(string AdminId, string? Reason = n
     public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "Auth:"];
 
     /// <summary>Gets the required feature gate name.</summary>
-    public string RequiredFeatureName => "Identity.Admins.ResetPassword.Enabled";
+    public string RequiredFeatureName => "Identity.Users.ResetPassword.Enabled";
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "security.password_reset_requested";

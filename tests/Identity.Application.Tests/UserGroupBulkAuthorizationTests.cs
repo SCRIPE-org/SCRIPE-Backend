@@ -501,7 +501,7 @@ public sealed class UserGroupBulkAuthorizationTests
         user.TenantId.Returns(TenantId);
         user.IsSystemProtectedAdmin.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantId).Returns(true);
-        user.HasPermissionForTenant("admins.delete", TenantId).Returns(true);
+        user.HasPermissionForTenant("users.delete", TenantId).Returns(true);
 
         var handler = new BulkDeleteUserGroupsCommandHandler(
             repository,

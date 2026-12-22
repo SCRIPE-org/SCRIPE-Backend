@@ -259,7 +259,7 @@ public sealed class SovereignAccountWorldTests
         var permAdminsView = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "view",
         };
         var permCrmRead = new Permission
@@ -341,7 +341,7 @@ public sealed class SovereignAccountWorldTests
             new CreateAccountIntegrationItemRequest(
                 ItemType: "PAT",
                 Name: "Enterprise BI Sync CLI",
-                Scopes: ["admins.view", "crm.read"],
+                Scopes: ["users.view", "crm.read"],
                 ExpiresInDays: 90,
                 AllowedCidrs: ["10.10.0.0/16"]
             )

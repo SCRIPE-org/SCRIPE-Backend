@@ -568,7 +568,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             hierarchyPath,
             adminProbe,
             hierarchy: false,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var visibleAdminResponse = await _client.SendAsync(visibleAdminSearch);
         var visibleAdminPage = await ReadPageAsync(visibleAdminResponse);
@@ -580,7 +580,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             hierarchyPath,
             adminProbeAsciiDomain,
             hierarchy: false,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var idnAliasAdminResponse = await _client.SendAsync(idnAliasAdminSearch);
         var idnAliasAdminPage = await ReadPageAsync(idnAliasAdminResponse);
@@ -593,7 +593,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             adminProbe,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var tenantVisibleAdminResponse = await _client.SendAsync(tenantVisibleAdminSearch);
         var tenantVisibleAdminPage = await ReadPageAsync(tenantVisibleAdminResponse);
@@ -606,7 +606,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             foreignAdminProbe,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var foreignAdminResponse = await _client.SendAsync(foreignAdminSearch);
         var foreignAdminPage = await ReadPageAsync(foreignAdminResponse);
@@ -619,7 +619,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             platformAdminProbe,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var platformAdminResponse = await _client.SendAsync(platformAdminSearch);
         var platformAdminPage = await ReadPageAsync(platformAdminResponse);
@@ -632,7 +632,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             adminProbeAsciiDomain,
             hierarchy: false,
             LookupPermissionCache.AdminEmailRestrictedAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var hiddenAdminResponse = await _client.SendAsync(hiddenAdminSearch);
         var hiddenAdminPage = await ReadPageAsync(hiddenAdminResponse);
@@ -791,7 +791,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             admin.Id,
             hierarchy: false,
             LookupPermissionCache.AdminEmailRestrictedAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var hiddenAdminResolveResponse = await _client.SendAsync(hiddenAdminResolve);
         Assert.Equal(HttpStatusCode.OK, hiddenAdminResolveResponse.StatusCode);
@@ -806,7 +806,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             admin.Id,
             hierarchy: false,
             LookupPermissionCache.AdminNameRestrictedAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var restrictedAdminResolveResponse = await _client.SendAsync(restrictedAdminResolve);
         Assert.Equal(HttpStatusCode.NotFound, restrictedAdminResolveResponse.StatusCode);
@@ -817,7 +817,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             Guid.NewGuid(),
             hierarchy: false,
             LookupPermissionCache.AdminNameRestrictedAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var missingAdminResolveResponse = await _client.SendAsync(missingAdminResolve);
         Assert.Equal(HttpStatusCode.NotFound, missingAdminResolveResponse.StatusCode);
@@ -832,7 +832,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             foreignAdmin.Id,
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var foreignAdminResolveResponse = await _client.SendAsync(foreignAdminResolve);
         Assert.Equal(HttpStatusCode.NotFound, foreignAdminResolveResponse.StatusCode);
@@ -843,7 +843,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
             Guid.NewGuid(),
             hierarchy: false,
             LookupPermissionCache.RegularAdminId,
-            entityTypeKey: "identity.admin"
+            entityTypeKey: "identity.user"
         );
         using var missingScopedAdminResolveResponse = await _client.SendAsync(
             missingScopedAdminResolve
@@ -1263,7 +1263,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         "branches.view",
                         "teams.view",
                         "customer-accounts.view",
-                        "admins.view",
+                        "users.view",
                         "staff-members.view",
                     ])
             );
@@ -1320,14 +1320,14 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         List<string>
                     >
                     {
-                        ["admins"] = [nameof(global::Identity.Domain.Entities.User.Email)],
+                        ["users"] = [nameof(global::Identity.Domain.Entities.User.Email)],
                     },
                     var id when id == AdminNameRestrictedAdminId => new Dictionary<
                         string,
                         List<string>
                     >
                     {
-                        ["admins"] = [nameof(global::Identity.Domain.Entities.User.FirstName)],
+                        ["users"] = [nameof(global::Identity.Domain.Entities.User.FirstName)],
                     },
                     _ => new Dictionary<string, List<string>>(),
                 }
@@ -1360,7 +1360,7 @@ public sealed class OrganizationCoreLookupHierarchyHttpTests : IAsyncLifetime
                         "branches.view",
                         "teams.view",
                         "customer-accounts.view",
-                        "admins.view",
+                        "users.view",
                         "staff-members.view",
                     ];
             return true;

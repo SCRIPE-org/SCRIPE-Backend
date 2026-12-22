@@ -158,7 +158,7 @@ public sealed class GetAdminByIdQueryHandlerTests
         var admin = BuildMultiTenantAdmin();
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA });
         _mapper.Map<UserResponse>(admin).Returns(StubUnfilteredResponse(admin));
         _mapper
@@ -209,7 +209,7 @@ public sealed class GetAdminByIdQueryHandlerTests
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         // null accessibleTenantIds == global/super-admin caller: no restriction, no re-derivation.
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var unfiltered = StubUnfilteredResponse(admin);
         _mapper.Map<UserResponse>(admin).Returns(unfiltered);
@@ -233,7 +233,7 @@ public sealed class GetAdminByIdQueryHandlerTests
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         // Caller can access neither Tenant A nor Tenant B -- admin must be entirely hidden.
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { Guid.NewGuid() });
 
         var result = await _handler.Handle(

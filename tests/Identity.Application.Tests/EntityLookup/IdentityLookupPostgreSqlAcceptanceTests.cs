@@ -134,7 +134,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                         )
                     );
                 restrictions
-                    .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+                    .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
                     .Returns(
                         Task.FromResult(
                             new HashSet<string>(

@@ -511,7 +511,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         current.Id.Returns(adminId);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash("InitialPass!9").Returns("hashed-init");

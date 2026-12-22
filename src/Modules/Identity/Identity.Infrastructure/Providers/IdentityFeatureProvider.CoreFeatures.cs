@@ -13,7 +13,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
             //  IDENTITY MODULE — Admin Management
             // ═══════════════════════════════════════════════════════════════
             new(
-                "Identity.Admins.Enabled",
+                "Identity.Users.Enabled",
                 "Admin Management",
                 "إدارة المشرفين",
                 "Enable admin management sub-module",
@@ -24,7 +24,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 100
             ),
             new(
-                "Identity.Admins.MaxPerTenant",
+                "Identity.Users.MaxPerTenant",
                 "Max Admins Per Tenant",
                 "الحد الأقصى للمشرفين",
                 "Maximum admins per tenant (-1 = unlimited, 0 = none)",
@@ -35,7 +35,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 101
             ),
             new(
-                "Identity.Admins.Transfer.Enabled",
+                "Identity.Users.Transfer.Enabled",
                 "Admin Transfer",
                 "نقل المشرفين",
                 "Allow transferring admins between tenants",
@@ -46,7 +46,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 102
             ),
             new(
-                "Identity.Admins.ResetPassword.Enabled",
+                "Identity.Users.ResetPassword.Enabled",
                 "Password Reset",
                 "إعادة تعيين كلمة المرور",
                 "Allow super admins to reset admin passwords",

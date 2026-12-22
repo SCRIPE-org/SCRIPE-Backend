@@ -73,7 +73,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     Name = "Analytics CLI",
                     TokenPrefix = "scr_pat_012345...",
                     TokenHash = tokenHash,
-                    ScopesJson = "[\"analytics.read\",\"admins.delete\",\"tenants.manage\"]",
+                    ScopesJson = "[\"analytics.read\",\"users.delete\",\"tenants.manage\"]",
                     AllowedCidrsJson = "[\"10.20.0.0/16\"]",
                     ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
                 }
@@ -82,7 +82,7 @@ public sealed class RuntimeSecurityEnforcementTests
         }
 
         var permCache = Substitute.For<IAdminPermissionCache>();
-        // Admin currently holds analytics.read + tenants.manage (PlatformOnly), NOT admins.delete
+        // Admin currently holds analytics.read + tenants.manage (PlatformOnly), NOT users.delete
         permCache
             .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -330,7 +330,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     PrincipalAdminId = principalId,
                     DelegateAdminId = delegateId,
                     DelegationType = "VacationActingAs",
-                    GrantedScopesJson = "[\"admins.delete\"]",
+                    GrantedScopesJson = "[\"users.delete\"]",
                     StartsAtUtc = now.AddHours(-3),
                     ExpiresAtUtc = now.AddMinutes(-1),
                 },
@@ -375,7 +375,7 @@ public sealed class RuntimeSecurityEnforcementTests
         tokenData.Permissions.Should().Contain("bookings.override");
         tokenData.Permissions.Should().NotContain("system.nuke");
         tokenData.Permissions.Should().NotContain("*");
-        tokenData.Permissions.Should().NotContain("admins.delete");
+        tokenData.Permissions.Should().NotContain("users.delete");
         tokenData.Permissions.Should().NotContain("roles.delete");
         tokenData.Permissions.Should().NotContain("billing.manage");
     }

@@ -38,7 +38,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view", "admins.update");
+            .WithPermissions("users.view", "users.update");
 
         var result = await BuildHandler(caller, admins)
             .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
@@ -58,7 +58,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantB)
-            .WithPermissions("admins.manage", "admins.update");
+            .WithPermissions("admins.manage", "users.update");
 
         var result = await BuildHandler(caller, admins)
             .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
@@ -95,13 +95,13 @@ public sealed class TwoFactorAuthorizationRefusalTests
             );
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.update");
+            .WithPermissions("users.update");
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 

@@ -24,7 +24,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/users")]
 [AdminOnly]
 [BelongsToModule("Identity")]
-[API.Filters.Resource("admins")]
+[API.Filters.Resource("users")]
 [EnableRateLimiting("per-user")]
 public sealed partial class UsersController : ControllerBase
 {
@@ -54,7 +54,7 @@ public sealed partial class UsersController : ControllerBase
     /// Get paginated list of admins based on user's data scope
     /// </summary>
     [HttpGet]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAdmins(
         [FromQuery] int page = 1,
@@ -75,7 +75,7 @@ public sealed partial class UsersController : ControllerBase
     /// Get admins for a specific tenant by tenant ID
     /// </summary>
     [HttpGet("byTenantId/{tenantId}")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetAdminsByTenantId(
@@ -99,7 +99,7 @@ public sealed partial class UsersController : ControllerBase
     /// Returns error if user is not associated with any tenant
     /// </summary>
     [HttpGet("current-tenant")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetCurrentTenantAdmins(
@@ -121,7 +121,7 @@ public sealed partial class UsersController : ControllerBase
     /// Get admin by ID
     /// </summary>
     [HttpGet("{id}")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAdmin(string id)
@@ -136,7 +136,7 @@ public sealed partial class UsersController : ControllerBase
     /// Get admin's assigned roles
     /// </summary>
     [HttpGet("{id}/roles")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(List<UserRoleResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAdminRoles(string id)
@@ -156,7 +156,7 @@ public sealed partial class UsersController : ControllerBase
     /// <param name="workspaceKey">Optional workspace key to filter per-workspace entry start-page diagnostics.</param>
     /// <returns>Explainability diagnostics containing landing resolution and candidate traces.</returns>
     [HttpGet("{id}/effective-landing")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(EffectiveLandingDiagnosticResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEffectiveLanding(
@@ -182,7 +182,7 @@ public sealed partial class UsersController : ControllerBase
     /// Stream ends naturally when all admins are yielded or client disconnects.
     /// </remarks>
     [HttpGet("stream")]
-    [PermissionRequired("admins.view")]
+    [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(IAsyncEnumerable<UserListResponse>), StatusCodes.Status200OK)]
     public async IAsyncEnumerable<UserListResponse> StreamAdmins(
         [FromQuery] string? Search,

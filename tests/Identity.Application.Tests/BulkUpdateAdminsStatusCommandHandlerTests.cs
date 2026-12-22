@@ -18,7 +18,7 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
         var dataScopeService = Substitute.For<IDataScopeService>();
         var tenantId = Guid.NewGuid();
         dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { tenantId }));
         adminRepository
             .BulkUpdateStatusAsync(
@@ -63,6 +63,6 @@ public sealed class BulkUpdateAdminsStatusCommandHandlerTests
             );
         await dataScopeService
             .Received(1)
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>());
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>());
     }
 }

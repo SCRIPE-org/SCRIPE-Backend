@@ -126,7 +126,7 @@ public partial class IdentityDevDataSeeder
             var supportPermCandidates = allPerms
                 .Where(p => p.Action == "view" || p.Action == "view_details")
                 .Where(p =>
-                    p.Resource == "admins"
+                    p.Resource == "users"
                     || p.Resource == "tenants"
                     || p.Resource == "parties"
                     || p.Resource == "facilities"

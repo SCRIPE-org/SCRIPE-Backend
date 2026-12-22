@@ -88,7 +88,7 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         }
 
         var fields = await _customFieldService.GetFieldsForSetupAsync(
-            "identity.admin",
+            "identity.user",
             admin.Id,
             admin.TenantId,
             ct

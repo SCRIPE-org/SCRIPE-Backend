@@ -51,7 +51,7 @@ namespace TestCommon.Authorization;
 /// FakeCurrentUser.Authenticated().ForTenant(tenantId).WithPermissions("staff-members.view")
 /// FakeCurrentUser.SuperAdmin().ForTenant(tenantId)
 /// FakeCurrentUser.Authenticated().WithScope("products.view", "all_tenants")
-/// FakeCurrentUser.Authenticated().WithRestrictedFields("admins", "salary")
+/// FakeCurrentUser.Authenticated().WithRestrictedFields("users", "salary")
 /// </code>
 /// </para>
 /// </summary>
@@ -164,7 +164,7 @@ public sealed class FakeCurrentUser : ICurrentUser
 
     /// <summary>
     /// Marks <paramref name="fields"/> as field-level-security restricted on
-    /// <paramref name="resource"/>, e.g. <c>WithRestrictedFields("admins", "salary")</c>. Additive.
+    /// <paramref name="resource"/>, e.g. <c>WithRestrictedFields("users", "salary")</c>. Additive.
     /// </summary>
     public FakeCurrentUser WithRestrictedFields(string resource, params string[] fields)
     {

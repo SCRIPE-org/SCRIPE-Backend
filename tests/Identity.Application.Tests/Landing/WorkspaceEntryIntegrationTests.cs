@@ -443,7 +443,7 @@ public sealed class WorkspaceEntryIntegrationTests
         // Caller is restricted to childTenantId ONLY (never parentTenantId)
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenantId]);
 
         var sec = Substitute.For<IAdminSecurityService>();

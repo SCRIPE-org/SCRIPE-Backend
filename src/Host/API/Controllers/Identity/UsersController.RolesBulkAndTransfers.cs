@@ -18,7 +18,7 @@ public sealed partial class UsersController
     /// Assign role to admin
     /// </summary>
     [HttpPost("{id}/roles")]
-    [PermissionRequired("admins.assign_roles")]
+    [PermissionRequired("users.assign_roles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -46,7 +46,7 @@ public sealed partial class UsersController
     /// Remove role from admin
     /// </summary>
     [HttpDelete("{id}/roles/{roleId}")]
-    [PermissionRequired("admins.assign_roles")]
+    [PermissionRequired("users.assign_roles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveRole(
@@ -66,7 +66,7 @@ public sealed partial class UsersController
     /// Replaces ALL existing roles with the provided list.
     /// </summary>
     [HttpPost("{id}/roles/sync")]
-    [PermissionRequired("admins.assign_roles")]
+    [PermissionRequired("users.assign_roles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -95,7 +95,7 @@ public sealed partial class UsersController
     /// Activate selected admins
     /// </summary>
     [HttpPost("bulk/activate")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
@@ -112,7 +112,7 @@ public sealed partial class UsersController
     /// Deactivate selected admins
     /// </summary>
     [HttpPost("bulk/deactivate")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
@@ -129,7 +129,7 @@ public sealed partial class UsersController
     /// Delete selected admins (Soft Delete)
     /// </summary>
     [HttpPost("bulk/delete")]
-    [PermissionRequired("admins.delete")]
+    [PermissionRequired("users.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
@@ -174,7 +174,7 @@ public sealed partial class UsersController
     /// Activate ALL matching admins
     /// </summary>
     [HttpPost("bulk/activate-all")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivateAll([FromBody] BulkUsersFilterRequest filter)
     {
@@ -187,7 +187,7 @@ public sealed partial class UsersController
     /// Deactivate ALL matching admins
     /// </summary>
     [HttpPost("bulk/deactivate-all")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkUsersFilterRequest filter)
     {
@@ -205,7 +205,7 @@ public sealed partial class UsersController
     /// Delete ALL matching admins
     /// </summary>
     [HttpPost("bulk/delete-all")]
-    [PermissionRequired("admins.delete")]
+    [PermissionRequired("users.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUsersFilterRequest request)
     {
@@ -225,7 +225,7 @@ public sealed partial class UsersController
     /// That endpoint is under the auth prefix where CookieAuthMiddleware sets httpOnly cookies.
     /// </summary>
     [HttpPost("{id}/impersonate")]
-    [PermissionRequired("admins.impersonate")]
+    [PermissionRequired("users.impersonate")]
     [Obsolete("Use UserAuthController.Impersonate which supports cookie-based auth")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -244,7 +244,7 @@ public sealed partial class UsersController
     /// Transfer admin to another tenant
     /// </summary>
     [HttpPost("{id}/transfer")]
-    [PermissionRequired("admins.transfer")]
+    [PermissionRequired("users.transfer")]
     public async Task<IActionResult> Transfer(string id, [FromBody] TransferUserRequest request)
     {
         var command = new TransferUserCommand(id, request.TargetTenantId, request.TargetRoleId);
@@ -257,7 +257,7 @@ public sealed partial class UsersController
     /// Transfer protection flag from the currently protected admin to another admin within the same tenant
     /// </summary>
     [HttpPost("transfer-protection")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

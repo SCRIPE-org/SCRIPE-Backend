@@ -157,7 +157,7 @@ public partial class User
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
         AddDomainEvent(
             new Core.Domain.Events.EntityDeletedEvent(
-                "identity.admin",
+                "identity.user",
                 Id,
                 TenantId,
                 wasSoftDeleted

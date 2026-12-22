@@ -250,7 +250,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         itSec.Should().NotContain("tenants.cascade_delete");
         itSec.Should().NotContain("tenants.delete");
         itSec.Should().NotContain("tenants.create");
-        itSec.Should().NotContain("admins.impersonate");
+        itSec.Should().NotContain("users.impersonate");
         itSec.Should().NotContain("audit.export");
 
         var venueCoord = CodesFor("T_SCRIPE_VENUE_COORD");
@@ -291,11 +291,11 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .BeEquivalentTo(
                 new[]
                 {
-                    "admins",
                     "crm.opportunities",
                     "employment-records",
                     "finance.payments",
                     "parties",
+                    "users",
                 }
             );
 
@@ -589,8 +589,8 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 "approvalEvidenceRef",
             ]);
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
-        mr05Fls["admins"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
-        mr05Fls["admins"].Should().HaveCount(4);
+        mr05Fls["users"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
+        mr05Fls["users"].Should().HaveCount(4);
         mr05Fls["parties"].Should().Contain(["linkedAdminId", "linkedCustomerAccountId"]);
         mr05Fls["parties"].Should().HaveCount(2);
     }

@@ -119,7 +119,7 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
             UploadId: uploadId,
             Format: "xlsx",
             OriginalFileName: "admins.xlsx",
-            EntityKey: "identity.admin",
+            EntityKey: "identity.user",
             IsMultiSheet: false,
             Mode: DataExchangeImportMode.Insert,
             OnboardingMode: DataExchangeIdentityOnboardingMode.OneTimeAutoPassword,

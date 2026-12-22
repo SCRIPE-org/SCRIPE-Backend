@@ -349,7 +349,7 @@ public sealed class NavigationAndTenantContextAuthTests
             .Returns(ci =>
             {
                 ci[1] = new HashSet<string>(
-                    ["identity_context.switch", "admins.view"],
+                    ["identity_context.switch", "users.view"],
                     StringComparer.OrdinalIgnoreCase
                 );
                 return true;
@@ -359,7 +359,7 @@ public sealed class NavigationAndTenantContextAuthTests
             .Returns(
                 new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["admins"] = ["phone"],
+                    ["users"] = ["phone"],
                 }
             );
 
@@ -405,7 +405,7 @@ public sealed class NavigationAndTenantContextAuthTests
         observedDuringRequest.Should().NotBeNull();
         observedDuringRequest!.Should().ContainKey("crm.opportunities");
         observedDuringRequest!["crm.opportunities"].Should().Equal(["margin", "cost"]);
-        observedDuringRequest!.Should().NotContainKey("admins");
+        observedDuringRequest!.Should().NotContainKey("users");
 
         // Subsequent invocation without X-Tenant-Context clears EffectiveRestrictedFields at entry.
         context.Request.Headers.Remove("X-Tenant-Context");

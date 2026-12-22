@@ -181,7 +181,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     {
         Arrange(
             callerPermissions: ["party-people.view"],
-            targetPermissions: ["party-people.view", "admins.delete"]
+            targetPermissions: ["party-people.view", "users.delete"]
         );
 
         var result = await Act();
@@ -197,7 +197,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
         // grants were ever incomplete, the set comparison could pass while this
         // obviously must not.
         Arrange(
-            callerPermissions: ["admins.impersonate"],
+            callerPermissions: ["users.impersonate"],
             targetPermissions: [],
             targetIsSuperAdmin: true,
             callerIsSuperAdmin: false
@@ -220,7 +220,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
             callerPermissions: ["employees.view"],
             targetPermissions: ["employees.view"],
             callerRestrictions: new() { ["employees"] = ["nationalId"] },
-            targetRestrictions: new() { ["admins"] = ["email"] }
+            targetRestrictions: new() { ["users"] = ["email"] }
         );
 
         var result = await Act();
@@ -235,7 +235,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     public async Task Handle_ShouldAllow_WhenTheTargetIsEquallyRestrictedAndNoBroaderInPermissions()
     {
         Arrange(
-            callerPermissions: ["party-people.view", "admins.impersonate"],
+            callerPermissions: ["party-people.view", "users.impersonate"],
             targetPermissions: ["party-people.view"],
             callerRestrictions: new() { ["party-people"] = ["salary"] },
             targetRestrictions: new() { ["party-people"] = ["salary"] }
@@ -264,7 +264,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     {
         // Impersonating DOWN is the legitimate use, and the ceiling must not block it.
         Arrange(
-            callerPermissions: ["employees.view", "admins.impersonate"],
+            callerPermissions: ["employees.view", "users.impersonate"],
             targetPermissions: ["employees.view"],
             callerRestrictions: new(),
             targetRestrictions: new() { ["employees"] = ["salary"] }
@@ -282,7 +282,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
         // product is OrdinalIgnoreCase. A case-sensitive ceiling would refuse a
         // legitimate impersonation between two equally-restricted admins.
         Arrange(
-            callerPermissions: ["employees.view", "admins.impersonate"],
+            callerPermissions: ["employees.view", "users.impersonate"],
             targetPermissions: ["employees.view"],
             callerRestrictions: new() { ["employees"] = ["Salary"] },
             targetRestrictions: new() { ["employees"] = ["salary"] }
@@ -301,7 +301,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
         // fail closed and lock the one account that exists to recover from that.
         Arrange(
             callerPermissions: [],
-            targetPermissions: ["admins.delete", "system.impersonate"],
+            targetPermissions: ["users.delete", "system.impersonate"],
             callerRestrictions: new() { ["employees"] = ["salary"] },
             targetRestrictions: new(),
             targetIsSuperAdmin: true,
@@ -317,7 +317,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     public async Task Handle_ShouldStillRefuseAnInactiveTarget_AndBeforeTheCeilingIsConsulted()
     {
         // Pre-existing gate, kept: the ceiling is additive and must not have displaced it.
-        Arrange(callerPermissions: ["admins.impersonate"], targetPermissions: []);
+        Arrange(callerPermissions: ["users.impersonate"], targetPermissions: []);
         var inactive = new global::Identity.Domain.Entities.User
         {
             Id = TargetId,
@@ -340,7 +340,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     public async Task Handle_PersonalAccessTokenCaller_RefusesBeforeResolvingTargetOrMintingTokens()
     {
         Arrange(
-            callerPermissions: ["admins.impersonate"],
+            callerPermissions: ["users.impersonate"],
             targetPermissions: [],
             callerIsSuperAdmin: true,
             callerIsSystemProtected: true

@@ -70,7 +70,7 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
 
         // Validate Data Scope BEFORE RowVersion to prevent cross-tenant 409 existence oracles.
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "users.update",
             cancellationToken
         );
         if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))

@@ -17,7 +17,7 @@ public sealed partial class UsersController
     /// Create new admin (with optional explicit TenantId)
     /// </summary>
     [HttpPost]
-    [PermissionRequired("admins.create")]
+    [PermissionRequired("users.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -58,7 +58,7 @@ public sealed partial class UsersController
     /// If user is a system admin (no tenant), creates a system admin
     /// </summary>
     [HttpPost("current-tenant")]
-    [PermissionRequired("admins.create")]
+    [PermissionRequired("users.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -92,7 +92,7 @@ public sealed partial class UsersController
     /// Update admin
     /// </summary>
     [HttpPut("{id}")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateAdmin(string id, [FromBody] UpdateUserRequest request)
@@ -119,7 +119,7 @@ public sealed partial class UsersController
     /// Delete admin (soft delete)
     /// </summary>
     [HttpDelete("{id}")]
-    [PermissionRequired("admins.delete")]
+    [PermissionRequired("users.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteAdmin(string id)
@@ -134,7 +134,7 @@ public sealed partial class UsersController
     /// Activate or deactivate admin
     /// </summary>
     [HttpPatch("{id}/active")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -185,7 +185,7 @@ public sealed partial class UsersController
     /// Send a single-use password reset email link to an active administrator and revoke their active sessions.
     /// </summary>
     [HttpPost("{id}/reset-password")]
-    [PermissionRequired("admins.reset_password")]
+    [PermissionRequired("users.reset_password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -208,7 +208,7 @@ public sealed partial class UsersController
     /// Reset an administrator's MFA factors (TOTP and optionally passkeys), require re-enrollment on next login, and revoke active sessions.
     /// </summary>
     [HttpPost("{id}/reset-mfa")]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

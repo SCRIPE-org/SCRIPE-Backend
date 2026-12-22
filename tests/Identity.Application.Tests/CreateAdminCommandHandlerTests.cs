@@ -51,7 +51,7 @@ public sealed class CreateAdminCommandHandlerTests
         // supplied) would misread "no setup" as "scope-restricted" and reject every such test.
         // Mirrors CreateUserGroupCommandHandlerTests' identical default for the same reason.
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.create", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.create", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _urlResolver
             .GetPlatformUrl(Arg.Any<string>())
@@ -400,7 +400,7 @@ public sealed class CreateAdminCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -516,7 +516,7 @@ public sealed class CreateAdminCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -550,7 +550,7 @@ public sealed class CreateAdminCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },
@@ -697,7 +697,7 @@ public sealed class CreateAdminCommandHandlerTests
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.create", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.create", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { Guid.NewGuid() }); // restricted (not unrestricted/null) scope
 
         var handler = CreateHandler();
@@ -867,7 +867,7 @@ public sealed class CreateAdminCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -901,7 +901,7 @@ public sealed class CreateAdminCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },

@@ -106,7 +106,7 @@ public sealed class RollbackTenantCreationCommandHandler
         _catalogInvalidator?.InvalidateTenantActivity();
 
         // Reverse the quota counters CreateTenantCommandHandler incremented for this tenant.
-        await _quotaService.OnResourceDeletedAsync(id, "admin", ct);
+        await _quotaService.OnResourceDeletedAsync(id, "user", ct);
         await _quotaService.OnResourceDeletedAsync(id, "role", ct);
         await _quotaService.OnResourceDeletedAsync(id, "role", ct); // x2: super admin + default
         if (parentTenantId.HasValue)

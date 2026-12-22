@@ -188,7 +188,7 @@ public sealed partial class UserAuthController
     /// </summary>
     [HttpPost("impersonate/{id}")]
     [AdminOnly]
-    [PermissionRequired("admins.impersonate")]
+    [PermissionRequired("users.impersonate")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

@@ -71,12 +71,12 @@ public sealed class GetUserRolesQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
-        // Data-scope check — mirrors GetAdminByIdQueryHandler (same "admins.view" permission,
+        // Data-scope check — mirrors GetAdminByIdQueryHandler (same "users.view" permission,
         // same controller). GetWithRolesAsync uses IgnoreQueryFilters, so without this an admin
         // holding the ordinary admins.view permission could enumerate another tenant's admin's
         // full role list by ID. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-5.
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.view",
+            "users.view",
             ct
         );
         if (accessibleTenantIds != null)

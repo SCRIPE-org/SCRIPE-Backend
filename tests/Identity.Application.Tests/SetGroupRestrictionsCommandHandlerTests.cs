@@ -189,7 +189,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
             .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _requiredFields
-            .GetRequiredFieldKeysAsync("admins", Arg.Any<CancellationToken>())
+            .GetRequiredFieldKeysAsync("users", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "notes" });
 
         var result = await CreateHandler()
@@ -198,7 +198,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
                     "group-token",
                     [
                         new GroupRestrictionInput("employees", ["salary"]),
-                        new GroupRestrictionInput("admins", ["notes"]),
+                        new GroupRestrictionInput("users", ["notes"]),
                     ]
                 ),
                 CancellationToken.None

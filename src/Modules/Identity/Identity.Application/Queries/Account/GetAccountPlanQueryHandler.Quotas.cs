@@ -30,7 +30,7 @@ public sealed partial class GetAccountPlanQueryHandler
             batchedQuotas = await _quotaCounterService.GetQuotaStatusesByTenantAsync(
                 batchTid,
                 [
-                    QuotaResourceTypes.Admin,
+                    QuotaResourceTypes.User,
                     QuotaResourceTypes.CustomerAccount,
                     QuotaResourceTypes.Role,
                     QuotaResourceTypes.ApiKey,
@@ -87,8 +87,8 @@ public sealed partial class GetAccountPlanQueryHandler
         ) => new(code, displayName, currentUsage, limit, limit < 0, unitLabel, source);
 
         var (maxAdmins, adminsCounter) = await ResolveAsync(
-            "Identity.Admins.MaxPerTenant",
-            QuotaResourceTypes.Admin
+            "Identity.Users.MaxPerTenant",
+            QuotaResourceTypes.User
         );
         var (maxUsers, usersCounter) = await ResolveAsync(
             "Identity.CustomerAccounts.MaxPerTenant",
@@ -103,7 +103,7 @@ public sealed partial class GetAccountPlanQueryHandler
         var quotas = new List<AccountQuotaUtilizationDto>
         {
             CreateQuotaDto(
-                "Identity.Admins.MaxPerTenant",
+                "Identity.Users.MaxPerTenant",
                 "Active Administrative Seats",
                 Math.Max(usage.ActiveAdminsCount, adminsCounter),
                 maxAdmins,

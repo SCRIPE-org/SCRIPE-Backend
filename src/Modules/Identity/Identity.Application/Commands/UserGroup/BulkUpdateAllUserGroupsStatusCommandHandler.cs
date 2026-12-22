@@ -67,7 +67,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
             && !currentUser.HasPermissionForTenant(
-                "admins.update",
+                "users.update",
                 tenantId ?? currentUser.TenantId
             )
         )

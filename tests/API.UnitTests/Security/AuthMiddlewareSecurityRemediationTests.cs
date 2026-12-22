@@ -292,7 +292,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             new Endpoint(
                 requestDelegate: null,
                 metadata: new EndpointMetadataCollection(
-                    new PermissionRequiredAttribute("admins.view")
+                    new PermissionRequiredAttribute("users.view")
                 ),
                 displayName: "Admins.List"
             )
@@ -303,7 +303,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["admins"] = ["twoFactorSecret"],
+                ["users"] = ["twoFactorSecret"],
             }
         );
 

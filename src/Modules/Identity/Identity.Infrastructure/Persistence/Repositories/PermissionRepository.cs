@@ -191,7 +191,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
         if (codeList.Count == 0)
             return Array.Empty<Guid>();
 
-        // Separate wildcards ("admins.*") from exact codes ("admins.view")
+        // Separate wildcards ("admins.*") from exact codes ("users.view")
         var wildcardResources = codeList
             .Where(c => c.EndsWith(".*"))
             .Select(c => c[..^2]) // "admins.*" → "admins"

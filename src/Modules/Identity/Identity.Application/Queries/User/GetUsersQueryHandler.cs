@@ -47,7 +47,7 @@ public sealed class GetUsersQueryHandler
     {
         // Get accessible tenant IDs based on user's data scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.view",
+            "users.view",
             ct
         );
 

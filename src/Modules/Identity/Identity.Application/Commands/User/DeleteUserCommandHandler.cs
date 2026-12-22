@@ -69,7 +69,7 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
 
         // Validate Data Scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.delete",
+            "users.delete",
             ct
         );
         if (!AdminMutationScopeGuard.CanMutateAccount(scopedAdmin, accessibleTenantIds))
@@ -121,7 +121,7 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
 
         // Notify quota counter system of the deleted admin
         if (tenantId.HasValue)
-            await _quotaService.OnResourceDeletedAsync(tenantId.Value, "admin", ct);
+            await _quotaService.OnResourceDeletedAsync(tenantId.Value, "user", ct);
 
         return Result.Success();
     }

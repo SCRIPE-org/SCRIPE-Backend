@@ -336,7 +336,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
 
         var handler = BuildRemoveRoleFromAdminHandler(caller, target, unitOfWork, dataScope);

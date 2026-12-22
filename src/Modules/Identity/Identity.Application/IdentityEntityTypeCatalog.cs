@@ -27,7 +27,7 @@ public sealed class IdentityEntityTypeCatalog : IEntityTypeCatalog
         // deliberately, 2026-08-14, after confirming the structural evidence.
         // TenantId is nullable (a super admin has none); existence lookup
         // defers to the same ambient tenant-scoping pattern as identity.customer-account.
-        registry.Register("identity.admin", "Identity", "Admin", "المسؤول", "admins");
+        registry.Register("identity.user", "Identity", "User", "المستخدم", "users");
 
         // Tenant is deliberately NOT registered here, and this exclusion still
         // stands: it is platform/identity infrastructure (the tenant row

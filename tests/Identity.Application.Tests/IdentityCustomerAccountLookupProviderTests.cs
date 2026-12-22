@@ -399,7 +399,7 @@ public class IdentityCustomerAccountLookupProviderTests
         // identity.admin specifically, because that is the key someone would plausibly add here --
         // and now that a sibling provider really does serve it, the mistake would be silent: the
         // registry would still find an answer, just from whichever provider it asked first.
-        var item = await Provider().ResolveAsync("identity.admin", Guid.NewGuid(), Scope, default);
+        var item = await Provider().ResolveAsync("identity.user", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
         await _users

@@ -23,8 +23,8 @@ public static class QuotaResourceTypes
     /// <summary>Confirmed reservations per billing period, plus in-flight holds — the <c>Venue.MaxReservationsPerMonth</c> entitlement.</summary>
     public const string Reservation = "reservation";
 
-    /// <summary>Tenant administrators — the <c>Identity.Admins.MaxPerTenant</c> entitlement.</summary>
-    public const string Admin = "admin";
+    /// <summary>Tenant administrators — the <c>Identity.Users.MaxPerTenant</c> entitlement.</summary>
+    public const string User = "user";
 
     /// <summary>Tenant end-users — the <c>Identity.CustomerAccounts.MaxPerTenant</c> entitlement.</summary>
     public const string CustomerAccount = "customer_account";

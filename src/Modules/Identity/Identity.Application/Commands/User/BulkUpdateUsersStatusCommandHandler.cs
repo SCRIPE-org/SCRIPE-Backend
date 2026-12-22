@@ -44,7 +44,7 @@ public sealed class BulkUpdateUsersStatusCommandHandler
     )
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "users.update",
             ct
         );
         var count = await _adminRepository.BulkUpdateStatusAsync(

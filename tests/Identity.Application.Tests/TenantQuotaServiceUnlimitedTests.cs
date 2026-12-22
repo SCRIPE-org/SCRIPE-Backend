@@ -54,7 +54,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     {
         var tenantId = Guid.NewGuid();
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         _tenantRepository
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
@@ -117,7 +117,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     {
         var tenantId = Guid.NewGuid();
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(maxLimit);
         _adminRepository
             .CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())

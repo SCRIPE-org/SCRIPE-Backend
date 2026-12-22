@@ -62,7 +62,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         _currentUser.IsSystemProtectedAdmin.Returns(true);
         _currentUser.IsSuperAdmin.Returns(true);
         _currentUser.IsImpersonating.Returns(false);
-        _currentUser.Permissions.Returns(["admins.reset_password", "dashboard.view"]);
+        _currentUser.Permissions.Returns(["users.reset_password", "dashboard.view"]);
 
         _sudoService
             .ValidateCurrentSessionElevationAsync(
@@ -81,7 +81,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             );
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         _adminSecurityService
@@ -180,7 +180,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         string? resetUrlSent = null;
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _adminRepository
@@ -248,7 +248,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             AdminRoles = [new UserRole { TenantId = tenantB }],
         };
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
 

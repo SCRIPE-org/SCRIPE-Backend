@@ -31,7 +31,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
         string
     >
     {
-        ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+        ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
         ["Identity.CustomerAccounts.MaxPerTenant"] = QuotaResourceTypes.CustomerAccount,
         ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
         ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
@@ -49,7 +49,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     // Pool feature names → resource type (lowercase!)
     private static readonly Dictionary<string, string> PoolFeatureMap = new()
     {
-        ["Identity.TotalAdminPool"] = "admin",
+        ["Identity.TotalAdminPool"] = "user",
         ["Identity.TotalTenantPool"] = "subtenant",
     };
 
@@ -191,7 +191,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
         // Only apply pooling for admin and subtenant resource types
         var poolFeatureName = counter.ResourceType switch
         {
-            "admin" => "Identity.TotalAdminPool",
+            "user" => "Identity.TotalAdminPool",
             "subtenant" => "Identity.TotalTenantPool",
             _ => null,
         };

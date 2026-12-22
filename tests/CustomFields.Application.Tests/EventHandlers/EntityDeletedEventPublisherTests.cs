@@ -124,7 +124,7 @@ public class EntityDeletedEventPublisherTests
 
     [Theory]
     [InlineData("identity.customer-account")]
-    [InlineData("identity.admin")]
+    [InlineData("identity.user")]
     [InlineData("hrms.staff-member")]
     [InlineData("party.person")]
     [InlineData("organization.team")]
@@ -145,7 +145,7 @@ public class EntityDeletedEventPublisherTests
             ["identity.customer-account"] = Raise(
                 new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }
             ),
-            ["identity.admin"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
+            ["identity.user"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
             ),

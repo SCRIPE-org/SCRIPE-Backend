@@ -18,7 +18,7 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
         var dataScopeService = Substitute.For<IDataScopeService>();
         var tenantId = Guid.NewGuid();
         dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.delete", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { tenantId }));
         adminRepository
             .BulkDeleteAsync(
@@ -56,6 +56,6 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
             );
         await dataScopeService
             .Received(1)
-            .GetAccessibleTenantIdsAsync("admins.delete", Arg.Any<CancellationToken>());
+            .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>());
     }
 }

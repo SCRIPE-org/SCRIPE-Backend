@@ -9,9 +9,9 @@ public partial class IdentityDevDataSeeder
         BuildRolePermissionMap(
             "own_tenant",
             """
-            admins.assign_roles admins.bulk_activate admins.bulk_deactivate admins.bulk_delete
-            admins.create admins.delete admins.export admins.import admins.reset_password
-            admins.transfer admins.update admins.view admins.view_details analytics.export
+            users.assign_roles users.bulk_activate users.bulk_deactivate users.bulk_delete
+            users.create users.delete users.export users.import users.reset_password
+            users.transfer users.update users.view users.view_details analytics.export
             analytics.view analytics.view_children apikeys.create apikeys.delete
             apikeys.update apikeys.view audit.view audit.view_children branches.view
             business-units.view custom-field-groups.create custom-field-groups.delete

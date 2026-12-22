@@ -40,7 +40,7 @@ public sealed partial class CreateUserCommandHandler
             // 1. Verify Scope Access (Can I create in this tenant?)
             // System admins (TenantId=null) can create anywhere, but we still check data scope if restricted
             var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-                "admins.create",
+                "users.create",
                 ct
             );
 
@@ -69,7 +69,7 @@ public sealed partial class CreateUserCommandHandler
             // null. Mirrors CreateUserGroupCommandHandler's / CreateRoleCommandHandler's
             // equivalent guard for the same "create a global resource" shape.
             var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-                "admins.create",
+                "users.create",
                 ct
             );
             if (accessibleTenantIds != null)

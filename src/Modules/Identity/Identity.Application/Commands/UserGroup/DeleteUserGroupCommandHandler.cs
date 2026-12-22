@@ -90,7 +90,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
             && !AccountScopePolicyHelper.HasPermissionForTenant(
                 _currentUser,
-                "admins.delete",
+                "users.delete",
                 group.TenantId
             )
         )

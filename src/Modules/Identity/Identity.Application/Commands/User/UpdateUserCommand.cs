@@ -39,5 +39,5 @@ public sealed record UpdateUserCommand(
     /// explicit <c>[Resource]</c> attribute). See
     /// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4a.
     /// </summary>
-    public string RestrictableResource => "admins";
+    public string RestrictableResource => "users";
 }

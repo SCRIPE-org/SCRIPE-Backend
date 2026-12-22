@@ -29,7 +29,7 @@ public sealed class VenueQuotaRegistrationTests
     [Fact]
     public void CanonicalResourceType_IsTheShortLowercaseForm()
     {
-        // Matches the convention the four Identity entries already follow ("admin", "role",
+        // Matches the convention the four Identity entries already follow ("user", "role",
         // "subtenant", "usergroup") rather than repeating the feature name. Cheap to settle now
         // because no counter row for this type exists in any database yet; it stops being cheap the
         // moment VEN-01B ships.
@@ -128,7 +128,7 @@ public sealed class VenueQuotaRegistrationTests
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
         await harness.SeedCounterAsync(tenantId, QuotaResourceTypes.Reservation, used: 5, max: 500);
-        await harness.SeedCounterAsync(tenantId, "admin", used: 2, max: 10);
+        await harness.SeedCounterAsync(tenantId, "user", used: 2, max: 10);
         await harness.SeedCounterAsync(tenantId, "role", used: 1, max: 20);
 
         await using (var ctx = harness.CreateContext(tenantId))
@@ -136,7 +136,7 @@ public sealed class VenueQuotaRegistrationTests
             await harness.CreateRepository(ctx).SetMaxForTenantAsync(tenantId, 0);
         }
 
-        foreach (var type in new[] { QuotaResourceTypes.Reservation, "admin", "role" })
+        foreach (var type in new[] { QuotaResourceTypes.Reservation, "user", "role" })
         {
             (await harness.ReadAsync(tenantId, type))!.Max.Should().Be(0, $"{type} must be zeroed");
         }

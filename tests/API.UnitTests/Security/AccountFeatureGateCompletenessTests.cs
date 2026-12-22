@@ -18,8 +18,8 @@ public sealed class AccountFeatureGateCompletenessTests
     [Theory]
     [InlineData("customer-accounts.view", true)]
     [InlineData("customer-accounts.assign_group", true)]
-    [InlineData("admins.view", true)]
-    [InlineData("users.view", false)]
+    [InlineData("users.view", true)]
+    [InlineData("admins.view", false)]
     [InlineData("customer-accounts-extra.view", false)]
     public void ScopeWithoutModuleKey_RequiresTheExactActiveResource(string scope, bool active)
     {

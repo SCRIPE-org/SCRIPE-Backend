@@ -179,7 +179,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
                 !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
                 && !AccountScopePolicyHelper.HasPermissionForTenant(
                     _currentUser,
-                    "admins.assign_roles",
+                    "users.assign_roles",
                     role.TenantId
                 )
             )

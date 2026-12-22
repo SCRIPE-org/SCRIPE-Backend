@@ -69,7 +69,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     public Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default) =>
         CheckQuotaAsync(
             tenantId,
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             s => s?.MaxAdmins ?? -1,
             token => _adminRepository.CountByTenantIdAsync(tenantId, token),
             _l.Entity("admin"),

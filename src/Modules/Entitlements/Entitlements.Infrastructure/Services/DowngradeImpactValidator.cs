@@ -26,7 +26,7 @@ public sealed class DowngradeImpactValidator : IDowngradeImpactValidator
     // Maps feature names → resource entity name keys (matching TenantQuotaService)
     private static readonly (string FeatureName, string ResourceType)[] QuotaFeatures =
     [
-        ("Identity.Admins.MaxPerTenant", "admin"),
+        ("Identity.Users.MaxPerTenant", "user"),
         ("Identity.Roles.MaxPerTenant", "role"),
         ("Tenancy.MaxDirectChildren", "subTenant"),
         ("Identity.UserGroups.MaxPerTenant", "userGroup"),
@@ -73,7 +73,7 @@ public sealed class DowngradeImpactValidator : IDowngradeImpactValidator
         // Get current resource counts
         var counts = new Dictionary<string, int>
         {
-            ["admin"] = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+            ["user"] = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
             ["role"] = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
             ["subTenant"] = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
             ["userGroup"] = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),

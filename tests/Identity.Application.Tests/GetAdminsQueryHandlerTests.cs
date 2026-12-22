@@ -37,7 +37,7 @@ public sealed class GetAdminsQueryHandlerTests
         var entities = new List<global::Identity.Domain.Entities.User> { protectedAdmin };
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         _adminRepository
@@ -82,7 +82,7 @@ public sealed class GetAdminsQueryHandlerTests
         var entities = new List<global::Identity.Domain.Entities.User> { superAdmin };
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         _adminRepository
@@ -129,7 +129,7 @@ public sealed class GetAdminsQueryHandlerTests
         var entities = new List<global::Identity.Domain.Entities.User> { opsAdmin };
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         _adminRepository
@@ -177,7 +177,7 @@ public sealed class GetAdminsQueryHandlerTests
         var entities = new List<global::Identity.Domain.Entities.User> { assistantAdmin };
 
         _dataScopeService
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         _adminRepository

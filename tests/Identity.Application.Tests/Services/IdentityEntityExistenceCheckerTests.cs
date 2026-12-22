@@ -33,7 +33,7 @@ public sealed class IdentityEntityExistenceCheckerTests
             .Returns(new List<Guid> { existingId });
 
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [existingId, missingId],
             tenantId: null,
             CancellationToken.None
@@ -66,7 +66,7 @@ public sealed class IdentityEntityExistenceCheckerTests
     public async Task ExistsBatchAsync_ShouldReturnEmptySet_WhenNoIdsRequested()
     {
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [],
             tenantId: null,
             CancellationToken.None

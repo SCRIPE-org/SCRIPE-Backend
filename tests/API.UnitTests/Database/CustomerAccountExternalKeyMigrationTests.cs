@@ -55,7 +55,7 @@ public sealed class CustomerAccountExternalKeyMigrationTests
             Assert.DoesNotContain("INSERT ", sql);
             Assert.DoesNotContain(" LIKE ", sql);
             Assert.DoesNotContain("json", sql, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("identity.admin", sql);
+            Assert.DoesNotContain("identity.user", sql);
             Assert.DoesNotContain("identity.user-group", sql);
         }
 

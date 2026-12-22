@@ -305,7 +305,7 @@ public sealed class SetGroupRolesCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -399,7 +399,7 @@ public sealed class SetGroupRolesCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -433,7 +433,7 @@ public sealed class SetGroupRolesCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },

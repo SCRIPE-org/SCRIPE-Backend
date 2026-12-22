@@ -116,7 +116,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         // 2. Unlimited pools & capacity quotas (-1)
         string[] unlimitedQuotas =
         [
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             "Identity.CustomerAccounts.MaxPerTenant",
             "Identity.Roles.MaxPerTenant",
             "Identity.UserGroups.MaxPerTenant",
@@ -411,7 +411,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             .ProvisionAsync(
                 scripeTenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
-                    d["Identity.Admins.MaxPerTenant"] == "-1"
+                    d["Identity.Users.MaxPerTenant"] == "-1"
                     && d["Identity.TotalAdminPool"] == "-1"
                     && d["CRM.MaxLeads"] == "-1"
                     && d["Media.MaxFileSizeMB"] == "500"

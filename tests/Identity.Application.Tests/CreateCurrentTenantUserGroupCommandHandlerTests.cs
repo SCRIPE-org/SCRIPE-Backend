@@ -288,7 +288,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -376,7 +376,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -410,7 +410,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },

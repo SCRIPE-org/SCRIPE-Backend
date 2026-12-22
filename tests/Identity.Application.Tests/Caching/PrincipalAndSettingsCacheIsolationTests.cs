@@ -758,7 +758,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         currentUser.TenantId.Returns(tenantId);
         currentUser.IsSystemProtectedAdmin.Returns(true);
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
 
         adminRepo
@@ -935,7 +935,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         currentUser.TenantId.Returns(tenantId);
         currentUser.IsSystemProtectedAdmin.Returns(true);
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
 
         var role = new Role

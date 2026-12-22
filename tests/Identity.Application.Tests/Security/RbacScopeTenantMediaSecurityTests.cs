@@ -103,7 +103,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantId)
             .WithId(callerId)
-            .WithPermissions("admins.update", "admins.assign_roles");
+            .WithPermissions("users.update", "users.assign_roles");
 
         var handler = new TransferProtectionCommandHandler(
             adminRepo,
@@ -206,7 +206,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantId)
             .WithId(callerId)
-            .WithPermissions("roles.update", "roles.delete", "admins.assign_roles");
+            .WithPermissions("roles.update", "roles.delete", "users.assign_roles");
 
         var updateHandler = new UpdateRoleCommandHandler(
             roleRepo,
@@ -411,7 +411,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantA)
             .WithId(callerId)
-            .WithPermissions("admins.update", "bookings.view");
+            .WithPermissions("users.update", "bookings.view");
 
         var grantHandler = new GrantScopedAccessCommandHandler(
             Substitute.For<IScopeGrantRepository>(),

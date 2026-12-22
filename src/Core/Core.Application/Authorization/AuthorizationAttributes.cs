@@ -5,7 +5,7 @@ namespace Core.Application.Authorization;
 /// <summary>
 /// Attribute to require a specific permission for an endpoint.
 /// Permissions are dynamic - admins create them and assign to roles.
-/// Format: "resource.action" (e.g., "admins.create", "contracts.approve")
+/// Format: "resource.action" (e.g., "users.create", "contracts.approve")
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
 public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationRequirement

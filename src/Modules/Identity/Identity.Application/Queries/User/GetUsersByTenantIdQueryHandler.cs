@@ -67,7 +67,7 @@ public sealed class GetUsersByTenantIdQueryHandler
 
         // Verify the user has access to view admins for this tenant
         var userAccessibleTenants = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.view",
+            "users.view",
             ct
         );
         if (userAccessibleTenants != null && !userAccessibleTenants.Contains(tenantId))

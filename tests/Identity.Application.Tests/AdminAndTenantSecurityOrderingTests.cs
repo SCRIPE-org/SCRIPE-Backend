@@ -67,7 +67,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         enc.TryDecrypt("enc-admin").Returns(AdminId);
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
         var handler = new UpdateUserCommandHandler(
@@ -97,7 +97,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
         enc.TryDecrypt("enc-admin").Returns(AdminId);
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var audit = Substitute.For<IAuditService>();
         var permCache = Substitute.For<IAdminPermissionCache>();
@@ -291,7 +291,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             .Returns(3);
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.delete", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
             .Returns([TenantA, TenantB]);
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-tenant-a").Returns(TenantA);

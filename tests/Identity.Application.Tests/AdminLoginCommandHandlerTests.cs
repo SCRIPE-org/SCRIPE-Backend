@@ -431,7 +431,7 @@ public class AdminLoginCommandHandlerTests
         var admin = new AdminBuilder().WithUsername("goodadmin").Build();
         var tokenData = CreateTokenData(
             roles: ["Admin"],
-            permissions: ["admins.view"],
+            permissions: ["users.view"],
             tenantId: admin.TenantId
         );
         SetupSuccessfulLogin(admin, tokenData);
@@ -443,7 +443,7 @@ public class AdminLoginCommandHandlerTests
             .PrimeCache(
                 admin.Id,
                 Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
-                Arg.Is<IReadOnlyList<string>>(p => p.Contains("admins.view")),
+                Arg.Is<IReadOnlyList<string>>(p => p.Contains("users.view")),
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
                 Arg.Any<IReadOnlyDictionary<string, string>?>(),
                 Arg.Any<bool>()

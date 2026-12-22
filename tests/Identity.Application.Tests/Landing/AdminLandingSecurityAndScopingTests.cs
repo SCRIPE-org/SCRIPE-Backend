@@ -708,7 +708,7 @@ public sealed class AdminLandingSecurityAndScopingTests
 
         // 1. Tenant Admin caller (only childTenant accessible) -> MUST NOT see platformRole or ancestorRole or platform EnforcingRoleName!
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenant]);
         var tenantRes = await handler.Handle(
             new GetUserEffectiveLandingQuery("enc-admin"),
@@ -723,7 +723,7 @@ public sealed class AdminLandingSecurityAndScopingTests
 
         // 2. Platform Super Admin caller (accessibleTenantIds == null) -> sees all candidates and full EnforcingRoleName
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var platformRes = await handler.Handle(
             new GetUserEffectiveLandingQuery("enc-admin"),
@@ -1671,7 +1671,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             var uow = new IdentityUnitOfWork(deleteDb);
             var dataScope = Substitute.For<IDataScopeService>();
             dataScope
-                .GetAccessibleTenantIdsAsync("admins.delete", Arg.Any<CancellationToken>())
+                .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
                 .Returns(new List<Guid> { tenantId });
             var guardian = Substitute.For<ITenantGuardianService>();
             guardian

@@ -184,7 +184,7 @@ public sealed class UpdateDeveloperProfileFieldRestrictionTests
     [Fact]
     public async Task Handle_DeveloperNameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("admins", "DeveloperName");
+        SetRestrictedFields("users", "DeveloperName");
         SetRestrictedFields("developerprofile"); // nothing restricted for this resource
 
         var command = BuildCommand(_profileId, developerName: "New Developer");

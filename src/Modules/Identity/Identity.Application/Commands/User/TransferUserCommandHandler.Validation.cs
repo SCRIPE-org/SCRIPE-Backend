@@ -47,7 +47,7 @@ public sealed partial class TransferUserCommandHandler
             var decryptedTenantId = decryptedTenantIdOrNull.Value;
 
             if (
-                !_currentUser.HasPermissionForTenant("admins.transfer", decryptedTenantId)
+                !_currentUser.HasPermissionForTenant("users.transfer", decryptedTenantId)
                 || (accessibleTenantIds != null && !accessibleTenantIds.Contains(decryptedTenantId))
             )
             {

@@ -57,7 +57,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         customFieldService
             .GetFieldsForSetupAsync(
-                "identity.admin",
+                "identity.user",
                 adminId,
                 tenantId,
                 Arg.Any<CancellationToken>()
@@ -83,7 +83,7 @@ public sealed class SovereignAccountDossierAndPlanTests
             );
         customFieldService
             .SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 adminId,
                 tenantId,
                 Arg.Any<IReadOnlyDictionary<string, object?>>(),
@@ -137,7 +137,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         await customFieldService
             .Received(1)
             .SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 adminId,
                 tenantId,
                 Arg.Is<IReadOnlyDictionary<string, object?>>(d =>
@@ -170,7 +170,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         customFieldService
             .SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 adminId,
                 tenantId,
                 Arg.Any<IReadOnlyDictionary<string, object?>>(),

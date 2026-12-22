@@ -23,12 +23,12 @@ public sealed class RbacMatrixCompositionAndFlsTests
             ["crm.opportunities.export"] = "crm.opportunities",
             ["employment-records.view"] = "employment-records",
             ["finance.payments.view"] = "finance.payments",
-            ["admins.view"] = "admins",
+            ["users.view"] = "users",
             ["parties.view"] = "parties",
         };
 
     private static readonly IReadOnlySet<string> KnownResources = new HashSet<string>(
-        ["crm.opportunities", "employment-records", "finance.payments", "admins", "parties"],
+        ["crm.opportunities", "employment-records", "finance.payments", "users", "parties"],
         StringComparer.OrdinalIgnoreCase
     );
 
@@ -90,7 +90,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "crm.opportunities",
                 "[\"estimatedAmount\",\"directCreateRationale\",\"closeNotes\",\"approvalEvidenceRef\"]"
             ),
-            new("admins", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
+            new("users", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
             new("parties", "[\"linkedAdminId\",\"linkedCustomerAccountId\"]"),
             new("finance.payments", "[\"externalReference\",\"reason\"]"),
             new("employment-records", "[\"startDate\",\"endDate\",\"employmentType\"]"),
@@ -110,7 +110,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "closeNotes",
                 "approvalEvidenceRef",
             ]);
-        mr05["admins"].Should().BeEquivalentTo(["phoneNumber", "email", "notes", "lastLoginAt"]);
+        mr05["users"].Should().BeEquivalentTo(["phoneNumber", "email", "notes", "lastLoginAt"]);
         mr05["parties"].Should().BeEquivalentTo(["linkedAdminId", "linkedCustomerAccountId"]);
         mr05["finance.payments"].Should().BeEquivalentTo(["externalReference", "reason"]);
         mr05["employment-records"]

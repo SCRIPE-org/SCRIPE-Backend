@@ -99,7 +99,7 @@ public sealed partial class TransferUserCommandHandler
         }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.transfer",
+            "users.transfer",
             ct
         );
 
@@ -108,7 +108,7 @@ public sealed partial class TransferUserCommandHandler
         // But the Controller/Policy already ensures only authorized users reach here.
         // For extra safety:
         if (
-            !_currentUser.HasPermissionForTenant("admins.transfer", admin.TenantId)
+            !_currentUser.HasPermissionForTenant("users.transfer", admin.TenantId)
             || (
                 accessibleTenantIds != null
                 && (!admin.TenantId.HasValue || !accessibleTenantIds.Contains(admin.TenantId.Value))

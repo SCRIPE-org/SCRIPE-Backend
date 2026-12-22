@@ -32,7 +32,7 @@ public sealed partial class IdentityAdminLookupProvider(
     /// <summary>
     /// Registry entity type key handled by this lookup provider.
     /// </summary>
-    public const string AdminKey = "identity.admin";
+    public const string AdminKey = "identity.user";
 
     /// <summary>
     /// Gets the entity type keys handled by this provider.
@@ -58,7 +58,7 @@ public sealed partial class IdentityAdminLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminSearchOrProjectionFields))
         {
             // Admin search also matches Email, even though Email is intentionally not projected.

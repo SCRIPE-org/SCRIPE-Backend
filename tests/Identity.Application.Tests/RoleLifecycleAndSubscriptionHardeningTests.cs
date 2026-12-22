@@ -98,7 +98,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var caller = FakeCurrentUser
             .SystemProtectedAdmin()
             .ForTenant(TenantA)
-            .WithPermissions("roles.delete", "admins.assign_roles");
+            .WithPermissions("roles.delete", "users.assign_roles");
 
         var command = new DeleteRoleCommand("enc-role", "enc-fallback");
         command.CachePrefixesToInvalidate.Should().Contain(["Admin:", "UserGroup:"]);

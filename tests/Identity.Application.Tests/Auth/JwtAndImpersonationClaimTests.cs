@@ -259,7 +259,7 @@ public sealed class JwtAndImpersonationClaimTests
         currentUser.TenantHierarchyPath.Returns($"/{tenantId}/");
         currentUser.Username.Returns("caller.admin");
         currentUser.IsAdmin.Returns(true);
-        currentUser.Permissions.Returns(["admins.impersonate", "customer-accounts.view"]);
+        currentUser.Permissions.Returns(["users.impersonate", "customer-accounts.view"]);
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         securityService
@@ -376,7 +376,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["SUPER_ADMIN"],
-                    Permissions: ["admins.impersonate"],
+                    Permissions: ["users.impersonate"],
                     TenantId: tenantId,
                     HierarchyPath: $"/{tenantId}/",
                     RestrictedFields: new Dictionary<string, List<string>>(),

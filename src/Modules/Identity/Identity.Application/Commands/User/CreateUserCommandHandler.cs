@@ -132,7 +132,7 @@ public sealed partial class CreateUserCommandHandler
 
         // Notify quota counter system of the new admin (outside transaction, after commit)
         if (request.TenantId.HasValue)
-            await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
+            await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "user", ct);
 
         if (!string.IsNullOrWhiteSpace(request.Email))
         {

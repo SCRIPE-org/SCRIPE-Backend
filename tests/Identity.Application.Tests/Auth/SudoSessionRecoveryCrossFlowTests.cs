@@ -57,7 +57,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         hasher.Hash(Arg.Any<string>()).Returns("new-hash");
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);

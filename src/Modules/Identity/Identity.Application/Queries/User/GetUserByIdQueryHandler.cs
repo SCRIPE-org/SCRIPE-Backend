@@ -65,9 +65,9 @@ public sealed class GetUserByIdQueryHandler
         }
 
         // Validate Data Scope
-        // 1. Get accessible tenant IDs for the current user (using a relevant permission like "admins.view")
+        // 1. Get accessible tenant IDs for the current user (using a relevant permission like "users.view")
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.view",
+            "users.view",
             ct
         );
 

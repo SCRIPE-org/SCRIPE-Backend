@@ -604,7 +604,7 @@ public sealed class AdminSecurityServiceTests
             GroupRestrictions =
             [
                 ("crm.opportunities.export", """["discountPercent"]"""),
-                ("admins", """["salary","ssn"]"""),
+                ("users", """["salary","ssn"]"""),
             ],
         };
 
@@ -614,7 +614,7 @@ public sealed class AdminSecurityServiceTests
             .RestrictedFields["crm.opportunities"]
             .Should()
             .BeEquivalentTo(["margin", "cost", "discountPercent"]);
-        result.RestrictedFields["admins"].Should().BeEquivalentTo(["salary", "ssn"]);
+        result.RestrictedFields["users"].Should().BeEquivalentTo(["salary", "ssn"]);
         result.RestrictedFields.Should().NotContainKey("finance.payments");
         result.PermissionScopes.Should().NotContainKey("finance.payments.view");
         result.Roles.Should().NotContain(inactiveUnrestrictedRole.Code);

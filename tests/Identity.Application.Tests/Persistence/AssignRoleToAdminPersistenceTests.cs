@@ -105,7 +105,7 @@ public sealed class AssignRoleToAdminPersistenceTests
 
             var dataScope = Substitute.For<IDataScopeService>();
             dataScope
-                .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+                .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
 
             var auditService = Substitute.For<IRoleAuditService>();

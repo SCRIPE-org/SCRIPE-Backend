@@ -60,7 +60,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
 
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
 
         var adminRepo = Substitute.For<IUserRepository>();
@@ -81,9 +81,9 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         caller.IsSuperAdmin.Returns(false);
         caller.TenantId.Returns(tenantId);
         caller.TenantHierarchyPath.Returns("/1/2/");
-        caller.Permissions.Returns(["admins.update"]);
-        caller.HasPermission("admins.update").Returns(true);
-        caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
+        caller.Permissions.Returns(["users.update"]);
+        caller.HasPermission("users.update").Returns(true);
+        caller.HasPermissionForTenant("users.update", tenantId).Returns(true);
 
         var handler = new ResetUserMfaCommandHandler(
             adminRepo,
@@ -141,7 +141,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .Returns(
                 new TokenGenerationModel(
                     ["TENANT_SUPER_ADMIN"],
-                    ["admins.update", "roles.delete"],
+                    ["users.update", "roles.delete"],
                     tenantId,
                     "/1/",
                     new Dictionary<string, List<string>>(),
@@ -185,7 +185,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .Returns(
                 new TokenGenerationModel(
                     ["VIEWER"],
-                    ["admins.update"],
+                    ["users.update"],
                     tenantId,
                     "/1/2/3/",
                     new Dictionary<string, List<string>>(),

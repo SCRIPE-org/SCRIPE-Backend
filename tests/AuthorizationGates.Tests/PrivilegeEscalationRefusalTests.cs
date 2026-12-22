@@ -113,11 +113,11 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view", "admins.update");
+            .WithPermissions("users.view", "users.update");
 
         var tokenData = TokenDataFor(
             target,
-            permissions: ["admins.view", "admins.update", "admins.delete"]
+            permissions: ["users.view", "users.update", "users.delete"]
         );
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
@@ -146,10 +146,10 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view")
-            .WithRestrictedFields("admins", "salary");
+            .WithPermissions("users.view")
+            .WithRestrictedFields("users", "salary");
 
-        var tokenData = TokenDataFor(target, permissions: ["admins.view"], restrictedFields: []);
+        var tokenData = TokenDataFor(target, permissions: ["users.view"], restrictedFields: []);
 
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
@@ -173,13 +173,13 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view")
-            .WithRestrictedFields("admins", "salary");
+            .WithPermissions("users.view")
+            .WithRestrictedFields("users", "salary");
 
         var tokenData = TokenDataFor(
             target,
-            permissions: ["admins.view"],
-            restrictedFields: new Dictionary<string, List<string>> { ["admins"] = ["salary"] }
+            permissions: ["users.view"],
+            restrictedFields: new Dictionary<string, List<string>> { ["users"] = ["salary"] }
         );
 
         var (handler, permissionCache) = BuildImpersonateHandler(caller, target, tokenData);

@@ -153,7 +153,7 @@ public sealed class UpdateSignupWelcomeContentFieldRestrictionTests
     public async Task Handle_RestrictionOnDifferentResource_DoesNotAffectSignupContentWrite()
     {
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(
                     new HashSet<string>(new[] { "Email" }, StringComparer.OrdinalIgnoreCase)

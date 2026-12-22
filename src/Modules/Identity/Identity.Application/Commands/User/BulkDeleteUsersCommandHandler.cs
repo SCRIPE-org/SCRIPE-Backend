@@ -49,7 +49,7 @@ public sealed class BulkDeleteUsersCommandHandler
     public async Task<Result<int>> Handle(BulkDeleteUsersCommand request, CancellationToken ct)
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.delete",
+            "users.delete",
             ct
         );
 

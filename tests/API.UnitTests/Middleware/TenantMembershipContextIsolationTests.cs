@@ -90,7 +90,7 @@ public sealed class TenantMembershipContextIsolationTests
                     )
                     {
                         ["crm.opportunities"] = ["estimatedAmount", "closeNotes"],
-                        ["admins"] = ["phoneNumber"],
+                        ["users"] = ["phoneNumber"],
                     }
                 )
             );
@@ -187,7 +187,7 @@ public sealed class TenantMembershipContextIsolationTests
             ["crm.opportunities"]
             .Should()
             .BeEquivalentTo(["estimatedAmount", "closeNotes"]);
-        observedRestricted["admins"].Should().BeEquivalentTo(["phoneNumber"]);
+        observedRestricted["users"].Should().BeEquivalentTo(["phoneNumber"]);
         // Home Tenant A restriction ("parties") must NOT bleed into Target Tenant B membership context
         observedRestricted.Should().NotContainKey("parties");
         targetViewAllowed.Should().BeTrue();

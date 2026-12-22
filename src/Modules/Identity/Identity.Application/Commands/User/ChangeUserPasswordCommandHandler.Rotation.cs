@@ -22,7 +22,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
     private async Task<Error?> ValidateDataScopeAsync(AdminEntity admin, CancellationToken ct)
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+            "users.update",
             ct
         );
         if (accessibleTenantIds is null)

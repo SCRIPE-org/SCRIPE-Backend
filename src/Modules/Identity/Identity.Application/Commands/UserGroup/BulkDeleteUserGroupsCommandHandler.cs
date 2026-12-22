@@ -39,7 +39,7 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
         if (
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant("admins.delete", currentUser.TenantId)
+            && !currentUser.HasPermissionForTenant("users.delete", currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 

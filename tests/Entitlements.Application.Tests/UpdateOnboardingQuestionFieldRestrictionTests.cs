@@ -195,7 +195,7 @@ public sealed class UpdateOnboardingQuestionFieldRestrictionTests
     public async Task Handle_RestrictionOnDifferentResource_DoesNotAffectWrite()
     {
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
-        SetRestrictedFields(resolver, "admins", "Email");
+        SetRestrictedFields(resolver, "users", "Email");
         SetRestrictedFields(resolver, "onboardingquestions"); // nothing restricted for this resource
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand(labelEn: "New label");

@@ -25,7 +25,7 @@ public sealed record OverflowDetectedEvent(
 /// Represents the OverflowItem type.
 /// </summary>
 public sealed record OverflowItem(
-    /// <summary>Feature code, e.g. "Identity.Admins.MaxPerTenant".</summary>
+    /// <summary>Feature code, e.g. "Identity.Users.MaxPerTenant".</summary>
     string FeatureCode,
     /// <summary>The limit imposed by the new edition (-1 = unlimited).</summary>
     int Limit,

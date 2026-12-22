@@ -45,7 +45,7 @@ public sealed class QuotaCounterBatchStatusTests
 
         await harness.SeedCounterAsync(
             tenantId,
-            QuotaResourceTypes.Admin,
+            QuotaResourceTypes.User,
             used: 3,
             reserved: 1,
             max: 10
@@ -88,7 +88,7 @@ public sealed class QuotaCounterBatchStatusTests
 
         var resourceTypes = new[]
         {
-            QuotaResourceTypes.Admin,
+            QuotaResourceTypes.User,
             QuotaResourceTypes.CustomerAccount,
             QuotaResourceTypes.Role,
             QuotaResourceTypes.ApiKey,
@@ -106,12 +106,12 @@ public sealed class QuotaCounterBatchStatusTests
         // Only 3 SQL queries for 6 resource types (1 tenant IN batch + 2 pool lookups), down from 8 sequential queries
         Assert.Equal(3, interceptor.ExecutedCount);
 
-        Assert.True(batched![QuotaResourceTypes.Admin].IsEnforced);
+        Assert.True(batched![QuotaResourceTypes.User].IsEnforced);
         Assert.Equal(
             4,
-            batched[QuotaResourceTypes.Admin].Used + batched[QuotaResourceTypes.Admin].Reserved
+            batched[QuotaResourceTypes.User].Used + batched[QuotaResourceTypes.User].Reserved
         );
-        Assert.Equal(6, batched[QuotaResourceTypes.Admin].RemainingSlots);
+        Assert.Equal(6, batched[QuotaResourceTypes.User].RemainingSlots);
 
         Assert.False(batched[QuotaResourceTypes.Role].IsEnforced);
         Assert.Equal(-1, batched[QuotaResourceTypes.Role].MaxLimit);

@@ -180,7 +180,7 @@ public sealed class FeatureGatePolicyTests
         var standardNumericKeys = new[]
         {
             "Identity.CustomerAccounts.MaxPerTenant",
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             "Identity.Roles.MaxPerTenant",
             "Hrms.Staff.MaxPerTenant",
             "OrganizationCore.Branches.MaxPerTenant",

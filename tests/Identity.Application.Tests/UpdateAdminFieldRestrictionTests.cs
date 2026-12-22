@@ -86,7 +86,7 @@ public sealed class UpdateAdminFieldRestrictionTests
     {
         var set = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(set));
     }
 
@@ -101,7 +101,7 @@ public sealed class UpdateAdminFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailNotRestricted_RealValueSent_UpdatesEmail()
     {
-        SetRestrictedFields(); // nothing restricted for "admins"
+        SetRestrictedFields(); // nothing restricted for "users"
 
         var command = new UpdateUserCommand(
             EncryptedId,

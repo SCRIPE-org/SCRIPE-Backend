@@ -181,7 +181,7 @@ public sealed class AccountIntegrationsTelemetryTests
                     Name = "Dev Sync Token",
                     TokenPrefix = "scr_pat_dev",
                     TokenHash = "hash_dev",
-                    ScopesJson = "[\"admins.view\"]",
+                    ScopesJson = "[\"users.view\"]",
                     ExpiresAtUtc = now.AddDays(30),
                     CreatedAt = now.AddDays(-1),
                 },

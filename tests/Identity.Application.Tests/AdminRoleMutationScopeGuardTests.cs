@@ -103,7 +103,7 @@ public sealed class AdminRoleMutationScopeGuardTests
             .Returns(new Tenant { Id = tenantB });
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var encryption = Substitute.For<IIdEncryptionService>();

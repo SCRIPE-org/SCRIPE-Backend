@@ -231,11 +231,11 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         caller.Id.Returns(callerId);
         caller.IsImpersonating.Returns(false);
         caller.IsSuperAdmin.Returns(true);
-        caller.Permissions.Returns(["admins.update", "admins.manage", "dashboard.view"]);
+        caller.Permissions.Returns(["users.update", "admins.manage", "dashboard.view"]);
         caller.HasPermission("admins.manage").Returns(true);
-        caller.HasPermission("admins.update").Returns(true);
+        caller.HasPermission("users.update").Returns(true);
         caller.HasPermissionForTenant("admins.manage", tenantId).Returns(true);
-        caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
+        caller.HasPermissionForTenant("users.update", tenantId).Returns(true);
 
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
@@ -270,7 +270,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         enc.TryDecrypt("enc-target").Returns(targetId);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
         var secSvc = Substitute.For<IAdminSecurityService>();
         secSvc

@@ -69,7 +69,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             .Returns(
                 new TokenGenerationModel(
                     ["SUPER_ADMIN"],
-                    ["admins.view", "tenants.drill_down"],
+                    ["users.view", "tenants.drill_down"],
                     homeTenantId,
                     $"/{homeTenantId}/",
                     new Dictionary<string, List<string>>(),
@@ -85,7 +85,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsSuperAdmin.Should().BeTrue();
-        result.Value.Permissions.Should().Equal(["admins.view", "tenants.drill_down"]);
+        result.Value.Permissions.Should().Equal(["users.view", "tenants.drill_down"]);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             .Returns(
                 new TokenGenerationModel(
                     ["SUPER_ADMIN"],
-                    ["admins.view", "roles.manage"],
+                    ["users.view", "roles.manage"],
                     homeTenantId,
                     null,
                     new Dictionary<string, List<string>>(),
@@ -185,7 +185,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         drillDownResult.IsSuccess.Should().BeTrue();
         drillDownResult.Value.IsSuperAdmin.Should().BeTrue();
-        drillDownResult.Value.Permissions.Should().Equal(["admins.view", "roles.manage"]);
+        drillDownResult.Value.Permissions.Should().Equal(["users.view", "roles.manage"]);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         _currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["admins"] = ["staleClaimField"],
+                ["users"] = ["staleClaimField"],
             }
         );
 
@@ -285,7 +285,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 StringComparer.OrdinalIgnoreCase
             )
             {
-                ["admins"] = ["staleMappedField"],
+                ["users"] = ["staleMappedField"],
             },
         };
         _mapper.Map<UserResponse>(admin).Returns(mappedWithStale);
@@ -294,7 +294,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["CRM_MANAGER"],
-                    Permissions: ["admins.view"],
+                    Permissions: ["users.view"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(
@@ -336,7 +336,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["VIEWER"],
-                    Permissions: ["admins.view"],
+                    Permissions: ["users.view"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
@@ -345,7 +345,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 ),
                 new TokenGenerationModel(
                     Roles: ["EDITOR"],
-                    Permissions: ["admins.view", "admins.update"],
+                    Permissions: ["users.view", "users.update"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
@@ -356,12 +356,12 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 
         var first = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
         first.IsSuccess.Should().BeTrue();
-        first.Value.Permissions.Should().Equal(["admins.view"]);
+        first.Value.Permissions.Should().Equal(["users.view"]);
 
         // Without invalidation, cache returns stale first snapshot.
         var cached = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
         cached.IsSuccess.Should().BeTrue();
-        cached.Value.Permissions.Should().Equal(["admins.view"]);
+        cached.Value.Permissions.Should().Equal(["users.view"]);
 
         Identity.Application.Services.PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
 
@@ -370,7 +370,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             CancellationToken.None
         );
         reloaded.IsSuccess.Should().BeTrue();
-        reloaded.Value.Permissions.Should().Equal(["admins.view", "admins.update"]);
+        reloaded.Value.Permissions.Should().Equal(["users.view", "users.update"]);
 
         Identity.Application.Services.PrincipalResponseCacheHelper.InvalidateAll(_cache);
         await _adminRepository.Received(2).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
@@ -562,7 +562,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["HOME_VIEWER"],
-                    Permissions: ["admins.view"],
+                    Permissions: ["users.view"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(

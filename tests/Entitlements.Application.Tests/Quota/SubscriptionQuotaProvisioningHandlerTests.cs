@@ -49,7 +49,7 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
     private static Dictionary<string, string> Features() =>
         new()
         {
-            ["Identity.Admins.MaxPerTenant"] = "10",
+            ["Identity.Users.MaxPerTenant"] = "10",
             ["Venue.MaxReservationsPerMonth"] = "500",
         };
 
@@ -120,7 +120,7 @@ public sealed class SubscriptionQuotaProvisioningHandlerTests
             .ProvisionAsync(
                 _tenantId,
                 Arg.Is<Dictionary<string, string>>(f =>
-                    f["Identity.Admins.MaxPerTenant"] == "10"
+                    f["Identity.Users.MaxPerTenant"] == "10"
                     && f["Venue.MaxReservationsPerMonth"] == "500"
                 ),
                 _parentTenantId,

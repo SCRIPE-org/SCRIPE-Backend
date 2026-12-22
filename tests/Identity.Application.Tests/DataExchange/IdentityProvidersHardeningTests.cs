@@ -475,7 +475,7 @@ public sealed class IdentityProvidersHardeningTests
         var permAdminsCreate = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "create",
             NameEn = "Create Admins",
             IsActive = true,
@@ -642,7 +642,7 @@ public sealed class IdentityProvidersHardeningTests
         currentUser.TenantId.Returns(foreignTenantId);
         currentUser.IsMembershipContext.Returns(true);
         currentUser.IsSystemProtectedAdmin.Returns(false);
-        currentUser.Permissions.Returns(["admins.create"]);
+        currentUser.Permissions.Returns(["users.create"]);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");

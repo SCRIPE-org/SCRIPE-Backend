@@ -83,13 +83,13 @@ public sealed partial class IdentityMenuProvider
                 Children: new List<MenuItemDefinition>
                 {
                     new(
-                        Slug: "admins",
-                        NameEn: "Admins",
-                        NameAr: "المشرفون",
+                        Slug: "users",
+                        NameEn: "Users",
+                        NameAr: "المستخدمون",
                         Route: "/users",
                         Icon: "UserCog",
                         SortOrder: 1,
-                        Resource: "admins"
+                        Resource: "users"
                     ),
                     new(
                         Slug: "customer-accounts",
