@@ -72,6 +72,14 @@ public sealed class TerminateEmploymentCommandHandler
             return accessError;
         }
 
+        if (request.EndDate.Date < entity.HireDate.Date)
+        {
+            return Error.Validation(
+                "InvalidTerminationDate",
+                $"Termination date ({request.EndDate:yyyy-MM-dd}) cannot be earlier than hire date ({entity.HireDate:yyyy-MM-dd})."
+            );
+        }
+
         var prevEndDate = entity.EndDate;
         var prevIsActive = entity.IsActive;
 

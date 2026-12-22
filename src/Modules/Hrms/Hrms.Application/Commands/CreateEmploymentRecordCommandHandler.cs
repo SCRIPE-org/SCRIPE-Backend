@@ -73,6 +73,22 @@ public sealed class CreateEmploymentRecordCommandHandler
             return staffAccess.Error;
         }
 
+        if (!staffAccess.Value.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot create an employment record for an inactive or terminated employee."
+            );
+        }
+
+        if (request.EndDate.HasValue && request.EndDate.Value.Date < request.StartDate.Date)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Employment record end date cannot be earlier than start date."
+            );
+        }
+
         var staffResult = await _staffReader.GetByIdAsync(tenantId, staffAccess.Value.Id, ct);
         if (staffResult.IsFailure)
         {

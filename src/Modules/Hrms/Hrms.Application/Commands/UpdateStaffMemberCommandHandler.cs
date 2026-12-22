@@ -170,6 +170,8 @@ public sealed partial class UpdateStaffMemberCommandHandler
         }
         var placement = placementResult.Value;
 
+        var prevEmail = entity.Email;
+        var prevPhone = entity.Phone;
         var prevBranch = entity.HomeBranchId;
         var prevPrimaryDept = entity.PrimaryDepartmentId;
         var prevAdditionalDepts = entity.AdditionalDepartmentIds?.ToList() ?? [];
@@ -183,6 +185,33 @@ public sealed partial class UpdateStaffMemberCommandHandler
             placement.JobDefGuid,
             ct
         );
+
+        if (tenantId.HasValue)
+        {
+            if (
+                !string.IsNullOrWhiteSpace(entity.Email)
+                && !string.Equals(entity.Email, prevEmail, StringComparison.OrdinalIgnoreCase)
+                && await _repository.ExistsByEmailAsync(tenantId.Value, entity.Email, entity.Id, ct)
+            )
+            {
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    "An employee with this email address already exists."
+                );
+            }
+
+            if (
+                !string.IsNullOrWhiteSpace(entity.Phone)
+                && !string.Equals(entity.Phone, prevPhone, StringComparison.Ordinal)
+                && await _repository.ExistsByPhoneAsync(tenantId.Value, entity.Phone, entity.Id, ct)
+            )
+            {
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    "An employee with this phone number already exists."
+                );
+            }
+        }
         entity.HomeBranchId = placement.HomeBranchGuid;
         entity.PrimaryDepartmentId = placement.PrimaryDeptGuid;
         entity.AdditionalDepartmentIds = placement.AdditionalDeptGuids;

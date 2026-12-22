@@ -110,6 +110,16 @@ public sealed class TerminateEmploymentContractCommandHandler
         }
 
         var req = command.Request;
+        if (contract.StartDate != default && req.TerminationDate.Date < contract.StartDate.Date)
+        {
+            return Result.Failure(
+                Error.Validation(
+                    "InvalidTerminationDate",
+                    $"Contract termination date ({req.TerminationDate:yyyy-MM-dd}) cannot be earlier than contract start date ({contract.StartDate:yyyy-MM-dd})."
+                )
+            );
+        }
+
         contract.Status = EmploymentContractStatus.Terminated;
         contract.IsActive = false;
         contract.EndDate = req.TerminationDate.Date;
