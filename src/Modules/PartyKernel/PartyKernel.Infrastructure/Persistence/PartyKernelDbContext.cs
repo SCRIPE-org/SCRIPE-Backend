@@ -572,7 +572,9 @@ public abstract class PartyKernelDbContext : BaseDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        // BaseDbContext applies assembly configurations before provider naming conventions.
+        // Existing migrations use this exact table name for all providers.
+        modelBuilder.Entity<PartyLookupSearchTerm>().ToTable("PartyLookupSearchTerms");
+
         ApplyTenantFilters(modelBuilder);
     }
 }

@@ -25,7 +25,10 @@ public sealed class OperationalUserStorageMappingTests
         using var identity = CreateIdentityContext(provider);
         using var partyKernel = CreatePartyKernelContext(provider);
 
-        Assert.Equal(adminTable, identity.Model.FindEntityType(typeof(OperationalUser))!.GetTableName());
+        Assert.False(identity.Database.HasPendingModelChanges());
+        Assert.False(partyKernel.Database.HasPendingModelChanges());
+        var entity = identity.Model.FindEntityType(typeof(OperationalUser))!;
+        Assert.Equal(adminTable, entity.GetTableName());
         AssertColumn(identity, typeof(DeviceRegistration), nameof(DeviceRegistration.UserId), adminId);
         AssertColumn(identity, typeof(ExternalLogin), nameof(ExternalLogin.UserId), adminId);
         AssertColumn(identity, typeof(OtpCode), nameof(OtpCode.UserId), adminId);
@@ -45,15 +48,15 @@ public sealed class OperationalUserStorageMappingTests
         {
             DatabaseProvider.SqlServer => new SqlServerIdentityDbContext(
                 new DbContextOptionsBuilder<SqlServerIdentityDbContext>().UseSqlServer().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             DatabaseProvider.Oracle => new OracleIdentityDbContext(
                 new DbContextOptionsBuilder<OracleIdentityDbContext>().UseOracle().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             DatabaseProvider.PostgreSql => new PostgreSqlIdentityDbContext(
                 new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>().UseNpgsql().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
@@ -63,15 +66,15 @@ public sealed class OperationalUserStorageMappingTests
         {
             DatabaseProvider.SqlServer => new SqlServerPartyKernelDbContext(
                 new DbContextOptionsBuilder<SqlServerPartyKernelDbContext>().UseSqlServer().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             DatabaseProvider.Oracle => new OraclePartyKernelDbContext(
                 new DbContextOptionsBuilder<OraclePartyKernelDbContext>().UseOracle().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             DatabaseProvider.PostgreSql => new PostgreSqlPartyKernelDbContext(
                 new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>().UseNpgsql().Options,
-                new DatabaseOptions()
+                new DatabaseOptions { Provider = provider.ToString() }
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
