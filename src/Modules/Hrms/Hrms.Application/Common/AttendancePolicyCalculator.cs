@@ -95,9 +95,10 @@ public static class AttendancePolicyCalculator
         }
 
         // 3. Evaluate Lateness
+        var localTz = ResolveRecordTimeZone(record.Timezone);
         if (record.CheckInTime.HasValue && scheduledStart.HasValue && !isRestDay)
         {
-            var checkInOffset = record.CheckInTime.Value;
+            var checkInLocal = ConvertToRecordLocal(record.CheckInTime.Value, localTz);
             var schedStartDto = new DateTimeOffset(
                 record.Date.Year,
                 record.Date.Month,
@@ -105,12 +106,12 @@ public static class AttendancePolicyCalculator
                 scheduledStart.Value.Hours,
                 scheduledStart.Value.Minutes,
                 scheduledStart.Value.Seconds,
-                checkInOffset.Offset
+                checkInLocal.Offset
             );
 
-            if (checkInOffset > schedStartDto)
+            if (checkInLocal > schedStartDto)
             {
-                var lateMins = (int)Math.Floor((checkInOffset - schedStartDto).TotalMinutes);
+                var lateMins = (int)Math.Floor((checkInLocal - schedStartDto).TotalMinutes);
                 record.LateMinutes = Math.Max(0, lateMins);
                 record.IsLateWithinGrace =
                     record.LateMinutes > 0 && record.LateMinutes <= graceLate;
@@ -133,7 +134,7 @@ public static class AttendancePolicyCalculator
         // 4. Evaluate Early Departure
         if (record.CheckOutTime.HasValue && scheduledEnd.HasValue && !isRestDay)
         {
-            var checkOutOffset = record.CheckOutTime.Value;
+            var checkOutLocal = ConvertToRecordLocal(record.CheckOutTime.Value, localTz);
             var endDate = isOvernight ? record.Date.AddDays(1) : record.Date;
             var schedEndDto = new DateTimeOffset(
                 endDate.Year,
@@ -142,12 +143,12 @@ public static class AttendancePolicyCalculator
                 scheduledEnd.Value.Hours,
                 scheduledEnd.Value.Minutes,
                 scheduledEnd.Value.Seconds,
-                checkOutOffset.Offset
+                checkOutLocal.Offset
             );
 
-            if (checkOutOffset < schedEndDto)
+            if (checkOutLocal < schedEndDto)
             {
-                var earlyMins = (int)Math.Floor((schedEndDto - checkOutOffset).TotalMinutes);
+                var earlyMins = (int)Math.Floor((schedEndDto - checkOutLocal).TotalMinutes);
                 record.EarlyDepartureMinutes = Math.Max(0, earlyMins);
                 record.IsEarlyDepartureWithinGrace =
                     record.EarlyDepartureMinutes > 0 && record.EarlyDepartureMinutes <= graceEarly;
@@ -190,4 +191,36 @@ public static class AttendancePolicyCalculator
             record.RecordedOvertimeMinutes = 0;
         }
     }
+
+    private static TimeZoneInfo? ResolveRecordTimeZone(string? timezoneId)
+    {
+        if (
+            string.IsNullOrWhiteSpace(timezoneId)
+            || timezoneId.Trim().Equals("UTC", StringComparison.OrdinalIgnoreCase)
+            || timezoneId.Trim().Equals("GMT", StringComparison.OrdinalIgnoreCase)
+            || timezoneId.Trim().Equals("Z", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return null;
+        }
+
+        var trimmed = timezoneId.Trim();
+        if (TimeZoneInfo.TryFindSystemTimeZoneById(trimmed, out var tz))
+            return tz;
+        if (
+            TimeZoneInfo.TryConvertIanaIdToWindowsId(trimmed, out var winId)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(winId, out tz)
+        )
+            return tz;
+        if (
+            TimeZoneInfo.TryConvertWindowsIdToIanaId(trimmed, out var ianaId)
+            && TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out tz)
+        )
+            return tz;
+
+        return null;
+    }
+
+    private static DateTimeOffset ConvertToRecordLocal(DateTimeOffset instant, TimeZoneInfo? tz) =>
+        tz is null ? instant : TimeZoneInfo.ConvertTime(instant, tz);
 }

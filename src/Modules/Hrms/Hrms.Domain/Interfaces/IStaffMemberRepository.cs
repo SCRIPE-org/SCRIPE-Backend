@@ -195,4 +195,33 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         Guid? excludeStaffMemberId = null,
         CancellationToken ct = default
     ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns true if another non-deleted staff member in the same tenant already uses <paramref name="email"/> (case-insensitive).
+    /// </summary>
+    Task<bool> ExistsByEmailAsync(
+        Guid tenantId,
+        string email,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns true if another non-deleted staff member in the same tenant already uses normalized <paramref name="phone"/>.
+    /// </summary>
+    Task<bool> ExistsByPhoneAsync(
+        Guid tenantId,
+        string phone,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns a descriptive blocker reason if the staff member has operational history
+    /// (contracts, payroll, attendance, leaves, or compensation) preventing hard deletion.
+    /// </summary>
+    Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    ) => Task.FromResult<string?>(null);
 }

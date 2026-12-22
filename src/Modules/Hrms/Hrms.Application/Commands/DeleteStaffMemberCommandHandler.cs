@@ -96,6 +96,12 @@ public sealed class DeleteStaffMemberCommandHandler
             );
         }
 
+        var blockerReason = await _repository.FindDeletionBlockerReasonAsync(id, ct);
+        if (!string.IsNullOrWhiteSpace(blockerReason))
+        {
+            return Error.Conflict("EmployeeHasOperationalHistory", blockerReason);
+        }
+
         // Raised BEFORE Delete and inside the same unit of work, so the
         // "hrms.staff-member deleted" record reaches the outbox in the same transaction as the delete
         // -- see StaffMember.RaiseDeletedEvent. This type is a primary EntityReference target, so

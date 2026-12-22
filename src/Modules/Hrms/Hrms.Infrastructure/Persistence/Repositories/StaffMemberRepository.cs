@@ -597,4 +597,125 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
 
         return query.AnyAsync(ct);
     }
+
+    public Task<bool> ExistsByEmailAsync(
+        Guid tenantId,
+        string email,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        var query = Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId
+                && !s.IsDeleted
+                && s.Email != null
+                && s.Email.ToLower() == normalized
+            );
+
+        if (excludeStaffMemberId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeStaffMemberId.Value);
+        }
+
+        return query.AnyAsync(ct);
+    }
+
+    public Task<bool> ExistsByPhoneAsync(
+        Guid tenantId,
+        string phone,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = phone.Trim();
+        var query = Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId
+                && !s.IsDeleted
+                && s.Phone != null
+                && s.Phone == normalized
+            );
+
+        if (excludeStaffMemberId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeStaffMemberId.Value);
+        }
+
+        return query.AnyAsync(ct);
+    }
+
+    public async Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    )
+    {
+        var reasons = new List<string>();
+
+        if (
+            await Context
+                .Set<EmploymentContract>()
+                .AsNoTracking()
+                .AnyAsync(c => !c.IsDeleted && c.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("employment contracts");
+        }
+
+        if (
+            await Context
+                .Set<PayrollEmployeeResult>()
+                .AsNoTracking()
+                .AnyAsync(p => !p.IsDeleted && p.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("payroll results");
+        }
+
+        if (
+            await Context
+                .Set<AttendanceRecord>()
+                .AsNoTracking()
+                .AnyAsync(a => !a.IsDeleted && a.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("attendance records");
+        }
+
+        if (
+            await Context
+                .Set<LeaveRequest>()
+                .AsNoTracking()
+                .AnyAsync(l => !l.IsDeleted && l.StaffMemberId == staffMemberId, ct)
+            || await Context
+                .Set<LeaveBalance>()
+                .AsNoTracking()
+                .AnyAsync(b => !b.IsDeleted && b.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("leave records");
+        }
+
+        if (
+            await Context
+                .Set<CompensationRecord>()
+                .AsNoTracking()
+                .AnyAsync(c => !c.IsDeleted && c.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("compensation records");
+        }
+
+        if (reasons.Count == 0)
+        {
+            return null;
+        }
+
+        return $"Cannot delete employee because linked {string.Join(", ", reasons)} exist. Terminate or deactivate the employee instead to preserve history.";
+    }
 }
