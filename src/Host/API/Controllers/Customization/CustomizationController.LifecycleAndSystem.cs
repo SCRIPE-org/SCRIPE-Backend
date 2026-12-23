@@ -164,14 +164,14 @@ public sealed partial class CustomizationController
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  ADMIN PERSONAL SETTINGS
+    //  OPERATIONAL USER PERSONAL SETTINGS
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Gets the current admin's personal dashboard preferences.
+    /// Gets the current operational user's personal dashboard preferences.
     /// </summary>
-    /// <returns>The admin personal settings response.</returns>
-    [HttpGet("admins/settings")]
+    /// <returns>The operational user personal settings response.</returns>
+    [HttpGet("users/settings")]
     [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCurrentAdminSettings()
     {
@@ -180,11 +180,11 @@ public sealed partial class CustomizationController
     }
 
     /// <summary>
-    /// Updates the current admin's personal dashboard preferences.
+    /// Updates the current operational user's personal dashboard preferences.
     /// </summary>
-    /// <param name="request">The admin settings update command payload.</param>
+    /// <param name="request">The operational user settings update command payload.</param>
     /// <returns>No content when preferences are updated.</returns>
-    [HttpPut("admins/settings")]
+    [HttpPut("users/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateCurrentAdminSettings(
         [FromBody] UpdateCurrentAdminSettingsCommand request

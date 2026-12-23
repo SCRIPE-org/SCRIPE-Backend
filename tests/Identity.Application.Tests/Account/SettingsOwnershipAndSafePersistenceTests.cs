@@ -182,7 +182,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         sendTestResult.IsFailure.Should().BeTrue();
         sendTestResult.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
-        // 5. PUT /customization/admins/settings
+        // 5. PUT /customization/users/settings
         var adminRepo = Substitute.For<IUserRepository>();
         var putAdminSettings = new UpdateCurrentAdminSettingsCommandHandler(
             adminRepo,
