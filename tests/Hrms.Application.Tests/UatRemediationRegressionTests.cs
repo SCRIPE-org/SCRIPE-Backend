@@ -4,6 +4,8 @@ using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Commands.EmploymentContracts;
+using Hrms.Application.Commands.Payroll;
+using Microsoft.Extensions.Logging;
 using Hrms.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Application.Mapping;
@@ -530,7 +532,7 @@ public sealed class UatRemediationRegressionTests
         };
         var repo = Substitute.For<IStaffMemberRepository>();
         repo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        repo.FindDeletionBlockerReasonAsync(staffId, Arg.Any<CancellationToken>())
+        repo.FindDeletionBlockerReasonAsync(staffId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns("Cannot delete employee because linked employment contracts, payroll results exist. Terminate or deactivate the employee instead to preserve history.");
         var scope = Substitute.For<IOperationalScopeAccessResolver>();
         scope.CanAccessBranchAsync(TenantId, BranchId, Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -550,5 +552,126 @@ public sealed class UatRemediationRegressionTests
         Assert.True(res.IsFailure);
         Assert.Equal("EmployeeHasOperationalHistory", res.Error.Code);
         repo.DidNotReceive().Delete(Arg.Any<StaffMember>());
+    }
+
+    // ── L5: Payroll Duplicate Draft (NeedsReview) & Finalized Run Protection ──
+
+    [Fact]
+    public async Task GenerateDraftPayrollRun_WhenNeedsReviewDraftExists_ReturnsDraftExistsConflict()
+    {
+        var periodId = Guid.NewGuid();
+        var period = new PayrollPeriod
+        {
+            Id = periodId,
+            TenantId = TenantId,
+            Year = 2026,
+            Month = 12,
+            StartDate = new DateOnly(2026, 12, 1),
+            EndDate = new DateOnly(2026, 12, 31),
+            Status = PayrollPeriodStatus.Open,
+        };
+        var periodRepo = Substitute.For<IPayrollPeriodRepository>();
+        periodRepo.GetByIdAsync(periodId, Arg.Any<CancellationToken>()).Returns(period);
+
+        var runRepo = Substitute.For<IPayrollRunRepository>();
+        runRepo.GetLatestDraftByPeriodIdAsync(periodId, Arg.Any<CancellationToken>())
+            .Returns(new PayrollRun
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PayrollPeriodId = periodId,
+                Status = PayrollRunStatus.NeedsReview,
+            });
+
+        var scope = Substitute.For<IOperationalScopeAccessResolver>();
+        scope.HasTenantWideScopeAsync(TenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var handler = new GenerateDraftPayrollRunCommandHandler(
+            periodRepo,
+            runRepo,
+            Substitute.For<IStaffMemberRepository>(),
+            Substitute.For<ICompensationRecordRepository>(),
+            Substitute.For<ICompensationComponentRepository>(),
+            Substitute.For<IAttendanceRecordRepository>(),
+            Substitute.For<IGrossEarningsCalculator>(),
+            Substitute.For<IEgyptianStatutoryCalculator>(),
+            Substitute.For<IStaffPersonalRecordRepository>(),
+            CreatePassthroughEncryption(),
+            Substitute.For<IHrmsUnitOfWork>(),
+            Substitute.For<ILogger<GenerateDraftPayrollRunCommandHandler>>(),
+            CreateTenantAdmin(),
+            scope
+        );
+
+        var res = await handler.Handle(
+            new GenerateDraftPayrollRunCommand(new GenerateDraftPayrollRunRequest(periodId.ToString())),
+            CancellationToken.None
+        );
+
+        Assert.True(res.IsFailure);
+        Assert.Equal("DraftExists", res.Error.Code);
+    }
+
+    [Fact]
+    public async Task GenerateDraftPayrollRun_WhenFinalizedRunExists_ReturnsFinalizedRunExistsConflict()
+    {
+        var periodId = Guid.NewGuid();
+        var period = new PayrollPeriod
+        {
+            Id = periodId,
+            TenantId = TenantId,
+            Year = 2026,
+            Month = 12,
+            StartDate = new DateOnly(2026, 12, 1),
+            EndDate = new DateOnly(2026, 12, 31),
+            Status = PayrollPeriodStatus.Open,
+        };
+        var periodRepo = Substitute.For<IPayrollPeriodRepository>();
+        periodRepo.GetByIdAsync(periodId, Arg.Any<CancellationToken>()).Returns(period);
+
+        var runRepo = Substitute.For<IPayrollRunRepository>();
+        runRepo.GetLatestDraftByPeriodIdAsync(periodId, Arg.Any<CancellationToken>())
+            .Returns((PayrollRun?)null);
+        runRepo.ListRunsAsync(periodId, Arg.Any<CancellationToken>())
+            .Returns(new[]
+            {
+                new PayrollRun
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = TenantId,
+                    PayrollPeriodId = periodId,
+                    Status = PayrollRunStatus.Finalized,
+                },
+            });
+
+        var scope = Substitute.For<IOperationalScopeAccessResolver>();
+        scope.HasTenantWideScopeAsync(TenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var handler = new GenerateDraftPayrollRunCommandHandler(
+            periodRepo,
+            runRepo,
+            Substitute.For<IStaffMemberRepository>(),
+            Substitute.For<ICompensationRecordRepository>(),
+            Substitute.For<ICompensationComponentRepository>(),
+            Substitute.For<IAttendanceRecordRepository>(),
+            Substitute.For<IGrossEarningsCalculator>(),
+            Substitute.For<IEgyptianStatutoryCalculator>(),
+            Substitute.For<IStaffPersonalRecordRepository>(),
+            CreatePassthroughEncryption(),
+            Substitute.For<IHrmsUnitOfWork>(),
+            Substitute.For<ILogger<GenerateDraftPayrollRunCommandHandler>>(),
+            CreateTenantAdmin(),
+            scope
+        );
+
+        var res = await handler.Handle(
+            new GenerateDraftPayrollRunCommand(new GenerateDraftPayrollRunRequest(periodId.ToString())),
+            CancellationToken.None
+        );
+
+        Assert.True(res.IsFailure);
+        Assert.Equal("FinalizedRunExists", res.Error.Code);
     }
 }

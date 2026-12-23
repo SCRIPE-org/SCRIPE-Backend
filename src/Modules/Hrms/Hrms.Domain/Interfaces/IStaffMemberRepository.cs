@@ -218,10 +218,21 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
 
     /// <summary>
     /// Returns a descriptive blocker reason if the staff member has operational history
-    /// (contracts, payroll, attendance, leaves, or compensation) preventing hard deletion.
+    /// (contracts, payroll, attendance, leaves, compensation, employment records, or documents)
+    /// preventing deletion.
     /// </summary>
     Task<string?> FindDeletionBlockerReasonAsync(
         Guid staffMemberId,
         CancellationToken ct = default
     ) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// Overload that also checks string-keyed references (such as EmploymentRecord.StaffMemberId)
+    /// using the caller's encrypted staff identifier.
+    /// </summary>
+    Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        string? staffMemberRefId,
+        CancellationToken ct = default
+    ) => FindDeletionBlockerReasonAsync(staffMemberId, ct);
 }

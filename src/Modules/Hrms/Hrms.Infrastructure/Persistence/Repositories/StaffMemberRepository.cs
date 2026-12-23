@@ -650,8 +650,14 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
         return query.AnyAsync(ct);
     }
 
+    public Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    ) => FindDeletionBlockerReasonAsync(staffMemberId, staffMemberRefId: null, ct);
+
     public async Task<string?> FindDeletionBlockerReasonAsync(
         Guid staffMemberId,
+        string? staffMemberRefId,
         CancellationToken ct = default
     )
     {
@@ -709,6 +715,35 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
         )
         {
             reasons.Add("compensation records");
+        }
+
+        var rawStaffId = staffMemberId.ToString();
+        if (
+            await Context
+                .Set<EmploymentRecord>()
+                .AsNoTracking()
+                .AnyAsync(
+                    r =>
+                        !r.IsDeleted
+                        && (
+                            r.StaffMemberId == rawStaffId
+                            || (staffMemberRefId != null && r.StaffMemberId == staffMemberRefId)
+                        ),
+                    ct
+                )
+        )
+        {
+            reasons.Add("employment records");
+        }
+
+        if (
+            await Context
+                .Set<StaffDocument>()
+                .AsNoTracking()
+                .AnyAsync(d => !d.IsDeleted && d.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("staff documents");
         }
 
         if (reasons.Count == 0)

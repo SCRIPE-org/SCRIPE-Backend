@@ -119,7 +119,7 @@ public sealed class CalculateLeaveWorkingDaysQueryHandler
             staffId.Value,
             query.StartDate,
             query.EndDate,
-            branchId,
+            branchId ?? staff.HomeBranchId,
             ct
         );
 

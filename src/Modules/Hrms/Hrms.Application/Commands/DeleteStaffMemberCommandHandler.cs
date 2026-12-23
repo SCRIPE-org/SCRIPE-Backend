@@ -96,7 +96,7 @@ public sealed class DeleteStaffMemberCommandHandler
             );
         }
 
-        var blockerReason = await _repository.FindDeletionBlockerReasonAsync(id, ct);
+        var blockerReason = await _repository.FindDeletionBlockerReasonAsync(id, request.Id, ct);
         if (!string.IsNullOrWhiteSpace(blockerReason))
         {
             return Error.Conflict("EmployeeHasOperationalHistory", blockerReason);

@@ -119,6 +119,15 @@ public sealed class GenerateDraftPayrollRunCommandHandler
             );
         }
 
+        var existingRuns = await _runRepository.ListRunsAsync(period.Id, ct);
+        if (existingRuns != null && existingRuns.Any(r => r.Status == PayrollRunStatus.Finalized))
+        {
+            return Error.Conflict(
+                "FinalizedRunExists",
+                "A finalized payroll run already exists for this period. Finalized periods cannot generate duplicate payroll obligations."
+            );
+        }
+
         int runCount = await _runRepository.GetRunCountForPeriodAsync(period.Id, ct);
         string runNumber = $"PR-{period.Year}-{period.Month:D2}-{runCount + 1:D2}";
         var runId = Guid.NewGuid();
