@@ -575,7 +575,10 @@ public sealed class ReservationCommercialSettlementTests
         extPendingSummary.Should().NotBeNull();
         extPendingSummary!.Status.Should().Be("PendingExternalReference");
         extPendingSummary.Status.Should().NotBe("Paid");
-        extPendingSummary.PaidAmount.Should().Be(0m);
+        extPendingSummary.CurrencyCode.Should().BeNull();
+        extPendingSummary.TotalAmount.Should().BeNull();
+        extPendingSummary.PaidAmount.Should().BeNull();
+        extPendingSummary.OutstandingAmount.Should().BeNull();
 
         var extConfirmed = CreateHeldReservation();
         extConfirmed.SettlementMode = CommercialSettlementMode.ExternalSettlement;
@@ -589,6 +592,8 @@ public sealed class ReservationCommercialSettlementTests
         );
         extConfirmedSummary!.Status.Should().Be("ExternallyConfirmed");
         extConfirmedSummary.InvoiceNumber.Should().Be("ERP-77");
+        extConfirmedSummary.CurrencyCode.Should().BeNull();
+        extConfirmedSummary.TotalAmount.Should().BeNull();
 
         var nativeNoFinance = CreateHeldReservation();
         nativeNoFinance.SettlementMode = CommercialSettlementMode.NativeFinance;
@@ -600,7 +605,49 @@ public sealed class ReservationCommercialSettlementTests
         );
         unavailSummary!.Status.Should().Be("Unavailable");
         unavailSummary.Status.Should().NotBe("Paid");
-        unavailSummary.PaidAmount.Should().Be(0m);
+        unavailSummary.CurrencyCode.Should().BeNull();
+        unavailSummary.TotalAmount.Should().BeNull();
+        unavailSummary.PaidAmount.Should().BeNull();
+        unavailSummary.OutstandingAmount.Should().BeNull();
+    }
+
+    [Fact]
+    public void EstablishCommercialCommitment_PricedWithoutCurrencyOrInvalidCurrency_ThrowsInsteadOfFabricatingSar()
+    {
+        var reservation = CreateHeldReservation();
+        reservation.TransitionTo(ReservationStatus.Confirmed);
+
+        var missingCurrencyAction = () =>
+            reservation.EstablishCommercialCommitment(
+                CommercialSettlementMode.NativeFinance,
+                _profileId,
+                null,
+                null,
+                null,
+                currencyCode: null,
+                totalAmount: 250m,
+                idempotencyKey: "idem-missing-curr",
+                inlineExternalReference: null,
+                confirmedByActorId: _actorId,
+                utcNow: NowUtc
+            );
+        missingCurrencyAction.Should().Throw<ArgumentException>();
+
+        var invalidCurrencyAction = () =>
+            reservation.EstablishCommercialCommitment(
+                CommercialSettlementMode.NativeFinance,
+                _profileId,
+                null,
+                null,
+                null,
+                currencyCode: "US",
+                totalAmount: 250m,
+                idempotencyKey: "idem-invalid-curr",
+                inlineExternalReference: null,
+                confirmedByActorId: _actorId,
+                utcNow: NowUtc
+            );
+        invalidCurrencyAction.Should().Throw<ArgumentException>();
     }
 
     [Fact]

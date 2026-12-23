@@ -520,12 +520,13 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             filteredItems = filteredItems.Where(i => i.IsOverdue).ToList();
         }
 
-        // 8. Compute summaries grouped strictly by currency (never sum across different currencies)
+        // 8. Compute summaries grouped strictly by currency (never sum across different currencies
+        // and never coerce missing legacy currency codes into a fabricated ISO currency).
         var summaries = filteredItems
             .GroupBy(i =>
                 string.IsNullOrWhiteSpace(i.PriceCurrency)
-                    ? "SAR"
-                    : i.PriceCurrency.ToUpperInvariant()
+                    ? "UNSPECIFIED"
+                    : i.PriceCurrency.Trim().ToUpperInvariant()
             )
             .Select(g => new AcademyFeesSummaryByCurrencyDto(
                 CurrencyCode: g.Key,

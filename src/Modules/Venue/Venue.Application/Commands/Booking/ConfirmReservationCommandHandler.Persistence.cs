@@ -50,6 +50,8 @@ public sealed partial class ConfirmReservationCommandHandler
                 }
 
                 Guid? priceSnapshotId = null;
+                string? committedCurrencyCode = null;
+                decimal? committedTotalAmount = null;
                 if (plan.PriceQuoteId.HasValue && _priceSnapshots is not null)
                 {
                     var snapshot = await _priceSnapshots.CapturePendingAsync(
@@ -73,6 +75,8 @@ public sealed partial class ConfirmReservationCommandHandler
                     }
 
                     priceSnapshotId = snapshot.Value.PriceSnapshotId;
+                    committedCurrencyCode = snapshot.Value.CurrencyCode;
+                    committedTotalAmount = snapshot.Value.GrandTotal;
                     var snapshotBound = await _reservationRepository.TryBindPriceSnapshotAsync(
                         reservation.Id,
                         priceSnapshotId.Value,
@@ -110,8 +114,14 @@ public sealed partial class ConfirmReservationCommandHandler
                     branchId: null,
                     siteId: siteId,
                     departmentId: null,
-                    currencyCode: "SAR",
-                    totalAmount: 0m,
+                    currencyCode: committedCurrencyCode,
+                    totalAmount: committedTotalAmount
+                        ?? (
+                            plan.SettlementMode
+                            == Core.Domain.Enums.CommercialSettlementMode.FreeNonCommercial
+                                ? 0m
+                                : null
+                        ),
                     idempotencyKey: idempotencyKey,
                     inlineExternalReference: plan.ExternalSettlementReference,
                     confirmedByActorId: _currentUser.Id,

@@ -53,6 +53,8 @@
     "taxesDiscountsDisabled": "الضرائب وقواعد الخصم غير مفعلة لهذا المستأجر.",
     "resourceRequiredForRentalOffering": "يلزم تحديد معرّف مورد قابل للجدولة منشور لتسعير عرض تأجير المورد.",
     "offeringNotPublishable": "لا يمكن نشر هذا العرض في حالته الحالية.",
-    "featureDisabled": "وحدة الكتالوج والتسعير غير مفعلة لهذا المستأجر."
+    "featureDisabled": "وحدة الكتالوج والتسعير غير مفعلة لهذا المستأجر.",
+    "resourceReaderUnavailable": "خدمة دليل الموارد غير متاحة مؤقتاً.",
+    "configurationInvalidCurrency": "يحتوي بند السعر المهيأ على رمز عملة ISO مفقود أو غير صالح."
   }
 }

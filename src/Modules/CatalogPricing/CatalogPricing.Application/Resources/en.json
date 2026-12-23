@@ -53,6 +53,8 @@
     "taxesDiscountsDisabled": "Taxes and discount rules are not enabled for this tenant.",
     "resourceRequiredForRentalOffering": "A published schedulable resource id is required to quote a resource rental offering.",
     "offeringNotPublishable": "This offering cannot be published in its current state.",
-    "featureDisabled": "Catalog & Pricing is not enabled for this tenant."
+    "featureDisabled": "Catalog & Pricing is not enabled for this tenant.",
+    "resourceReaderUnavailable": "The resource catalog service is temporarily unavailable.",
+    "configurationInvalidCurrency": "The configured price entry has a missing or invalid ISO currency code."
   }
 }

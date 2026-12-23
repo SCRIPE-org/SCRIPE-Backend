@@ -73,9 +73,18 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             );
         }
 
-        var normalizedCurrency = string.IsNullOrWhiteSpace(requestedCurrency)
-            ? "SAR"
-            : requestedCurrency.Trim().ToUpperInvariant();
+        var normalizedCurrency = requestedCurrency?.Trim().ToUpperInvariant();
+        if (
+            string.IsNullOrWhiteSpace(normalizedCurrency)
+            || normalizedCurrency.Length != 3
+            || !normalizedCurrency.All(char.IsLetter)
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                "A valid three-letter ISO 4217 currency code is required for commercial pricing."
+            );
+        }
         var nowUtc = DateTime.UtcNow;
 
         if (quoteId.HasValue && quoteId.Value != Guid.Empty)

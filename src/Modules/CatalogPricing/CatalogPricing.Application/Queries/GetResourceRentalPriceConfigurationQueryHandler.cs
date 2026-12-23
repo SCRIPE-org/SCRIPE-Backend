@@ -100,36 +100,48 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler
             );
 
         var resourceId = _ids.TryDecrypt(request.SchedulableResourceId);
-        if (!resourceId.HasValue || resourceId.Value == Guid.Empty || _resources is null)
+        if (!resourceId.HasValue || resourceId.Value == Guid.Empty)
             return NotFound();
 
-        var resource = await _resources.GetByIdAsync(tenantId.Value, resourceId.Value, ct);
-        if (
-            !resource.IsSuccess
-            || !resource.Value.IsPublished
-            || !(
-                await _scope.EnsureCanAccessAsync(
-                    tenantId.Value,
-                    resource.Value.FacilityResourceProfileId,
-                    resource.Value.SchedulableResourceId,
-                    ct
-                )
-            ).IsSuccess
-        )
+        if (_resources is null)
         {
-            return NotFound();
+            return Error.ServiceUnavailable(
+                ErrorCodes.ServiceUnavailable,
+                _l["pricing.resourceReaderUnavailable"]
+            );
         }
+
+        var resource = await _resources.GetByIdAsync(tenantId.Value, resourceId.Value, ct);
+        if (!resource.IsSuccess)
+        {
+            return resource.Error.Type == ErrorType.NotFound
+                ? NotFound()
+                : Result.Failure<ResourceRentalPriceConfigurationDetailResponse>(resource.Error);
+        }
+
+        var scopeCheck = await _scope.EnsureCanAccessAsync(
+            tenantId.Value,
+            resource.Value.FacilityResourceProfileId,
+            resource.Value.SchedulableResourceId,
+            ct
+        );
+        if (!scopeCheck.IsSuccess)
+            return NotFound();
+
+        var encryptedResourceId = _ids.Encrypt(resource.Value.SchedulableResourceId);
+        if (!resource.Value.IsPublished)
+            return ResourceRentalPriceConfigurationDetailResponse.Unconfigured(encryptedResourceId);
 
         var configuredRentals = (await _rentals.GetByResourceIdAsync(resourceId.Value, ct))
             .Where(rental => rental.PriceBookId.HasValue)
             .ToArray();
-        if (configuredRentals.Length != 1)
-            return configuredRentals.Length == 0
-                ? NotFound()
-                : Error.Conflict(
-                    ErrorCodes.OperationConflict,
-                    _l["pricing.configurationAmbiguous"]
-                );
+        if (configuredRentals.Length == 0)
+            return ResourceRentalPriceConfigurationDetailResponse.Unconfigured(encryptedResourceId);
+        if (configuredRentals.Length > 1)
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["pricing.configurationAmbiguous"]
+            );
 
         var rental = configuredRentals[0];
         var offering = await _offerings.GetByIdAsync(rental.OfferingId, ct);
@@ -143,7 +155,7 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler
             || priceBook.Status != PriceBookStatus.Active
         )
         {
-            return NotFound();
+            return ResourceRentalPriceConfigurationDetailResponse.Unconfigured(encryptedResourceId);
         }
 
         var version = (await _priceBookVersions.GetByPriceBookIdAsync(priceBook.Id, ct))
@@ -151,19 +163,33 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler
             .OrderByDescending(item => item.VersionNumber)
             .FirstOrDefault();
         if (version is null)
-            return NotFound();
+            return ResourceRentalPriceConfigurationDetailResponse.Unconfigured(encryptedResourceId);
         var entry = await _priceEntries.GetByVersionAndOfferingAsync(version.Id, offering.Id, ct);
         if (entry is null || entry.TenantId != tenantId.Value)
-            return NotFound();
+            return ResourceRentalPriceConfigurationDetailResponse.Unconfigured(encryptedResourceId);
+
+        var normalizedCurrency = entry.CurrencyCode?.Trim().ToUpperInvariant();
+        if (
+            string.IsNullOrWhiteSpace(normalizedCurrency)
+            || normalizedCurrency.Length != 3
+            || !normalizedCurrency.All(char.IsLetter)
+        )
+        {
+            return Error.Problem(
+                ErrorCodes.ValidationFailed,
+                _l["pricing.configurationInvalidCurrency"]
+            );
+        }
 
         return new ResourceRentalPriceConfigurationDetailResponse(
+            Configured: true,
             _ids.Encrypt(rental.Id),
             _ids.Encrypt(rental.ResourceId),
             _ids.Encrypt(offering.Id),
             _ids.Encrypt(priceBook.Id),
             _ids.Encrypt(version.Id),
             offering.Name,
-            entry.CurrencyCode,
+            normalizedCurrency,
             entry.UnitPrice,
             version.EffectiveFromUtc,
             rental.MinDurationMinutes,

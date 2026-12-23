@@ -132,7 +132,7 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             offeringId,
             catalogPriceId,
             request.PriceAmount,
-            request.PriceCurrency ?? "SAR",
+            request.PriceCurrency ?? string.Empty,
             payerPartyId,
             trialId,
             request.Notes,

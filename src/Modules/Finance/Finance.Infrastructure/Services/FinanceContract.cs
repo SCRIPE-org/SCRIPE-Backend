@@ -82,10 +82,20 @@ public sealed partial class FinanceContract : IFinanceContract
             return ToSummaryDto(existing);
         }
 
+        var normalizedCurrency = currencyCode?.Trim().ToUpperInvariant();
+        if (
+            string.IsNullOrWhiteSpace(normalizedCurrency)
+            || normalizedCurrency.Length != 3
+            || !normalizedCurrency.All(char.IsLetter)
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                "A valid three-letter ISO 4217 currency code is required to issue an invoice."
+            );
+        }
+
         var invoiceNumber = await GenerateInvoiceNumberAsync(ct);
-        var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode)
-            ? "SAR"
-            : currencyCode.Trim().ToUpperInvariant();
         var invoiceId = Guid.NewGuid();
         const string sourceEntityKey = "academy.enrollment";
 

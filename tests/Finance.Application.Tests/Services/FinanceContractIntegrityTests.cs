@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
@@ -264,5 +265,32 @@ public class FinanceContractIntegrityTests
         result.Value.PaidAmount.Should().Be(400m);
         result.Value.OutstandingAmount.Should().Be(500m);
         result.Value.IsOverdue.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("SA")]
+    [InlineData("123")]
+    public async Task CreateEnrollmentInvoice_WhenCurrencyMissingOrInvalid_FailsValidationWithoutFabricatingSar(
+        string invalidCurrency
+    )
+    {
+        var result = await _sut.CreateEnrollmentInvoiceAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            500m,
+            invalidCurrency,
+            "Junior Term 1",
+            "ACADEMY-ENROLL-INVALID-CURR"
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
     }
 }
