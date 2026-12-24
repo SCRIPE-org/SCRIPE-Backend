@@ -175,9 +175,57 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("APPROVED_OVERTIME_MINUTES");
 
+                    b.Property<decimal?>("CheckInAccuracyMeters")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("DECIMAL(10,2)")
+                        .HasColumnName("CHECK_IN_ACCURACY_METERS");
+
+                    b.Property<decimal?>("CheckInDistanceMeters")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("DECIMAL(12,2)")
+                        .HasColumnName("CHECK_IN_DISTANCE_METERS");
+
+                    b.Property<int>("CheckInGeofenceStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CHECK_IN_GEOFENCE_STATUS");
+
+                    b.Property<decimal?>("CheckInLatitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("CHECK_IN_LATITUDE");
+
+                    b.Property<decimal?>("CheckInLongitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("CHECK_IN_LONGITUDE");
+
                     b.Property<DateTimeOffset?>("CheckInTime")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
                         .HasColumnName("CHECK_IN_TIME");
+
+                    b.Property<decimal?>("CheckOutAccuracyMeters")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("DECIMAL(10,2)")
+                        .HasColumnName("CHECK_OUT_ACCURACY_METERS");
+
+                    b.Property<decimal?>("CheckOutDistanceMeters")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("DECIMAL(12,2)")
+                        .HasColumnName("CHECK_OUT_DISTANCE_METERS");
+
+                    b.Property<int>("CheckOutGeofenceStatus")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CHECK_OUT_GEOFENCE_STATUS");
+
+                    b.Property<decimal?>("CheckOutLatitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("CHECK_OUT_LATITUDE");
+
+                    b.Property<decimal?>("CheckOutLongitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("CHECK_OUT_LONGITUDE");
 
                     b.Property<DateTimeOffset?>("CheckOutTime")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
@@ -195,6 +243,10 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("CONFIRMED_ABSENCE_REASON");
+
+                    b.Property<Guid?>("ConstructionSiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONSTRUCTION_SITE_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -216,6 +268,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<string>("DeviceInfo")
+                        .HasMaxLength(250)
+                        .HasColumnType("VARCHAR2(250)")
+                        .HasColumnName("DEVICE_INFO");
+
                     b.Property<int>("EarlyDepartureMinutes")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("EARLY_DEPARTURE_MINUTES");
@@ -224,6 +281,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasMaxLength(150)
                         .HasColumnType("VARCHAR2(150)")
                         .HasColumnName("EXTERNAL_ROW_KEY");
+
+                    b.Property<string>("GeofenceOverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("GEOFENCE_OVERRIDE_REASON");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
@@ -295,6 +357,10 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OVERTIME_APPROVED_BY_USER_ID");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_ID");
+
                     b.Property<int>("RecordedOvertimeMinutes")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("RECORDED_OVERTIME_MINUTES");
@@ -336,7 +402,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConstructionSiteId");
+
                     b.HasIndex("LeaveRequestId");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("ShiftTemplateId");
 
@@ -346,7 +416,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("WorkScheduleId");
 
+                    b.HasIndex("TenantId", "ConstructionSiteId");
+
                     b.HasIndex("TenantId", "Date");
+
+                    b.HasIndex("TenantId", "ProjectId");
 
                     b.HasIndex("TenantId", "StaffMemberId", "Date")
                         .IsUnique()
@@ -1234,6 +1308,288 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.ToTable("COMPENSATION_RECORDS", "HRMS");
                 });
 
+            modelBuilder.Entity("Hrms.Domain.Entities.ConstructionSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("ADDRESS");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CITY");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CODE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<int>("GeofenceRadiusMeters")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("GEOFENCE_RADIUS_METERS");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("LATITUDE");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("LONGITUDE");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
+
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME_AR");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("OrganizationSiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ORGANIZATION_SITE_ID");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_ID");
+
+                    b.Property<bool>("RequireGeofenceCheck")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("REQUIRE_GEOFENCE_CHECK");
+
+                    b.Property<Guid?>("SiteSupervisorStaffId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SITE_SUPERVISOR_STAFF_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("TIME_ZONE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("SiteSupervisorStaffId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ProjectId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("construction_sites", "HRMS");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.DailyWageAttendanceEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
+                        .HasColumnName("APPROVED_AT_UTC");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("APPROVED_BY");
+
+                    b.Property<Guid?>("AttendanceRecordId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ATTENDANCE_RECORD_ID");
+
+                    b.Property<Guid?>("ConstructionSiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONSTRUCTION_SITE_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<decimal>("DailyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("DAILY_RATE");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<decimal>("OvertimeRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("OVERTIME_RATE");
+
+                    b.Property<decimal>("OvertimeUnits")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("DECIMAL(6,2)")
+                        .HasColumnName("OVERTIME_UNITS");
+
+                    b.Property<decimal>("PayableUnits")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("DECIMAL(6,2)")
+                        .HasColumnName("PAYABLE_UNITS");
+
+                    b.Property<Guid?>("PayrollRunId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYROLL_RUN_ID");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_ID");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("REJECTION_REASON");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAFF_MEMBER_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("TOTAL_AMOUNT");
+
+                    b.Property<DateTime>("WorkDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("WORK_DATE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttendanceRecordId");
+
+                    b.HasIndex("ConstructionSiteId");
+
+                    b.HasIndex("PayrollRunId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PayrollRunId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.HasIndex("TenantId", "StaffMemberId", "WorkDate", "ProjectId");
+
+                    b.ToTable("daily_wage_attendance_entries", "HRMS");
+                });
+
             modelBuilder.Entity("Hrms.Domain.Entities.EmploymentContract", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1589,6 +1945,142 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.ToTable("EMPLOYMENT_RECORDS", "HRMS");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.HrmsProject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime?>("ActualEndDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("ACTUAL_END_DATE");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BRANCH_ID");
+
+                    b.Property<decimal?>("BudgetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("BUDGET_AMOUNT");
+
+                    b.Property<string>("ClientName")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("CLIENT_NAME");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("CODE");
+
+                    b.Property<string>("ContractReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("CONTRACT_REFERENCE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DEPARTMENT_ID");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("DESCRIPTION");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME");
+
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("NAME_AR");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<DateTime?>("PlannedEndDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("PLANNED_END_DATE");
+
+                    b.Property<Guid?>("ProjectManagerStaffId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_MANAGER_STAFF_ID");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("DATE")
+                        .HasColumnName("START_DATE");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ProjectManagerStaffId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("hrms_projects", "HRMS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.JobDefinition", b =>
@@ -2211,6 +2703,13 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<decimal>("AnnualTaxableIncome")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("ANNUAL_TAXABLE_INCOME");
+
                     b.Property<decimal>("ApprovedOvertimeEarnings")
                         .HasPrecision(18, 2)
                         .HasColumnType("DECIMAL(18,2)")
@@ -2242,10 +2741,24 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<decimal>("EmployeeSocialInsuranceAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("EMPLOYEE_SOCIAL_INSURANCE_AMOUNT");
+
                     b.Property<decimal>("EmployeeStatutoryWithholdings")
                         .HasPrecision(18, 2)
                         .HasColumnType("DECIMAL(18,2)")
                         .HasColumnName("EMPLOYEE_STATUTORY_WITHHOLDINGS");
+
+                    b.Property<decimal>("EmployerSocialInsuranceAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("EMPLOYER_SOCIAL_INSURANCE_AMOUNT");
 
                     b.Property<decimal>("EmployerStatutoryContributions")
                         .HasPrecision(18, 2)
@@ -2257,6 +2770,20 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,2)")
                         .HasColumnName("GROSS_EARNINGS");
 
+                    b.Property<decimal>("IncomeTaxWithholdingAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("INCOME_TAX_WITHHOLDING_AMOUNT");
+
+                    b.Property<decimal>("InsurableWage")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("INSURABLE_WAGE");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
@@ -2264,6 +2791,13 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
+
+                    b.Property<decimal>("MartyrsFundAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("MARTYRS_FUND_AMOUNT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -2643,6 +3177,347 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId", "Status");
 
                     b.ToTable("PAYROLL_RUNS", "HRMS");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectLabourCostBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("CURRENCY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTimeOffset?>("FinalizedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
+                        .HasColumnName("FINALIZED_AT_UTC");
+
+                    b.Property<string>("FinalizedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("FINALIZED_BY");
+
+                    b.Property<DateTimeOffset>("GeneratedAtUtc")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
+                        .HasColumnName("GENERATED_AT_UTC");
+
+                    b.Property<string>("GeneratedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("GENERATED_BY");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PayrollPeriodId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYROLL_PERIOD_ID");
+
+                    b.Property<Guid>("PayrollRunId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYROLL_RUN_ID");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<decimal>("TotalAllocatedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("TOTAL_ALLOCATED_COST");
+
+                    b.Property<decimal>("TotalPayrollCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("TOTAL_PAYROLL_COST");
+
+                    b.Property<decimal>("TotalUnallocatedCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("TOTAL_UNALLOCATED_COST");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PayrollPeriodId");
+
+                    b.HasIndex("PayrollRunId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PayrollPeriodId");
+
+                    b.HasIndex("TenantId", "PayrollRunId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("project_labour_cost_batches", "HRMS");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectLabourCostLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int>("AllocationBasis")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ALLOCATION_BASIS");
+
+                    b.Property<decimal>("AllocationRatio")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("DECIMAL(9,6)")
+                        .HasColumnName("ALLOCATION_RATIO");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("BATCH_ID");
+
+                    b.Property<Guid?>("ConstructionSiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONSTRUCTION_SITE_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<decimal>("EmployerSocialInsuranceAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("EMPLOYER_SOCIAL_INSURANCE_AMOUNT");
+
+                    b.Property<decimal>("GrossWageAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("GROSS_WAGE_AMOUNT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("PayrollEmployeeResultId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYROLL_EMPLOYEE_RESULT_ID");
+
+                    b.Property<Guid>("PayrollRunId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PAYROLL_RUN_ID");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_ID");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAFF_MEMBER_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<decimal>("TotalAllocatedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)")
+                        .HasColumnName("TOTAL_ALLOCATED_AMOUNT");
+
+                    b.Property<decimal>("WorkDaysOrUnits")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("DECIMAL(10,2)")
+                        .HasColumnName("WORK_DAYS_OR_UNITS");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("ConstructionSiteId");
+
+                    b.HasIndex("PayrollEmployeeResultId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "BatchId");
+
+                    b.HasIndex("TenantId", "ProjectId");
+
+                    b.HasIndex("TenantId", "StaffMemberId");
+
+                    b.ToTable("project_labour_cost_lines", "HRMS");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectStaffAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<decimal>("AllocationPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("DECIMAL(5,2)")
+                        .HasColumnName("ALLOCATION_PERCENTAGE");
+
+                    b.Property<Guid?>("ConstructionSiteId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONSTRUCTION_SITE_ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("DATE")
+                        .HasColumnName("EFFECTIVE_FROM");
+
+                    b.Property<DateTime?>("EffectiveTo")
+                        .HasColumnType("DATE")
+                        .HasColumnName("EFFECTIVE_TO");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_PRIMARY");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PROJECT_ID");
+
+                    b.Property<string>("RoleOnProject")
+                        .HasMaxLength(150)
+                        .HasColumnType("VARCHAR2(150)")
+                        .HasColumnName("ROLE_ON_PROJECT");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("STAFF_MEMBER_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionSiteId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ConstructionSiteId");
+
+                    b.HasIndex("TenantId", "ProjectId");
+
+                    b.HasIndex("TenantId", "StaffMemberId");
+
+                    b.ToTable("project_staff_assignments", "HRMS");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.PublicHoliday", b =>
@@ -3330,6 +4205,12 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
 
+                    b.Property<bool>("IsSubjectToSocialInsurance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IS_SUBJECT_TO_SOCIAL_INSURANCE");
+
                     b.Property<Guid?>("JobDefinitionId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("JOB_DEFINITION_ID");
@@ -3402,6 +4283,15 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
                         .HasColumnName("TERMINATION_REASON");
+
+                    b.Property<string>("TradeSpecialty")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("TRADE_SPECIALTY");
+
+                    b.Property<int>("WorkerCategory")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("WORKER_CATEGORY");
 
                     b.HasKey("Id");
 
@@ -3918,9 +4808,19 @@ namespace Hrms.Infrastructure.Migrations.Oracle
 
             modelBuilder.Entity("Hrms.Domain.Entities.AttendanceRecord", b =>
                 {
+                    b.HasOne("Hrms.Domain.Entities.ConstructionSite", "ConstructionSite")
+                        .WithMany()
+                        .HasForeignKey("ConstructionSiteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Hrms.Domain.Entities.LeaveRequest", "LeaveRequest")
                         .WithMany()
                         .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.HrmsProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Hrms.Domain.Entities.ShiftTemplate", "ShiftTemplate")
@@ -3939,7 +4839,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .HasForeignKey("WorkScheduleId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.Navigation("ConstructionSite");
+
                     b.Navigation("LeaveRequest");
+
+                    b.Navigation("Project");
 
                     b.Navigation("ShiftTemplate");
 
@@ -4021,6 +4925,73 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Navigation("StaffMember");
                 });
 
+            modelBuilder.Entity("Hrms.Domain.Entities.ConstructionSite", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.HrmsProject", "Project")
+                        .WithMany("Sites")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "SiteSupervisor")
+                        .WithMany()
+                        .HasForeignKey("SiteSupervisorStaffId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Project");
+
+                    b.Navigation("SiteSupervisor");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.DailyWageAttendanceEntry", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.AttendanceRecord", "AttendanceRecord")
+                        .WithMany()
+                        .HasForeignKey("AttendanceRecordId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.ConstructionSite", "ConstructionSite")
+                        .WithMany()
+                        .HasForeignKey("ConstructionSiteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.PayrollRun", "PayrollRun")
+                        .WithMany()
+                        .HasForeignKey("PayrollRunId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.HrmsProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AttendanceRecord");
+
+                    b.Navigation("ConstructionSite");
+
+                    b.Navigation("PayrollRun");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.HrmsProject", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "ProjectManager")
+                        .WithMany()
+                        .HasForeignKey("ProjectManagerStaffId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ProjectManager");
+                });
+
             modelBuilder.Entity("Hrms.Domain.Entities.PayrollEmployeeResult", b =>
                 {
                     b.HasOne("Hrms.Domain.Entities.PayrollRun", "PayrollRun")
@@ -4060,6 +5031,92 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                         .IsRequired();
 
                     b.Navigation("PayrollPeriod");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectLabourCostBatch", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.PayrollPeriod", "PayrollPeriod")
+                        .WithMany()
+                        .HasForeignKey("PayrollPeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hrms.Domain.Entities.PayrollRun", "PayrollRun")
+                        .WithMany()
+                        .HasForeignKey("PayrollRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PayrollPeriod");
+
+                    b.Navigation("PayrollRun");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectLabourCostLine", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.ProjectLabourCostBatch", "Batch")
+                        .WithMany("Lines")
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Hrms.Domain.Entities.ConstructionSite", "ConstructionSite")
+                        .WithMany()
+                        .HasForeignKey("ConstructionSiteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.PayrollEmployeeResult", "PayrollEmployeeResult")
+                        .WithMany()
+                        .HasForeignKey("PayrollEmployeeResultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hrms.Domain.Entities.HrmsProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Batch");
+
+                    b.Navigation("ConstructionSite");
+
+                    b.Navigation("PayrollEmployeeResult");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectStaffAssignment", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.ConstructionSite", "ConstructionSite")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ConstructionSiteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hrms.Domain.Entities.HrmsProject", "Project")
+                        .WithMany("Assignments")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConstructionSite");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("StaffMember");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.StaffScheduleAssignment", b =>
@@ -4125,6 +5182,18 @@ namespace Hrms.Infrastructure.Migrations.Oracle
                     b.Navigation("Interviews");
                 });
 
+            modelBuilder.Entity("Hrms.Domain.Entities.ConstructionSite", b =>
+                {
+                    b.Navigation("Assignments");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.HrmsProject", b =>
+                {
+                    b.Navigation("Assignments");
+
+                    b.Navigation("Sites");
+                });
+
             modelBuilder.Entity("Hrms.Domain.Entities.PayrollEmployeeResult", b =>
                 {
                     b.Navigation("LineItems");
@@ -4138,6 +5207,11 @@ namespace Hrms.Infrastructure.Migrations.Oracle
             modelBuilder.Entity("Hrms.Domain.Entities.PayrollRun", b =>
                 {
                     b.Navigation("EmployeeResults");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.ProjectLabourCostBatch", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.WorkSchedule", b =>

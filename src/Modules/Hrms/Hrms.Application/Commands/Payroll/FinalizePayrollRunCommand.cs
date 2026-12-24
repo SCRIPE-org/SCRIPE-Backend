@@ -29,13 +29,15 @@ public sealed class FinalizePayrollRunCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
 
     public FinalizePayrollRunCommandHandler(
         IPayrollRunRepository runRepository,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null
     )
     {
         _runRepository = runRepository;
@@ -43,6 +45,7 @@ public sealed class FinalizePayrollRunCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _scopeResolver = scopeResolver;
+        _dailyWageRepository = dailyWageRepository;
     }
 
     public async Task<Result<PayrollRunDetailResponse>> Handle(
@@ -133,6 +136,27 @@ public sealed class FinalizePayrollRunCommandHandler
 
         var employees = await _runRepository.GetEmployeeResultsByRunIdAsync(run.Id, ct);
         var period = run.PayrollPeriod;
+
+        if (_dailyWageRepository is not null && period is not null)
+        {
+            var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
+            var dueDaily = await _dailyWageRepository.GetApprovedForPayrollPeriodAsync(
+                empIds,
+                period.StartDate,
+                period.EndDate,
+                ct
+            );
+            foreach (var entry in dueDaily)
+            {
+                entry.Status = DailyWageEntryStatus.PaidInPayroll;
+                entry.PayrollRunId = run.Id;
+                await _dailyWageRepository.UpdateAsync(entry, ct);
+            }
+            if (dueDaily.Count > 0)
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+        }
 
         var employeeSummaries = employees
             .Select(e => new PayrollEmployeeSummaryDto(

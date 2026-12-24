@@ -135,6 +135,22 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     public string? ProbationNotes { get; set; }
 
     /// <summary>
+    /// Workforce classification (Regular salaried/hourly, DailyWage, or Contractor).
+    /// </summary>
+    public Hrms.Domain.Enums.WorkerCategory WorkerCategory { get; set; } =
+        Hrms.Domain.Enums.WorkerCategory.Regular;
+
+    /// <summary>
+    /// Optional trade/craft specialty (e.g., Mason, Electrician, Formwork Carpenter).
+    /// </summary>
+    public string? TradeSpecialty { get; set; }
+
+    /// <summary>
+    /// Whether this worker is subject to NOSI social insurance contributions. Defaults to true.
+    /// </summary>
+    public bool IsSubjectToSocialInsurance { get; set; } = true;
+
+    /// <summary>
     /// Phase 02 conceptual status: PendingStart, Active, or Ended.
     /// Backward compatible with Phase 01 IsActive checks.
     /// </summary>

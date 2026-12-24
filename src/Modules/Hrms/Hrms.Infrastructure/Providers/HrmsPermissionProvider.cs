@@ -35,6 +35,7 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
         permissions.AddRange(GetScheduleAndAttendancePermissions());
         permissions.AddRange(GetLeaveAndHolidayPermissions());
         permissions.AddRange(GetRecruitmentPermissions());
+        permissions.AddRange(GetContractingPermissions());
         return permissions.AsReadOnly();
     }
 

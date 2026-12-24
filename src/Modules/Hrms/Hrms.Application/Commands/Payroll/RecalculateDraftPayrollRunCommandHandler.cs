@@ -190,7 +190,7 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
             var statResult = _statutoryCalculator.Calculate(
                 calcResult.EmployeeResult.GrossEarnings,
                 calcResult.EmployeeResult.BaseRate,
-                isSubjectToInsurance: true,
+                isSubjectToInsurance: staff.IsSubjectToSocialInsurance,
                 period.StartDate,
                 period.EndDate,
                 staffComponents,
@@ -202,6 +202,14 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
                 statResult.TotalEmployeeStatutoryWithholdings;
             calcResult.EmployeeResult.EmployerStatutoryContributions =
                 statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.InsurableWage = statResult.InsurableWage;
+            calcResult.EmployeeResult.AnnualTaxableIncome = statResult.AnnualTaxableIncome;
+            calcResult.EmployeeResult.EmployeeSocialInsuranceAmount =
+                statResult.EmployeeSocialInsurance;
+            calcResult.EmployeeResult.EmployerSocialInsuranceAmount =
+                statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.IncomeTaxWithholdingAmount = statResult.MonthlyIncomeTax;
+            calcResult.EmployeeResult.MartyrsFundAmount = statResult.MartyrsFund;
             calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
 
             if (statResult.RequiresReview)

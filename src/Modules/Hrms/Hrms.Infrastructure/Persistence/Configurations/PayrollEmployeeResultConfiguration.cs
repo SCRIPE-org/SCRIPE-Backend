@@ -42,6 +42,22 @@ public class PayrollEmployeeResultConfiguration : IEntityTypeConfiguration<Payro
 
         builder.Property(e => e.EmployerStatutoryContributions).HasPrecision(18, 2).IsRequired();
 
+        builder.Property(e => e.InsurableWage).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(e => e.AnnualTaxableIncome).HasPrecision(18, 2).HasDefaultValue(0m);
+        builder
+            .Property(e => e.EmployeeSocialInsuranceAmount)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+        builder
+            .Property(e => e.EmployerSocialInsuranceAmount)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+        builder
+            .Property(e => e.IncomeTaxWithholdingAmount)
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+        builder.Property(e => e.MartyrsFundAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+
         builder.Property(e => e.NetPayable).HasPrecision(18, 2).IsRequired();
 
         builder.Property(e => e.ReviewReason).HasMaxLength(500);

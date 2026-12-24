@@ -101,6 +101,11 @@ public static class DependencyInjection
         services.AddScoped<IPayrollPeriodRepository, PayrollPeriodRepository>();
         services.AddScoped<IPayrollRunRepository, PayrollRunRepository>();
         services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<IHrmsProjectRepository, HrmsProjectRepository>();
+        services.AddScoped<IConstructionSiteRepository, ConstructionSiteRepository>();
+        services.AddScoped<IProjectStaffAssignmentRepository, ProjectStaffAssignmentRepository>();
+        services.AddScoped<IDailyWageAttendanceEntryRepository, DailyWageAttendanceEntryRepository>();
+        services.AddScoped<IProjectLabourCostRepository, ProjectLabourCostRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<HrmsSoftDeleteCleanupJob>();

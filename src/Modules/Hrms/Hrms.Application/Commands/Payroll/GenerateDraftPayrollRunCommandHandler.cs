@@ -28,6 +28,7 @@ public sealed class GenerateDraftPayrollRunCommandHandler
     private readonly ICurrentUser? _currentUser;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IEmploymentContractRepository? _contractRepository;
+    private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
 
     public GenerateDraftPayrollRunCommandHandler(
         IPayrollPeriodRepository periodRepository,
@@ -44,7 +45,8 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         ILogger<GenerateDraftPayrollRunCommandHandler> logger,
         ICurrentUser? currentUser = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IEmploymentContractRepository? contractRepository = null
+        IEmploymentContractRepository? contractRepository = null,
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null
     )
     {
         _periodRepository = periodRepository;
@@ -62,6 +64,7 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
         _contractRepository = contractRepository;
+        _dailyWageRepository = dailyWageRepository;
     }
 
     public async Task<Result<PayrollRunListResponse>> Handle(
@@ -184,6 +187,15 @@ public sealed class GenerateDraftPayrollRunCommandHandler
             ct
         );
 
+        var approvedDailyEntries = _dailyWageRepository is not null
+            ? await _dailyWageRepository.GetApprovedForPayrollPeriodAsync(
+                staffIds,
+                period.StartDate,
+                period.EndDate,
+                ct
+            )
+            : [];
+
         decimal totalGross = 0;
         decimal totalNet = 0;
         int needsReviewCount = 0;
@@ -200,6 +212,55 @@ public sealed class GenerateDraftPayrollRunCommandHandler
                 runId
             );
 
+            // Daily-wage integration: approved payable unit sheets supersede simple attendance count
+            var staffDaily = approvedDailyEntries
+                .Where(d => d.StaffMemberId == staff.Id)
+                .ToList();
+            if (staffDaily.Count > 0)
+            {
+                var sheetBase = staffDaily.Sum(d =>
+                    Math.Round(d.PayableUnits * d.DailyRate, 2, MidpointRounding.AwayFromZero)
+                );
+                var sheetOt = staffDaily.Sum(d =>
+                    Math.Round(d.OvertimeUnits * d.OvertimeRate, 2, MidpointRounding.AwayFromZero)
+                );
+                var oldBase = calcResult.EmployeeResult.BaseEarnings;
+                var oldOt = calcResult.EmployeeResult.ApprovedOvertimeEarnings;
+                calcResult.EmployeeResult.WageBasis = WageBasis.Daily;
+                calcResult.EmployeeResult.BaseRate = staffDaily.Last().DailyRate;
+                calcResult.EmployeeResult.BaseEarnings = sheetBase;
+                calcResult.EmployeeResult.ApprovedOvertimeEarnings = sheetOt;
+                calcResult.EmployeeResult.GrossEarnings =
+                    calcResult.EmployeeResult.GrossEarnings - oldBase - oldOt + sheetBase + sheetOt;
+                calcResult.EmployeeResult.LineItems.Add(
+                    new Domain.Entities.PayrollLineItem
+                    {
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                        LineType = PayrollLineType.BaseWage,
+                        Description =
+                            $"Approved Daily-Wage Sheet ({staffDaily.Sum(d => d.PayableUnits):0.##} units)",
+                        Amount = sheetBase - oldBase,
+                        CalculationDetails =
+                            $"Reconciled to {staffDaily.Count} approved daily-wage entries totaling {sheetBase + sheetOt:0.00}.",
+                    }
+                );
+                if (sheetOt - oldOt != 0m)
+                {
+                    calcResult.EmployeeResult.LineItems.Add(
+                        new Domain.Entities.PayrollLineItem
+                        {
+                            TenantId = staff.TenantId,
+                            PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                            LineType = PayrollLineType.Overtime,
+                            Description =
+                                $"Daily-Wage Overtime ({staffDaily.Sum(d => d.OvertimeUnits):0.##} hrs)",
+                            Amount = sheetOt - oldOt,
+                        }
+                    );
+                }
+            }
+
             var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
                 staff.Id,
                 ct
@@ -209,7 +270,7 @@ public sealed class GenerateDraftPayrollRunCommandHandler
             var statResult = _statutoryCalculator.Calculate(
                 calcResult.EmployeeResult.GrossEarnings,
                 calcResult.EmployeeResult.BaseRate,
-                isSubjectToInsurance: true,
+                isSubjectToInsurance: staff.IsSubjectToSocialInsurance,
                 period.StartDate,
                 period.EndDate,
                 staffComponents,
@@ -221,6 +282,14 @@ public sealed class GenerateDraftPayrollRunCommandHandler
                 statResult.TotalEmployeeStatutoryWithholdings;
             calcResult.EmployeeResult.EmployerStatutoryContributions =
                 statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.InsurableWage = statResult.InsurableWage;
+            calcResult.EmployeeResult.AnnualTaxableIncome = statResult.AnnualTaxableIncome;
+            calcResult.EmployeeResult.EmployeeSocialInsuranceAmount =
+                statResult.EmployeeSocialInsurance;
+            calcResult.EmployeeResult.EmployerSocialInsuranceAmount =
+                statResult.EmployerSocialInsurance;
+            calcResult.EmployeeResult.IncomeTaxWithholdingAmount = statResult.MonthlyIncomeTax;
+            calcResult.EmployeeResult.MartyrsFundAmount = statResult.MartyrsFund;
             calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
 
             if (statResult.RequiresReview)

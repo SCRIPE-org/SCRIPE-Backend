@@ -68,6 +68,13 @@ public abstract class HrmsDbContext : BaseDbContext
     public DbSet<CandidateInterview> CandidateInterviews => Set<CandidateInterview>();
     public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
     public DbSet<CandidateActivity> CandidateActivities => Set<CandidateActivity>();
+    public DbSet<HrmsProject> HrmsProjects => Set<HrmsProject>();
+    public DbSet<ConstructionSite> ConstructionSites => Set<ConstructionSite>();
+    public DbSet<ProjectStaffAssignment> ProjectStaffAssignments => Set<ProjectStaffAssignment>();
+    public DbSet<DailyWageAttendanceEntry> DailyWageAttendanceEntries =>
+        Set<DailyWageAttendanceEntry>();
+    public DbSet<ProjectLabourCostBatch> ProjectLabourCostBatches => Set<ProjectLabourCostBatch>();
+    public DbSet<ProjectLabourCostLine> ProjectLabourCostLines => Set<ProjectLabourCostLine>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

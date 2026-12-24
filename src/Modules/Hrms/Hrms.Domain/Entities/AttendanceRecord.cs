@@ -46,10 +46,30 @@ public class AttendanceRecord : AuditableEntity<Guid>, ITenantAwareEntity
     // Phase 04 Sprint 03 - Leave Request Link
     public Guid? LeaveRequestId { get; set; }
 
+    // Contracting Operations - Project/Site & GPS Attendance
+    public Guid? ProjectId { get; set; }
+    public Guid? ConstructionSiteId { get; set; }
+    public decimal? CheckInLatitude { get; set; }
+    public decimal? CheckInLongitude { get; set; }
+    public decimal? CheckInAccuracyMeters { get; set; }
+    public decimal? CheckInDistanceMeters { get; set; }
+    public GeofenceValidationStatus CheckInGeofenceStatus { get; set; } =
+        GeofenceValidationStatus.NotApplicable;
+    public decimal? CheckOutLatitude { get; set; }
+    public decimal? CheckOutLongitude { get; set; }
+    public decimal? CheckOutAccuracyMeters { get; set; }
+    public decimal? CheckOutDistanceMeters { get; set; }
+    public GeofenceValidationStatus CheckOutGeofenceStatus { get; set; } =
+        GeofenceValidationStatus.NotApplicable;
+    public string? GeofenceOverrideReason { get; set; }
+    public string? DeviceInfo { get; set; }
+
     public virtual StaffMember StaffMember { get; set; } = default!;
     public virtual WorkSchedule? WorkSchedule { get; set; }
     public virtual ShiftTemplate? ShiftTemplate { get; set; }
     public virtual LeaveRequest? LeaveRequest { get; set; }
+    public virtual HrmsProject? Project { get; set; }
+    public virtual ConstructionSite? ConstructionSite { get; set; }
     public virtual ICollection<AttendanceRecordCorrection> Corrections { get; set; } =
         new List<AttendanceRecordCorrection>();
 }
