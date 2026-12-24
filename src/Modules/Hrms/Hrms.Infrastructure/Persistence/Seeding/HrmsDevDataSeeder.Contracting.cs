@@ -23,7 +23,7 @@ public partial class HrmsDevDataSeeder
         // 1. Contracting Projects (idempotent by TenantId + Code)
         var p1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "contracting-project", 1);
         var p2Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "contracting-project", 2);
-        if (!await context.HrmsProjects.AnyAsync(p => p.TenantId == tenantId && p.Code == "PRJ-CAIRO-01", ct))
+        if (!await context.HrmsProjects.IgnoreQueryFilters().AnyAsync(p => p.TenantId == tenantId && p.Code == "PRJ-CAIRO-01", ct))
         {
             await context.HrmsProjects.AddRangeAsync(
                 [
@@ -70,16 +70,16 @@ public partial class HrmsDevDataSeeder
         }
         else
         {
-            var existingP1 = await context.HrmsProjects.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == "PRJ-CAIRO-01", ct);
+            var existingP1 = await context.HrmsProjects.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == "PRJ-CAIRO-01", ct);
             if (existingP1 is not null) p1Id = existingP1.Id;
-            var existingP2 = await context.HrmsProjects.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == "PRJ-ALEX-02", ct);
+            var existingP2 = await context.HrmsProjects.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == "PRJ-ALEX-02", ct);
             if (existingP2 is not null) p2Id = existingP2.Id;
         }
 
         // 2. Construction Sites with GPS Geofences
         var s1Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "construction-site", 1);
         var s2Id = DevSeedConstants.CreateDeterministicGuid(tenantId, "construction-site", 2);
-        if (!await context.ConstructionSites.AnyAsync(s => s.TenantId == tenantId && s.Code == "SITE-NC-A", ct))
+        if (!await context.ConstructionSites.IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId && s.Code == "SITE-NC-A", ct))
         {
             await context.ConstructionSites.AddRangeAsync(
                 [
@@ -128,7 +128,7 @@ public partial class HrmsDevDataSeeder
         }
 
         // 3. Project Staff Assignments
-        if (!await context.ProjectStaffAssignments.AnyAsync(a => a.TenantId == tenantId && a.ProjectId == p1Id, ct))
+        if (!await context.ProjectStaffAssignments.IgnoreQueryFilters().AnyAsync(a => a.TenantId == tenantId && a.ProjectId == p1Id, ct))
         {
             await context.ProjectStaffAssignments.AddRangeAsync(
                 [
@@ -165,7 +165,7 @@ public partial class HrmsDevDataSeeder
         }
 
         // 4. Sample Employee Advance, Penalty & Custody (idempotent by number)
-        if (!await context.EmployeeAdvances.AnyAsync(a => a.TenantId == tenantId && a.AdvanceNumber == "ADV-2026-0001", ct) && worker is not null)
+        if (!await context.EmployeeAdvances.IgnoreQueryFilters().AnyAsync(a => a.TenantId == tenantId && a.AdvanceNumber == "ADV-2026-0001", ct) && worker is not null)
         {
             await context.EmployeeAdvances.AddAsync(
                 new EmployeeAdvance
@@ -188,7 +188,7 @@ public partial class HrmsDevDataSeeder
             );
         }
 
-        if (!await context.EmployeePenalties.AnyAsync(p => p.TenantId == tenantId && p.PenaltyNumber == "PEN-2026-0001", ct) && worker is not null)
+        if (!await context.EmployeePenalties.IgnoreQueryFilters().AnyAsync(p => p.TenantId == tenantId && p.PenaltyNumber == "PEN-2026-0001", ct) && worker is not null)
         {
             await context.EmployeePenalties.AddAsync(
                 new EmployeePenalty
@@ -212,7 +212,7 @@ public partial class HrmsDevDataSeeder
             );
         }
 
-        if (!await context.EmployeeCustody.AnyAsync(c => c.TenantId == tenantId && c.CustodyNumber == "CST-2026-0001", ct))
+        if (!await context.EmployeeCustody.IgnoreQueryFilters().AnyAsync(c => c.TenantId == tenantId && c.CustodyNumber == "CST-2026-0001", ct))
         {
             await context.EmployeeCustody.AddAsync(
                 new EmployeeCustody
