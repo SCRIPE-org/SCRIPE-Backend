@@ -23,6 +23,10 @@ public interface IEmployeeAdvanceRepository
         CancellationToken ct = default
     );
     Task AddAsync(EmployeeAdvance advance, CancellationToken ct = default);
+    Task AddRepaymentsAsync(
+        IEnumerable<EmployeeAdvanceRepayment> repayments,
+        CancellationToken ct = default
+    );
     Task UpdateAsync(EmployeeAdvance advance, CancellationToken ct = default);
     Task UpdateRepaymentAsync(EmployeeAdvanceRepayment repayment, CancellationToken ct = default);
 }

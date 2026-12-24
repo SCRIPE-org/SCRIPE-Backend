@@ -335,6 +335,7 @@ public sealed class DisburseEmployeeAdvanceCommandHandler(
         // Generate penny-exact installment schedule
         var dueDate = new DateTime(adv.FirstDeductionYear, adv.FirstDeductionMonth, 1);
         decimal remaining = adv.PrincipalAmount;
+        var repayments = new List<EmployeeAdvanceRepayment>(adv.InstallmentCount);
         for (int i = 1; i <= adv.InstallmentCount; i++)
         {
             var isLast = i == adv.InstallmentCount;
@@ -342,7 +343,7 @@ public sealed class DisburseEmployeeAdvanceCommandHandler(
                 ? remaining
                 : Math.Round(adv.PrincipalAmount / adv.InstallmentCount, 2, MidpointRounding.AwayFromZero);
             remaining -= amt;
-            adv.Repayments.Add(new EmployeeAdvanceRepayment
+            repayments.Add(new EmployeeAdvanceRepayment
             {
                 Id = Guid.NewGuid(),
                 TenantId = adv.TenantId,
@@ -357,8 +358,11 @@ public sealed class DisburseEmployeeAdvanceCommandHandler(
             dueDate = dueDate.AddMonths(1);
         }
 
-        await repo.UpdateAsync(adv, ct);
+        // Entity adv is already tracked by GetByIdAsync; explicitly AddRange repayments so EF emits INSERT (not UPDATE).
+        await repo.AddRepaymentsAsync(repayments, ct);
         await uow.SaveChangesAsync(ct);
+        foreach (var r in repayments)
+            adv.Repayments.Add(r);
         return EmployeeOperationsMapper.ToDto(adv, enc, true);
     }
 }

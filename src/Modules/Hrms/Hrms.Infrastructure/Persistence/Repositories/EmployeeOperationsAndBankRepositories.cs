@@ -67,6 +67,11 @@ public sealed class EmployeeAdvanceRepository(HrmsDbContext db) : IEmployeeAdvan
     public async Task AddAsync(EmployeeAdvance advance, CancellationToken ct = default) =>
         await db.EmployeeAdvances.AddAsync(advance, ct);
 
+    public async Task AddRepaymentsAsync(
+        IEnumerable<EmployeeAdvanceRepayment> repayments,
+        CancellationToken ct = default
+    ) => await db.EmployeeAdvanceRepayments.AddRangeAsync(repayments, ct);
+
     public Task UpdateAsync(EmployeeAdvance advance, CancellationToken ct = default)
     {
         db.EmployeeAdvances.Update(advance);
