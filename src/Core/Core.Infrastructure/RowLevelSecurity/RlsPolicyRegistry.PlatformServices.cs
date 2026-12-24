@@ -119,7 +119,13 @@ internal static class RlsPlatformServicesManifest
             "ProjectStaffAssignment",
             "DailyWageAttendanceEntry",
             "ProjectLabourCostBatch",
-            "ProjectLabourCostLine"
+            "ProjectLabourCostLine",
+            "EmployeeAdvance",
+            "EmployeeAdvanceRepayment",
+            "EmployeePenalty",
+            "EmployeeCustody",
+            "PayrollBankPaymentBatch",
+            "PayrollBankPaymentItem"
         );
 
         // INTEGRATIONS (7 domain entities + 3 shared = 10)

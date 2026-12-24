@@ -29,6 +29,9 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
     private readonly ICurrentUser? _currentUser;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IEmploymentContractRepository? _contractRepository;
+    private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
+    private readonly IEmployeeAdvanceRepository? _advanceRepository;
+    private readonly IEmployeePenaltyRepository? _penaltyRepository;
 
     public RecalculateDraftPayrollRunCommandHandler(
         IPayrollPeriodRepository periodRepository,
@@ -45,7 +48,10 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
         ILogger<RecalculateDraftPayrollRunCommandHandler> logger,
         ICurrentUser? currentUser = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IEmploymentContractRepository? contractRepository = null
+        IEmploymentContractRepository? contractRepository = null,
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null,
+        IEmployeeAdvanceRepository? advanceRepository = null,
+        IEmployeePenaltyRepository? penaltyRepository = null
     )
     {
         _periodRepository = periodRepository;
@@ -63,6 +69,9 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
         _contractRepository = contractRepository;
+        _dailyWageRepository = dailyWageRepository;
+        _advanceRepository = advanceRepository;
+        _penaltyRepository = penaltyRepository;
     }
 
     public async Task<Result<PayrollRunListResponse>> Handle(
@@ -163,6 +172,31 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
             ct
         );
 
+        var approvedDailyEntries = _dailyWageRepository is not null
+            ? await _dailyWageRepository.GetApprovedForPayrollPeriodAsync(
+                staffIds,
+                period.StartDate,
+                period.EndDate,
+                ct
+            )
+            : [];
+        var dueAdvanceRepayments = _advanceRepository is not null
+            ? await _advanceRepository.GetDueRepaymentsForPeriodAsync(
+                staffIds,
+                period.Year,
+                period.Month,
+                ct
+            )
+            : [];
+        var approvedPenalties = _penaltyRepository is not null
+            ? await _penaltyRepository.GetApprovedForPayrollPeriodAsync(
+                staffIds,
+                period.Year,
+                period.Month,
+                ct
+            )
+            : [];
+
         decimal totalGross = 0;
         decimal totalNet = 0;
         int needsReviewCount = 0;
@@ -180,6 +214,27 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
                 period.EndDate,
                 run.Id
             );
+
+            var staffDaily = approvedDailyEntries
+                .Where(d => d.StaffMemberId == staff.Id)
+                .ToList();
+            if (staffDaily.Count > 0)
+            {
+                var sheetBase = staffDaily.Sum(d =>
+                    Math.Round(d.PayableUnits * d.DailyRate, 2, MidpointRounding.AwayFromZero)
+                );
+                var sheetOt = staffDaily.Sum(d =>
+                    Math.Round(d.OvertimeUnits * d.OvertimeRate, 2, MidpointRounding.AwayFromZero)
+                );
+                var oldBase = calcResult.EmployeeResult.BaseEarnings;
+                var oldOt = calcResult.EmployeeResult.ApprovedOvertimeEarnings;
+                calcResult.EmployeeResult.WageBasis = WageBasis.Daily;
+                calcResult.EmployeeResult.BaseRate = staffDaily.Last().DailyRate;
+                calcResult.EmployeeResult.BaseEarnings = sheetBase;
+                calcResult.EmployeeResult.ApprovedOvertimeEarnings = sheetOt;
+                calcResult.EmployeeResult.GrossEarnings =
+                    calcResult.EmployeeResult.GrossEarnings - oldBase - oldOt + sheetBase + sheetOt;
+            }
 
             var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
                 staff.Id,
@@ -210,7 +265,37 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
                 statResult.EmployerSocialInsurance;
             calcResult.EmployeeResult.IncomeTaxWithholdingAmount = statResult.MonthlyIncomeTax;
             calcResult.EmployeeResult.MartyrsFundAmount = statResult.MartyrsFund;
-            calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
+
+            decimal opsDeductions = 0m;
+            foreach (var rep in dueAdvanceRepayments.Where(r => r.Advance.StaffMemberId == staff.Id))
+            {
+                opsDeductions += rep.ScheduledAmount;
+                calcResult.EmployeeResult.LineItems.Add(new PayrollLineItem
+                {
+                    TenantId = staff.TenantId,
+                    PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                    LineType = PayrollLineType.AuthorizedDeduction,
+                    Description = $"Advance Repayment {rep.Advance.AdvanceNumber} (#{rep.InstallmentNumber}/{rep.Advance.InstallmentCount})",
+                    Amount = rep.ScheduledAmount,
+                    IsPendingReview = false,
+                });
+            }
+            foreach (var pen in approvedPenalties.Where(p => p.StaffMemberId == staff.Id))
+            {
+                opsDeductions += pen.Amount;
+                calcResult.EmployeeResult.LineItems.Add(new PayrollLineItem
+                {
+                    TenantId = staff.TenantId,
+                    PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                    LineType = PayrollLineType.AuthorizedDeduction,
+                    Description = $"Approved Penalty {pen.PenaltyNumber}: {pen.Reason}",
+                    Amount = pen.Amount,
+                    IsPendingReview = false,
+                });
+            }
+            calcResult.EmployeeResult.RecordedDeductions += opsDeductions;
+            var adjustedNet = Math.Max(0m, statResult.NetPayable - opsDeductions);
+            calcResult.EmployeeResult.NetPayable = adjustedNet;
 
             if (statResult.RequiresReview)
             {
@@ -231,7 +316,7 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
 
             recalculatedResults.Add(calcResult.EmployeeResult);
             totalGross += calcResult.EmployeeResult.GrossEarnings;
-            totalNet += statResult.NetPayable;
+            totalNet += adjustedNet;
 
             if (calcResult.EmployeeResult.RequiresReview)
             {

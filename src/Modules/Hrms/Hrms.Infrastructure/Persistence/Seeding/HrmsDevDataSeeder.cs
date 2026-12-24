@@ -750,10 +750,11 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
             await context.SaveChangesAsync(ct);
         }
 
-        // 8. Seed all 17 HRMS operational domains for primary AHLY UAT tenant
+        // 8. Seed all 17 HRMS operational domains + contracting expansion for primary AHLY UAT tenant
         if (ahlyStaff.Count > 0)
         {
             await SeedAhlyOperationalModulesAsync(context, ahlyStaff, logger, ct);
+            await SeedAhlyContractingModulesAsync(context, ahlyStaff, logger, ct);
         }
 
         logger.LogInformation("Hrms dev data seeding complete ✅");

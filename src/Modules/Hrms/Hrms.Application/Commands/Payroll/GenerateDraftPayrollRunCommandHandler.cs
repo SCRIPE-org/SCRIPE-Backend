@@ -29,6 +29,8 @@ public sealed class GenerateDraftPayrollRunCommandHandler
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IEmploymentContractRepository? _contractRepository;
     private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
+    private readonly IEmployeeAdvanceRepository? _advanceRepository;
+    private readonly IEmployeePenaltyRepository? _penaltyRepository;
 
     public GenerateDraftPayrollRunCommandHandler(
         IPayrollPeriodRepository periodRepository,
@@ -46,7 +48,9 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         ICurrentUser? currentUser = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
         IEmploymentContractRepository? contractRepository = null,
-        IDailyWageAttendanceEntryRepository? dailyWageRepository = null
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null,
+        IEmployeeAdvanceRepository? advanceRepository = null,
+        IEmployeePenaltyRepository? penaltyRepository = null
     )
     {
         _periodRepository = periodRepository;
@@ -65,6 +69,8 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         _scopeResolver = scopeResolver;
         _contractRepository = contractRepository;
         _dailyWageRepository = dailyWageRepository;
+        _advanceRepository = advanceRepository;
+        _penaltyRepository = penaltyRepository;
     }
 
     public async Task<Result<PayrollRunListResponse>> Handle(
@@ -195,6 +201,22 @@ public sealed class GenerateDraftPayrollRunCommandHandler
                 ct
             )
             : [];
+        var dueAdvanceRepayments = _advanceRepository is not null
+            ? await _advanceRepository.GetDueRepaymentsForPeriodAsync(
+                staffIds,
+                period.Year,
+                period.Month,
+                ct
+            )
+            : [];
+        var approvedPenalties = _penaltyRepository is not null
+            ? await _penaltyRepository.GetApprovedForPayrollPeriodAsync(
+                staffIds,
+                period.Year,
+                period.Month,
+                ct
+            )
+            : [];
 
         decimal totalGross = 0;
         decimal totalNet = 0;
@@ -290,7 +312,51 @@ public sealed class GenerateDraftPayrollRunCommandHandler
                 statResult.EmployerSocialInsurance;
             calcResult.EmployeeResult.IncomeTaxWithholdingAmount = statResult.MonthlyIncomeTax;
             calcResult.EmployeeResult.MartyrsFundAmount = statResult.MartyrsFund;
-            calcResult.EmployeeResult.NetPayable = statResult.NetPayable;
+
+            // Authorized deductions from scheduled Employee Advance Repayments & Approved Penalties
+            decimal opsDeductions = 0m;
+            var empAdvRepayments = dueAdvanceRepayments
+                .Where(r => r.Advance.StaffMemberId == staff.Id)
+                .ToList();
+            foreach (var rep in empAdvRepayments)
+            {
+                opsDeductions += rep.ScheduledAmount;
+                calcResult.EmployeeResult.LineItems.Add(
+                    new Domain.Entities.PayrollLineItem
+                    {
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                        LineType = PayrollLineType.AuthorizedDeduction,
+                        Description =
+                            $"Advance Repayment {rep.Advance.AdvanceNumber} (#{rep.InstallmentNumber}/{rep.Advance.InstallmentCount})",
+                        Amount = rep.ScheduledAmount,
+                        IsPendingReview = false,
+                    }
+                );
+            }
+
+            var empPenalties = approvedPenalties
+                .Where(p => p.StaffMemberId == staff.Id)
+                .ToList();
+            foreach (var pen in empPenalties)
+            {
+                opsDeductions += pen.Amount;
+                calcResult.EmployeeResult.LineItems.Add(
+                    new Domain.Entities.PayrollLineItem
+                    {
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                        LineType = PayrollLineType.AuthorizedDeduction,
+                        Description = $"Approved Penalty {pen.PenaltyNumber}: {pen.Reason}",
+                        Amount = pen.Amount,
+                        IsPendingReview = false,
+                    }
+                );
+            }
+
+            calcResult.EmployeeResult.RecordedDeductions += opsDeductions;
+            var adjustedNet = Math.Max(0m, statResult.NetPayable - opsDeductions);
+            calcResult.EmployeeResult.NetPayable = adjustedNet;
 
             if (statResult.RequiresReview)
             {
@@ -311,7 +377,7 @@ public sealed class GenerateDraftPayrollRunCommandHandler
 
             run.EmployeeResults.Add(calcResult.EmployeeResult);
             totalGross += calcResult.EmployeeResult.GrossEarnings;
-            totalNet += statResult.NetPayable;
+            totalNet += adjustedNet;
 
             if (calcResult.EmployeeResult.RequiresReview)
             {

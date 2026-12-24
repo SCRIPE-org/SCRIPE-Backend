@@ -57,6 +57,13 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     [AuditRedacted]
     public string? SwiftCode { get; set; }
 
+    [AuditRedacted]
+    public string? BankAccountHolderName { get; set; }
+
+    public string? BankBranchCode { get; set; }
+
+    public PayrollPaymentChannel PaymentChannel { get; set; } = PayrollPaymentChannel.BankTransfer;
+
     // ── Occupational Fitness (Work readiness only, no clinical records) ─
     public MedicalFitnessStatus MedicalFitnessStatus { get; set; } =
         MedicalFitnessStatus.NotSpecified;

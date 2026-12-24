@@ -111,6 +111,9 @@ public static partial class PersonalRecordMaskingHelper
         return $"{head}{middleMask}{tail}";
     }
 
+    public static string? MaskIdentifier(string? value) =>
+        MaskGeneric(value, visibleHead: 0, visibleTail: 4);
+
     public static string? MaskGeneric(string? value, int visibleHead = 0, int visibleTail = 4)
     {
         if (string.IsNullOrWhiteSpace(value))

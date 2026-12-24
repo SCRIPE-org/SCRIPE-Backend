@@ -30,6 +30,8 @@ public sealed class FinalizePayrollRunCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
+    private readonly IEmployeeAdvanceRepository? _advanceRepository;
+    private readonly IEmployeePenaltyRepository? _penaltyRepository;
 
     public FinalizePayrollRunCommandHandler(
         IPayrollRunRepository runRepository,
@@ -37,7 +39,9 @@ public sealed class FinalizePayrollRunCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IDailyWageAttendanceEntryRepository? dailyWageRepository = null
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null,
+        IEmployeeAdvanceRepository? advanceRepository = null,
+        IEmployeePenaltyRepository? penaltyRepository = null
     )
     {
         _runRepository = runRepository;
@@ -46,6 +50,8 @@ public sealed class FinalizePayrollRunCommandHandler
         _idEncryption = idEncryption;
         _scopeResolver = scopeResolver;
         _dailyWageRepository = dailyWageRepository;
+        _advanceRepository = advanceRepository;
+        _penaltyRepository = penaltyRepository;
     }
 
     public async Task<Result<PayrollRunDetailResponse>> Handle(
@@ -153,6 +159,63 @@ public sealed class FinalizePayrollRunCommandHandler
                 await _dailyWageRepository.UpdateAsync(entry, ct);
             }
             if (dueDaily.Count > 0)
+            {
+                await _unitOfWork.SaveChangesAsync(ct);
+            }
+        }
+
+        if (period is not null && (_advanceRepository is not null || _penaltyRepository is not null))
+        {
+            var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
+            bool dirty = false;
+
+            if (_advanceRepository is not null)
+            {
+                var repayments = await _advanceRepository.GetDueRepaymentsForPeriodAsync(
+                    empIds,
+                    period.Year,
+                    period.Month,
+                    ct
+                );
+                foreach (var rep in repayments)
+                {
+                    rep.Status = AdvanceRepaymentStatus.DeductedInPayroll;
+                    rep.PaidAmount = rep.ScheduledAmount;
+                    rep.PayrollRunId = run.Id;
+                    rep.PaidAtUtc = DateTimeOffset.UtcNow;
+                    rep.Reference = run.RunNumber;
+                    rep.Advance.RepaidAmount += rep.ScheduledAmount;
+                    rep.Advance.RemainingBalance = Math.Max(
+                        0m,
+                        rep.Advance.PrincipalAmount - rep.Advance.RepaidAmount
+                    );
+                    rep.Advance.Status = rep.Advance.RemainingBalance <= 0m
+                        ? EmployeeAdvanceStatus.Settled
+                        : EmployeeAdvanceStatus.Repaying;
+                    await _advanceRepository.UpdateRepaymentAsync(rep, ct);
+                    await _advanceRepository.UpdateAsync(rep.Advance, ct);
+                    dirty = true;
+                }
+            }
+
+            if (_penaltyRepository is not null)
+            {
+                var penalties = await _penaltyRepository.GetApprovedForPayrollPeriodAsync(
+                    empIds,
+                    period.Year,
+                    period.Month,
+                    ct
+                );
+                foreach (var pen in penalties)
+                {
+                    pen.Status = EmployeePenaltyStatus.AppliedInPayroll;
+                    pen.PayrollRunId = run.Id;
+                    await _penaltyRepository.UpdateAsync(pen, ct);
+                    dirty = true;
+                }
+            }
+
+            if (dirty)
             {
                 await _unitOfWork.SaveChangesAsync(ct);
             }

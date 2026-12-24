@@ -75,6 +75,14 @@ public abstract class HrmsDbContext : BaseDbContext
         Set<DailyWageAttendanceEntry>();
     public DbSet<ProjectLabourCostBatch> ProjectLabourCostBatches => Set<ProjectLabourCostBatch>();
     public DbSet<ProjectLabourCostLine> ProjectLabourCostLines => Set<ProjectLabourCostLine>();
+    public DbSet<EmployeeAdvance> EmployeeAdvances => Set<EmployeeAdvance>();
+    public DbSet<EmployeeAdvanceRepayment> EmployeeAdvanceRepayments =>
+        Set<EmployeeAdvanceRepayment>();
+    public DbSet<EmployeePenalty> EmployeePenalties => Set<EmployeePenalty>();
+    public DbSet<EmployeeCustody> EmployeeCustody => Set<EmployeeCustody>();
+    public DbSet<PayrollBankPaymentBatch> PayrollBankPaymentBatches =>
+        Set<PayrollBankPaymentBatch>();
+    public DbSet<PayrollBankPaymentItem> PayrollBankPaymentItems => Set<PayrollBankPaymentItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -93,6 +101,12 @@ public abstract class HrmsDbContext : BaseDbContext
                 .HasIndex(e => new { e.TenantId, e.IdempotencyKey })
                 .IsUnique()
                 .HasFilter("[IdempotencyKey] IS NOT NULL");
+
+            modelBuilder
+                .Entity<PayrollBankPaymentBatch>()
+                .HasIndex(e => new { e.TenantId, e.PayrollRunId })
+                .IsUnique()
+                .HasFilter("[Status] <> 3 AND [IsDeleted] = 0");
         }
         else if (Provider == DatabaseProvider.PostgreSql)
         {
@@ -101,6 +115,12 @@ public abstract class HrmsDbContext : BaseDbContext
                 .HasIndex(e => new { e.TenantId, e.IdempotencyKey })
                 .IsUnique()
                 .HasFilter("\"idempotency_key\" IS NOT NULL");
+
+            modelBuilder
+                .Entity<PayrollBankPaymentBatch>()
+                .HasIndex(e => new { e.TenantId, e.PayrollRunId })
+                .IsUnique()
+                .HasFilter("\"status\" <> 3 AND \"is_deleted\" = false");
         }
         else if (Provider == DatabaseProvider.Oracle)
         {
@@ -114,6 +134,11 @@ public abstract class HrmsDbContext : BaseDbContext
             modelBuilder
                 .Entity<Candidate>()
                 .HasIndex(e => new { e.TenantId, e.ConvertedStaffMemberId })
+                .IsUnique(false);
+
+            modelBuilder
+                .Entity<PayrollBankPaymentBatch>()
+                .HasIndex(e => new { e.TenantId, e.PayrollRunId })
                 .IsUnique(false);
         }
     }
