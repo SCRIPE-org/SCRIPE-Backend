@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.DailyWages;
 using Hrms.Application.Commands.EndOfService;
@@ -8,6 +9,9 @@ using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Hrms.Infrastructure.DataExchange;
+using Hrms.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Hrms.Application.Tests;
@@ -317,5 +321,141 @@ public sealed class ContractingScopeClosureTests
         Assert.Equal(1, eta.Value.FinalizedRunsCount);
         Assert.Equal(2500m, eta.Value.TotalTaxWithheld);
         Assert.Contains("ETA Form 4", eta.Value.FilingDisclaimer);
+    }
+
+    private sealed class TestHrmsDbContext(DbContextOptions<HrmsDbContext> options, ICurrentUser? user)
+        : HrmsDbContext(options, new Core.Infrastructure.Database.DatabaseOptions(), user);
+
+    private HrmsDbContext CreateInMemoryDb()
+    {
+        var opts = new DbContextOptionsBuilder<HrmsDbContext>()
+            .UseInMemoryDatabase($"hrms-scope-closure-{Guid.NewGuid():N}")
+            .Options;
+        return new TestHrmsDbContext(opts, _user);
+    }
+
+    private DataExchangeExecutionContext CreateExchangeContext() =>
+        new(
+            TenantId: _tenantId,
+            ActorUserId: _userId,
+            JobId: Guid.NewGuid(),
+            Mode: DataExchangeImportMode.Insert,
+            MappedFields: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+            AllowCreateMissingLookups: false,
+            TimeZoneId: "Africa/Cairo",
+            CancellationToken: CancellationToken.None
+        );
+
+    private static DataExchangeRowPayload CreateEmployeeRow(
+        int rowNum,
+        string code,
+        string email,
+        string phone,
+        string? branchName = null,
+        string? projectCode = null
+    )
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["EmployeeCode"] = code,
+            ["FirstName"] = "Omar",
+            ["LastName"] = "Khaled",
+            ["Email"] = email,
+            ["Phone"] = phone,
+            ["JobTitle"] = "Site Engineer",
+            ["HireDate"] = "2026-12-01",
+            ["WorkerCategory"] = "Regular",
+        };
+        if (branchName is not null) values["BranchName"] = branchName;
+        if (projectCode is not null) values["ProjectCode"] = projectCode;
+        return new DataExchangeRowPayload("Employees", rowNum, code, values, new Dictionary<string, Guid>());
+    }
+
+    [Fact]
+    public async Task StaffImport_ShouldResolveExplicitBranchName()
+    {
+        await using var db = CreateInMemoryDb();
+        var branchId = Guid.NewGuid();
+        var branchOps = Substitute.For<IBranchOperationsReader>();
+        branchOps.GetActiveByTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns([new BranchOperationsSummary(branchId, _tenantId, "Cairo HQ", "Africa/Cairo")]);
+
+        var provider = new HrmsStaffMemberDataExchangeProvider(db, _enc, null, branchOps);
+        var row = CreateEmployeeRow(2, "EMP-BR-1", "emp.br1@example.eg", "01011112221", branchName: "Cairo HQ");
+
+        var res = await provider.ExecuteChunkAsync([row], CreateExchangeContext());
+        Assert.Equal(1, res.ConfirmedNewCount);
+        var saved = await db.StaffMembers.SingleAsync(s => s.EmployeeCode == "EMP-BR-1");
+        Assert.Equal(branchId, saved.HomeBranchId);
+    }
+
+    [Fact]
+    public async Task StaffImport_ShouldRejectUnknownBranchName()
+    {
+        await using var db = CreateInMemoryDb();
+        var branchOps = Substitute.For<IBranchOperationsReader>();
+        branchOps.GetActiveByTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns([new BranchOperationsSummary(Guid.NewGuid(), _tenantId, "Cairo HQ", "Africa/Cairo")]);
+
+        var provider = new HrmsStaffMemberDataExchangeProvider(db, _enc, null, branchOps);
+        var row = CreateEmployeeRow(2, "EMP-BR-2", "emp.br2@example.eg", "01011112222", branchName: "Ghost Branch");
+
+        var errors = await provider.ValidateRowAsync(row, CreateExchangeContext());
+        Assert.Contains(errors, e => e.ColumnKey == "BranchName" && e.ErrorCode == "INVALID_BRANCH");
+
+        var exec = await provider.ExecuteChunkAsync([row], CreateExchangeContext());
+        Assert.Equal(0, exec.ConfirmedNewCount);
+        Assert.Empty(db.StaffMembers);
+    }
+
+    [Fact]
+    public async Task StaffImport_ShouldFallbackToActiveTenantBranchWhenNoBranchOrProjectProvided()
+    {
+        await using var db = CreateInMemoryDb();
+        var fallbackBranchId = Guid.NewGuid();
+        var branchOps = Substitute.For<IBranchOperationsReader>();
+        branchOps.GetActiveByTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns([new BranchOperationsSummary(fallbackBranchId, _tenantId, "Main Site Branch", "Africa/Cairo")]);
+
+        var provider = new HrmsStaffMemberDataExchangeProvider(db, _enc, null, branchOps);
+        var row = CreateEmployeeRow(2, "EMP-BR-3", "emp.br3@example.eg", "01011112223");
+
+        var exec = await provider.ExecuteChunkAsync([row], CreateExchangeContext());
+        Assert.Equal(1, exec.ConfirmedNewCount);
+        var saved = await db.StaffMembers.SingleAsync(s => s.EmployeeCode == "EMP-BR-3");
+        Assert.Equal(fallbackBranchId, saved.HomeBranchId);
+    }
+
+    [Fact]
+    public async Task StaffImport_ShouldResolveBranchFromProjectCode()
+    {
+        await using var db = CreateInMemoryDb();
+        var projectBranchId = Guid.NewGuid();
+        var otherBranchId = Guid.NewGuid();
+        db.HrmsProjects.Add(new HrmsProject
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Code = "PRJ-ALX",
+            Name = "Alex Tower",
+            BranchId = projectBranchId,
+        });
+        await db.SaveChangesAsync();
+
+        var branchOps = Substitute.For<IBranchOperationsReader>();
+        branchOps.GetActiveByTenantAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns([
+                new BranchOperationsSummary(otherBranchId, _tenantId, "Default Branch", "Africa/Cairo"),
+                new BranchOperationsSummary(projectBranchId, _tenantId, "Alex Branch", "Africa/Cairo"),
+            ]);
+
+        var provider = new HrmsStaffMemberDataExchangeProvider(db, _enc, null, branchOps);
+        var row = CreateEmployeeRow(2, "EMP-BR-4", "emp.br4@example.eg", "01011112224", projectCode: "PRJ-ALX");
+
+        var exec = await provider.ExecuteChunkAsync([row], CreateExchangeContext());
+        Assert.Equal(1, exec.ConfirmedNewCount);
+        var saved = await db.StaffMembers.SingleAsync(s => s.EmployeeCode == "EMP-BR-4");
+        Assert.Equal(projectBranchId, saved.HomeBranchId);
     }
 }

@@ -19,7 +19,8 @@ namespace Hrms.Infrastructure.DataExchange;
 public sealed class HrmsStaffMemberDataExchangeProvider(
     HrmsDbContext db,
     IIdEncryptionService? idEncryption = null,
-    IBranchReader? branchReader = null
+    IBranchReader? branchReader = null,
+    IBranchOperationsReader? branchOpsReader = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "hrms.staff-members";
@@ -44,6 +45,7 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             new("SubcontractorName", "Subcontractor Name", "اسم المقاول الفرعي", DataExchangeColumnType.String, MaxLength: 150, SampleValueEn: "Delta Civil Subcontract", SampleValueAr: "الدلتا للمقاولات الفرعية", Aliases: ["subcontractor", "subcontractor_name", "vendor"]),
             new("SubcontractReference", "Subcontract Ref / PO", "مرجع عقد الباطن", DataExchangeColumnType.String, MaxLength: 80, SampleValueEn: "SC-2026-014", SampleValueAr: "SC-2026-014", Aliases: ["subcontract_ref", "po_number", "contract_ref"]),
             new("ProjectCode", "Project Code (for Branch link)", "كود المشروع", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["project_code", "project"]),
+            new("BranchName", "Branch Name", "اسم الفرع", DataExchangeColumnType.String, MaxLength: 150, SampleValueEn: "Main Branch", SampleValueAr: "الفرع الرئيسي", Aliases: ["branch_name", "branch", "home_branch"]),
             new("IsSubjectToSocialInsurance", "Social Insurance Eligible", "خاضع للتأمينات", DataExchangeColumnType.Bool, SampleValueEn: "true", SampleValueAr: "true", Aliases: ["social_insurance_eligible", "insured"]),
             new("JobGradeCode", "Job Grade Code", "كود الدرجة الوظيفية", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["grade_code", "job_grade"]),
             new("JobDefinitionCode", "Job Position Code", "كود الوظيفة", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["position_code", "job_code"]),
@@ -142,6 +144,18 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
         if (!string.IsNullOrWhiteSpace(nid) && await db.StaffPersonalRecords.AnyAsync(p => p.TenantId == context.TenantId && !p.IsDeleted && p.NationalId == nid, context.CancellationToken))
             errors.Add(Err(row, "NationalId", "DUPLICATE_NATIONAL_ID", "An employee with this National ID already exists."));
 
+        var branchName = Get("BranchName");
+        if (!string.IsNullOrWhiteSpace(branchName) && branchOpsReader is not null)
+        {
+            var activeBranches = await branchOpsReader.GetActiveByTenantAsync(context.TenantId, context.CancellationToken);
+            if (!activeBranches.Any(b => b.BranchName.Equals(branchName, StringComparison.OrdinalIgnoreCase)))
+                errors.Add(Err(row, "BranchName", "INVALID_BRANCH", $"Active branch '{branchName}' was not found for this tenant."));
+        }
+
+        var projCode = Get("ProjectCode").ToUpperInvariant();
+        if (!string.IsNullOrWhiteSpace(projCode) && !await db.HrmsProjects.AnyAsync(p => p.TenantId == context.TenantId && !p.IsDeleted && p.Code.ToUpper() == projCode, context.CancellationToken))
+            errors.Add(Err(row, "ProjectCode", "INVALID_PROJECT", $"Project '{projCode}' was not found."));
+
         return errors;
     }
 
@@ -186,10 +200,18 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             .Where(p => p.TenantId == context.TenantId && !p.IsDeleted)
             .ToListAsync(ct)).ToDictionary(p => p.Code.ToUpperInvariant(), p => p.BranchId);
 
+        var activeBranches = branchOpsReader is not null
+            ? await branchOpsReader.GetActiveByTenantAsync(context.TenantId, ct)
+            : [];
+        var branchesByName = activeBranches
+            .GroupBy(b => b.BranchName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().BranchId, StringComparer.OrdinalIgnoreCase);
+
         var defaultBranchId = await db.StaffMembers
             .Where(s => s.TenantId == context.TenantId && !s.IsDeleted && s.HomeBranchId != null)
             .Select(s => s.HomeBranchId)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct)
+            ?? activeBranches.FirstOrDefault()?.BranchId;
 
         int nextSeq = existingCodes.Count + 1;
 
@@ -241,9 +263,14 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             var gradeCode = Get("JobGradeCode").ToUpperInvariant();
             var jobCode = Get("JobDefinitionCode").ToUpperInvariant();
             var projCode = Get("ProjectCode").ToUpperInvariant();
-            Guid? homeBranchId = projectsByCode.TryGetValue(projCode, out var projBranch) && projBranch.HasValue
-                ? projBranch
-                : defaultBranchId;
+            var branchName = Get("BranchName");
+            Guid? homeBranchId = null;
+            if (!string.IsNullOrWhiteSpace(branchName) && branchesByName.TryGetValue(branchName, out var explicitBranchId))
+                homeBranchId = explicitBranchId;
+            else if (projectsByCode.TryGetValue(projCode, out var projBranch) && projBranch.HasValue)
+                homeBranchId = projBranch;
+            else
+                homeBranchId = defaultBranchId;
             if (homeBranchId.HasValue && branchReader is not null)
             {
                 var check = await branchReader.GetByIdAsync(context.TenantId, homeBranchId.Value, ct);
