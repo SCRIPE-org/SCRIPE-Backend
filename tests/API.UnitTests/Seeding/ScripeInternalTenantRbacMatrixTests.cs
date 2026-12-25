@@ -591,7 +591,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
         mr05Fls["admins"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
         mr05Fls["admins"].Should().HaveCount(4);
-        mr05Fls["parties"].Should().Contain(["linkedAdminId", "linkedUserId"]);
+        mr05Fls["parties"].Should().Contain(["linkedAdminId", "linkedCustomerAccountId"]);
         mr05Fls["parties"].Should().HaveCount(2);
     }
 

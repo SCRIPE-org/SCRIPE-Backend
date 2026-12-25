@@ -33,6 +33,12 @@ public sealed class MustChangePasswordMiddlewareTests
     [InlineData("POST", "/api/v1/auth/admin/refresh")]
     [InlineData("POST", "/api/v1/auth/customer-account/refresh")]
     [InlineData("POST", "/api/v1/auth/customer-account/logout")]
+    [InlineData("GET", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/customer-accounts/current")]
+    [InlineData("HEAD", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/v1/auth/admin/password-policy")]
+    [InlineData("GET", "/api/v1/auth/customer-account/password-policy")]
+    [InlineData("GET", "/api/auth/customer-account/password-policy")]
     public async Task InvokeAsync_WithMcpTrue_AllowsRequiredFirstLoginAndAuthEndpoints(
         string method,
         string path
@@ -56,6 +62,12 @@ public sealed class MustChangePasswordMiddlewareTests
     [Theory]
     [InlineData("POST", "/api/v1/auth/user/refresh")]
     [InlineData("POST", "/api/auth/user/logout")]
+    [InlineData("GET", "/api/v1/auth/user/password-policy")]
+    [InlineData("GET", "/api/auth/user/password-policy")]
+    [InlineData("GET", "/api/v1/auth/customer-account/principal")]
+    [InlineData("PUT", "/api/v1/customer-accounts/current")]
+    [InlineData("DELETE", "/api/v1/customer-accounts/current")]
+    [InlineData("POST", "/api/v1/auth/customer-account/password-policy")]
     [InlineData("GET", "/api/v1/admins")]
     [InlineData("POST", "/api/v1/venues")]
     [InlineData("GET", "/api/v1/auth/account/security")]

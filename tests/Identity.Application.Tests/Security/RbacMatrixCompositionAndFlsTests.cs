@@ -91,7 +91,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "[\"estimatedAmount\",\"directCreateRationale\",\"closeNotes\",\"approvalEvidenceRef\"]"
             ),
             new("admins", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
-            new("parties", "[\"linkedAdminId\",\"linkedUserId\"]"),
+            new("parties", "[\"linkedAdminId\",\"linkedCustomerAccountId\"]"),
             new("finance.payments", "[\"externalReference\",\"reason\"]"),
             new("employment-records", "[\"startDate\",\"endDate\",\"employmentType\"]"),
         };
@@ -111,7 +111,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "approvalEvidenceRef",
             ]);
         mr05["admins"].Should().BeEquivalentTo(["phoneNumber", "email", "notes", "lastLoginAt"]);
-        mr05["parties"].Should().BeEquivalentTo(["linkedAdminId", "linkedUserId"]);
+        mr05["parties"].Should().BeEquivalentTo(["linkedAdminId", "linkedCustomerAccountId"]);
         mr05["finance.payments"].Should().BeEquivalentTo(["externalReference", "reason"]);
         mr05["employment-records"]
             .Should()

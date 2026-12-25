@@ -61,10 +61,14 @@ public sealed partial class MustChangePasswordMiddleware
         // CustomerAccount auth parity & dynamic password policy / branding bootstrap
         CustomerAccountChangePasswordRegex(),
         CustomerAccountForceChangePasswordRegex(),
-        CustomerAccountPrincipalRegex(),
-        PasswordPolicyRegex(),
         CustomizationResolveRegex(),
         SudoStepUpRegex(),
+    ];
+
+    private static readonly Regex[] ReadOnlyAllowedPatterns =
+    [
+        CustomerAccountCurrentRegex(),
+        PasswordPolicyRegex(),
     ];
 
     public MustChangePasswordMiddleware(RequestDelegate next)
@@ -94,7 +98,15 @@ public sealed partial class MustChangePasswordMiddleware
                 var path = context.Request.Path.Value ?? "";
 
                 // Check if the request path is in the allowed list
-                var isAllowed = AllowedPatterns.Any(pattern => pattern.IsMatch(path));
+                var isReadRequest =
+                    HttpMethods.IsGet(context.Request.Method)
+                    || HttpMethods.IsHead(context.Request.Method);
+                var isAllowed =
+                    AllowedPatterns.Any(pattern => pattern.IsMatch(path))
+                    || (
+                        isReadRequest
+                        && ReadOnlyAllowedPatterns.Any(pattern => pattern.IsMatch(path))
+                    );
 
                 if (!isAllowed)
                 {
@@ -255,14 +267,14 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex CustomerAccountForceChangePasswordRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/customer-account/principal$",
+        @"^/api/(?:v\d+/)?customer-accounts/current$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
-    private static partial Regex CustomerAccountPrincipalRegex();
+    private static partial Regex CustomerAccountCurrentRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/password-policy$",
+        @"^/api/(?:v\d+/)?auth/(?:admin|customer-account)/password-policy$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
