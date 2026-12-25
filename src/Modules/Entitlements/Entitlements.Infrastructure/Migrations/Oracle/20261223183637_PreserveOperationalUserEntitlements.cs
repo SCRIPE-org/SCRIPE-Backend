@@ -9,23 +9,11 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder) =>
-            Move(
-                migrationBuilder,
-                "admin",
-                "user",
-                "Identity.Admins",
-                "Identity.Users"
-            );
+            Move(migrationBuilder, "admin", "user", "Identity.Admins", "Identity.Users");
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder) =>
-            Move(
-                migrationBuilder,
-                "user",
-                "admin",
-                "Identity.Users",
-                "Identity.Admins"
-            );
+            Move(migrationBuilder, "user", "admin", "Identity.Users", "Identity.Admins");
 
         // Oracle session collation must not turn variants into matches during the rewrite.
         private static string Exact(string column, string key) =>
@@ -74,7 +62,8 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                     LOCK TABLE "ENTITLEMENTS"."quota_reservation_leases" IN EXCLUSIVE MODE;
                     SELECT COUNT(*) INTO conflicts FROM ALL_POLICIES
                     WHERE OBJECT_OWNER = 'ENTITLEMENTS' AND ENABLE = 'YES'
-                      AND OBJECT_NAME IN ('FEATURES', 'QUOTA_COUNTERS', 'quota_reservation_leases');
+                      AND OBJECT_NAME IN ('FEATURES', 'QUOTA_COUNTERS', 'quota_reservation_leases')
+                      AND NOT EXISTS (SELECT 1 FROM SESSION_PRIVS WHERE PRIVILEGE = 'EXEMPT ACCESS POLICY');
                     IF conflicts > 0 THEN
                         RAISE_APPLICATION_ERROR(-20001, 'Entitlements key migration requires complete row visibility');
                     END IF;
