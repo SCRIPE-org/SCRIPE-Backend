@@ -1,10 +1,10 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Mapping;
 
@@ -49,7 +49,7 @@ public sealed class PartyChildMapsTests
         var dto = entity.ToResponse(_ids);
 
         dto.ContactId.Should().Be($"enc-{entity.ContactId}");
-        dto.EncryptedPartyId.Should().Be($"enc-{entity.ContactId}");
+        typeof(PartyPersonResponse).GetProperty("EncryptedPartyId").Should().BeNull();
     }
 
     [Fact]

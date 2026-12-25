@@ -66,7 +66,7 @@ public sealed class CreateContactPointCommandHandler
         }
 
         var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || !party.IsActive)
+        if (party == null || party.IsDeleted || !party.IsActive || party.TenantId != tenantId.Value)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
-using Core.Application.Abstractions.Personnel;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions.Personnel;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -20,7 +20,6 @@ internal static class ContactsPersonnelLookupHelper
         string? FirstName,
         string? LastName,
         bool IsActive,
-        Guid? LinkedCustomerAccountId,
         Guid? LinkedUserId
     );
 
@@ -38,7 +37,9 @@ internal static class ContactsPersonnelLookupHelper
                 && p.ContactNavigation.Type == ContactType.Person
             );
 
-    internal static IQueryable<PersonProjection> SelectProjection(IQueryable<PersonProfile> query) =>
+    internal static IQueryable<PersonProjection> SelectProjection(
+        IQueryable<PersonProfile> query
+    ) =>
         query.Select(p => new PersonProjection(
             p.Id,
             p.ContactId,
@@ -47,7 +48,6 @@ internal static class ContactsPersonnelLookupHelper
             p.FirstName,
             p.LastName,
             p.ContactNavigation.IsActive,
-            p.ContactNavigation.LinkedCustomerAccountId,
             p.ContactNavigation.LinkedUserId
         ));
 
@@ -102,7 +102,7 @@ internal static class ContactsPersonnelLookupHelper
             email,
             row.IsActive,
             PersonnelSource.Contacts,
-            row.LinkedCustomerAccountId ?? row.LinkedUserId,
+            row.LinkedUserId,
             ContactId: row.ContactId,
             PrimaryBranchId: null
         );

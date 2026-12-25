@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -34,13 +34,14 @@ public sealed class DeleteContactPointCommandHandler
 
     public async Task<Result> Handle(DeleteContactPointCommand request, CancellationToken ct)
     {
-        if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
+        var tenantId = _currentUser.TenantId;
+        if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
         var entity = await _repository.GetByIdAsync(request.Id, ct);
-        if (entity == null || entity.IsDeleted)
+        if (entity == null || entity.IsDeleted || entity.TenantId != tenantId.Value)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contactPoint"));
         }

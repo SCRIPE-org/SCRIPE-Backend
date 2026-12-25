@@ -157,7 +157,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = ContactType.Person,
                 DisplayName = "Nadia Mansour",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             },
             new Contact
             {
@@ -166,7 +166,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = ContactType.Person,
                 DisplayName = "Foreign Person",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             }
         );
         db.PersonProfiles.AddRange(
@@ -252,7 +252,8 @@ public sealed class PersonnelDirectoryIntegrationTests
         (await withBranchReader.GetActivePersonnelIdForUserAsync(tenantA, userId))
             .Should()
             .Be(personAId);
-        // #25.1 zero-circularity invariant: PartyKernel never reads Identity assignments
+        byPerson.Value.IdentityUserId.Should().Be(userId);
+        // #25.1 zero-circularity invariant: Contacts never reads Identity assignments
         (await withBranchReader.GetAssignedOrganizationUnitIdsForUserAsync(tenantA, userId))
             .Should()
             .BeEmpty();
@@ -275,6 +276,92 @@ public sealed class PersonnelDirectoryIntegrationTests
         (await withoutBranchReader.SearchActiveAsync(tenantA, null, validBranchId))
             .Should()
             .BeEmpty();
+    }
+
+    [Fact]
+    public async Task ContactsPersonnelDirectoryReader_NeverTreatsCustomerAccountAsOperationalUser()
+    {
+        var tenantId = Guid.NewGuid();
+        var customerOnlyAccountId = Guid.NewGuid();
+        var dualCustomerAccountId = Guid.NewGuid();
+        var dualOperationalUserId = Guid.NewGuid();
+
+        var user = CreateTenantUser(tenantId, dualOperationalUserId);
+        await using var db = CreatePartyDb(user);
+
+        var customerOnlyContactId = Guid.NewGuid();
+        var customerOnlyPersonId = Guid.NewGuid();
+        var dualContactId = Guid.NewGuid();
+        var dualPersonId = Guid.NewGuid();
+
+        db.Contacts.AddRange(
+            new Contact
+            {
+                Id = customerOnlyContactId,
+                TenantId = tenantId,
+                Type = ContactType.Person,
+                DisplayName = "Customer Only",
+                IsActive = true,
+                LinkedCustomerAccountId = customerOnlyAccountId,
+                LinkedUserId = null,
+            },
+            new Contact
+            {
+                Id = dualContactId,
+                TenantId = tenantId,
+                Type = ContactType.Person,
+                DisplayName = "Dual Linked",
+                IsActive = true,
+                LinkedCustomerAccountId = dualCustomerAccountId,
+                LinkedUserId = dualOperationalUserId,
+            }
+        );
+        db.PersonProfiles.AddRange(
+            new PersonProfile
+            {
+                Id = customerOnlyPersonId,
+                TenantId = tenantId,
+                ContactId = customerOnlyContactId,
+                FirstName = "Customer",
+                LastName = "Only",
+                FullName = "Customer Only",
+            },
+            new PersonProfile
+            {
+                Id = dualPersonId,
+                TenantId = tenantId,
+                ContactId = dualContactId,
+                FirstName = "Dual",
+                LastName = "Linked",
+                FullName = "Dual Linked",
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var reader = new ContactsPersonnelDirectoryReader(
+            new PartyPersonRepository(db),
+            new ContactPointRepository(db),
+            branchReader: null
+        );
+
+        // CustomerAccount-only Contact must never resolve as an operational User
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, customerOnlyAccountId))
+            .Should()
+            .BeNull();
+        var customerOnlySummary = await reader.GetByIdAsync(tenantId, customerOnlyPersonId);
+        customerOnlySummary.IsSuccess.Should().BeTrue();
+        customerOnlySummary.Value.IdentityUserId.Should().BeNull();
+
+        // Dual-linked Contact resolves strictly by LinkedUserId, never LinkedCustomerAccountId
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, dualCustomerAccountId))
+            .Should()
+            .BeNull();
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, dualOperationalUserId))
+            .Should()
+            .Be(dualPersonId);
+        var dualSummary = await reader.GetByIdAsync(tenantId, dualPersonId);
+        dualSummary.IsSuccess.Should().BeTrue();
+        dualSummary.Value.IdentityUserId.Should().Be(dualOperationalUserId);
     }
 
     [Theory]
@@ -328,7 +415,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 Type = ContactType.Person,
                 DisplayName = "Party Coach",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             }
         );
         partyDb.PersonProfiles.Add(

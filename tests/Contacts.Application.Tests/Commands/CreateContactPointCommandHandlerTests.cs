@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -31,12 +31,17 @@ public sealed class CreateContactPointCommandHandlerTests
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
         // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
         // below overrides this back to null to test that guard specifically).
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        var defaultTenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(defaultTenantId);
         // Default: any queried party resolves as a valid, same-tenant party so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
         _partyRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => new Contact { Id = callInfo.Arg<Guid>() });
+            .Returns(callInfo => new Contact
+            {
+                Id = callInfo.Arg<Guid>(),
+                TenantId = _currentUser.TenantId,
+            });
         _handler = new CreateContactPointCommandHandler(
             _repository,
             _receipts,
@@ -96,7 +101,9 @@ public sealed class CreateContactPointCommandHandlerTests
             "layla.haddad@sahara-sports.eg",
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -278,7 +285,9 @@ public sealed class CreateContactPointCommandHandlerTests
             "layla.haddad@sahara-sports.eg",
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);

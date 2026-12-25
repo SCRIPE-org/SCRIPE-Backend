@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
@@ -9,6 +10,7 @@ using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Microsoft.AspNetCore.Authentication;
@@ -117,6 +119,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
     [Fact]
     public async Task LegacyPartyCreate_ForwardsThroughTypedAtomicPersonCommand()
     {
+        var callsBefore = _factory.DispatchState.Calls;
         using var request = AuthenticatedRequest(
             HttpMethod.Post,
             "/api/v1/Contacts",
@@ -129,7 +132,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         using var response = await _client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
-        _factory.DispatchState.Calls.Should().Be(0);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
     }
 
     [Fact]
@@ -336,7 +339,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         var targetToken = ids.Encrypt(targetId);
         using var request = AuthenticatedRequest(
             HttpMethod.Post,
-            "/api/v1/party-relationships",
+            "/api/v1/contact-relationships",
             "contact-relationships.create"
         );
         request.Headers.Add("X-Test-Dispatch", "relationship-create");
@@ -589,7 +592,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         var cases = new (string Path, string Permission, object Body)[]
         {
             (
-                "/api/v1/party-people",
+                "/api/v1/person-profiles",
                 "person-profiles.create",
                 new
                 {
@@ -599,12 +602,12 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 }
             ),
             (
-                "/api/v1/party-organizations",
+                "/api/v1/organization-profiles",
                 "organization-profiles.create",
                 new { contactId = rawPartyId, legalName = "Test Organization" }
             ),
             (
-                "/api/v1/party-roles",
+                "/api/v1/contact-roles",
                 "contact-roles.create",
                 new
                 {
@@ -655,7 +658,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Post,
-            "/api/v1/party-relationships",
+            "/api/v1/contact-relationships",
             "contact-relationships.create"
         );
         request.Headers.Add("X-Test-Dispatch", "relationship-create");
@@ -681,7 +684,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Get,
-            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
         );
 
         using var response = await _client.SendAsync(request);
@@ -694,7 +697,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
         );
 
         using var response = await _client.SendAsync(request);
@@ -703,7 +706,25 @@ public sealed class PartyIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task PersonDetail_AuthorizedUnrestrictedReaderGetsEncryptedAndLegacyFields()
+    public async Task ContactsList_RejectsCustomerAccountPrincipalWithForbidden()
+    {
+        var callsBefore = _factory.DispatchState.Calls;
+        using var request = AuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/contacts",
+            "contacts.view"
+        );
+        request.Headers.Add("X-Test-Principal-Type", AccountPrincipalTypes.CustomerAccount);
+        request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+
+        using var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        _factory.DispatchState.Calls.Should().Be(callsBefore);
+    }
+
+    [Fact]
+    public async Task PersonDetail_AuthorizedUnrestrictedReaderGetsEncryptedContactIdWithoutLegacyAlias()
     {
         using var request = PersonDetailRequest("person-response", "person-profiles.view");
 
@@ -715,7 +736,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         var person = json.RootElement;
         person.GetProperty("id").GetString().Should().Be(EncryptedPersonId);
         person.GetProperty("contactId").GetString().Should().Be(CanonicalPartyId);
-        person.GetProperty("encryptedPartyId").GetString().Should().Be(CanonicalPartyId);
+        person.TryGetProperty("encryptedPartyId", out _).Should().BeFalse();
         person
             .GetProperty("dateOfBirth")
             .GetDateTime()
@@ -742,7 +763,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
             .ValueKind.Should()
             .Be(System.Text.Json.JsonValueKind.Null);
         person.GetProperty("isMinor").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
-        person.GetProperty("encryptedPartyId").GetString().Should().Be(CanonicalPartyId);
+        person.TryGetProperty("encryptedPartyId", out _).Should().BeFalse();
     }
 
     [Fact]
@@ -832,7 +853,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
     {
         var request = AuthenticatedRequest(
             HttpMethod.Get,
-            $"/api/v1/party-people/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}",
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}",
             permissions
         );
         request.Headers.Add("X-Test-Dispatch", dispatch);
@@ -876,27 +897,41 @@ public sealed class PartyIdentityAuthorizationHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration(
-                (_, configuration) =>
-                    configuration.AddInMemoryCollection(
-                        new Dictionary<string, string?>
-                        {
-                            ["BackgroundJobs:Enabled"] = "false",
-                            ["AstraFlow:Diagnostics:FailOnError"] = "false",
-                        }
-                    )
+            builder.UseSetting("BackgroundJobs:Enabled", "false");
+            builder.UseSetting("AstraFlow:Diagnostics:FailOnError", "false");
+            builder.UseSetting(
+                "Jwt:Secret",
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            );
+            builder.UseSetting(
+                "Csrf:Secret",
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            );
+            builder.UseSetting(
+                "IdEncryption:Key",
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            );
+            builder.UseSetting(
+                "Encryption:Key",
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            );
+            builder.UseSetting(
+                "FieldEncryption:MasterKey",
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             );
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<ISender>();
                 services.RemoveAll<IAdminPermissionCache>();
+                services.RemoveAll<IFeatureChecker>();
                 services.RemoveAll<IAuditService>();
 
                 services.AddSingleton(DispatchState);
                 services.AddSingleton<PartyHttpUnusedSender>();
                 services.AddScoped<ISender>(sp => sp.GetRequiredService<PartyHttpUnusedSender>());
                 services.AddScoped<IAdminPermissionCache, PartyHttpPermissionCache>();
+                services.AddSingleton<IFeatureChecker, PartyHttpAllowAllFeatureChecker>();
                 services.AddSingleton<IAuditService, PartyHttpNullAuditService>();
 
                 services
@@ -937,11 +972,23 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
 
+            var principalType = Request.Headers["X-Test-Principal-Type"].FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(principalType))
+            {
+                principalType = AccountPrincipalTypes.User;
+            }
+            var isOperationalUser = string.Equals(
+                principalType,
+                AccountPrincipalTypes.User,
+                StringComparison.Ordinal
+            );
+
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, "bc0e6c0f-5151-44a5-a05d-9876f0b0b152"),
                 new(ClaimTypes.Name, "party-http-test"),
-                new("admin", "true"),
+                new(AccountPrincipalTypes.ClaimName, principalType),
+                new("admin", isOperationalUser ? "true" : "false"),
             };
 
             var tenantId = Request.Headers["X-Test-Tenant-Id"].FirstOrDefault();
@@ -1203,8 +1250,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
                     "مريم",
                     "مريم",
                     null,
-                    null,
-                    CanonicalPartyId
+                    null
                 );
                 return Task.FromResult((TResponse)(object)Result.Success(personResponse));
             }
@@ -1291,6 +1337,24 @@ public sealed class PartyIdentityAuthorizationHttpTests
             throw new InvalidOperationException(
                 "Authorization refusal must prevent mediator dispatch."
             );
+    }
+
+    private sealed class PartyHttpAllowAllFeatureChecker : IFeatureChecker
+    {
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
+
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
+
+        public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
+            Task.FromResult(int.MaxValue);
     }
 
     private sealed class PartyHttpNullAuditService : IAuditService

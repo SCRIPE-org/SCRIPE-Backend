@@ -1,12 +1,12 @@
 using System;
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Enums;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -52,7 +52,7 @@ public sealed class UpdatePartyPersonCommandHandler
         }
 
         var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted)
+        if (party == null || party.IsDeleted || party.TenantId != entity.TenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

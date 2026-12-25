@@ -1,12 +1,12 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -19,11 +19,12 @@ public sealed class DeleteContactPointCommandHandlerTests
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly DeleteContactPointCommandHandler _handler;
 
     public DeleteContactPointCommandHandlerTests()
     {
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.TenantId.Returns(_tenantId);
         _handler = new DeleteContactPointCommandHandler(_repository, _unitOfWork, _l, _currentUser);
     }
 
@@ -67,7 +68,7 @@ public sealed class DeleteContactPointCommandHandlerTests
         // Arrange
         var decryptedGuid = Guid.NewGuid();
         var command = new DeleteContactPointCommand(decryptedGuid);
-        var existingEntity = new Entity { Id = decryptedGuid };
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

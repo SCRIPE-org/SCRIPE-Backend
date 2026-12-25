@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -21,11 +21,12 @@ public sealed class UpdateContactPointCommandHandlerTests
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly Guid _tenantId = Guid.NewGuid();
     private readonly UpdateContactPointCommandHandler _handler;
 
     public UpdateContactPointCommandHandlerTests()
     {
-        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _currentUser.TenantId.Returns(_tenantId);
         _handler = new UpdateContactPointCommandHandler(
             _repository,
             _partyRepository,
@@ -94,6 +95,7 @@ public sealed class UpdateContactPointCommandHandlerTests
         var existingEntity = new Entity
         {
             Id = decryptedGuid,
+            TenantId = _tenantId,
             ContactId = contactId,
             Type = ContactPointType.Phone,
             Value = "+20 100 234 5678",
@@ -105,7 +107,7 @@ public sealed class UpdateContactPointCommandHandlerTests
             .Returns(existingEntity);
         _partyRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = contactId });
+            .Returns(new Contact { Id = contactId, TenantId = _tenantId });
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

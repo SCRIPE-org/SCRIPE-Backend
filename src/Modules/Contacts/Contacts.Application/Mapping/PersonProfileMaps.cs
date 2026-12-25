@@ -22,7 +22,6 @@ public sealed class PartyPersonModel
     public string? GivenName { get; set; }
     public string? MiddleNames { get; set; }
     public string? FamilyName { get; set; }
-    public string? EncryptedPartyId { get; set; }
 }
 
 /// <summary>
@@ -50,7 +49,6 @@ public sealed class PartyPersonDto
     public string? GivenName { get; set; }
     public string? MiddleNames { get; set; }
     public string? FamilyName { get; set; }
-    public string? EncryptedPartyId { get; set; }
 }
 
 /// <summary>
@@ -121,7 +119,6 @@ public static partial class PartyPersonMaps
             GivenName = entity.GivenName,
             MiddleNames = entity.MiddleNames,
             FamilyName = entity.FamilyName,
-            EncryptedPartyId = encryptedPartyId,
         };
     }
 
@@ -141,8 +138,7 @@ public static partial class PartyPersonMaps
             dto.FullName,
             dto.GivenName,
             dto.MiddleNames,
-            dto.FamilyName,
-            dto.EncryptedPartyId
+            dto.FamilyName
         );
     }
 

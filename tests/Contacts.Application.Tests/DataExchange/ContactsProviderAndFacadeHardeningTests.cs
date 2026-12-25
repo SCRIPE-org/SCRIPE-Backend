@@ -1,10 +1,4 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Crm;
-using Core.Application.DataExchange;
-using Core.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
@@ -13,6 +7,12 @@ using Contacts.Domain.Interfaces;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
 using Contacts.Infrastructure.Services;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.DataExchange;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.DataExchange;
 
@@ -71,7 +71,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         var descriptor = await provider.GetDescriptorAsync(tenantId);
 
         var partyRefCol = descriptor.Columns.Single(c => c.Key == "ContactRef");
-        partyRefCol.LookupEntityKey.Should().Be("party.person,party.organization");
+        partyRefCol.LookupEntityKey.Should().Be("contacts.person,contacts.organization");
         partyRefCol.IsNaturalKey.Should().BeTrue();
 
         descriptor.Columns.Single(c => c.Key == "Type").IsNaturalKey.Should().BeTrue();
@@ -310,11 +310,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         var uow = Substitute.For<IContactsUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(10);
         var quotaCounter = Substitute.For<IQuotaCounterService>();
 
@@ -354,11 +350,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         await using var db = CreatePartyDb(tenantId, unauthorizedUser);
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(1);
 
         var facade = new CrmContactDirectoryWriteFacade(db, unauthorizedUser, features);

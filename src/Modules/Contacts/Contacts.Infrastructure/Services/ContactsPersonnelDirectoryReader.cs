@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Utilities;
 using Microsoft.EntityFrameworkCore;
-using Contacts.Domain.Enums;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -157,11 +157,7 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
         var links = await ContactsPersonnelLookupHelper
             .BasePersonQuery(_personRepository, tenantId)
             .Where(p =>
-                p.ContactNavigation.IsActive
-                && (
-                    p.ContactNavigation.LinkedCustomerAccountId == identityUserId
-                    || p.ContactNavigation.LinkedUserId == identityUserId
-                )
+                p.ContactNavigation.IsActive && p.ContactNavigation.LinkedUserId == identityUserId
             )
             .Select(p => p.Id)
             .Take(2)

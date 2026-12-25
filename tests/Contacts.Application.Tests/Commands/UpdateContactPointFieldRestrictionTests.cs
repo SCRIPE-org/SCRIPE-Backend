@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -55,9 +55,12 @@ public sealed class UpdateContactPointFieldRestrictionTests
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
 
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
         _entity = new Entity
         {
             Id = _id,
+            TenantId = tenantId,
             ContactId = _partyId,
             Type = ContactPointType.Phone,
             Value = OriginalValue,
@@ -66,7 +69,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
         _partyRepository
             .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _partyId });
+            .Returns(new Contact { Id = _partyId, TenantId = tenantId });
 
         _handler = new UpdateContactPointCommandHandler(
             _repository,
@@ -75,8 +78,6 @@ public sealed class UpdateContactPointFieldRestrictionTests
             _localizer,
             _currentUser
         );
-
-        _currentUser.TenantId.Returns(Guid.NewGuid());
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateContactPointCommand, Result>(
             _restrictedFieldsResolver,

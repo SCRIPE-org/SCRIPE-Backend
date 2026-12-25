@@ -1623,7 +1623,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var roleCreate = AuthenticatedRequest(
                 HttpMethod.Post,
-                "/api/v1/party-roles",
+                "/api/v1/contact-roles",
                 tenantId,
                 "contact-roles.create"
             );
@@ -1647,7 +1647,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var roleRead = AuthenticatedRequest(
                 HttpMethod.Get,
-                $"/api/v1/party-roles/{roleId}",
+                $"/api/v1/contact-roles/{roleId}",
                 tenantId,
                 "contact-roles.view"
             );
@@ -1664,7 +1664,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var foreignRoleRead = AuthenticatedRequest(
                 HttpMethod.Get,
-                $"/api/v1/party-roles/{roleId}",
+                $"/api/v1/contact-roles/{roleId}",
                 otherTenantId,
                 "contact-roles.view"
             );
@@ -1673,7 +1673,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var roleUpdate = AuthenticatedRequest(
                 HttpMethod.Put,
-                $"/api/v1/party-roles/{roleId}",
+                $"/api/v1/contact-roles/{roleId}",
                 tenantId,
                 "contact-roles.update"
             );
@@ -1691,7 +1691,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var roleDelete = AuthenticatedRequest(
                 HttpMethod.Delete,
-                $"/api/v1/party-roles/{roleId}",
+                $"/api/v1/contact-roles/{roleId}",
                 tenantId,
                 "contact-roles.delete"
             );
@@ -1700,7 +1700,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var relationshipCreate = AuthenticatedRequest(
                 HttpMethod.Post,
-                "/api/v1/party-relationships",
+                "/api/v1/contact-relationships",
                 tenantId,
                 "contact-relationships.create"
             );
@@ -1728,7 +1728,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var relationshipRead = AuthenticatedRequest(
                 HttpMethod.Get,
-                $"/api/v1/party-relationships/{relationshipId}",
+                $"/api/v1/contact-relationships/{relationshipId}",
                 tenantId,
                 "contact-relationships.view"
             );
@@ -1760,7 +1760,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var foreignRelationshipRead = AuthenticatedRequest(
                 HttpMethod.Get,
-                $"/api/v1/party-relationships/{relationshipId}",
+                $"/api/v1/contact-relationships/{relationshipId}",
                 otherTenantId,
                 "contact-relationships.view"
             );
@@ -1771,7 +1771,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var foreignRelationshipCreate = AuthenticatedRequest(
                 HttpMethod.Post,
-                "/api/v1/party-relationships",
+                "/api/v1/contact-relationships",
                 otherTenantId,
                 "contact-relationships.create"
             );
@@ -1791,7 +1791,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var relationshipUpdate = AuthenticatedRequest(
                 HttpMethod.Put,
-                $"/api/v1/party-relationships/{relationshipId}",
+                $"/api/v1/contact-relationships/{relationshipId}",
                 tenantId,
                 "contact-relationships.update"
             );
@@ -1814,7 +1814,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var relationshipDelete = AuthenticatedRequest(
                 HttpMethod.Delete,
-                $"/api/v1/party-relationships/{relationshipId}",
+                $"/api/v1/contact-relationships/{relationshipId}",
                 tenantId,
                 "contact-relationships.delete"
             );
@@ -1823,7 +1823,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using var deletedRelationshipRead = AuthenticatedRequest(
                 HttpMethod.Get,
-                $"/api/v1/party-relationships/{relationshipId}",
+                $"/api/v1/contact-relationships/{relationshipId}",
                 tenantId,
                 "contact-relationships.view"
             );

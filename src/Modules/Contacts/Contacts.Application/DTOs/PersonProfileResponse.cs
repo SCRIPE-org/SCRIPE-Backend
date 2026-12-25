@@ -15,6 +15,5 @@ public sealed record PartyPersonResponse(
     string? FullName = null,
     string? GivenName = null,
     string? MiddleNames = null,
-    string? FamilyName = null,
-    string? EncryptedPartyId = null
+    string? FamilyName = null
 );
