@@ -68,7 +68,7 @@ public sealed class EndpointAuthorizationFallbackTests
     [InlineData(typeof(OidcServerController), nameof(OidcServerController.Authorize))]
     [InlineData(typeof(OidcServerController), nameof(OidcServerController.Exchange))]
     [InlineData(typeof(OidcClientController), nameof(OidcClientController.GetAdminProviders))]
-    [InlineData(typeof(OidcClientController), nameof(OidcClientController.GetUserProviders))]
+    [InlineData(typeof(OidcClientController), nameof(OidcClientController.GetCustomerAccountProviders))]
     [InlineData(typeof(StripeWebhooksController), nameof(StripeWebhooksController.HandleWebhook))]
     [InlineData(typeof(PaymobWebhooksController), nameof(PaymobWebhooksController.HandleWebhook))]
     [InlineData(typeof(PayPalWebhooksController), nameof(PayPalWebhooksController.HandleWebhook))]
@@ -105,7 +105,7 @@ public sealed class EndpointAuthorizationFallbackTests
 
     [Theory]
     [InlineData(nameof(OidcClientController.GetAdminProviders))]
-    [InlineData(nameof(OidcClientController.GetUserProviders))]
+    [InlineData(nameof(OidcClientController.GetCustomerAccountProviders))]
     public void OidcProviderDiscoveryActions_UsePublicDiscoveryRateLimitingPolicy(string actionName)
     {
         var method = typeof(OidcClientController).GetMethod(

@@ -10,6 +10,7 @@ using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Options;
+using Identity.Application.Queries.IdentityProvider;
 using Identity.Application.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -75,6 +76,30 @@ public sealed class OidcStartAndBrowserBindingTests
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscoveryKeepsTenantAndAccountAudienceSeparate(bool adminFlow)
+    {
+        var tenantId = Guid.NewGuid();
+        var mediator = Substitute.For<ISender>();
+        IReadOnlyList<EnabledIdentityProviderDto> providers = [];
+        mediator
+            .Send(Arg.Any<GetEnabledIdentityProvidersQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(providers));
+        var controller = CreateOidcController(mediator, new DefaultHttpContext());
+
+        var response = adminFlow
+            ? await controller.GetAdminProviders(tenantId, "inherit")
+            : await controller.GetCustomerAccountProviders(tenantId, "inherit");
+
+        Assert.IsType<OkObjectResult>(response);
+        await mediator.Received(1).Send(
+            new GetEnabledIdentityProvidersQuery(tenantId, adminFlow, "inherit"),
+            Arg.Any<CancellationToken>()
+        );
     }
 
     [Fact]
