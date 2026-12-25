@@ -614,7 +614,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             ("crm", "crm_leads"),
             ("entitlements", "invoices"),
             ("identity", "customer_accounts"),
-            ("identity", "admins"),
+            ("identity", "users"),
             ("customfields", "custom_fields"),
             ("integrations", "api_keys"),
             ("venue", "reservations"),
