@@ -133,7 +133,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         await using var harness = new QuotaCounterTestHarness();
         await harness.SeedCounterAsync(
             rootTenantId,
-            "admin",
+            "user",
             used: 2,
             reserved: 0,
             max: 10,
@@ -142,7 +142,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         );
         await harness.SeedCounterAsync(
             childA,
-            "admin",
+            "user",
             used: 2,
             reserved: 0,
             max: 10,
@@ -151,7 +151,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         );
         await harness.SeedCounterAsync(
             childB,
-            "admin",
+            "user",
             used: 1,
             reserved: 0,
             max: 10,
@@ -171,19 +171,19 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         );
 
         // Pool total = 2 + 2 + 1 = 5 >= PoolMax (5), so childA must be denied even though childA.Used (2) < Max (10).
-        var allowed = await repo.TryReserveSlotAsync(childA, "admin");
+        var allowed = await repo.TryReserveSlotAsync(childA, "user");
         allowed.Should().BeFalse();
 
         var leaseOutcome = await repo.TryReserveSlotsAsync(
             childA,
-            "admin",
+            "user",
             count: 1,
             ttl: TimeSpan.FromMinutes(5),
             correlationKey: "corr-pool-1"
         );
         leaseOutcome.Allowed.Should().BeFalse();
 
-        var snapshot = await repo.GetQuotaStatusAsync(childA, "admin");
+        var snapshot = await repo.GetQuotaStatusAsync(childA, "user");
         snapshot.PoolMax.Should().Be(5);
         snapshot.PoolUsage.Should().Be(5);
         snapshot.RemainingSlots.Should().Be(0);
@@ -198,13 +198,13 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         var rootTenantId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
         var repo = Substitute.For<IQuotaCounterRepository>();
-        repo.GetAsync(childTenantId, "admin", Arg.Any<CancellationToken>())
+        repo.GetAsync(childTenantId, "user", Arg.Any<CancellationToken>())
             .Returns(
                 new QuotaCounter { TenantId = childTenantId, PoolRootTenantId = rootTenantId }
             );
-        repo.GetAsync(rootTenantId, "admin", Arg.Any<CancellationToken>())
+        repo.GetAsync(rootTenantId, "user", Arg.Any<CancellationToken>())
             .Returns(new QuotaCounter { TenantId = rootTenantId, PoolMax = 25 });
-        repo.GetPoolUsageAsync(rootTenantId, "admin", Arg.Any<CancellationToken>()).Returns(12);
+        repo.GetPoolUsageAsync(rootTenantId, "user", Arg.Any<CancellationToken>()).Returns(12);
 
         var elevation = Substitute.For<IRlsElevationScope>();
         var handle = Substitute.For<IDisposable>();
@@ -216,7 +216,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         using var sp = services.BuildServiceProvider();
 
         var sut = new QuotaCounterService(sp, NullLogger<QuotaCounterService>.Instance);
-        var status = await sut.GetPoolStatusAsync(childTenantId, "admin");
+        var status = await sut.GetPoolStatusAsync(childTenantId, "user");
 
         status.Should().NotBeNull();
         status!.PoolUsed.Should().Be(12);

@@ -67,7 +67,7 @@ public sealed partial class AdminLandingResolutionService
     /// </summary>
     public Task<LandingResolutionDto> ResolveAsync(
         MenuAccessEvaluationResult evaluation,
-        AdminPreference? preference,
+        UserPreference? preference,
         ICurrentUser currentUser,
         Guid? effectiveTenantId,
         bool includeCandidateTrace = false,
@@ -104,7 +104,7 @@ public sealed partial class AdminLandingResolutionService
     /// </summary>
     public AdminLandingResolutionOutcome ResolveWithTrace(
         MenuAccessEvaluationResult evaluation,
-        AdminPreference? preference,
+        UserPreference? preference,
         Guid? effectiveTenantId,
         Guid? claimTenantId,
         bool isSuperAdmin,

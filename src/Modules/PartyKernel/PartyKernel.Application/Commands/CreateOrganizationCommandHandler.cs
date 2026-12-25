@@ -23,7 +23,7 @@ public sealed class CreateOrganizationCommandHandler
     private readonly IPartyKernelUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
-    private readonly IAdminReader? _adminReader;
+    private readonly IUserReader? _adminReader;
     private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly ILocalizer? _localizer;
     private readonly IQuotaCounterService? _quotaCounterService;
@@ -36,7 +36,7 @@ public sealed class CreateOrganizationCommandHandler
         IPartyKernelUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        IAdminReader? adminReader = null,
+        IUserReader? adminReader = null,
         ICustomerAccountReader? customerAccountReader = null,
         ILocalizer? localizer = null,
         IQuotaCounterService? quotaCounterService = null
@@ -115,7 +115,7 @@ public sealed class CreateOrganizationCommandHandler
             DisplayName = string.IsNullOrWhiteSpace(request.DisplayName)
                 ? request.LegalName
                 : request.DisplayName,
-            LinkedAdminId = request.LinkedAdminId,
+            LinkedUserId = request.LinkedAdminId,
             LinkedCustomerAccountId = request.LinkedCustomerAccountId,
         };
         var organization = new PartyOrganization

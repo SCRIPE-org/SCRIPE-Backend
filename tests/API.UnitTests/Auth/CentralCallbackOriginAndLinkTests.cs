@@ -200,6 +200,7 @@ public sealed class CentralCallbackOriginAndLinkTests
                 Result.Success(
                     new OidcAuthResult(
                         RequiresWorkspaceSelection: false,
+                        Type: "user",
                         Requires2FA: true,
                         TwoFactorPendingToken: "2fa-tok",
                         ReturnOrigin: "https://cluba.admin.scripe.org",
@@ -223,6 +224,7 @@ public sealed class CentralCallbackOriginAndLinkTests
                 Result.Success(
                     new OidcAuthResult(
                         RequiresWorkspaceSelection: false,
+                        Type: "user",
                         Linked: true,
                         ProviderName: "google",
                         ProviderKey: "sub-link",

@@ -59,7 +59,7 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
     )
     {
         if (
-            !_currentUser.HasPermission("admins.transfer")
+            !_currentUser.HasPermission("users.transfer")
             || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
         )
         {
@@ -89,7 +89,7 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
 
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.transfer",
+            "users.transfer",
             ct
         );
 

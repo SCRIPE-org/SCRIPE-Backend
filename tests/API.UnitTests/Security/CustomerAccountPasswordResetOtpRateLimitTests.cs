@@ -74,14 +74,14 @@ public sealed class CustomerAccountPasswordResetOtpRateLimitTests
             return ctx.Response.StatusCode;
         }
 
-        (await SendAsync("/api/v1/auth/admin/request-password-reset")).Should().Be(200);
-        (await SendAsync("/api/v1/auth/admin/request-password-reset")).Should().Be(200);
-        (await SendAsync("/API/V1/auth/admin/request-password-reset/")).Should().Be(429);
+        (await SendAsync("/api/v1/auth/user/request-password-reset")).Should().Be(200);
+        (await SendAsync("/api/v1/auth/user/request-password-reset")).Should().Be(200);
+        (await SendAsync("/API/V1/auth/user/request-password-reset/")).Should().Be(429);
 
-        (await SendAsync("/api/v1/auth/admin/verify-reset-otp")).Should().Be(200);
-        (await SendAsync("/api/v1/auth/admin/verify-reset-otp")).Should().Be(200);
-        (await SendAsync("/api/v1/auth/admin/verify-reset-otp")).Should().Be(429);
+        (await SendAsync("/api/v1/auth/user/verify-reset-otp")).Should().Be(200);
+        (await SendAsync("/api/v1/auth/user/verify-reset-otp")).Should().Be(200);
+        (await SendAsync("/api/v1/auth/user/verify-reset-otp")).Should().Be(429);
 
-        (await SendAsync("/api/v1/auth/admin/reset-password")).Should().Be(200);
+        (await SendAsync("/api/v1/auth/user/reset-password")).Should().Be(200);
     }
 }

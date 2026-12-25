@@ -102,7 +102,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
             return false;
 
         var adminExists = await _dbContext
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .AnyAsync(
                 a =>
                     a.Id == actorId
@@ -139,7 +139,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
             return result;
 
         var admins = await _dbContext
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a =>
                 a.TenantId != null
                 && a.TenantId == tenantId

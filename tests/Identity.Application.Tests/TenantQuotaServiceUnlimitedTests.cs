@@ -13,7 +13,7 @@ namespace Identity.Application.Tests;
 public sealed class TenantQuotaServiceUnlimitedTests
 {
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserGroupRepository _userGroupRepository =
         Substitute.For<IUserGroupRepository>();
@@ -54,7 +54,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     {
         var tenantId = Guid.NewGuid();
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         _tenantRepository
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
@@ -117,7 +117,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     {
         var tenantId = Guid.NewGuid();
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(maxLimit);
         _adminRepository
             .CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())

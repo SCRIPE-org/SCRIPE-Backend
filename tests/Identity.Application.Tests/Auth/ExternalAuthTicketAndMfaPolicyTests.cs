@@ -132,7 +132,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         bool expectedRequires2Fa
     )
     {
-        var admin = new Admin { IsTwoFactorEnabled = is2FaEnabled };
+        var admin = new global::Identity.Domain.Entities.User { IsTwoFactorEnabled = is2FaEnabled };
         HybridMfaPolicy
             .RequiresSecondFactor(admin, trustIdpMfa, mfaSatisfied)
             .Should()
@@ -169,7 +169,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         var pendingTickets = new TwoFactorPendingTicketService(cache);
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -188,7 +188,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -315,8 +315,8 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
                     IsActive = true,
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -326,8 +326,8 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
                     IsActive = true,
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -346,7 +346,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         await using var anonymousCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        var repo = new AdminRepository(anonymousCtx, currentUser);
+        var repo = new UserRepository(anonymousCtx, currentUser);
 
         var found = await repo.GetByEmailAsync("coach@ahly.club", tenantId);
         found.Should().NotBeNull();

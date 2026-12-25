@@ -4,7 +4,7 @@ using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -34,7 +34,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class UpdateAdminFieldRestrictionTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
@@ -42,9 +42,9 @@ public sealed class UpdateAdminFieldRestrictionTests
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdateAdminCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateAdminCommand, Result> _behavior;
-    private readonly Admin _admin;
+    private readonly UpdateUserCommandHandler _handler;
+    private readonly FieldRestrictionEnforcementBehavior<UpdateUserCommand, Result> _behavior;
+    private readonly global::Identity.Domain.Entities.User _admin;
 
     private readonly Guid _adminId = Guid.NewGuid();
     private const string EncryptedId = "encrypted-admin-id";
@@ -57,7 +57,7 @@ public sealed class UpdateAdminFieldRestrictionTests
             .Returns("Field is restricted for this resource");
         _idEncryption.TryDecrypt(EncryptedId).Returns(_adminId);
 
-        _admin = new Admin
+        _admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Username = "someadmin",
@@ -68,7 +68,7 @@ public sealed class UpdateAdminFieldRestrictionTests
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
-        _handler = new UpdateAdminCommandHandler(
+        _handler = new UpdateUserCommandHandler(
             _adminRepository,
             _idEncryption,
             _unitOfWork,
@@ -76,7 +76,7 @@ public sealed class UpdateAdminFieldRestrictionTests
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateAdminCommand, Result>(
+        _behavior = new FieldRestrictionEnforcementBehavior<UpdateUserCommand, Result>(
             _restrictedFieldsResolver,
             _localizer
         );
@@ -86,11 +86,11 @@ public sealed class UpdateAdminFieldRestrictionTests
     {
         var set = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdateAdminCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateUserCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
@@ -101,9 +101,9 @@ public sealed class UpdateAdminFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailNotRestricted_RealValueSent_UpdatesEmail()
     {
-        SetRestrictedFields(); // nothing restricted for "admins"
+        SetRestrictedFields(); // nothing restricted for "users"
 
-        var command = new UpdateAdminCommand(
+        var command = new UpdateUserCommand(
             EncryptedId,
             null,
             null,
@@ -126,7 +126,7 @@ public sealed class UpdateAdminFieldRestrictionTests
     {
         SetRestrictedFields("Email");
 
-        var command = new UpdateAdminCommand(
+        var command = new UpdateUserCommand(
             EncryptedId,
             null,
             null,
@@ -143,7 +143,7 @@ public sealed class UpdateAdminFieldRestrictionTests
         error.Message.Should().NotContain("attacker@example.test");
         error.Message.Should().NotContain("Email");
         _admin.Email.Should().Be(OriginalEmail);
-        _adminRepository.DidNotReceive().Update(Arg.Any<Admin>());
+        _adminRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -156,7 +156,7 @@ public sealed class UpdateAdminFieldRestrictionTests
     {
         SetRestrictedFields("Email");
 
-        var command = new UpdateAdminCommand(
+        var command = new UpdateUserCommand(
             EncryptedId,
             "NewFirstName",
             null,
@@ -182,14 +182,14 @@ public sealed class UpdateAdminFieldRestrictionTests
     {
         SetRestrictedFields("Email");
 
-        var command = new UpdateAdminCommand(EncryptedId, null, null, null, "", null, null);
+        var command = new UpdateUserCommand(EncryptedId, null, null, null, "", null, null);
 
         var result = await RunThroughBehavior(command);
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _admin.Email.Should().Be(OriginalEmail);
-        _adminRepository.DidNotReceive().Update(Arg.Any<Admin>());
+        _adminRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

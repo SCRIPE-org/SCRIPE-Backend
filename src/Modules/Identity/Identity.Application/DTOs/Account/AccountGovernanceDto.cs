@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 
 namespace Identity.Application.DTOs.Account;
 
@@ -23,7 +23,7 @@ public sealed record AccountGovernanceDto(
     string? ActiveTenantName,
     string? ActiveBranchName,
     IReadOnlyList<string> AllowedBranches,
-    IReadOnlyList<AdminRoleResponse> AssignedRoles,
+    IReadOnlyList<UserRoleResponse> AssignedRoles,
     IReadOnlyList<AccountEffectivePermissionDto> EffectivePermissions,
     IReadOnlyList<AccountRolePersonaOptionDto> SimulatablePersonas,
     IReadOnlyList<AccountDelegationItemDto> Delegations,

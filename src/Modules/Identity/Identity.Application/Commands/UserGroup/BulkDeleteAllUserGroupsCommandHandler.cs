@@ -20,7 +20,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     IDataScopeService dataScopeService,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
     IRoleRepository? roleRepository = null,
     IIdEncryptionService? idEncryption = null
@@ -67,7 +67,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
             && !currentUser.HasPermissionForTenant(
-                "admins.delete",
+                "users.delete",
                 tenantId ?? currentUser.TenantId
             )
         )
@@ -142,7 +142,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
                     return AccountScopePolicyHelper.Forbidden(localizer);
 
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

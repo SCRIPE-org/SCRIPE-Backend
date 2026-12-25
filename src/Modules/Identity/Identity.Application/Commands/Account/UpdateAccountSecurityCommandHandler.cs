@@ -21,7 +21,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     : IRequestHandler<UpdateAccountSecurityCommand, Result<AccountSecurityDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -40,7 +40,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     /// </summary>
     public UpdateAccountSecurityCommandHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdentityUnitOfWork unitOfWork,

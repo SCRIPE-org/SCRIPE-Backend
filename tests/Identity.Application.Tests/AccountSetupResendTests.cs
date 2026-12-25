@@ -20,7 +20,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupResendTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantHierarchyService _tenantHierarchyService =
@@ -89,7 +89,7 @@ public sealed class AccountSetupResendTests
         var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
         _adminRepository
             .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var result = await _commandHandler.Handle(command, CancellationToken.None);
 
@@ -108,7 +108,7 @@ public sealed class AccountSetupResendTests
 
         _currentUser.TenantId.Returns(callerTenantId);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = targetTenantId,
@@ -141,7 +141,7 @@ public sealed class AccountSetupResendTests
         // Platform admin: TenantId == null
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -172,7 +172,7 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenCooldownActive_ReturnsRemainingSecondsWithoutResending()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -203,7 +203,7 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenHourlyLimitReached_ReturnsMaxLimitError()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -245,7 +245,7 @@ public sealed class AccountSetupResendTests
             Name = "Acme Corp",
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = _tenantId,
@@ -296,7 +296,7 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenValid_ResetsFailedAttemptsCounter()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Email = "user@acme.com",
@@ -324,7 +324,7 @@ public sealed class AccountSetupResendTests
     public async Task ResendSetupEmailAsync_WhenEmailDeliveryFails_RestoresPriorTokenAndSkipsCooldownAndQuota()
     {
         var priorExpiry = DateTime.UtcNow.AddHours(12);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             Email = "user@acme.com",
@@ -391,7 +391,7 @@ public sealed class AccountSetupResendTests
         ErrorType expectedType
     )
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = _adminId,
             TenantId = null,

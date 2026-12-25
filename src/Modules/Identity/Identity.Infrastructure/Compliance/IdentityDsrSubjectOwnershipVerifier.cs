@@ -44,7 +44,7 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
         if (subjectType == SubjectType.Admin)
         {
             var admin = await context
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(a => a.Id == subjectId && !a.IsDeleted)
                 .Select(a => new { a.TenantId, a.IsProtected })

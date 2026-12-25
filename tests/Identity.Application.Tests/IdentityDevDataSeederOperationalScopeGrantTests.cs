@@ -46,7 +46,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 NameEn = "Drill Down",
                 NameAr = "تبديل السياق",
             };
-            var preExistingSuperAdmin = new Admin
+            var preExistingSuperAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = persistedSuperAdminId,
                 Username = "superadmin",
@@ -72,12 +72,12 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                     IsActive = true,
                 }
             );
-            setupCtx.Admins.Add(preExistingSuperAdmin);
-            setupCtx.AdminRoles.Add(
-                new AdminRole
+            setupCtx.Users.Add(preExistingSuperAdmin);
+            setupCtx.UserRoles.Add(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = persistedSuperAdminId,
+                    UserId = persistedSuperAdminId,
                     RoleId = superAdminRole.Id,
                     IsActive = true,
                 }
@@ -107,7 +107,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
 
         var opsAdmin = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Email == "opsadmin@scripe-dev.local");
         opsAdmin.Should().NotBeNull();
 
@@ -123,12 +123,12 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         var expectedTenantIds = DevSeedConstants.AllTenantIds;
         activeGrants.Should().HaveCount(expectedTenantIds.Count * 2);
         activeGrants
-            .Where(g => g.AdminId == persistedSuperAdminId)
+            .Where(g => g.UserId == persistedSuperAdminId)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
         activeGrants
-            .Where(g => g.AdminId == opsAdmin!.Id)
+            .Where(g => g.UserId == opsAdmin!.Id)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
@@ -140,8 +140,8 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         // Non-drill-down platform personas remain strictly isolated with zero OperationalScopeGrant rows.
         activeGrants
             .Should()
-            .NotContain(g => g.AdminId == DevSeedConstants.PlatformAuditorAdminId);
-        activeGrants.Should().NotContain(g => g.AdminId == DevSeedConstants.PlatformSupportAdminId);
+            .NotContain(g => g.UserId == DevSeedConstants.PlatformAuditorAdminId);
+        activeGrants.Should().NotContain(g => g.UserId == DevSeedConstants.PlatformSupportAdminId);
 
         // Verify GetSwitchableTenantsQueryHandler + TenantContextGrantVerifier discover all dev tenants cleanly.
         var tenantRepo = new TenantRepository(verifyCtx);
@@ -205,7 +205,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 options.IgnoringCollectionOrder()
             );
 
-        var adminRepo = new AdminRepository(verifyCtx, superAdminUser);
+        var adminRepo = new UserRepository(verifyCtx, superAdminUser);
         var verifier = new TenantContextGrantVerifier(adminRepo, grantRepo);
         (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.AhlyTenantId))
             .Should()

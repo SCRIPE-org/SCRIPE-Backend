@@ -117,7 +117,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         var branding = MsOptions.Create(new BrandingSettings());
         var mediator = Substitute.For<ISender>();
         var path = isAdminEndpoint
-            ? "/api/v1/auth/admin/2fa/verify"
+            ? "/api/v1/auth/user/2fa/verify"
             : "/api/v1/auth/customer-account/2fa/verify";
 
         var middleware = new CookieAuthMiddleware(
@@ -139,7 +139,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                                 )
                             )
                         );
-                    var ctrl = new AdminAuthController(mediator, branding)
+                    var ctrl = new UserAuthController(mediator, branding)
                     {
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };
@@ -277,7 +277,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             "nonce-qr-approved-0002"
         );
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("admin");
+        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("user");
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         validCtx.RequestServices = services;
@@ -291,7 +291,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
             .ToString()
             .Should()
-            .Be("admin");
+            .Be("user");
         validCtx
             .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
             .ToString()
@@ -352,17 +352,17 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/admin/login", "nonce-relay-route-0001", false)]
+    [InlineData("/api/v1/auth/user/login", "nonce-relay-route-0001", false)]
     [InlineData("/api/v1/auth/magic-link/verify", "nonce-relay-route-0002", true)]
     [InlineData("/api/v1/auth/phone-otp/verify", "nonce-relay-route-0003", true)]
     [InlineData("/api/v1/auth/passkeys/authentication/verify", "nonce-relay-route-0004", false)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", "nonce-relay-route-0005", true)]
-    [InlineData("/api/v1/auth/admin/force-change-password", "nonce-relay-route-0006", false)]
-    [InlineData("/api/v1/admins/enc-admin-1/change-password", "nonce-relay-route-0007", true)]
-    [InlineData("/api/v1/auth/admin/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
-    [InlineData("/api/v1/auth/admin/stop-impersonation", "nonce-relay-route-0009", true)]
+    [InlineData("/api/v1/auth/user/force-change-password", "nonce-relay-route-0006", false)]
+    [InlineData("/api/v1/users/enc-admin-1/change-password", "nonce-relay-route-0007", true)]
+    [InlineData("/api/v1/auth/user/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
+    [InlineData("/api/v1/auth/user/stop-impersonation", "nonce-relay-route-0009", true)]
     [InlineData("/api/v1/auth/signup/complete-session", "nonce-relay-route-0010", true)]
-    [InlineData("/api/v1/auth/admin/2fa/verify", "nonce-relay-route-0011", true, "admin")]
+    [InlineData("/api/v1/auth/user/2fa/verify", "nonce-relay-route-0011", true, "user")]
     [InlineData(
         "/api/v1/auth/customer-account/2fa/verify",
         "nonce-relay-route-0012",
@@ -373,7 +373,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         string path,
         string nonce,
         bool staySignedIn,
-        string expectedFamily = "admin"
+        string expectedFamily = "user"
     )
     {
         var env = Substitute.For<IWebHostEnvironment>();
@@ -450,7 +450,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
 
         var ctx = CreateSignedContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/sessions/revoke-all",
+            "/api/v1/auth/user/sessions/revoke-all",
             """{"refreshToken":"current-rt"}""",
             "nonce-revoke-all-0001"
         );

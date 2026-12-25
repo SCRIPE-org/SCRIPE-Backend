@@ -14,10 +14,10 @@ public sealed partial class AdminSecurityService
         Dictionary<string, string> PermissionRecordScopes,
         IReadOnlyList<BoundGrant> BoundGrants
     ) BuildBoundGrantsAndRecordScopes(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         bool isSystemProtectedAdmin,
         IReadOnlyList<(
-            AdminRole AdminRole,
+            UserRole AdminRole,
             Guid RoleId,
             RolePermission RolePermission
         )> entitledGrants

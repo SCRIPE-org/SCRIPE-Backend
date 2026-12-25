@@ -17,7 +17,7 @@ public interface ISessionIssuerService
     /// for an administrator and issues an access/refresh pair (or 2FA pending challenge).
     /// </summary>
     Task<Result<SessionIssueResult>> IssueAdminSessionAsync(
-        AdminSessionIssueRequest request,
+        UserSessionIssueRequest request,
         CancellationToken ct = default
     );
 

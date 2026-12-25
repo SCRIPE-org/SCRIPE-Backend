@@ -42,7 +42,7 @@ public sealed class CheckQrSessionStatusCommandHandler
     : IRequestHandler<CheckQrSessionStatusCommand, Result<QrSessionStatusResponse>>
 {
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILocalizer _l;
     private readonly ILogger<CheckQrSessionStatusCommandHandler> _logger;
@@ -54,7 +54,7 @@ public sealed class CheckQrSessionStatusCommandHandler
     /// </summary>
     public CheckQrSessionStatusCommandHandler(
         IQrLoginSessionRepository sessionRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IJwtService jwtService,
@@ -139,7 +139,7 @@ public sealed class CheckQrSessionStatusCommandHandler
             QrSessionStatus.Consumed,
             ct
         );
-        if (!won || session.ApprovedByAdminId is not { } approverId)
+        if (!won || session.ApprovedByUserId is not { } approverId)
             return StatusOnly("consumed");
 
         // Re-validate the approving admin at the moment of delivery.

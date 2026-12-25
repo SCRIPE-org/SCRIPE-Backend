@@ -20,7 +20,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ActivateAccountCommandHandler
     : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
@@ -32,7 +32,7 @@ public sealed partial class ActivateAccountCommandHandler
     /// Initializes a new instance of <see cref="ActivateAccountCommandHandler"/> class.
     /// </summary>
     public ActivateAccountCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         ISetupAccountCustomFieldService? customFieldService = null,
@@ -150,7 +150,7 @@ public sealed partial class ActivateAccountCommandHandler
             TenantCode: admin.Tenant?.Code
         );
         var validationResult = await _passwordMutationService.ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.Admin,
+            PasswordPrincipalType.User,
             admin.Id,
             admin.PasswordHash,
             request.Password,
@@ -212,7 +212,7 @@ public sealed partial class ActivateAccountCommandHandler
                 if (request.CustomFieldValues is { Count: > 0 } && _customFieldService != null)
                 {
                     var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                        "identity.admin",
+                        "identity.user",
                         admin.Id,
                         admin.TenantId,
                         request.CustomFieldValues,
@@ -269,7 +269,7 @@ public sealed partial class ActivateAccountCommandHandler
         }
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
-            PasswordPrincipalType.Admin,
+            PasswordPrincipalType.User,
             admin.Id,
             recipientEmail,
             displayName,

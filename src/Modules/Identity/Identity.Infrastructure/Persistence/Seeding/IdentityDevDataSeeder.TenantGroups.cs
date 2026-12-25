@@ -69,18 +69,18 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminUserGroups.IgnoreQueryFilters()
+                    .UserGroupMemberships.IgnoreQueryFilters()
                     .AnyAsync(
-                        aug => aug.AdminId == actualSuperAdminId && aug.UserGroupId == grp.Id,
+                        aug => aug.UserId == actualSuperAdminId && aug.UserGroupId == grp.Id,
                         ct
                     )
             )
             {
-                await context.AdminUserGroups.AddAsync(
-                    new AdminUserGroup
+                await context.UserGroupMemberships.AddAsync(
+                    new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = actualSuperAdminId,
+                        UserId = actualSuperAdminId,
                         UserGroupId = grp.Id,
                     },
                     ct

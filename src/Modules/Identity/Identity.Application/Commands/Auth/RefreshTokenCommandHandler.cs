@@ -21,7 +21,7 @@ public sealed partial class RefreshTokenCommandHandler
     : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -44,7 +44,7 @@ public sealed partial class RefreshTokenCommandHandler
     /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
@@ -96,7 +96,7 @@ public sealed partial class RefreshTokenCommandHandler
         if (token == null)
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
-        var accountId = token.AdminId ?? token.CustomerAccountId;
+        var accountId = token.UserId ?? token.CustomerAccountId;
         if (
             accountId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
@@ -110,9 +110,9 @@ public sealed partial class RefreshTokenCommandHandler
         }
 
         if (
-            token.ImpersonatorAdminId.HasValue
+            token.ImpersonatorUserId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
-                token.ImpersonatorAdminId.Value,
+                token.ImpersonatorUserId.Value,
                 token.CreatedAt,
                 ct
             )
@@ -153,19 +153,19 @@ public sealed partial class RefreshTokenCommandHandler
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
-        Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
+        Identity.Application.DTOs.User.UserResponse? userProfile = null;
 
-        var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
+        var isImpersonatedSession = token.ImpersonatorUserId.HasValue;
         var now = DateTime.UtcNow;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = token.AdminId,
+            UserId = token.UserId,
             CustomerAccountId = token.CustomerAccountId,
             TenantId = token.TenantId,
             // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
-            ImpersonatorAdminId = token.ImpersonatorAdminId,
+            ImpersonatorUserId = token.ImpersonatorUserId,
             Token = newRefreshTokenValue,
             CreatedAt = now,
             ExpiresAt = isImpersonatedSession
@@ -182,11 +182,11 @@ public sealed partial class RefreshTokenCommandHandler
             IpAddress = request.IpAddress,
         };
 
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
             var adminSession = await BuildAdminRefreshSessionAsync(
-                token.AdminId.Value,
-                token.ImpersonatorAdminId,
+                token.UserId.Value,
+                token.ImpersonatorUserId,
                 request.RequestOrigin,
                 ct
             );

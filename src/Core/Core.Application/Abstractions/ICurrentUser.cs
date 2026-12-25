@@ -101,7 +101,7 @@ public interface ICurrentUser
     /// Check if current admin has a specific permission with scope enforcement for a target tenant.
     /// Returns true if the user can perform the permission action on resources belonging to targetTenantId.
     /// </summary>
-    /// <param name="permission">Permission code (e.g., "admins.view")</param>
+    /// <param name="permission">Permission code (e.g., "users.view")</param>
     /// <param name="targetTenantId">The tenant ID of the resource being accessed (null for system-level resources)</param>
     /// <returns>True if access is allowed based on permission scope</returns>
     bool HasPermissionForTenant(string permission, Guid? targetTenantId);

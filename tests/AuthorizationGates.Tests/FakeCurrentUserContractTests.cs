@@ -40,7 +40,7 @@ public sealed class FakeCurrentUserContractTests
 
         user.HasPermission("staff-members.view").Should().BeTrue();
         user.HasPermission("staff-members.update").Should().BeFalse();
-        user.HasPermission("admins.view").Should().BeFalse();
+        user.HasPermission("users.view").Should().BeFalse();
     }
 
     [Fact]
@@ -164,10 +164,10 @@ public sealed class FakeCurrentUserContractTests
         ICurrentUser user = FakeCurrentUser
             .Authenticated()
             .WithScope("products.view", "all_tenants")
-            .WithRestrictedFields("admins", "salary", "ssn");
+            .WithRestrictedFields("users", "salary", "ssn");
 
         user.PermissionScopes["products.view"].Should().Be("all_tenants");
-        user.RestrictedFields["admins"].Should().BeEquivalentTo("salary", "ssn");
+        user.RestrictedFields["users"].Should().BeEquivalentTo("salary", "ssn");
         user.RestrictedFields.Should().NotContainKey("products");
     }
 }

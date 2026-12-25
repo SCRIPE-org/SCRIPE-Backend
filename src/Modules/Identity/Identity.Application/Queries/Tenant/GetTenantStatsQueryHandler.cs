@@ -16,7 +16,7 @@ public sealed class GetTenantStatsQueryHandler
     : IRequestHandler<GetTenantStatsQuery, Result<TenantStatsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
@@ -37,7 +37,7 @@ public sealed class GetTenantStatsQueryHandler
     /// <param name="pricingSummary">Provider for pricing context and currency configuration.</param>
     public GetTenantStatsQueryHandler(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,

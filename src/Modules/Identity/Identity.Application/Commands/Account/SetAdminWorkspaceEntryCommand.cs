@@ -16,7 +16,7 @@ public sealed record SetAdminWorkspaceEntryCommand(
     string WorkspaceKey,
     SetAdminWorkspaceEntryRequest Payload
 )
-    : ICommand<AdminWorkspaceEntryPreferenceDto>,
+    : ICommand<UserWorkspaceEntryPreferenceDto>,
         IIdempotentCommand,
         IInvalidatesCache,
         ISovereignSelfAccountRequest

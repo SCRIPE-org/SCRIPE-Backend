@@ -21,7 +21,7 @@ public partial class IdentityDevDataSeeder
     {
         var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
         var devAdminIds = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 !a.IsDeleted
                 && (
@@ -59,14 +59,14 @@ public partial class IdentityDevDataSeeder
         }
 
         var staleFakePasskeys = await context
-            .AdminPasskeys.IgnoreQueryFilters()
+            .UserPasskeys.IgnoreQueryFilters()
             .Where(p =>
                 !p.IsDeleted
                 && (
                     p.CredentialId.StartsWith("cred_apple_")
                     || p.CredentialId.StartsWith("cred_yubi_")
                     || (
-                        devAdminIds.Contains(p.AdminId)
+                        devAdminIds.Contains(p.UserId)
                         && (p.DeviceName.StartsWith("QA ") || p.DeviceName.StartsWith("UAT "))
                     )
                 )
@@ -88,10 +88,10 @@ public partial class IdentityDevDataSeeder
         }
 
         var staleSelfDelegations = await context
-            .AdminDelegations.IgnoreQueryFilters()
+            .UserDelegations.IgnoreQueryFilters()
             .Where(d =>
                 !d.IsDeleted
-                && d.PrincipalAdminId == d.DelegateAdminId
+                && d.PrincipalUserId == d.DelegateUserId
                 && d.DelegationType != "BreakGlass"
             )
             .ToListAsync(ct);

@@ -6,7 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -28,7 +28,7 @@ public class AdminLoginCommandHandlerTests
     // ──────────────────────────────────────────────
     // Mocks
     // ──────────────────────────────────────────────
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -52,8 +52,8 @@ public class AdminLoginCommandHandlerTests
         Substitute.For<IRoleMenuItemRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
-    private readonly ILogger<AdminLoginCommandHandler> _logger = Substitute.For<
-        ILogger<AdminLoginCommandHandler>
+    private readonly ILogger<UserLoginCommandHandler> _logger = Substitute.For<
+        ILogger<UserLoginCommandHandler>
     >();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly IAccountSetupService _accountSetupService =
@@ -65,7 +65,7 @@ public class AdminLoginCommandHandlerTests
         LockoutMinutes = 15,
     };
 
-    private readonly AdminLoginCommandHandler _sut;
+    private readonly UserLoginCommandHandler _sut;
 
     public AdminLoginCommandHandlerTests()
     {
@@ -82,7 +82,7 @@ public class AdminLoginCommandHandlerTests
             .GetByRoleIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
-        _sut = new AdminLoginCommandHandler(
+        _sut = new UserLoginCommandHandler(
             _adminRepo,
             _refreshTokenRepo,
             _jwtService,
@@ -106,7 +106,7 @@ public class AdminLoginCommandHandlerTests
         );
     }
 
-    private AdminLoginCommand CreateCommand(
+    private UserLoginCommand CreateCommand(
         string username = "testadmin",
         string password = "Password@123",
         bool staySignedIn = false
@@ -134,7 +134,7 @@ public class AdminLoginCommandHandlerTests
     /// <summary>
     /// Sets up mocks for a successful login flow.
     /// </summary>
-    private void SetupSuccessfulLogin(Admin admin, TokenGenerationModel? tokenData = null)
+    private void SetupSuccessfulLogin(global::Identity.Domain.Entities.User admin, TokenGenerationModel? tokenData = null)
     {
         _adminRepo
             .GetByIdentifierForLoginAsync(
@@ -162,8 +162,8 @@ public class AdminLoginCommandHandlerTests
         // This test is about login flow correctness, not mapping fidelity —
         // the real mapping is validated by the object-mapper tests in Core.Application.Tests.
         _mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
-            .Returns(_ => new AdminResponse(
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns(_ => new UserResponse(
                 Id: "stub-encrypted-id",
                 Username: admin.Username ?? "test",
                 FirstName: admin.FirstName,
@@ -197,7 +197,7 @@ public class AdminLoginCommandHandlerTests
     {
         _adminRepo
             .GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var result = await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
 
@@ -210,7 +210,7 @@ public class AdminLoginCommandHandlerTests
     {
         _adminRepo
             .GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         await _sut.Handle(CreateCommand("unknown"), CancellationToken.None);
 
@@ -401,7 +401,7 @@ public class AdminLoginCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.Token == "jwt-refresh-token" && rt.AdminId == admin.Id
+                    rt.Token == "jwt-refresh-token" && rt.UserId == admin.Id
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -420,7 +420,7 @@ public class AdminLoginCommandHandlerTests
         await _refreshTokenRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.AdminId == admin.Id && rt.DeviceInfo == null),
+                Arg.Is<RefreshToken>(rt => rt.UserId == admin.Id && rt.DeviceInfo == null),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -431,7 +431,7 @@ public class AdminLoginCommandHandlerTests
         var admin = new AdminBuilder().WithUsername("goodadmin").Build();
         var tokenData = CreateTokenData(
             roles: ["Admin"],
-            permissions: ["admins.view"],
+            permissions: ["users.view"],
             tenantId: admin.TenantId
         );
         SetupSuccessfulLogin(admin, tokenData);
@@ -443,7 +443,7 @@ public class AdminLoginCommandHandlerTests
             .PrimeCache(
                 admin.Id,
                 Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
-                Arg.Is<IReadOnlyList<string>>(p => p.Contains("admins.view")),
+                Arg.Is<IReadOnlyList<string>>(p => p.Contains("users.view")),
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
                 Arg.Any<IReadOnlyDictionary<string, string>?>(),
                 Arg.Any<bool>()

@@ -26,8 +26,11 @@ public sealed class OidcAndPasskeyRateLimitingTests
     }
 
     [Theory]
-    [InlineData(nameof(OidcClientController.GetAdminProviders), "providers/admin")]
-    [InlineData(nameof(OidcClientController.GetCustomerAccountProviders), "providers/customer-account")]
+    [InlineData(nameof(OidcClientController.GetAdminProviders), "providers/user")]
+    [InlineData(
+        nameof(OidcClientController.GetCustomerAccountProviders),
+        "providers/customer-account"
+    )]
     public void OidcDiscoveryEndpoints_ShouldUsePublicDiscoveryRateLimitAndAllowAnonymous(
         string actionName,
         string expectedRoute

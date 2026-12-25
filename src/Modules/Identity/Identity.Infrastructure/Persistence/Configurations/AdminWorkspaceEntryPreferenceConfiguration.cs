@@ -10,27 +10,27 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// so <c>BaseDbContext</c> assigns <c>identity</c> (SQL Server / PostgreSQL) or <c>IDENTITY</c> (Oracle) uniformly.
 /// </summary>
 public class AdminWorkspaceEntryPreferenceConfiguration
-    : IEntityTypeConfiguration<AdminWorkspaceEntryPreference>
+    : IEntityTypeConfiguration<UserWorkspaceEntryPreference>
 {
     /// <summary>
     /// Configures table mapping, non-nullable ASCII <c>ContextKey</c>, foreign keys, concurrency,
     /// and multi-DB indexes for <see cref="AdminWorkspaceEntryPreference"/>.
     /// </summary>
-    public void Configure(EntityTypeBuilder<AdminWorkspaceEntryPreference> builder)
+    public void Configure(EntityTypeBuilder<UserWorkspaceEntryPreference> builder)
     {
-        builder.ToTable("admin_workspace_entry_preferences");
+        builder.ToTable("user_workspace_entry_preferences");
         builder.HasKey(p => p.Id);
 
-        builder.Property(p => p.AdminId).IsRequired();
+        builder.Property(p => p.UserId).IsRequired();
         builder.Property(p => p.ContextKey).IsRequired().HasMaxLength(64).IsUnicode(false);
         builder.Property(p => p.WorkspaceId).IsRequired();
         builder.Property(p => p.MenuItemId).IsRequired();
         builder.Property(p => p.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder
-            .HasOne(p => p.Admin)
+            .HasOne(p => p.User)
             .WithMany()
-            .HasForeignKey(p => p.AdminId)
+            .HasForeignKey(p => p.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder
@@ -48,19 +48,19 @@ public class AdminWorkspaceEntryPreferenceConfiguration
         builder
             .HasIndex(p => new
             {
-                p.AdminId,
+                p.UserId,
                 p.ContextKey,
                 p.WorkspaceId,
             })
             .IsUnique()
-            .HasDatabaseName("UX_ADMIN_WS_ENTRY_PREF");
+            .HasDatabaseName("UX_USER_WS_ENTRY_PREF");
 
         builder
-            .HasIndex(p => new { p.AdminId, p.ContextKey })
-            .HasDatabaseName("IX_ADM_WS_ENTRY_ADM_CTX");
+            .HasIndex(p => new { p.UserId, p.ContextKey })
+            .HasDatabaseName("IX_USR_WS_ENTRY_USR_CTX");
 
-        builder.HasIndex(p => p.WorkspaceId).HasDatabaseName("IX_ADM_WS_ENTRY_WS");
-        builder.HasIndex(p => p.MenuItemId).HasDatabaseName("IX_ADM_WS_ENTRY_MENU");
-        builder.HasIndex(p => p.IsDeleted).HasDatabaseName("IX_ADM_WS_ENTRY_DEL");
+        builder.HasIndex(p => p.WorkspaceId).HasDatabaseName("IX_USR_WS_ENTRY_WS");
+        builder.HasIndex(p => p.MenuItemId).HasDatabaseName("IX_USR_WS_ENTRY_MENU");
+        builder.HasIndex(p => p.IsDeleted).HasDatabaseName("IX_USR_WS_ENTRY_DEL");
     }
 }

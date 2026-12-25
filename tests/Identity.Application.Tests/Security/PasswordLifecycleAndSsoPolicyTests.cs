@@ -9,7 +9,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
@@ -26,7 +26,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -84,7 +84,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
     [Fact]
     public void LegacyManualSetupCommand_ShouldBeCompletelyRemovedFromIdentityAssembly()
     {
-        var identityAsm = typeof(CreateAdminCommand).Assembly;
+        var identityAsm = typeof(CreateUserCommand).Assembly;
         identityAsm
             .GetTypes()
             .Should()
@@ -105,7 +105,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         enc.Encrypt(tenantB).Returns("enc-b");
         enc.TryDecrypt("enc-b").Returns(tenantB);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var targetAdmin = new AdminEntity
         {
             Id = targetAdminId,
@@ -154,7 +154,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             TokenHash = tokenHash,
             Purpose = PasswordResetToken.PurposeMagicLink,
             ScopedTenantId = tenantA,
-            TargetAdminId = targetAdminId,
+            TargetUserId = targetAdminId,
             AllowedTenantIdsJson = "[\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"]",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
         };
@@ -182,7 +182,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .Returns((PasswordResetToken?)null);
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var verifyHandler = new AdminVerifyResetOtpCommandHandler(
+        var verifyHandler = new UserVerifyResetOtpCommandHandler(
             Substitute.For<IOtpService>(),
             adminRepo,
             resetTokenRepo,
@@ -193,7 +193,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var verifyResult = await verifyHandler.Handle(
-            new AdminVerifyResetOtpCommand("alice@example.test", rawToken, "magic_link"),
+            new UserVerifyResetOtpCommand("alice@example.test", rawToken, "magic_link"),
             CancellationToken.None
         );
 
@@ -201,7 +201,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         verifyResult.Value.Workspaces.Should().ContainSingle();
         verifyResult.Value.Workspaces[0].TenantId.Should().Be("enc-a");
 
-        var completeHandler = new AdminResetPasswordWithOtpCommandHandler(
+        var completeHandler = new UserResetPasswordWithOtpCommandHandler(
             Substitute.For<IOtpService>(),
             adminRepo,
             resetTokenRepo,
@@ -213,7 +213,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var hijackResult = await completeHandler.Handle(
-            new AdminResetPasswordWithOtpCommand(
+            new UserResetPasswordWithOtpCommand(
                 "alice@example.test",
                 rawToken,
                 "NewStr0ng!Pass12",
@@ -353,7 +353,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         var setupService = Substitute.For<IAccountSetupService>();
         var audit = Substitute.For<IAuditService>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         var enc = Substitute.For<IIdEncryptionService>();
@@ -385,7 +385,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .GetByIdentifierForLoginAsync("pending_admin", tenantId, Arg.Any<CancellationToken>())
             .Returns(unactivatedAdmin);
 
-        var handler = new AdminLoginCommandHandler(
+        var handler = new UserLoginCommandHandler(
             adminRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -403,7 +403,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Substitute.For<IRoleMenuItemRepository>(),
             l,
             Substitute.For<IMapper>(),
-            NullLogger<AdminLoginCommandHandler>.Instance,
+            NullLogger<UserLoginCommandHandler>.Instance,
             Substitute.For<IEmailSender>(),
             setupService,
             sessionIssuerService: sessionIssuer,
@@ -411,7 +411,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var unactivatedRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "pending_admin",
                 "Wrong#Pass123",
                 "enc-tenant",
@@ -461,7 +461,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .Returns(staffAdmin);
 
         var staffBreakGlassRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "staff",
                 "Right#Pass123",
                 "enc-tenant",
@@ -500,13 +500,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var expectedTokens = new TokenResponse("jwt", "rt", DateTime.UtcNow.AddMinutes(30));
         sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Result.Success(new SessionIssueResult(expectedTokens, null, null, false)));
 
         var ownerNormalRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "owner",
                 "Owner#Pass123",
                 "enc-tenant",
@@ -520,7 +520,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         ownerNormalRes.Error.Code.Should().Be(TenantSsoPolicyHelper.SsoRequiredErrorCode);
 
         var ownerBreakGlassRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "owner",
                 "Owner#Pass123",
                 "enc-tenant",

@@ -88,8 +88,8 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         HierarchyLevel = 0,
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminParentId,
                         TenantId = parentTenant,
@@ -97,7 +97,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         Email = $"m-adm-par-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminChildId,
                         TenantId = childTenant,
@@ -105,7 +105,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         Email = $"m-adm-chd-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = adminPlatformId,
                         TenantId = null,
@@ -120,10 +120,10 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     new TenantMembership
                     {
                         Id = membershipId,
-                        AdminId = adminParentId,
+                        UserId = adminParentId,
                         MemberTenantId = memberTargetTenant,
                         GrantedAt = DateTime.UtcNow,
-                        GrantedByAdminId = adminPlatformId,
+                        GrantedByUserId = adminPlatformId,
                     }
                 );
                 await idMig.SaveChangesAsync();
@@ -186,7 +186,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     tenantAdmin
                 );
                 var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
                     .Select(a => a.Id)
                     .ToListAsync();
@@ -206,7 +206,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     platformAdmin
                 );
                 var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
                     .Select(a => a.Id)
                     .ToListAsync();
@@ -265,7 +265,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     tenantlessNonAdmin
                 );
                 var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a => allAdminIds.Contains(a.Id))
                     .CountAsync();
                 visibleAdmins.Should().Be(0);
@@ -347,7 +347,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 Assert.Equal(
                     0,
                     await idApp
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Where(a => a.Id == adminParentId)
                         .CountAsync()
                 );
@@ -360,7 +360,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 )
                 {
                     var found = await idApp
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Where(a => a.Id == adminParentId)
                         .Select(a => a.Id)
                         .SingleAsync();
@@ -370,7 +370,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 Assert.Equal(
                     0,
                     await idApp
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Where(a => a.Id == adminParentId)
                         .CountAsync()
                 );
@@ -447,7 +447,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
             cmd.CommandText = """
                 DELETE FROM crm.crm_leads WHERE id = ANY(@leadIds);
                 DELETE FROM identity.tenant_memberships WHERE id = @memId;
-                DELETE FROM identity.admins WHERE id = ANY(@adminIds);
+                DELETE FROM identity.users WHERE id = ANY(@adminIds);
                 DELETE FROM identity.tenants WHERE id = ANY(@tenantIds);
                 """;
             cmd.Parameters.AddWithValue("leadIds", allLeadIds);

@@ -133,7 +133,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             {
                 using var req = new HttpRequestMessage(
                     HttpMethod.Post,
-                    "/api/v1/auth/admin/force-change-password"
+                    "/api/v1/auth/user/force-change-password"
                 );
                 req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
                     "Bearer",
@@ -189,10 +189,10 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         CancellationToken ct
     )
     {
-        using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
+        using var loginReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/login");
         AddMutationSecurityHeaders(loginReq);
         loginReq.Content = JsonContent.Create(
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: "superadmin",
                 Password: password,
                 TenantId: null,
@@ -234,7 +234,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
     {
         await using var idMig = dbFixture.CreateMigratorContext<PostgreSqlIdentityDbContext>();
         var superAdminId = await idMig
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && !a.TenantId.HasValue && a.Username == "superadmin")
             .Select(a => a.Id)
             .SingleAsync();
@@ -242,7 +242,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             await idMig
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AnyAsync(g =>
-                    g.AdminId == superAdminId
+                    g.UserId == superAdminId
                     && g.TenantId == tenantId
                     && !g.IsRevoked
                     && !g.IsDeleted
@@ -251,7 +251,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         )
             return;
         var grantorId = await idMig
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && a.TenantId == tenantId)
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync()
@@ -260,14 +260,14 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = superAdminId,
+                UserId = superAdminId,
                 TenantId = tenantId,
                 TargetKind = OperationalScopeTargetKind.TenantContext,
                 TargetId = tenantId,
                 GrantedAt = DateTime.UtcNow.AddMinutes(-1),
                 ExpiresAt = DateTime.UtcNow.AddHours(1),
                 Reason = "Live HTTP drill-down acceptance check",
-                GrantedByAdminId = grantorId,
+                GrantedByUserId = grantorId,
             }
         );
         await idMig.SaveChangesAsync();

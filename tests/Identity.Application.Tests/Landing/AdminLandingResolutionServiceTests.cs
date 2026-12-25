@@ -4,10 +4,10 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -29,7 +29,7 @@ public sealed class AdminLandingResolutionServiceTests
     private readonly IMenuItemRepository _menuItems = Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItems =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
@@ -164,7 +164,7 @@ public sealed class AdminLandingResolutionServiceTests
         Workspace[] workspaces,
         MenuItem[] items,
         Role[] scopedRoles,
-        Admin? loadedAdmin = null,
+        global::Identity.Domain.Entities.User? loadedAdmin = null,
         IReadOnlySet<string>? unlockedFlags = null,
         bool isSuperAdmin = false,
         bool isProtected = false,
@@ -335,9 +335,9 @@ public sealed class AdminLandingResolutionServiceTests
         defaultRes.IsEnforced.Should().BeFalse();
 
         // With Tier 3 personal preference -> Personal preference wins cleanly
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -358,9 +358,9 @@ public sealed class AdminLandingResolutionServiceTests
         prefRes.IsEnforced.Should().BeFalse();
 
         // Explicit Tier 3 "overview" preference still resolves to /overview cleanly
-        var overviewPref = new AdminPreference
+        var overviewPref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -432,9 +432,9 @@ public sealed class AdminLandingResolutionServiceTests
             permissions: ["venue.bookings.view", "crm.leads.view"]
         );
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -557,18 +557,18 @@ public sealed class AdminLandingResolutionServiceTests
             IsActive = true,
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenantA,
             Username = "coach",
             Email = "coach@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = homeRole.Id,
                     TenantId = homeTenantA,
                     IsActive = true,
@@ -588,7 +588,7 @@ public sealed class AdminLandingResolutionServiceTests
                 new TenantMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = memberTenantB,
                     EffectiveRoleCode = "TENANT_COACH",
                 },
@@ -602,7 +602,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns(membershipRole);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns((Guid?)adminId);
@@ -796,17 +796,17 @@ public sealed class AdminLandingResolutionServiceTests
         };
         var opsLeaf = Leaf("ops-board", "/ops/board", customWsNoHome, "ops.board");
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
             Username = "opsuser",
             Email = "ops@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -892,18 +892,18 @@ public sealed class AdminLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var targetAdmin = new Admin
+        var targetAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantA,
             Username = "rep",
             Email = "rep@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
@@ -933,12 +933,12 @@ public sealed class AdminLandingResolutionServiceTests
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
-        var queryHandler = new GetAdminEffectiveLandingQueryHandler(
+        var queryHandler = new GetUserEffectiveLandingQueryHandler(
             _admins,
             _ids,
             _dataScope,
@@ -958,7 +958,7 @@ public sealed class AdminLandingResolutionServiceTests
 
         // Authorized tenant scope -> returns diagnostic trace
         var okRes = await queryHandler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-admin"),
+            new GetUserEffectiveLandingQuery("enc-admin"),
             CancellationToken.None
         );
         okRes.IsSuccess.Should().BeTrue();
@@ -970,14 +970,14 @@ public sealed class AdminLandingResolutionServiceTests
 
         // Out-of-scope tenantContextId override -> returns NotFound
         var outOfScopeRes = await queryHandler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-admin", "enc-tenant-b"),
+            new GetUserEffectiveLandingQuery("enc-admin", "enc-tenant-b"),
             CancellationToken.None
         );
         outOfScopeRes.IsFailure.Should().BeTrue();
         outOfScopeRes.Error.Type.Should().Be(ErrorType.NotFound);
     }
 
-    private GetAdminEffectiveLandingQueryHandler CreateEffectiveLandingHandler(
+    private GetUserEffectiveLandingQueryHandler CreateEffectiveLandingHandler(
         ITenantHierarchyService? hierarchy = null,
         ITenantMembershipContextResolver? membershipResolver = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null
@@ -1003,7 +1003,7 @@ public sealed class AdminLandingResolutionServiceTests
             subscriptionStatusProvider
         );
 
-    private static Admin CreateMultiTenantAdmin(
+    private static global::Identity.Domain.Entities.User CreateMultiTenantAdmin(
         Guid adminId,
         Guid? homeTenantId,
         Guid tenantA,
@@ -1036,28 +1036,28 @@ public sealed class AdminLandingResolutionServiceTests
             IsActive = true,
         };
 
-        return new Admin
+        return new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenantId,
             IsSuperAdmin = isSuperAdmin,
             Username = "multi-tenant",
             Email = "multi@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
                     Role = roleA,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleB.Id,
                     TenantId = tenantB,
                     IsActive = true,
@@ -1078,12 +1078,12 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-multi"),
+            new GetUserEffectiveLandingQuery("enc-multi"),
             CancellationToken.None
         );
 
@@ -1102,12 +1102,12 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-multi").Returns(adminId);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-multi"),
+            new GetUserEffectiveLandingQuery("enc-multi"),
             CancellationToken.None
         );
 
@@ -1127,7 +1127,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-tenant-a").Returns(tenantA);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
         _security
             .ExtractTokenData(admin)
@@ -1159,7 +1159,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = tenantA,
                     EffectiveRoleCode = "CRM_REP_A",
                     IsActive = true,
@@ -1167,7 +1167,7 @@ public sealed class AdminLandingResolutionServiceTests
             ]);
         _roles
             .GetByCodeForTenantOrSystemAsync("CRM_REP_A", tenantA, Arg.Any<CancellationToken>())
-            .Returns(admin.AdminRoles.First(ar => ar.TenantId == tenantA).Role);
+            .Returns(admin.UserRoles.First(ar => ar.TenantId == tenantA).Role);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
@@ -1177,11 +1177,11 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([bookingsItem, leadsItem]);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-multi", "enc-tenant-a"),
+            new GetUserEffectiveLandingQuery("enc-multi", "enc-tenant-a"),
             CancellationToken.None
         );
 
@@ -1212,18 +1212,18 @@ public sealed class AdminLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenant,
             Username = "member-admin",
             Email = "member@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = Guid.NewGuid(),
                     TenantId = homeTenant,
                     IsActive = true,
@@ -1247,7 +1247,7 @@ public sealed class AdminLandingResolutionServiceTests
         _ids.TryDecrypt("enc-member-tenant").Returns(memberTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         // Home token has CRM ONLY; does NOT have venue.bookings.view!
         _security
@@ -1271,7 +1271,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = memberTenant,
                     EffectiveRoleCode = "MEMBER_VENUE",
                     IsActive = true,
@@ -1303,11 +1303,11 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([leadsItem, bookingsItem]);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-member", "enc-member-tenant"),
+            new GetUserEffectiveLandingQuery("enc-member", "enc-member-tenant"),
             CancellationToken.None
         );
 
@@ -1336,21 +1336,21 @@ public sealed class AdminLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenant,
             IsSuperAdmin = true,
             Username = "tenant-sa",
             Email = "sa@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
 
         _ids.TryDecrypt("enc-sa").Returns(adminId);
         _ids.TryDecrypt("enc-sibling").Returns(siblingTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)
@@ -1373,7 +1373,7 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([
                 new TenantMembership
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     MemberTenantId = siblingTenant,
                     EffectiveRoleCode = "TENANT_STAFF",
                     IsActive = true,
@@ -1404,11 +1404,11 @@ public sealed class AdminLandingResolutionServiceTests
             .Returns([leadsItem, bookingsItem]);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-sa", "enc-sibling"),
+            new GetUserEffectiveLandingQuery("enc-sa", "enc-sibling"),
             CancellationToken.None
         );
 
@@ -1426,20 +1426,20 @@ public sealed class AdminLandingResolutionServiceTests
         var adminId = Guid.NewGuid();
         var homeTenant = Guid.NewGuid();
         var otherTenant = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenant,
             Username = "expired-member",
             Email = "expired@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
 
         _ids.TryDecrypt("enc-exp").Returns(adminId);
         _ids.TryDecrypt("enc-other").Returns(otherTenant);
         _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
             .ExtractTokenData(admin)
@@ -1466,11 +1466,11 @@ public sealed class AdminLandingResolutionServiceTests
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
         _sovereignRepo
             .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
         var res = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-exp", "enc-other"),
+            new GetUserEffectiveLandingQuery("enc-exp", "enc-other"),
             CancellationToken.None
         );
 
@@ -1510,28 +1510,28 @@ public sealed class AdminLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = targetTenantB,
             Username = "isolated-admin",
             Email = "iso@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = siblingInheritedRole.Id,
                     TenantId = siblingTenantA,
                     InheritToChildren = true,
                     IsActive = true,
                     Role = siblingInheritedRole,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = targetRole.Id,
                     TenantId = targetTenantB,
                     IsActive = true,
@@ -1599,18 +1599,18 @@ public sealed class AdminLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = parentTenant,
             Username = "child-drill-admin",
             Email = "child@scripe.test",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = parentInheritedRole.Id,
                     TenantId = parentTenant,
                     InheritToChildren = true,
@@ -1706,14 +1706,14 @@ public sealed class AdminLandingResolutionServiceTests
             isSystemProtectedAdmin: false,
             "venue.bookings.view"
         );
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "tenant-owner",
             Email = "owner@scripe.test",
             MustChangePassword = false,
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _subStatus
@@ -1859,13 +1859,13 @@ public sealed class AdminLandingResolutionServiceTests
             "crm.leads.view",
             "crm.reports.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "crm-rep",
             Email = "crmrep@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -1925,13 +1925,13 @@ public sealed class AdminLandingResolutionServiceTests
             "crm.overview.view",
             "crm.deals.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "crm-admin",
             Email = "crmadmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -2097,13 +2097,13 @@ public sealed class AdminLandingResolutionServiceTests
             isSystemProtectedAdmin: false,
             "crm.leads.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "crm-rep",
             Email = "rep@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -2191,13 +2191,13 @@ public sealed class AdminLandingResolutionServiceTests
             "crm.leads.view",
             "crm.reports.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "tenant-admin",
             Email = "tadmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -2565,13 +2565,13 @@ public sealed class AdminLandingResolutionServiceTests
             "crm.leads.view",
             "crm.deals.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
             Username = "crm-manager",
             Email = "crmmgr@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
@@ -2629,13 +2629,13 @@ public sealed class AdminLandingResolutionServiceTests
             "dashboard.view",
             "customer-accounts.view"
         );
-        var admin = new global::Identity.Domain.Entities.Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = null,
             Username = "platform-admin",
             Email = "padmin@scripe.test",
-            AdminRoles = [],
+            UserRoles = [],
         };
         _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 

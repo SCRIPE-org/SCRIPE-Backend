@@ -16,7 +16,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -239,7 +239,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 IsActive = true,
             },
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         var extRepo = Substitute.For<IExternalLoginRepository>();
@@ -271,7 +271,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     IdentityProviderId = idpId,
                     ProviderName = "google",
                     ProviderKey = "sub-ws",
@@ -328,8 +328,8 @@ public sealed class SsoBrowserBindingAndOriginTests
         extRepo
             .ListByIdentityProviderAndKeyAsync(idpId, "sub-ws", Arg.Any<CancellationToken>())
             .Returns([
-                new ExternalLogin { Id = Guid.NewGuid(), AdminId = admin.Id },
-                new ExternalLogin { Id = Guid.NewGuid(), AdminId = otherAdmin.Id },
+                new ExternalLogin { Id = Guid.NewGuid(), UserId = admin.Id },
+                new ExternalLogin { Id = Guid.NewGuid(), UserId = otherAdmin.Id },
             ]);
         adminRepo
             .GetByIdsWithTenantAsync(
@@ -506,6 +506,7 @@ public sealed class SsoBrowserBindingAndOriginTests
             State = "st-1",
             Protocol = "saml",
             Purpose = ExternalAuthPurposes.Login,
+            PrincipalType = "user",
             ReturnOrigin = "https://portal.club.com",
             AccessToken = "jwt",
             BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(nonce),
@@ -547,6 +548,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 State = "st-2",
                 Protocol = "saml",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 ReturnOrigin = "https://portal.club.com",
                 RequiresWorkspaceSelection = true,
                 WorkspaceSelectionToken = "ws-tok",
@@ -579,7 +581,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                     EnabledForAdmins = true,
                 }
             );
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .FindByEmailAcrossTenantsAsync("u@club.org", Arg.Any<CancellationToken>())
             .Returns([

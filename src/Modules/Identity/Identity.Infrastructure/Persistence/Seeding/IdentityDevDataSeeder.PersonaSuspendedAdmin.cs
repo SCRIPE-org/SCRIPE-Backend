@@ -59,7 +59,7 @@ public partial class IdentityDevDataSeeder
             var suspEmail = $"{tenantCode.ToLower()}.suspended@scripe-dev.local";
 
             var existingSusp = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a =>
                         a.Id == suspendedInfo.Item1
@@ -71,7 +71,7 @@ public partial class IdentityDevDataSeeder
             Guid suspAdminId;
             if (existingSusp == null)
             {
-                var suspAdmin = new Admin
+                var suspAdmin = new global::Identity.Domain.Entities.User
                 {
                     Id = suspendedInfo.Item1,
                     Username = suspUsername,
@@ -90,7 +90,7 @@ public partial class IdentityDevDataSeeder
                     DeactivationReason = "Administrative Security Hold",
                     CreatedAt = DateTime.UtcNow.AddMonths(-6),
                 };
-                await context.Admins.AddAsync(suspAdmin, ct);
+                await context.Users.AddAsync(suspAdmin, ct);
                 await context.SaveChangesAsync(ct);
                 suspAdminId = suspAdmin.Id;
                 logger.LogInformation(
@@ -113,18 +113,18 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
+                    .UserRoles.IgnoreQueryFilters()
                     .AnyAsync(
-                        ar => ar.AdminId == suspAdminId && ar.RoleId == suspendedInfo.Item5,
+                        ar => ar.UserId == suspAdminId && ar.RoleId == suspendedInfo.Item5,
                         ct
                     )
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = suspAdminId,
+                        UserId = suspAdminId,
                         RoleId = suspendedInfo.Item5,
                         TenantId = tenantId,
                         InheritToChildren = false,

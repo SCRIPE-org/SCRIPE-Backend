@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
@@ -25,7 +25,7 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
     private readonly ILogger<RevokeScopedAccessCommandHandler>? _logger;
@@ -41,7 +41,7 @@ public sealed class RevokeScopedAccessCommandHandler
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IDataScopeService? dataScopeService = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
         ILogger<RevokeScopedAccessCommandHandler>? logger = null
@@ -88,7 +88,7 @@ public sealed class RevokeScopedAccessCommandHandler
 
         if (
             !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && grant.GrantedByAdminId != _currentUser.Id.Value
+            && grant.GrantedByUserId != _currentUser.Id.Value
         )
         {
             if (_adminRepository == null)
@@ -96,7 +96,7 @@ public sealed class RevokeScopedAccessCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
             }
 
-            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.AdminId, ct);
+            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.UserId, ct);
             if (targetAdmin is null)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
@@ -126,7 +126,7 @@ public sealed class RevokeScopedAccessCommandHandler
         {
             await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
                 grant,
-                grant.RevokedByAdminId ?? _currentUser.Id.Value,
+                grant.RevokedByUserId ?? _currentUser.Id.Value,
                 _permissionCache,
                 _scopeCacheStamp,
                 _publisher,

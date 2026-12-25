@@ -19,7 +19,7 @@ public sealed class UserGroupMembershipTenantAccessTests
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(null));
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("user_groups.update", (Guid?)null).Returns(false);
         var handler = new AddMembersToGroupCommandHandler(
@@ -50,7 +50,7 @@ public sealed class UserGroupMembershipTenantAccessTests
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -87,7 +87,7 @@ public sealed class UserGroupMembershipTenantAccessTests
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -125,7 +125,7 @@ public sealed class UserGroupMembershipTenantAccessTests
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(null));
         var handler = new RemoveMemberFromGroupCommandHandler(
             groups,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<ICurrentUser>(),
             CreateEncryption(),
             CreateLocalizer()
@@ -147,7 +147,7 @@ public sealed class UserGroupMembershipTenantAccessTests
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -180,7 +180,7 @@ public sealed class UserGroupMembershipTenantAccessTests
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
         groups.RemoveMemberAsync(GroupId, AdminId, Arg.Any<CancellationToken>()).Returns(true);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),

@@ -9,10 +9,10 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
@@ -66,7 +66,7 @@ public sealed class JwtAndImpersonationClaimTests
         service.GetRelayResponsePrincipalType(customer + "x").Should().BeNull();
         var admin = service.GenerateAdminToken(Guid.NewGuid(), "admin", null);
         delivery.Match(customer).Should().BeNull();
-        delivery.Match(admin).Should().Be("admin");
+        delivery.Match(admin).Should().Be("user");
         var other = new DefaultHttpContext();
         accessor.HttpContext.Returns(other);
         var later = new SessionRelayDelivery();
@@ -117,7 +117,7 @@ public sealed class JwtAndImpersonationClaimTests
         );
     }
 
-    private static AdminResponse CreateAdminResponse(Admin admin) =>
+    private static UserResponse CreateAdminResponse(global::Identity.Domain.Entities.User admin) =>
         new(
             admin.Id.ToString(),
             admin.Username,
@@ -131,7 +131,7 @@ public sealed class JwtAndImpersonationClaimTests
             admin.CreatedAt,
             admin.ModifiedAt,
             admin.Notes,
-            Array.Empty<AdminRoleResponse>(),
+            Array.Empty<UserRoleResponse>(),
             Array.Empty<string>(),
             admin.TenantId?.ToString(),
             null,
@@ -192,7 +192,7 @@ public sealed class JwtAndImpersonationClaimTests
             "portal.user",
             Guid.NewGuid()
         );
-        jwtService.GetRelayResponsePrincipalType(adminToken).Should().Be("admin");
+        jwtService.GetRelayResponsePrincipalType(adminToken).Should().Be("user");
         jwtService.GetRelayResponsePrincipalType(userToken).Should().Be("customer_account");
         jwtService.GetRelayResponsePrincipalType("invalid").Should().BeNull();
         var userPrincipal = ValidateJwt(userToken);
@@ -211,6 +211,7 @@ public sealed class JwtAndImpersonationClaimTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                     new Claim("imp", rawImp),
                 ],
@@ -230,7 +231,7 @@ public sealed class JwtAndImpersonationClaimTests
         var callerId = Guid.NewGuid();
         var targetId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -242,7 +243,7 @@ public sealed class JwtAndImpersonationClaimTests
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
         var localizer = Substitute.For<ILocalizer>();
 
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = targetId,
             Username = "target.admin",
@@ -259,7 +260,7 @@ public sealed class JwtAndImpersonationClaimTests
         currentUser.TenantHierarchyPath.Returns($"/{tenantId}/");
         currentUser.Username.Returns("caller.admin");
         currentUser.IsAdmin.Returns(true);
-        currentUser.Permissions.Returns(["admins.impersonate", "customer-accounts.view"]);
+        currentUser.Permissions.Returns(["users.impersonate", "customer-accounts.view"]);
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         securityService
@@ -287,7 +288,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Returns("impersonation-jwt");
         jwtService.GenerateRefreshToken().Returns("impersonation-refresh");
 
-        var handler = new ImpersonateAdminCommandHandler(
+        var handler = new ImpersonateUserCommandHandler(
             adminRepo,
             refreshRepo,
             jwtService,
@@ -302,7 +303,7 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand("enc-target"),
+            new ImpersonateUserCommand("enc-target"),
             CancellationToken.None
         );
 
@@ -322,7 +323,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == targetId && rt.ImpersonatorAdminId == callerId
+                    rt.UserId == targetId && rt.ImpersonatorUserId == callerId
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -337,13 +338,13 @@ public sealed class JwtAndImpersonationClaimTests
         var currentRefresh = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = impersonatedId,
-            ImpersonatorAdminId = originalId,
+            UserId = impersonatedId,
+            ImpersonatorUserId = originalId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
         };
-        var originalAdmin = new Admin
+        var originalAdmin = new global::Identity.Domain.Entities.User
         {
             Id = originalId,
             Username = "original.admin",
@@ -353,7 +354,7 @@ public sealed class JwtAndImpersonationClaimTests
             TenantId = tenantId,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -376,7 +377,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["SUPER_ADMIN"],
-                    Permissions: ["admins.impersonate"],
+                    Permissions: ["users.impersonate"],
                     TenantId: tenantId,
                     HierarchyPath: $"/{tenantId}/",
                     RestrictedFields: new Dictionary<string, List<string>>(),
@@ -445,7 +446,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == originalId && rt.ImpersonatorAdminId == null
+                    rt.UserId == originalId && rt.ImpersonatorUserId == null
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -460,7 +461,7 @@ public sealed class JwtAndImpersonationClaimTests
     {
         var adminId = Guid.NewGuid();
         Guid? impersonatorId = isImpersonated ? Guid.NewGuid() : null;
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "refreshed.admin",
@@ -474,8 +475,8 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = adminId,
+            ImpersonatorUserId = impersonatorId,
             Token = "old-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = expiresAt,
@@ -483,7 +484,7 @@ public sealed class JwtAndImpersonationClaimTests
         };
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -496,8 +497,8 @@ public sealed class JwtAndImpersonationClaimTests
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
-            .Returns(ci => CreateAdminResponse(ci.Arg<Admin>()));
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns(ci => CreateAdminResponse(ci.Arg<global::Identity.Domain.Entities.User>()));
         refreshRepo
             .GetByTokenAsync("old-refresh-token", Arg.Any<CancellationToken>())
             .Returns(refreshToken);
@@ -507,7 +508,7 @@ public sealed class JwtAndImpersonationClaimTests
             adminRepo
                 .GetWithRolesAsync(impersonatorId.Value, Arg.Any<CancellationToken>())
                 .Returns(
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = impersonatorId.Value,
                         Username = "impersonator.admin",
@@ -567,7 +568,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("old-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "old-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -580,7 +586,7 @@ public sealed class JwtAndImpersonationClaimTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.ImpersonatorAdminId == impersonatorId
+                    rt.ImpersonatorUserId == impersonatorId
                     && (!isImpersonated || (rt.ExpiresAt == expiresAt && !rt.StaySignedIn))
                 ),
                 Arg.Any<CancellationToken>()
@@ -594,7 +600,7 @@ public sealed class JwtAndImpersonationClaimTests
         var impersonatorId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
@@ -647,7 +653,7 @@ public sealed class JwtAndImpersonationClaimTests
         var callerId = Guid.NewGuid();
         var outerImpersonatorId = Guid.NewGuid();
         var targetId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -664,7 +670,7 @@ public sealed class JwtAndImpersonationClaimTests
         currentUser.IsImpersonating.Returns(true);
         idEncryption.TryDecrypt("enc-target").Returns(targetId);
 
-        var handler = new ImpersonateAdminCommandHandler(
+        var handler = new ImpersonateUserCommandHandler(
             adminRepo,
             refreshRepo,
             jwtService,
@@ -679,7 +685,7 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand("enc-target"),
+            new ImpersonateUserCommand("enc-target"),
             CancellationToken.None
         );
 
@@ -694,7 +700,7 @@ public sealed class JwtAndImpersonationClaimTests
     public async Task ImpersonateAdminCommandHandler_RejectsSelfImpersonation()
     {
         var selfId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -710,7 +716,7 @@ public sealed class JwtAndImpersonationClaimTests
         currentUser.IsImpersonating.Returns(false);
         idEncryption.TryDecrypt("enc-self").Returns(selfId);
 
-        var handler = new ImpersonateAdminCommandHandler(
+        var handler = new ImpersonateUserCommandHandler(
             adminRepo,
             refreshRepo,
             jwtService,
@@ -725,7 +731,7 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand("enc-self"),
+            new ImpersonateUserCommand("enc-self"),
             CancellationToken.None
         );
 
@@ -744,15 +750,15 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = adminId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
         };
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -793,7 +799,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("imp-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "imp-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -814,7 +825,7 @@ public sealed class JwtAndImpersonationClaimTests
     {
         var adminId = Guid.NewGuid();
         var impersonatorId = Guid.NewGuid();
-        var targetAdmin = new Admin
+        var targetAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "target.admin",
@@ -825,7 +836,7 @@ public sealed class JwtAndImpersonationClaimTests
         var impersonator = failureKind switch
         {
             "missing" => null,
-            _ => new Admin
+            _ => new global::Identity.Domain.Entities.User
             {
                 Id = impersonatorId,
                 Username = "imp.admin",
@@ -839,15 +850,15 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = adminId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
         };
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -882,7 +893,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("imp-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "imp-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -911,13 +927,13 @@ public sealed class JwtAndImpersonationClaimTests
         var currentRefresh = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = impersonatedId,
-            ImpersonatorAdminId = originalId,
+            UserId = impersonatedId,
+            ImpersonatorUserId = originalId,
             Token = "imp-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(7),
         };
-        var originalAdmin = new Admin
+        var originalAdmin = new global::Identity.Domain.Entities.User
         {
             Id = originalId,
             Username = "original.admin",
@@ -928,7 +944,7 @@ public sealed class JwtAndImpersonationClaimTests
             LockoutEnd = failureKind == "locked" ? DateTime.UtcNow.AddHours(1) : null,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -982,7 +998,7 @@ public sealed class JwtAndImpersonationClaimTests
     {
         var adminId = Guid.NewGuid();
         var impersonatorId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "first.login.admin",
@@ -995,13 +1011,13 @@ public sealed class JwtAndImpersonationClaimTests
         var existingRefresh = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = adminId,
+            ImpersonatorUserId = impersonatorId,
             Token = "old-refresh-token",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
             ExpiresAt = DateTime.UtcNow.AddHours(6),
         };
-        var impersonator = new Admin
+        var impersonator = new global::Identity.Domain.Entities.User
         {
             Id = impersonatorId,
             Username = "imp.admin",
@@ -1012,7 +1028,7 @@ public sealed class JwtAndImpersonationClaimTests
         };
 
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();

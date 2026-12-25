@@ -99,7 +99,7 @@ public sealed partial class SudoService
             Id = Guid.NewGuid(),
             Challenge = b64UrlChallenge,
             ChallengeToken = challengeToken,
-            AdminId = adminId,
+            UserId = adminId,
             CeremonyType = "sudo",
             ExpiresAt = expiresAtUtc,
             IsUsed = false,
@@ -175,7 +175,7 @@ public sealed partial class SudoService
         }
 
         var passkey = await FindOwnedPasskeyAsync(assertion.CredentialIdBase64, ct);
-        if (passkey is null || passkey.IsDeleted || passkey.AdminId != adminId)
+        if (passkey is null || passkey.IsDeleted || passkey.UserId != adminId)
         {
             return false;
         }
@@ -226,7 +226,7 @@ public sealed partial class SudoService
 
         if (
             consumedChallenge is null
-            || consumedChallenge.AdminId != adminId
+            || consumedChallenge.UserId != adminId
             || !string.Equals(consumedChallenge.CeremonyType, "sudo", StringComparison.Ordinal)
             || string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson)
         )

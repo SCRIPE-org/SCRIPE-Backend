@@ -50,10 +50,10 @@ public class PasswordResetToken : AuditableEntity<Guid>
     public Guid? SourceCredentialId { get; set; }
 
     /// <summary>Specific target administrator identifier when initiated by an administrator.</summary>
-    public Guid? TargetAdminId { get; set; }
+    public Guid? TargetUserId { get; set; }
 
     /// <summary>Administrator identifier that requested this reset link when admin-initiated.</summary>
-    public Guid? InitiatedByAdminId { get; set; }
+    public Guid? InitiatedByUserId { get; set; }
 
     /// <summary>UTC timestamp after which the credential can no longer be verified or consumed.</summary>
     public DateTime ExpiresAt { get; set; }

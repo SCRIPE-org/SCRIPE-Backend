@@ -20,7 +20,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     private const string Email = "alice@corp.example";
 
     private readonly IExternalLoginRepository _logins = Substitute.For<IExternalLoginRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _users =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =
@@ -84,7 +84,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         );
     }
 
-    private static Admin NewAdmin(Guid? tenantId = null, bool twoFactor = false) =>
+    private static global::Identity.Domain.Entities.User NewAdmin(Guid? tenantId = null, bool twoFactor = false) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -116,12 +116,12 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     private AuthenticateExternalSamlUserCommand LoginCommand(bool mfaSatisfied = false) =>
         new(_provider.Id, Subject, Email, "Alice", "10.0.0.1", MfaSatisfied: mfaSatisfied);
 
-    private ExternalLogin GivenLinkedAdmin(Admin admin)
+    private ExternalLogin GivenLinkedAdmin(global::Identity.Domain.Entities.User admin)
     {
         var login = new ExternalLogin
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             IdentityProviderId = _provider.Id,
             ProviderName = "corp-saml",
             ProviderKey = Subject,
@@ -264,7 +264,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             .Returns(
                 new ExternalLogin
                 {
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     IdentityProviderId = _provider.Id,
                     ProviderName = "corp-saml",
                     ProviderKey = "the-original-subject",
@@ -341,7 +341,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<ExternalLogin>(l =>
-                    l.AdminId == admin.Id
+                    l.UserId == admin.Id
                     && l.CustomerAccountId == null
                     && l.ProviderName == "corp-saml"
                     && l.IdentityProviderId == _provider.Id
@@ -453,7 +453,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<ExternalLogin>(l =>
-                    l.AdminId == admin.Id
+                    l.UserId == admin.Id
                     && l.CustomerAccountId == null
                     && l.ProviderName == "corp-saml"
                     && l.IdentityProviderId == _provider.Id
@@ -470,7 +470,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         _admins.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _logins
             .ListByIdentityProviderAndKeyAsync(_provider.Id, Subject, Arg.Any<CancellationToken>())
-            .Returns([new ExternalLogin { AdminId = Guid.NewGuid(), ProviderKey = Subject }]);
+            .Returns([new ExternalLogin { UserId = Guid.NewGuid(), ProviderKey = Subject }]);
 
         var command = LoginCommand() with
         {
@@ -498,7 +498,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
                 "corp-saml",
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new ExternalLogin { AdminId = admin.Id, ProviderKey = "someone-else" });
+            .Returns(new ExternalLogin { UserId = admin.Id, ProviderKey = "someone-else" });
 
         var command = LoginCommand() with
         {

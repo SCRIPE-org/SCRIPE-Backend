@@ -4,11 +4,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Role;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -72,7 +72,7 @@ public sealed class AdminLandingSecurityAndScopingTests
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
@@ -140,18 +140,18 @@ public sealed class AdminLandingSecurityAndScopingTests
         adminRepo
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerId,
                     TenantId = tenantA,
                     Username = "caller",
                     Email = "caller@test.com",
                     PasswordHash = "H",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
-                            AdminId = callerId,
+                            UserId = callerId,
                             RoleId = Guid.NewGuid(),
                             TenantId = tenantA,
                             IsActive = true,
@@ -185,7 +185,7 @@ public sealed class AdminLandingSecurityAndScopingTests
     {
         var tenantId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -586,7 +586,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             IsLandingEnforced = true,
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = targetAdminId,
             TenantId = childTenant,
@@ -594,28 +594,28 @@ public sealed class AdminLandingSecurityAndScopingTests
             Email = "multi@club.test",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = platformRole.Id,
                     TenantId = null,
                     IsActive = true,
                     Role = platformRole,
                 },
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = ancestorRole.Id,
                     TenantId = parentTenant,
                     InheritToChildren = true,
                     IsActive = true,
                     Role = ancestorRole,
                 },
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = childRole.Id,
                     TenantId = childTenant,
                     IsActive = true,
@@ -624,7 +624,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             ],
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -692,7 +692,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             .IsDescendantOrSameAsync(parentTenant, childTenant, Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var handler = new GetAdminEffectiveLandingQueryHandler(
+        var handler = new GetUserEffectiveLandingQueryHandler(
             adminRepo,
             idEncryption,
             dataScope,
@@ -708,10 +708,10 @@ public sealed class AdminLandingSecurityAndScopingTests
 
         // 1. Tenant Admin caller (only childTenant accessible) -> MUST NOT see platformRole or ancestorRole or platform EnforcingRoleName!
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenant]);
         var tenantRes = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-admin"),
+            new GetUserEffectiveLandingQuery("enc-admin"),
             CancellationToken.None
         );
         tenantRes.IsSuccess.Should().BeTrue();
@@ -723,10 +723,10 @@ public sealed class AdminLandingSecurityAndScopingTests
 
         // 2. Platform Super Admin caller (accessibleTenantIds == null) -> sees all candidates and full EnforcingRoleName
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var platformRes = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-admin"),
+            new GetUserEffectiveLandingQuery("enc-admin"),
             CancellationToken.None
         );
         platformRes.IsSuccess.Should().BeTrue();
@@ -874,7 +874,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             DefaultLandingTarget = "workspace:crm",
             IsLandingEnforced = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -882,11 +882,11 @@ public sealed class AdminLandingSecurityAndScopingTests
             Email = "u@test.com",
             PasswordHash = "H",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     Role = role,
@@ -894,7 +894,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             ],
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminActiveRoleSummariesLookup(true, admin));
@@ -989,7 +989,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             .Returns(
                 new AdminActiveRoleSummariesLookup(
                     true,
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
                         Id = platformAdminId,
                         TenantId = null,
@@ -1095,7 +1095,7 @@ public sealed class AdminLandingSecurityAndScopingTests
                 Code = "STAFF",
                 IsActive = true,
             };
-            var admin = new Admin
+            var admin = new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = tenantId,
@@ -1108,17 +1108,17 @@ public sealed class AdminLandingSecurityAndScopingTests
 
             seedDb.Roles.AddRange(rDirect, rGroup);
             seedDb.UserGroups.Add(group);
-            seedDb.Admins.Add(admin);
-            seedDb.AdminRoles.Add(
-                new AdminRole
+            seedDb.Users.Add(admin);
+            seedDb.UserRoles.Add(
+                new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = directRoleId,
                     TenantId = tenantId,
                 }
             );
-            seedDb.AdminUserGroups.Add(
-                new AdminUserGroup { AdminId = adminId, UserGroupId = groupId }
+            seedDb.UserGroupMemberships.Add(
+                new UserGroupMembership { UserId = adminId, UserGroupId = groupId }
             );
             seedDb.UserGroupRoles.Add(
                 new UserGroupRole { UserGroupId = groupId, RoleId = groupRoleId }
@@ -1148,13 +1148,13 @@ public sealed class AdminLandingSecurityAndScopingTests
             currentUser
         );
 
-        var adminRepo = new AdminRepository(db, currentUser);
+        var adminRepo = new UserRepository(db, currentUser);
         var summaryLookup = await adminRepo.GetActiveRoleSummariesAsync(adminId);
         summaryLookup.Handled.Should().BeTrue();
         summaryLookup.Admin.Should().NotBeNull();
         summaryLookup.Admin!.MustChangePassword.Should().BeTrue();
         summaryLookup
-            .Admin.AdminRoles.Select(ar => ar.Role.Code)
+            .Admin.UserRoles.Select(ar => ar.Role.Code)
             .Should()
             .BeEquivalentTo(["DIRECT", "GRP"]);
 
@@ -1593,8 +1593,8 @@ public sealed class AdminLandingSecurityAndScopingTests
                     PermissionId = permId,
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -1604,19 +1604,19 @@ public sealed class AdminLandingSecurityAndScopingTests
                     IsActive = true,
                 }
             );
-            seedDb.AdminRoles.AddRange(
-                new AdminRole
+            seedDb.UserRoles.AddRange(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleAId,
                     TenantId = tenantId,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleBId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -1635,10 +1635,10 @@ public sealed class AdminLandingSecurityAndScopingTests
             )
         )
         {
-            var readRepo = new AdminRepository(readDb, currentUser);
+            var readRepo = new UserRepository(readDb, currentUser);
             var loaded = await readRepo.GetWithRolesAsync(adminId);
             loaded.Should().NotBeNull();
-            var adminRoles = loaded!.AdminRoles.ToList();
+            var adminRoles = loaded!.UserRoles.ToList();
             adminRoles.Should().HaveCount(2);
             ReferenceEquals(loaded.Tenant, adminRoles[0].Tenant).Should().BeTrue();
             ReferenceEquals(adminRoles[0].Tenant, adminRoles[1].Tenant).Should().BeTrue();
@@ -1665,13 +1665,13 @@ public sealed class AdminLandingSecurityAndScopingTests
             )
         )
         {
-            var adminRepo = new AdminRepository(deleteDb, currentUser);
+            var adminRepo = new UserRepository(deleteDb, currentUser);
             var idEncryption = Substitute.For<IIdEncryptionService>();
             idEncryption.TryDecrypt("enc-sc5-sa").Returns(adminId);
             var uow = new IdentityUnitOfWork(deleteDb);
             var dataScope = Substitute.For<IDataScopeService>();
             dataScope
-                .GetAccessibleTenantIdsAsync("admins.delete", Arg.Any<CancellationToken>())
+                .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
                 .Returns(new List<Guid> { tenantId });
             var guardian = Substitute.For<ITenantGuardianService>();
             guardian
@@ -1680,7 +1680,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             var permCache = Substitute.For<IAdminPermissionCache>();
             var quota = Substitute.For<ITenantQuotaService>();
 
-            var handler = new DeleteAdminCommandHandler(
+            var handler = new DeleteUserCommandHandler(
                 adminRepo,
                 idEncryption,
                 uow,
@@ -1692,7 +1692,7 @@ public sealed class AdminLandingSecurityAndScopingTests
             );
 
             var result = await handler.Handle(
-                new DeleteAdminCommand("enc-sc5-sa"),
+                new DeleteUserCommand("enc-sc5-sa"),
                 CancellationToken.None
             );
 
@@ -1708,7 +1708,7 @@ public sealed class AdminLandingSecurityAndScopingTests
         )
         {
             var deleted = await verifyDb
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .SingleOrDefaultAsync(a => a.Id == adminId);
             deleted.Should().NotBeNull();
             deleted!.IsDeleted.Should().BeTrue();

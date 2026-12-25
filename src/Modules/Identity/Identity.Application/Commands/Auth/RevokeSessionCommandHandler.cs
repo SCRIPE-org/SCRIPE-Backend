@@ -63,7 +63,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         var tokenId = tokenIdDecrypted.Value;
 
         var token = await _tokenRepository.GetByIdAsync(tokenId, ct);
-        if (token == null || token.AdminId != request.AdminId)
+        if (token == null || token.UserId != request.AdminId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("session"));
         }

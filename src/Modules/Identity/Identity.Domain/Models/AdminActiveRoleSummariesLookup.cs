@@ -9,4 +9,4 @@ namespace Identity.Domain.Models;
 /// </summary>
 /// <param name="Handled">Whether the repository executed the single-query summary lookup.</param>
 /// <param name="Admin">The lightweight administrator projection with active role summaries, or <see langword="null"/> when absent.</param>
-public readonly record struct AdminActiveRoleSummariesLookup(bool Handled, Admin? Admin);
+public readonly record struct AdminActiveRoleSummariesLookup(bool Handled, global::Identity.Domain.Entities.User? Admin);

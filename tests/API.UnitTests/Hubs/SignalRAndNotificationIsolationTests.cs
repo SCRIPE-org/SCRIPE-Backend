@@ -201,8 +201,8 @@ public sealed class SignalRAndNotificationIsolationTests
         await using (var seedScope = provider.CreateAsyncScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<PostgreSqlIdentityDbContext>();
-            db.Admins.Add(
-                new Admin
+            db.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,

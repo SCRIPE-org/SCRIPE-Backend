@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.CustomerAccount;
@@ -53,7 +54,8 @@ public sealed class GetCurrentCustomerAccountQueryHandler
         if (
             !_currentUser.IsAuthenticated
             || _currentUser.IsAdmin
-            || _currentUser.GetClaim("principal_type") != "customer_account"
+            || _currentUser.GetClaim(AccountPrincipalTypes.ClaimName)
+                != AccountPrincipalTypes.CustomerAccount
             || _currentUser.Id is not Guid accountId
             || accountId == Guid.Empty
             || _currentUser.ClaimTenantId is not Guid tenantId

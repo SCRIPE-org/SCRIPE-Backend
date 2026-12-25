@@ -14,7 +14,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -196,7 +196,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([admin]);
@@ -213,7 +213,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
@@ -287,7 +287,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeTrue();
         result.Value.TwoFactorPendingToken.Should().Be("pending-mfa-token");
-        result.Value.Type.Should().Be("admin");
+        result.Value.Type.Should().Be("user");
         result.Value.ReturnOrigin.Should().Be("https://portal.cluba.com");
         result.Value.ReturnPath.Should().Be("/billing?tab=invoices");
         result.Value.HandoffCode.Should().BeNull();
@@ -326,7 +326,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([adminB]);
@@ -342,7 +342,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminB.Id,
+                    UserId = adminB.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
@@ -449,7 +449,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             ExternalAuthTokenHash.HashBase64Url(bindingNonce)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -466,7 +466,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -544,7 +544,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         verifyResult.Value.RefreshToken.Should().BeEmpty();
 
         // Pending 2FA ticket must be atomically consumed (replay rejected)
-        (await pendingTickets.PeekAsync(pendingToken)).Should().BeNull();
+        (await pendingTickets.PeekAsync(pendingToken))
+            .Should()
+            .BeNull();
 
         // Custom domain `/api/auth/session/establish` redeems the single-use SHA-256 handoff ticket
         var redeemHandler = new RedeemExternalAuthHandoffCommandHandler(
@@ -567,7 +569,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();
-        redeemed.Value.Type.Should().Be("admin");
+        redeemed.Value.Type.Should().Be("user");
         redeemed.Value.Requires2FA.Should().BeFalse();
         redeemed.Value.AccessToken.Should().Be("access-token-cluba");
         redeemed.Value.RefreshToken.Should().Be("refresh-token-cluba");
@@ -603,7 +605,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var adminA = Create2FaAdmin(clubA);
         var pendingToken = await pendingTickets.IssueAsync(adminA.Id, "saml", staySignedIn: false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(adminA.Id, Arg.Any<CancellationToken>())
             .Returns(adminA);
@@ -699,11 +701,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         crossSubdomainResult.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         // Pending ticket MUST remain unconsumed and no session was minted on rejected origins
-        (await pendingTickets.PeekAsync(pendingToken)).Should().NotBeNull();
+        (await pendingTickets.PeekAsync(pendingToken))
+            .Should()
+            .NotBeNull();
         await sessionIssuer
             .DidNotReceive()
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -713,7 +717,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     {
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var admin = Create2FaAdmin(clubA);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdentifierForLoginAsync(admin.Username, null, Arg.Any<CancellationToken>())
             .Returns(admin);

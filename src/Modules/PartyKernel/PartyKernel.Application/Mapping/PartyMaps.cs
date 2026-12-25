@@ -63,7 +63,7 @@ public static partial class PartyMaps
             Id = ids.Encrypt(entity.Id),
             Type = entity.Type.ToString(),
             DisplayName = entity.DisplayName,
-            LinkedAdminId = ids.Encrypt(entity.LinkedAdminId),
+            LinkedAdminId = ids.Encrypt(entity.LinkedUserId),
             LinkedCustomerAccountId = ids.Encrypt(entity.LinkedCustomerAccountId),
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,

@@ -122,8 +122,8 @@ public sealed class ScripeInternalTenantSeederTests
                 null,
                 Guid.NewGuid().ToString("N")
             );
-            await ctx.Admins.AddAsync(
-                new Admin
+            await ctx.Users.AddAsync(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = null,
@@ -338,7 +338,7 @@ public sealed class ScripeInternalTenantSeederTests
             role.Priority.Should().Be(0);
 
             var admin = await ctx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a =>
                     a.TenantId == tenant.Id
@@ -359,10 +359,10 @@ public sealed class ScripeInternalTenantSeederTests
             admin.PasswordHash.Should().Be("HASHED::Complex!Pass2026#9");
 
             var adminRole = await ctx
-                .AdminRoles.IgnoreQueryFilters()
+                .UserRoles.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(ar =>
-                    ar.AdminId == admin.Id && ar.RoleId == role.Id && !ar.IsDeleted
+                    ar.UserId == admin.Id && ar.RoleId == role.Id && !ar.IsDeleted
                 );
             adminRole.Should().NotBeNull();
             adminRole!.TenantId.Should().Be(tenant.Id);
@@ -407,7 +407,7 @@ public sealed class ScripeInternalTenantSeederTests
                 .AsNoTracking()
                 .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
             var admin = await ctx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a =>
                     a.TenantId == tenant.Id
@@ -475,7 +475,7 @@ public sealed class ScripeInternalTenantSeederTests
                 settings.LogoUrl = "https://cdn.scripe.org/logo.svg";
 
                 var admin = await firstCtx
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .FirstAsync(a =>
                         a.TenantId == originalTenantId
                         && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
@@ -525,7 +525,7 @@ public sealed class ScripeInternalTenantSeederTests
                 reloadedSettings.LogoUrl.Should().Be("https://cdn.scripe.org/logo.svg");
 
                 var reloadedAdmin = await restartCtx
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .FirstAsync(a => a.Id == originalAdminId);
                 reloadedAdmin.PasswordHash.Should().Be("HASHED::RotatedUserPassword!2026");
@@ -570,7 +570,7 @@ public sealed class ScripeInternalTenantSeederTests
                 .AsNoTracking()
                 .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
             var admin = await ctx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a =>
                     a.TenantId == tenant.Id
@@ -623,7 +623,7 @@ public sealed class ScripeInternalTenantSeederTests
                 .AsNoTracking()
                 .FirstAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
             var admin = await ctx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a =>
                     a.TenantId == tenant.Id

@@ -36,7 +36,7 @@ public sealed record TokenResponse(
     string? SubscriptionStatus = null,
     string? GracePhase = null,
     string? EditionName = null,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
+    Identity.Application.DTOs.User.UserResponse? UserProfile = null,
     bool RequiresWorkspaceSelection = false,
     IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null,
     string DefaultRedirectPath = "/",

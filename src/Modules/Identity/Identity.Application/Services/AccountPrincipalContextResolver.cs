@@ -38,13 +38,13 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
     /// <inheritdoc />
     public Task<AccountPrincipalContextDto> ResolveAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         CancellationToken ct = default
     ) => ResolveAsync(admin, prefetchedMemberships: null, ct);
 
     /// <inheritdoc />
     public async Task<AccountPrincipalContextDto> ResolveAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
     )
@@ -54,7 +54,7 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
         var hasPlatformSuperRole =
             isPlatformAdmin
-            && admin.AdminRoles.Any(ar =>
+            && admin.UserRoles.Any(ar =>
                 ar.Role is { IsSystem: true }
                 && !ar.Role.TenantId.HasValue
                 && ar.Role.Code.Contains("SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)

@@ -24,7 +24,7 @@ public sealed class CreateUserGroupCommandHandlerTests
 {
     private readonly IUserGroupRepository _repo = Substitute.For<IUserGroupRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ITenantQuotaService _quotaService = Substitute.For<ITenantQuotaService>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
@@ -279,17 +279,17 @@ public sealed class CreateUserGroupCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -346,7 +346,7 @@ public sealed class CreateUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -357,17 +357,17 @@ public sealed class CreateUserGroupCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -434,7 +434,7 @@ public sealed class CreateUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
@@ -445,17 +445,17 @@ public sealed class CreateUserGroupCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerAdminId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -468,7 +468,7 @@ public sealed class CreateUserGroupCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },
@@ -516,7 +516,7 @@ public sealed class CreateUserGroupCommandHandlerTests
         _adminRepository
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerAdminId,
                     Username = "caller",

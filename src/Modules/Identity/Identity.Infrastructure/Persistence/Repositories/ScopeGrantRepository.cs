@@ -33,7 +33,7 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
             .IgnoreQueryFilters()
             .Where(g =>
                 !g.IsDeleted
-                && g.AdminId == adminId
+                && g.UserId == adminId
                 && g.PermissionId == permissionId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
@@ -56,7 +56,7 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
             .IgnoreQueryFilters()
             .Where(g =>
                 !g.IsDeleted
-                && g.AdminId == adminId
+                && g.UserId == adminId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
             )

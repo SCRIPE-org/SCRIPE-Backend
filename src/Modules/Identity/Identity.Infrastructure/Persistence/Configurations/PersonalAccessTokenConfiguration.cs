@@ -26,13 +26,13 @@ public class PersonalAccessTokenConfiguration : IEntityTypeConfiguration<Persona
         builder.Property(p => p.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(p => p.TokenHash).IsUnique();
-        builder.HasIndex(p => p.AdminId);
+        builder.HasIndex(p => p.UserId);
         builder.HasIndex(p => p.TenantId);
 
         builder
-            .HasOne(p => p.Admin)
+            .HasOne(p => p.User)
             .WithMany()
-            .HasForeignKey(p => p.AdminId)
+            .HasForeignKey(p => p.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

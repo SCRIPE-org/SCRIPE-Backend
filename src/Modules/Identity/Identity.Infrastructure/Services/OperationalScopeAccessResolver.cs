@@ -18,7 +18,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
 
     private readonly ICurrentUser _currentUser;
     private readonly ITenantRepository _tenants;
-    private readonly IAdminRepository _admins;
+    private readonly IUserRepository _admins;
     private readonly IOperationalScopeGrantRepository _grants;
     private readonly IAuditService _audit;
     private readonly IStaffReader? _staffReader;
@@ -32,7 +32,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
     public OperationalScopeAccessResolver(
         ICurrentUser currentUser,
         ITenantRepository tenants,
-        IAdminRepository admins,
+        IUserRepository admins,
         IOperationalScopeGrantRepository grants,
         IAuditService audit,
         IStaffReader? staffReader = null,

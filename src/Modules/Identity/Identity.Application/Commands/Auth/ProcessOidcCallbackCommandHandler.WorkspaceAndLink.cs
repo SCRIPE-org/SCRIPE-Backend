@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -17,7 +18,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private const int WorkspaceTicketMinutes = 15;
 
     private async Task<Result<OidcAuthResult>> CreateWorkspaceSelectionResultAsync(
-        List<Identity.Domain.Entities.Admin> admins,
+        List<Identity.Domain.Entities.User> admins,
         OidcUserInfo userInfo,
         string encryptedProviderId,
         bool staySignedIn,
@@ -67,6 +68,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         return new OidcAuthResult(
             RequiresWorkspaceSelection: true,
             AvailableWorkspaces: workspaces,
+            Type: AccountPrincipalTypes.User,
             Token: tempToken,
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
@@ -146,7 +148,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.Subject,
             ct
         );
-        if (bySubject.Any(l => l.AdminId != admin.Id))
+        if (bySubject.Any(l => l.UserId != admin.Id))
             return Failure("sso.identityLinkedElsewhere");
 
         var legacySubject = await _externalLoginRepository.ListLegacyBySlugAndKeyAsync(
@@ -154,7 +156,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.Subject,
             ct
         );
-        if (legacySubject.Any(l => l.AdminId != admin.Id))
+        if (legacySubject.Any(l => l.UserId != admin.Id))
             return Failure("sso.identityLinkedElsewhere");
 
         var mine = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
@@ -174,7 +176,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
                 {
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     ProviderName = userInfo.ProviderName,
                     IdentityProviderId = userInfo.IdentityProviderId,
                     ProviderKey = userInfo.Subject,
@@ -196,6 +198,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
+            Type: AccountPrincipalTypes.User,
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
             Name: userInfo.Name,

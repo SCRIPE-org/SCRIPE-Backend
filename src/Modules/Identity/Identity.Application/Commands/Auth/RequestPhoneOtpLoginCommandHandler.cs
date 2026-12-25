@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -37,7 +37,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         Error: null
     );
 
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IIdEncryptionService _idEncryption;
@@ -48,7 +48,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     /// Initializes a new instance of the <see cref="RequestPhoneOtpLoginCommandHandler"/> class.
     /// </summary>
     public RequestPhoneOtpLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IOtpService otpService,
         ISmsSender smsSender,
         IIdEncryptionService idEncryption,

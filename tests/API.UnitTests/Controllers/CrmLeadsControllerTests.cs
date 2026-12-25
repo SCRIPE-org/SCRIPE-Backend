@@ -509,7 +509,7 @@ public sealed class CrmLeadsControllerTests
         ambient.SetIdempotencyKey("idem-verify-2fa-1");
         using var _ = Core.Application.Idempotency.IdempotencyContext.BeginAmbientScope(ambient);
 
-        var controller = new API.Controllers.AdminAuthController(_mediator)
+        var controller = new API.Controllers.UserAuthController(_mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };

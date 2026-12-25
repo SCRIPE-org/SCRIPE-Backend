@@ -22,14 +22,14 @@ internal static class ScopedAccessFollowUpHelper
         ILogger? logger
     ) =>
         ExecuteFollowUpAsync(
-            grant.AdminId,
+            grant.UserId,
             grant.TenantId,
             new DomainEventNotification<ScopedAccessGrantedEvent>(
                 new ScopedAccessGrantedEvent(
-                    AdminId: grant.AdminId,
+                    AdminId: grant.UserId,
                     PermissionId: grant.PermissionId,
                     Scope: grant.Scope,
-                    GrantedByAdminId: grant.GrantedByAdminId,
+                    GrantedByAdminId: grant.GrantedByUserId,
                     ExpiresAt: grant.ExpiresAt,
                     TenantId: grant.TenantId
                 )
@@ -50,11 +50,11 @@ internal static class ScopedAccessFollowUpHelper
         ILogger? logger
     ) =>
         ExecuteFollowUpAsync(
-            grant.AdminId,
+            grant.UserId,
             grant.TenantId,
             new DomainEventNotification<ScopedAccessRevokedEvent>(
                 new ScopedAccessRevokedEvent(
-                    AdminId: grant.AdminId,
+                    AdminId: grant.UserId,
                     PermissionId: grant.PermissionId,
                     RevokedByAdminId: revokedByAdminId,
                     TenantId: grant.TenantId

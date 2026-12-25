@@ -11,9 +11,9 @@ public sealed partial class AdminDataExchangeProvider
 {
     private async Task<(
         List<CollidingAdminProjection> CollidingAdmins,
-        Dictionary<Guid, Admin> ById,
-        Dictionary<string, Admin> ByEmail,
-        Dictionary<string, Admin> ByUsername,
+        Dictionary<Guid, global::Identity.Domain.Entities.User> ById,
+        Dictionary<string, global::Identity.Domain.Entities.User> ByEmail,
+        Dictionary<string, global::Identity.Domain.Entities.User> ByUsername,
         Dictionary<string, Role> RolesByCode,
         Dictionary<string, UserGroup> GroupsByCode
     )> LoadImportLookupsAsync(
@@ -56,7 +56,7 @@ public sealed partial class AdminDataExchangeProvider
         foreach (var emailBatch in rawEmails.Chunk(200))
         {
             var batch = await db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a =>
                     a.TenantId == context.TenantId && emailBatch.Contains(a.Email.ToLower())
@@ -75,7 +75,7 @@ public sealed partial class AdminDataExchangeProvider
         foreach (var userBatch in prefixedUsernames.Chunk(200))
         {
             var batch = await db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a =>
                     a.TenantId == context.TenantId && userBatch.Contains(a.Username.ToLower())
@@ -102,13 +102,13 @@ public sealed partial class AdminDataExchangeProvider
 
         // Scope strictly to context.TenantId so cross-tenant / SuperAdmin IDs never create an
         // existence or protected-admin oracle, while keeping entities tracked for same-tenant updates.
-        var existingAdmins = new List<Admin>();
+        var existingAdmins = new List<global::Identity.Domain.Entities.User>();
         foreach (var idBatch in candidateAdminIds.Chunk(200))
         {
             var batch = await db
-                .Admins.IgnoreQueryFilters()
-                .Include(a => a.AdminRoles)
-                .Include(a => a.AdminUserGroups)
+                .Users.IgnoreQueryFilters()
+                .Include(a => a.UserRoles)
+                .Include(a => a.UserGroupMemberships)
                 .Where(a =>
                     a.TenantId == context.TenantId && !a.IsDeleted && idBatch.Contains(a.Id)
                 )

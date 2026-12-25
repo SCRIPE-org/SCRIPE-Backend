@@ -14,12 +14,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<
         Result<(
-            Identity.Domain.Entities.Admin Admin,
-            Identity.Domain.Entities.Admin? AdminWithRoles,
+            Identity.Domain.Entities.User Admin,
+            Identity.Domain.Entities.User? AdminWithRoles,
             bool MfaSatisfied
         )>
     > VerifyAssertionAndAccountHealthAsync(
-        AdminPasskey passkey,
+        UserPasskey passkey,
         WebAuthnChallenge consumedChallenge,
         byte[]? userHandleBytes,
         VerifyPasskeyAuthenticationCommand request,
@@ -49,12 +49,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.AdminId, ct);
+        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.UserId, ct);
         if (admin is null)
         {
             _logger.LogWarning(
                 "Passkey authentication rejected: admin {AdminId} linked to passkey {PasskeyId} not found.",
-                passkey.AdminId,
+                passkey.UserId,
                 passkey.Id
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -283,7 +283,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         }
     }
 
-    private static bool VerifyUserHandleOwnership(AdminPasskey passkey, byte[]? userHandle)
+    private static bool VerifyUserHandleOwnership(UserPasskey passkey, byte[]? userHandle)
     {
         if (userHandle is null || userHandle.Length == 0)
             return true;
@@ -291,6 +291,6 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (passkey.UserHandle is { Length: > 0 })
             return passkey.UserHandle.SequenceEqual(userHandle);
 
-        return userHandle.Length == 16 && new Guid(userHandle) == passkey.AdminId;
+        return userHandle.Length == 16 && new Guid(userHandle) == passkey.UserId;
     }
 }

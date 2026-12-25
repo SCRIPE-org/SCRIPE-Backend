@@ -18,7 +18,7 @@ namespace Identity.Application.Queries.Auth;
 public sealed class ValidateSetupTokenQueryHandler
     : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantRepository? _tenantRepository;
@@ -27,7 +27,7 @@ public sealed class ValidateSetupTokenQueryHandler
     /// Initializes a new instance of <see cref="ValidateSetupTokenQueryHandler"/>.
     /// </summary>
     public ValidateSetupTokenQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         ITenantRepository? tenantRepository = null

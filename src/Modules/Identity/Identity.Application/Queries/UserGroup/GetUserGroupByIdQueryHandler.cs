@@ -78,14 +78,14 @@ public sealed class GetUserGroupByIdQueryHandler
         }
 
         var members = group
-            .AdminUserGroups?.Where(aug => aug.Admin != null && !aug.IsDeleted)
+            .UserGroupMemberships?.Where(aug => aug.User != null && !aug.IsDeleted)
             .Select(aug => new UserGroupMemberResponse(
-                _idEncryption.Encrypt(aug.AdminId),
-                aug.Admin!.FirstName,
-                aug.Admin!.LastName,
-                aug.Admin!.Username,
-                aug.Admin!.Email,
-                aug.Admin!.IsActive
+                _idEncryption.Encrypt(aug.UserId),
+                aug.User!.FirstName,
+                aug.User!.LastName,
+                aug.User!.Username,
+                aug.User!.Email,
+                aug.User!.IsActive
             ))
             .ToList()
             ?? [];

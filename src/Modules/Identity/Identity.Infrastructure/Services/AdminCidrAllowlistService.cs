@@ -87,9 +87,9 @@ public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
             );
 
         var rawJson = await _db
-            .AdminSecurityProfiles.IgnoreQueryFilters()
+            .UserSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
             .Select(p => p.AllowedCidrsJson)
             .FirstOrDefaultAsync(ct);
 

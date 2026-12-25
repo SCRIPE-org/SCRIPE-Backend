@@ -17,7 +17,7 @@ namespace Identity.Application.Queries.Auth;
 public sealed class GetSetupAccountCustomFieldsQueryHandler
     : IRequestHandler<GetSetupAccountCustomFieldsQuery, Result<IReadOnlyList<SetupCustomFieldDto>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISetupAccountCustomFieldService _customFieldService;
     private readonly ITenantRepository? _tenantRepository;
 
@@ -28,7 +28,7 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
     /// <param name="customFieldService">Service for retrieving account setup custom field definitions.</param>
     /// <param name="tenantRepository">Optional repository for checking tenant active/suspension state.</param>
     public GetSetupAccountCustomFieldsQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISetupAccountCustomFieldService customFieldService,
         ITenantRepository? tenantRepository = null
     )
@@ -88,7 +88,7 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         }
 
         var fields = await _customFieldService.GetFieldsForSetupAsync(
-            "identity.admin",
+            "identity.user",
             admin.Id,
             admin.TenantId,
             ct

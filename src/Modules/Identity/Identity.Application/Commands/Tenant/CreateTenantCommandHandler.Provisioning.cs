@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Tenant;
 /// </summary>
 public sealed partial class CreateTenantCommandHandler
 {
-    private async Task<Result<Identity.Domain.Entities.Admin>> PersistTenantGraphAsync(
+    private async Task<Result<Identity.Domain.Entities.User>> PersistTenantGraphAsync(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Guid? resolvedParentId,
@@ -21,7 +21,7 @@ public sealed partial class CreateTenantCommandHandler
         CancellationToken ct
     )
     {
-        Identity.Domain.Entities.Admin superAdminUser = null!;
+        Identity.Domain.Entities.User superAdminUser = null!;
         Error? quotaError = null;
 
         try
@@ -157,7 +157,7 @@ public sealed partial class CreateTenantCommandHandler
             IsDefaultRole = true,
         };
 
-    private Identity.Domain.Entities.Admin BuildLockedSuperAdmin(
+    private Identity.Domain.Entities.User BuildLockedSuperAdmin(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Identity.Domain.Entities.Role superAdminRole,
@@ -177,7 +177,7 @@ public sealed partial class CreateTenantCommandHandler
             ? request.AdminPhoneNumber.Trim()
             : null;
 
-        var superAdminUser = new Identity.Domain.Entities.Admin
+        var superAdminUser = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = adminUsername,
@@ -196,11 +196,11 @@ public sealed partial class CreateTenantCommandHandler
             AccountSetupTokenExpiry = tokenExpiry,
         };
 
-        superAdminUser.AdminRoles.Add(
-            new Identity.Domain.Entities.AdminRole
+        superAdminUser.UserRoles.Add(
+            new Identity.Domain.Entities.UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = superAdminUser.Id,
+                UserId = superAdminUser.Id,
                 RoleId = superAdminRole.Id,
                 TenantId = tenant.Id,
                 InheritToChildren = true,

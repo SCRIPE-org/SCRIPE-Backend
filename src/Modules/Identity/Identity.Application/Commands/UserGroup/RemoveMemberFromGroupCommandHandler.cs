@@ -21,7 +21,7 @@ public sealed class RemoveMemberFromGroupCommandHandler
     : IRequestHandler<RemoveMemberFromGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -32,7 +32,7 @@ public sealed class RemoveMemberFromGroupCommandHandler
     /// </summary>
     public RemoveMemberFromGroupCommandHandler(
         IUserGroupRepository repo,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,

@@ -189,7 +189,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
             .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _requiredFields
-            .GetRequiredFieldKeysAsync("admins", Arg.Any<CancellationToken>())
+            .GetRequiredFieldKeysAsync("users", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "notes" });
 
         var result = await CreateHandler()
@@ -198,7 +198,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
                     "group-token",
                     [
                         new GroupRestrictionInput("employees", ["salary"]),
-                        new GroupRestrictionInput("admins", ["notes"]),
+                        new GroupRestrictionInput("users", ["notes"]),
                     ]
                 ),
                 CancellationToken.None
@@ -298,11 +298,11 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         _currentUser.Id.Returns(memberId);
 
         var group = SomeGroup(groupId);
-        group.AdminUserGroups.Add(
-            new AdminUserGroup
+        group.UserGroupMemberships.Add(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = memberId,
+                UserId = memberId,
                 UserGroupId = groupId,
                 IsDeleted = false,
             }
@@ -316,7 +316,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         denied.IsFailure.Should().BeTrue();
         denied.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        group.AdminUserGroups.First().IsDeleted = true;
+        group.UserGroupMemberships.First().IsDeleted = true;
         var allowed = await CreateHandler()
             .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
 

@@ -15,7 +15,7 @@ namespace Identity.Domain.Entities;
 public class ScopeGrant : AggregateRoot<Guid>
 {
     /// <summary>Identifier of the administrator granted the permission scope override.</summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>Denormalized tenant identifier (mirrors grantee <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
@@ -51,7 +51,7 @@ public class ScopeGrant : AggregateRoot<Guid>
     public DateTime? ExpiresAt { get; set; }
 
     /// <summary>Identifier of the administrator who created this grant.</summary>
-    public Guid GrantedByAdminId { get; set; }
+    public Guid GrantedByUserId { get; set; }
 
     /// <summary>Whether the grant has been revoked.</summary>
     public bool IsRevoked { get; set; }
@@ -60,11 +60,11 @@ public class ScopeGrant : AggregateRoot<Guid>
     public DateTime? RevokedAt { get; set; }
 
     /// <summary>Identifier of the administrator who revoked this grant, if revoked.</summary>
-    public Guid? RevokedByAdminId { get; set; }
+    public Guid? RevokedByUserId { get; set; }
 
     // Navigation
     /// <summary>Navigation property to the grantee administrator.</summary>
-    public virtual Admin Admin { get; set; } = null!;
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Navigation property to the overridden permission.</summary>
     public virtual Permission Permission { get; set; } = null!;
@@ -76,10 +76,10 @@ public class ScopeGrant : AggregateRoot<Guid>
     {
         AddDomainEvent(
             new ScopedAccessGrantedEvent(
-                AdminId: AdminId,
+                AdminId: UserId,
                 PermissionId: PermissionId,
                 Scope: Scope,
-                GrantedByAdminId: GrantedByAdminId,
+                GrantedByAdminId: GrantedByUserId,
                 ExpiresAt: ExpiresAt,
                 TenantId: TenantId
             )
@@ -96,10 +96,10 @@ public class ScopeGrant : AggregateRoot<Guid>
 
         IsRevoked = true;
         RevokedAt = revokedAtUtc;
-        RevokedByAdminId = revokedByAdminId;
+        RevokedByUserId = revokedByAdminId;
         AddDomainEvent(
             new ScopedAccessRevokedEvent(
-                AdminId: AdminId,
+                AdminId: UserId,
                 PermissionId: PermissionId,
                 RevokedByAdminId: revokedByAdminId,
                 TenantId: TenantId

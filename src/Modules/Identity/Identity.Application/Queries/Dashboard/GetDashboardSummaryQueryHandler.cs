@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Dashboard;
 public sealed class GetDashboardSummaryQueryHandler
     : IRequestHandler<GetDashboardSummaryQuery, Result<DashboardSummaryResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
@@ -31,7 +31,7 @@ public sealed class GetDashboardSummaryQueryHandler
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="subscriptionDashboard">Provider for subscription dashboard metrics and KPI summaries.</param>
     public GetDashboardSummaryQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,

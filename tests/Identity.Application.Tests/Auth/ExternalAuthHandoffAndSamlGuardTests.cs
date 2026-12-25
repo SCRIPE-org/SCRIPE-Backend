@@ -121,7 +121,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 ReturnOrigin = "https://portal.club.com",
                 ReturnPath = "/dashboard?tab=billing",
                 StaySignedIn = true,
-                PrincipalType = "admin",
+                PrincipalType = "user",
                 AccessToken = "jwt-access",
                 RefreshToken = "jwt-refresh",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(15),
@@ -187,6 +187,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "state",
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 AccessToken = "access",
                 RefreshToken = "refresh",
                 ExpiresAt = now.AddSeconds(tokenSeconds).AddMilliseconds(750),
@@ -232,6 +233,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "state",
                 Protocol = "saml",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(nonce),
                 Requires2FA = requires2FA,
                 RequiresWorkspaceSelection = requiresWorkspaceSelection,
@@ -298,6 +300,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "real-secret-state-123",
                 Protocol = "saml",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 AccessToken = "jwt-access",
                 RefreshToken = "jwt-refresh",
             }
@@ -353,6 +356,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Link,
+                PrincipalType = "user",
                 ExpectedLinkAdminId = expectedAdminId,
                 Linked = true,
                 ProviderName = "okta",
@@ -387,6 +391,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Link,
+                PrincipalType = "user",
                 ExpectedLinkAdminId = expectedAdminId,
                 Linked = true,
                 ProviderName = "okta",
@@ -446,7 +451,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             EnabledForAdmins = true,
         };
         var tenantId = Guid.NewGuid();
-        var tenantAdmin = new Admin
+        var tenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "alice",
@@ -458,7 +463,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(provider.Id, Arg.Any<CancellationToken>()).Returns(provider);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .FindByEmailAcrossTenantsAsync("alice@club.com", Arg.Any<CancellationToken>())
             .Returns([tenantAdmin]);

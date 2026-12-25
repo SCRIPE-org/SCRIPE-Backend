@@ -23,6 +23,21 @@ namespace API.UnitTests.Controllers;
 /// </summary>
 public sealed class CustomizationAndMenuContainmentControllerTests
 {
+    [Theory]
+    [InlineData(nameof(CustomizationController.GetCurrentAdminSettings), "GET")]
+    [InlineData(nameof(CustomizationController.UpdateCurrentAdminSettings), "PUT")]
+    public void PersonalSettingsUseOperationalRouteAndRequireAdminAccess(string method, string verb)
+    {
+        var controller = typeof(CustomizationController);
+        var route = Assert.Single(
+            controller.GetMethod(method)!.GetCustomAttributes(false)
+                .OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>()
+        );
+        Assert.Equal("users/settings", route.Template);
+        Assert.Equal(verb, Assert.Single(route.HttpMethods));
+        Assert.True(controller.IsDefined(typeof(Core.Application.Authorization.AdminOnlyAttribute), true));
+    }
+
     public static IEnumerable<object[]> RestrictedBrandingRequests()
     {
         yield return [new UpdateTenantSettingsRequest { Require2FA = false }];

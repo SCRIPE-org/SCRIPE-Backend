@@ -6,7 +6,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -46,17 +46,17 @@ public sealed class WorkspaceEntryIntegrationTests
             Priority = 5,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
             Username = "mgr",
             Email = "mgr@test.local",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = role.Id,
                     TenantId = tenantId,
                     Role = role,
@@ -75,7 +75,7 @@ public sealed class WorkspaceEntryIntegrationTests
         workspacesRepo.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         var menuRepo = Substitute.For<IMenuItemRepository>();
         menuRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leads, deals]);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminActiveRoleSummariesLookup(true, admin));
@@ -389,26 +389,26 @@ public sealed class WorkspaceEntryIntegrationTests
             Priority = 20,
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = targetAdminId,
             TenantId = childTenantId,
             Username = "branch_user",
             Email = "branch@test.local",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = ancestorRole.Id,
                     TenantId = parentTenantId,
                     InheritToChildren = true,
                     Role = ancestorRole,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     RoleId = childRole.Id,
                     TenantId = childTenantId,
                     Role = childRole,
@@ -434,7 +434,7 @@ public sealed class WorkspaceEntryIntegrationTests
         idEnc.TryDecrypt("enc-admin").Returns(targetAdminId);
         idEnc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetActiveRoleSummariesAsync(targetAdminId, Arg.Any<CancellationToken>())
@@ -443,7 +443,7 @@ public sealed class WorkspaceEntryIntegrationTests
         // Caller is restricted to childTenantId ONLY (never parentTenantId)
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenantId]);
 
         var sec = Substitute.For<IAdminSecurityService>();
@@ -487,12 +487,12 @@ public sealed class WorkspaceEntryIntegrationTests
         var sovRepo = Substitute.For<ISovereignAccountRepository>();
         sovRepo
             .GetPreferenceReadOnlyAsync(targetAdminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
 
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        var handler = new GetAdminEffectiveLandingQueryHandler(
+        var handler = new GetUserEffectiveLandingQueryHandler(
             adminRepo,
             idEnc,
             dataScope,
@@ -517,7 +517,7 @@ public sealed class WorkspaceEntryIntegrationTests
         );
 
         var result = await handler.Handle(
-            new GetAdminEffectiveLandingQuery("enc-admin", WorkspaceKey: "crm"),
+            new GetUserEffectiveLandingQuery("enc-admin", WorkspaceKey: "crm"),
             CancellationToken.None
         );
 

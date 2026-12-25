@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -20,11 +21,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         ExternalLogin? matchedLogin,
         bool needsLink,
         CancellationToken ct,
-        Identity.Domain.Entities.Admin? preloadedAdmin = null
+        Identity.Domain.Entities.User? preloadedAdmin = null
     )
     {
-        var resolvedAdmin = preloadedAdmin
-            ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var resolvedAdmin =
+            preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
 
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)
@@ -98,7 +99,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return new SamlAuthResult(
             AccessToken: session.AccessToken,
             RefreshToken: session.RefreshToken,
-            Type: "admin",
+            Type: AccountPrincipalTypes.User,
             SubscriptionStatus: session.SubscriptionStatus,
             GracePhase: session.GracePhase,
             EditionName: session.EditionName,

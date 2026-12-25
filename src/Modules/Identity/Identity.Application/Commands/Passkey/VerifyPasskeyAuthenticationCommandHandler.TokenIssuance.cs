@@ -20,14 +20,14 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<
-        Result<Identity.Domain.Entities.Admin?>
+        Result<Identity.Domain.Entities.User?>
     > ResolveAndValidatePasskeyTenantHealthAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         CancellationToken ct
     )
     {
         if (!admin.TenantId.HasValue)
-            return Result.Success<Identity.Domain.Entities.Admin?>(null);
+            return Result.Success<Identity.Domain.Entities.User?>(null);
 
         if (admin.Tenant is not null)
         {
@@ -42,7 +42,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (loadedWithRoles is null)
         {
             if (admin.Tenant is not null)
-                return Result.Success<Identity.Domain.Entities.Admin?>(null);
+                return Result.Success<Identity.Domain.Entities.User?>(null);
 
             _logger.LogWarning(
                 "Passkey authentication failed: admin {AdminId} with roles not found.",
@@ -55,18 +55,18 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (tenantError is not null)
             return tenantError;
 
-        return Result.Success<Identity.Domain.Entities.Admin?>(loadedWithRoles);
+        return Result.Success<Identity.Domain.Entities.User?>(loadedWithRoles);
     }
 
     /// <summary>
     /// Enforces hybrid MFA policy (AAL2+ passkeys satisfy MFA), primes caches, issues session tokens.
     /// </summary>
     private async Task<Result<TokenResponse>> IssuePasskeyTokenResponseAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         bool mfaSatisfied,
         VerifyPasskeyAuthenticationCommand request,
         CancellationToken ct,
-        Identity.Domain.Entities.Admin? adminWithRoles = null
+        Identity.Domain.Entities.User? adminWithRoles = null
     )
     {
         if (admin.TenantId.HasValue && adminWithRoles is null)
@@ -80,7 +80,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (_sessionIssuerService is not null)
         {
             var session = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: adminWithRoles,
                     StaySignedIn: request.StaySignedIn,
@@ -191,7 +191,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             TenantId = admin.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -244,7 +244,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
             adminWithRoles
         );
 

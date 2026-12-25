@@ -7,7 +7,7 @@ using Core.Application.Localization;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
@@ -22,7 +22,7 @@ public sealed partial class GetAccountPlanQueryHandler
     : IRequestHandler<GetAccountPlanQuery, Result<AccountPlanDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
@@ -39,7 +39,7 @@ public sealed partial class GetAccountPlanQueryHandler
     /// </summary>
     public GetAccountPlanQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IMapper mapper,
         ILocalizer localizer,
@@ -81,10 +81,10 @@ public sealed partial class GetAccountPlanQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var mapped = _mapper.Map<AdminResponse>(admin);
+        var mapped = _mapper.Map<UserResponse>(admin);
         var effectivePermissions = mapped?.Permissions
             ?? admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
                 )
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])

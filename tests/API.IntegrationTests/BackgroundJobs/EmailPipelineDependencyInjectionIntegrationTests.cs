@@ -10,7 +10,7 @@ using Core.Infrastructure;
 using Core.Infrastructure.Services;
 using CustomFields.Infrastructure;
 using Entitlements.Infrastructure;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.EventHandlers;
@@ -104,9 +104,9 @@ public sealed class EmailPipelineDependencyInjectionIntegrationTests
         emailQueue.GetType().Should().Be(expectedQueueType);
 
         var createAdminHandler = sp.GetRequiredService<
-            IRequestHandler<CreateAdminCommand, Core.Application.Common.Result<string>>
+            IRequestHandler<CreateUserCommand, Core.Application.Common.Result<string>>
         >();
-        createAdminHandler.Should().BeOfType<CreateAdminCommandHandler>();
+        createAdminHandler.Should().BeOfType<CreateUserCommandHandler>();
         AssertNonNullEmailQueueField(createAdminHandler);
 
         var registerSelfServiceHandler = sp.GetRequiredService<

@@ -44,7 +44,7 @@ public sealed class HrmsCommandScopeRefusalTests
     private readonly IStaffMemberRepository _staffRepo = Substitute.For<IStaffMemberRepository>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _deptReader = Substitute.For<IDepartmentReader>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IJobDefinitionRepository _jobDefRepo =

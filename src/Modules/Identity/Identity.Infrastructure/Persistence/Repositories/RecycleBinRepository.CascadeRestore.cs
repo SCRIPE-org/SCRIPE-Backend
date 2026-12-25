@@ -16,7 +16,7 @@ public partial class RecycleBinRepository
         var totalRestored = 0;
 
         totalRestored += await _context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => a.IsDeleted && a.TenantId == tenantId)
             .ExecuteUpdateAsync(
                 setters =>

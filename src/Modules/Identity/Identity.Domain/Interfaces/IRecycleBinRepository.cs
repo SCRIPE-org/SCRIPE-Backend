@@ -22,7 +22,7 @@ public interface IRecycleBinRepository
     /// Get soft-deleted admins with their tenant info. tenantId null means unrestricted
     /// (platform-admin) scope; non-null restricts to that tenant only.
     /// </summary>
-    Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(
+    Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetDeletedAdminsAsync(
         Guid? tenantId = null,
         CancellationToken ct = default
     );
@@ -63,7 +63,7 @@ public interface IRecycleBinRepository
     /// Restore a soft-deleted admin by ID. When tenantId is non-null, only restores if the
     /// admin belongs to that tenant (returns null otherwise, same as not-found).
     /// </summary>
-    Task<Admin?> RestoreAdminAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> RestoreAdminAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
 
     /// <summary>
     /// Restore a soft-deleted user by ID. When tenantId is non-null, only restores if the

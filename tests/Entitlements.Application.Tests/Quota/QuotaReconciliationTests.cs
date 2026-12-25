@@ -336,7 +336,7 @@ public sealed class QuotaReconciliationTests
         );
         await harness.SeedCounterAsync(
             tenantId,
-            "admin",
+            "user",
             used: 2,
             max: 10,
             usagePeriodStartUtc: April
@@ -362,7 +362,7 @@ public sealed class QuotaReconciliationTests
                 );
         }
 
-        (await harness.ReadAsync(tenantId, "admin"))!
+        (await harness.ReadAsync(tenantId, "user"))!
             .Used.Should()
             .Be(2, "another resource type is untouched");
         (await harness.ReadAsync(otherTenant, ResourceType))!

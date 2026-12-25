@@ -60,10 +60,36 @@ public static partial class DependencyInjection
 
             if (isAdmin)
             {
+                if (context.Principal?.HasClaim(c => c.Type == "tenant_id") == true)
+                {
+                    context.Fail("Invalid operational tenant claim");
+                    return;
+                }
+
+                var adminTenantClaims = context.Principal?.FindAll("tenantId").ToArray() ?? [];
+                Guid? adminClaimTenantId = null;
+                if (adminTenantClaims.Length > 1)
+                {
+                    context.Fail("Duplicate operational tenant claim");
+                    return;
+                }
+                if (adminTenantClaims.Length == 1)
+                {
+                    if (
+                        !Guid.TryParse(adminTenantClaims[0].Value, out var parsedTenantId)
+                        || parsedTenantId == Guid.Empty
+                    )
+                    {
+                        context.Fail("Invalid operational tenant claim");
+                        return;
+                    }
+                    adminClaimTenantId = parsedTenantId;
+                }
+
                 var adminActive = await dbContext
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(a => a.Id == id && !a.IsDeleted)
+                    .Where(a => a.Id == id && a.TenantId == adminClaimTenantId && !a.IsDeleted)
                     .Select(a =>
                         (bool?)(
                             a.IsActive

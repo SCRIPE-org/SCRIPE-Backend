@@ -17,9 +17,9 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
+            var admin = await _adminRepository.GetWithRolesAsync(token.UserId.Value, ct);
             if (admin is null)
                 return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
@@ -40,10 +40,10 @@ public sealed partial class RefreshTokenCommandHandler
                     return originError;
             }
 
-            if (token.ImpersonatorAdminId.HasValue)
+            if (token.ImpersonatorUserId.HasValue)
             {
                 var impersonator = await _adminRepository.GetWithRolesAsync(
-                    token.ImpersonatorAdminId.Value,
+                    token.ImpersonatorUserId.Value,
                     ct
                 );
                 if (impersonator is null)
@@ -55,7 +55,7 @@ public sealed partial class RefreshTokenCommandHandler
             }
 
             var session = await _sessionIssuerService!.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: admin,
                     StaySignedIn: token.StaySignedIn,
@@ -64,8 +64,8 @@ public sealed partial class RefreshTokenCommandHandler
                     ReplaceRefreshToken: token,
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
-                    ImpersonatorAdminId: token.ImpersonatorAdminId,
-                    CheckPasswordExpiry: !token.ImpersonatorAdminId.HasValue,
+                    ImpersonatorAdminId: token.ImpersonatorUserId,
+                    CheckPasswordExpiry: !token.ImpersonatorUserId.HasValue,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
                 ),

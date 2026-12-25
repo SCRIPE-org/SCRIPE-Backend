@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -24,7 +25,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOptions<CentralFederationOptions> _federationOptions;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly ICustomerAccountRepository? _customerAccountRepository;
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly ITenantRepository? _tenantRepository;
@@ -39,7 +40,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         IIdEncryptionService idEncryption,
         IOptions<CentralFederationOptions> federationOptions,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         ICustomerAccountRepository? customerAccountRepository = null,
         IAccountRevocationCache? accountRevocationCache = null,
         ITenantRepository? tenantRepository = null,
@@ -115,6 +116,13 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         }
 
         var ticket = consumed.Ticket!;
+        if (!AccountPrincipalTypes.IsValidFamily(ticket.PrincipalType))
+        {
+            return Result.Failure<ExternalAuthHandoffResultDto>(
+                Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"])
+            );
+        }
+
         var isLink = string.Equals(
             ticket.Purpose,
             ExternalAuthPurposes.Link,
@@ -203,7 +211,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
                 ? _idEncryption.Encrypt(ticket.TargetTenantId.Value)
                 : null,
             TargetTenantCode: ticket.TargetTenantCode,
-            Type: ticket.PrincipalType ?? "admin",
+            Type: ticket.PrincipalType,
             Linked: false,
             RequiresWorkspaceSelection: ticket.RequiresWorkspaceSelection,
             AvailableWorkspaces: ticket.AvailableWorkspaces,

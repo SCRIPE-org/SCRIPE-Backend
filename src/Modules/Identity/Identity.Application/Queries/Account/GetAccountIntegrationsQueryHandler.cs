@@ -23,7 +23,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IAuditLogRepository? _auditLogRepository;
@@ -39,7 +39,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IAuditLogRepository? auditLogRepository = null,

@@ -517,7 +517,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         resolvedSummary.Value.Source.Should().Be(expectedSource);
 
         var notificationService = Substitute.For<INotificationService>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         adminReader
             .GetAdminsWithPermissionAsync(
                 tenantId,
@@ -525,7 +525,7 @@ public sealed class PersonnelDirectoryIntegrationTests
                 branchId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(Array.Empty<AdminSummary>());
+            .Returns(Array.Empty<UserSummary>());
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
         tenantResolver
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())

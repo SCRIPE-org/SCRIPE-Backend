@@ -407,8 +407,8 @@ public sealed class NotificationServiceDurabilityTests
                 Code = $"t-{tenantId:N}"[..16],
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = userId,
                 TenantId = tenantId,

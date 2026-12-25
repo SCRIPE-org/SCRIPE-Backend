@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class BeginPasskeyAuthenticationHandler
     : IRequestHandler<BeginPasskeyAuthenticationCommand, Result<PasskeyAuthenticationOptions>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -44,7 +44,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <param name="idEncryption">Optional ID encryption service for passkey hints.</param>
     /// <param name="localizer">Optional localizer for user-facing error responses.</param>
     public BeginPasskeyAuthenticationHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,

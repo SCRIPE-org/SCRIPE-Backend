@@ -97,7 +97,7 @@ public sealed class WorkspaceEntryControllersTests
     public async Task AccountController_SetAndResetWorkspaceEntry_ForwardCommandsCorrectly()
     {
         var sender = Substitute.For<ISender>();
-        var dto = new AdminWorkspaceEntryPreferenceDto(
+        var dto = new UserWorkspaceEntryPreferenceDto(
             "crm",
             "platform",
             "menu:crm-leads",

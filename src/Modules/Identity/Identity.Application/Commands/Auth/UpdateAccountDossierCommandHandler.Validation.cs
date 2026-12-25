@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
 {
     private async Task<Error?> ValidateIdentityChangeAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         UpdateAccountDossierCommand request,
         string? incomingEmail,
         string? incomingUsername,
@@ -145,7 +145,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
     }
 
     private async Task DispatchIdentityChangeNotificationAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         List<string> changes,
         CancellationToken ct
     )
@@ -175,7 +175,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
     }
 
     private async Task<Result<AccountDossierDto>> ResolveDossierAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         CancellationToken ct
     )
     {

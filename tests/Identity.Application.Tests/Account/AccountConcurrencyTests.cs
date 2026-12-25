@@ -34,10 +34,10 @@ public sealed class AccountConcurrencyTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
             ThemeMode = "dark",
         };
@@ -115,7 +115,7 @@ public sealed class AccountConcurrencyTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -123,10 +123,10 @@ public sealed class AccountConcurrencyTests
             Email = "seif@scripe.org",
             PasswordHash = "hash",
         };
-        var secProfile = new AdminSecurityProfile
+        var secProfile = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = tenantId,
         };
         var staleVersion = new byte[] { 1, 2, 3, 4 };

@@ -447,6 +447,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             [
                 new Claim(ClaimTypes.NameIdentifier, delegatedAdminId.ToString("D")),
                 new Claim("sub", delegatedAdminId.ToString("D")),
+                new Claim("principal_type", "user"),
                 new Claim("admin", "true"),
             ],
             "Bearer"
@@ -959,11 +960,11 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -1319,7 +1320,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var homeTenantId = Guid.NewGuid();
 
         // 1. UpdateCurrentAdminSettings accepts legacy {"allowedPaths":["colorTheme"]} whitelist format
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -1327,7 +1328,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             Username = "legacy_admin",
             PasswordHash = "h",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
@@ -1659,7 +1660,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         byIdObjectOk.IsSuccess.Should().BeTrue();
 
         // 3. Nested dotted paths work in UpdateCurrentAdminSettingsCommandHandler & UpdateAccountDossierCommandHandler
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = childId,
@@ -1667,7 +1668,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             Username = "nested_admin",
             PasswordHash = "h",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())

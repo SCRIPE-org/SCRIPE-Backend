@@ -166,7 +166,7 @@ public sealed partial class SudoService
     }
 
     private async Task<FactorPolicyEvaluation> EvaluateFactorPolicyAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         CancellationToken ct
     )
     {

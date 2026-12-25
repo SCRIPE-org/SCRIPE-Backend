@@ -22,7 +22,7 @@ public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSess
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly ILogger<RejectQrSessionCommandHandler> _logger;
@@ -33,7 +33,7 @@ public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSess
     public RejectQrSessionCommandHandler(
         ICurrentUser currentUser,
         IQrLoginSessionRepository sessionRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IAuditService auditService,
         ILocalizer localizer,
         ILogger<RejectQrSessionCommandHandler> logger

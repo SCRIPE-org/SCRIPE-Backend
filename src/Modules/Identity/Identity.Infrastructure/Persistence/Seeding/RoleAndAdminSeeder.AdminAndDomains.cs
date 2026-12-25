@@ -23,7 +23,7 @@ public static partial class RoleAndAdminSeeder
     )
     {
         var existingAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
@@ -51,7 +51,7 @@ public static partial class RoleAndAdminSeeder
                     "SuperAdmin"
                 );
 
-            var newAdmin = new Admin
+            var newAdmin = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 Username = InternalTenantConstants.PlatformSuperAdminUsername,
@@ -68,7 +68,7 @@ public static partial class RoleAndAdminSeeder
                 PhoneNumber = "+201555186702",
                 IsAccountActivated = true,
             };
-            await context.Admins.AddAsync(newAdmin, ct);
+            await context.Users.AddAsync(newAdmin, ct);
             await context.SaveChangesAsync(ct);
             context.ChangeTracker.Clear();
 
@@ -82,21 +82,21 @@ public static partial class RoleAndAdminSeeder
 
         // Ensure admin has the SYSTEM_SUPER_ADMIN role
         var hasRole = await context
-            .Set<AdminRole>()
+            .Set<UserRole>()
             .AsNoTracking()
-            .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == superAdminRoleId, ct);
+            .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == superAdminRoleId, ct);
 
         if (!hasRole)
         {
             logger.LogWarning("Super admin missing SYSTEM_SUPER_ADMIN role assignment — fixing...");
 
             await context
-                .Set<AdminRole>()
+                .Set<UserRole>()
                 .AddAsync(
-                    new AdminRole
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         RoleId = superAdminRoleId,
                         InheritToChildren = true,
                         IsActive = true,

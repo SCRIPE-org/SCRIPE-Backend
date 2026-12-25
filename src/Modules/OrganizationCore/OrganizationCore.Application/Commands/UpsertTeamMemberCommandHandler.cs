@@ -23,7 +23,7 @@ public sealed class UpsertTeamMemberCommandHandler
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminReader? _adminReader;
+    private readonly IUserReader? _adminReader;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
@@ -35,7 +35,7 @@ public sealed class UpsertTeamMemberCommandHandler
         IOrganizationCoreUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IAdminReader? adminReader = null,
+        IUserReader? adminReader = null,
         IDepartmentRepository? departmentRepository = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,

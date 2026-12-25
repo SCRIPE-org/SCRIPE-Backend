@@ -250,7 +250,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("tampered-ciphertext").Returns((Guid?)null);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
         var sessionSvc = Substitute.For<IExternalAdminSessionService>();
         var loc = Substitute.For<ILocalizer>();

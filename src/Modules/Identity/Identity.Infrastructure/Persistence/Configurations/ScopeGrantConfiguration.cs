@@ -21,20 +21,20 @@ public class ScopeGrantConfiguration : IEntityTypeConfiguration<ScopeGrant>
 
         builder.HasIndex(g => new
         {
-            g.AdminId,
+            g.UserId,
             g.PermissionId,
             g.IsRevoked,
         });
-        builder.HasIndex(g => g.AdminId);
+        builder.HasIndex(g => g.UserId);
         builder.HasIndex(g => g.TenantId).HasDatabaseName("IX_scope_grants_tenant_id");
         builder.HasIndex(g => g.DelegationId);
         builder.HasIndex(g => g.ExpiresAt);
         builder.HasIndex(g => g.IsDeleted);
 
         builder
-            .HasOne(g => g.Admin)
+            .HasOne(g => g.User)
             .WithMany()
-            .HasForeignKey(g => g.AdminId)
+            .HasForeignKey(g => g.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

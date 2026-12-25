@@ -21,7 +21,7 @@ public sealed class BulkDeleteAllRolesCommandHandler(
     ILocalizer localizer,
     IDataScopeService dataScopeService,
     ITenantGuardianService? guardianService = null,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
     IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>

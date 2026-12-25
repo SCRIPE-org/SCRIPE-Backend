@@ -143,7 +143,7 @@ public sealed class AccountSetupController : ControllerBase
     [HttpPost("resend")]
     [Authorize]
     [AdminOnly]
-    [PermissionRequired("admins.update")]
+    [PermissionRequired("users.update")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]

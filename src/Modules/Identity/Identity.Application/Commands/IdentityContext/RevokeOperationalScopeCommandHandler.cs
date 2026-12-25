@@ -88,12 +88,12 @@ public sealed class RevokeOperationalScopeCommandHandler
 
         grant.IsRevoked = true;
         grant.RevokedAt = DateTime.UtcNow;
-        grant.RevokedByAdminId = _currentUser.Id.Value;
+        grant.RevokedByUserId = _currentUser.Id.Value;
         _grants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
         if (_scopeCacheStamp is not null)
         {
-            await _scopeCacheStamp.BumpAsync(grant.AdminId, grant.TenantId, ct);
+            await _scopeCacheStamp.BumpAsync(grant.UserId, grant.TenantId, ct);
         }
         return Result.Success();
     }

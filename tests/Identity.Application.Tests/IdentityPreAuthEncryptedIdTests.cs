@@ -67,8 +67,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
     [MemberData(nameof(BadTenantIds))]
     public async Task AdminLogin_MalformedTenantId_NotThrow(string badTenantId)
     {
-        var handler = new AdminLoginCommandHandler(
-            Substitute.For<IAdminRepository>(),
+        var handler = new UserLoginCommandHandler(
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IPasswordHasher>(),
@@ -87,12 +87,12 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IRoleMenuItemRepository>(),
             Localizer(),
             Substitute.For<IMapper>(),
-            Substitute.For<ILogger<AdminLoginCommandHandler>>(),
+            Substitute.For<ILogger<UserLoginCommandHandler>>(),
             Substitute.For<IEmailSender>(),
             Substitute.For<IAccountSetupService>()
         );
 
-        var command = new AdminLoginCommand("someone", "pw", badTenantId, "device", "127.0.0.1");
+        var command = new UserLoginCommand("someone", "pw", badTenantId, "device", "127.0.0.1");
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should()
@@ -112,19 +112,19 @@ public sealed class IdentityPreAuthEncryptedIdTests
         string badTenantId
     )
     {
-        var handler = new AdminRequestPasswordResetCommandHandler(
+        var handler = new UserRequestPasswordResetCommandHandler(
             Substitute.For<IOtpService>(),
             Substitute.For<IEmailSender>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IPasswordResetTokenRepository>(),
             Substitute.For<ITenantUrlResolver>(),
             Substitute.For<ISecurityPolicyService>(),
             _realIdEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<ILogger<AdminRequestPasswordResetCommandHandler>>()
+            Substitute.For<ILogger<UserRequestPasswordResetCommandHandler>>()
         );
 
-        var command = new AdminRequestPasswordResetCommand("someone@example.com", badTenantId);
+        var command = new UserRequestPasswordResetCommand("someone@example.com", badTenantId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -135,7 +135,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
     }
 
     private static IPasswordMutationService CreateAdminResetMutationService(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork? unitOfWork = null,
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
@@ -223,7 +223,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             .Returns(true);
 
         var validTenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = validTenantId,
@@ -234,13 +234,13 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsAccountActivated = true,
         };
 
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository
             .GetAllByEmailForPasswordResetAsync("someone@example.com", Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
 
         var uow = CreateTxUnitOfWork();
-        var handler = new AdminResetPasswordWithOtpCommandHandler(
+        var handler = new UserResetPasswordWithOtpCommandHandler(
             otpService,
             adminRepository,
             Substitute.For<IPasswordResetTokenRepository>(),
@@ -250,7 +250,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Localizer()
         );
 
-        var command = new AdminResetPasswordWithOtpCommand(
+        var command = new UserResetPasswordWithOtpCommand(
             "someone@example.com",
             "123456",
             "NewPassword@123",
@@ -300,7 +300,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             )
             .Returns(true);
 
-        var adminA = new Admin
+        var adminA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -310,7 +310,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminB = new Admin
+        var adminB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -321,17 +321,17 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsAccountActivated = true,
         };
 
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository
             .GetAllByEmailForPasswordResetAsync("shared@example.com", Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { adminA, adminB });
+            .Returns(new List<global::Identity.Domain.Entities.User> { adminA, adminB });
 
         var refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var auditHubSubscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
         var uow = CreateTxUnitOfWork();
 
-        var handler = new AdminResetPasswordWithOtpCommandHandler(
+        var handler = new UserResetPasswordWithOtpCommandHandler(
             otpService,
             adminRepository,
             Substitute.For<IPasswordResetTokenRepository>(),
@@ -347,7 +347,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Localizer()
         );
 
-        var command = new AdminResetPasswordWithOtpCommand(
+        var command = new UserResetPasswordWithOtpCommand(
             "shared@example.com",
             "123456",
             "NewPassword@123",
@@ -378,7 +378,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
     )
     {
         var handler = new RequestMagicLinkLoginCommandHandler(
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IEmailSender>(),
             _realIdEncryption,
             Substitute.For<ITenantUrlResolver>(),
@@ -402,7 +402,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
     public async Task VerifyMagicLinkLogin_MalformedTenantId_NotThrow(string badTenantId)
     {
         var handler = new VerifyMagicLinkLoginCommandHandler(
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -438,7 +438,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
     public async Task Verify2FA_MalformedTenantId_NotThrow(string badTenantId)
     {
         var handler = new Verify2FACommandHandler(
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),

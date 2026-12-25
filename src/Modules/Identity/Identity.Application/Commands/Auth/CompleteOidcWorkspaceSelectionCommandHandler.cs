@@ -24,7 +24,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
 {
     private readonly ICacheService _cache;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IExternalAdminSessionService _adminSessionService;
     private readonly ILocalizer _l;
@@ -44,7 +44,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     public CompleteOidcWorkspaceSelectionCommandHandler(
         ICacheService cache,
         IIdEncryptionService idEncryption,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IExternalLoginRepository externalLoginRepository,
         IExternalAdminSessionService adminSessionService,
         ILocalizer localizer,
@@ -234,7 +234,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                     ProviderName = loginData.ProviderName,
                     ProviderKey = loginData.ProviderKey,
                     Email = loginData.Email,
-                    AdminId = chosen.Id,
+                    UserId = chosen.Id,
                     LinkedAt = DateTime.UtcNow,
                     LastUsedAt = DateTime.UtcNow,
                 },

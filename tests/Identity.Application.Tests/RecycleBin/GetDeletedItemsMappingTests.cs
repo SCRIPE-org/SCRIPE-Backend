@@ -46,7 +46,7 @@ public sealed class GetDeletedItemsMappingTests
             Code = "AHLY",
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -58,7 +58,7 @@ public sealed class GetDeletedItemsMappingTests
             DeletedAt = DateTime.UtcNow.AddDays(-2),
         };
 
-        var adminWithoutEmail = new Admin
+        var adminWithoutEmail = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -72,7 +72,7 @@ public sealed class GetDeletedItemsMappingTests
 
         var repo = Substitute.For<IRecycleBinRepository>();
         repo.GetDeletedAdminsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin, adminWithoutEmail });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin, adminWithoutEmail });
         repo.GetDeletedCustomerAccountsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAccount>());
         repo.GetDeletedRolesAsync(tenantId, Arg.Any<CancellationToken>()).Returns(new List<Role>());
@@ -113,7 +113,7 @@ public sealed class GetDeletedItemsMappingTests
         var tenantB = Guid.NewGuid();
         var tenantUnassigned = Guid.NewGuid();
 
-        var adminA = new Admin
+        var adminA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA,
@@ -123,7 +123,7 @@ public sealed class GetDeletedItemsMappingTests
             LastName = "One",
             DeletedAt = DateTime.UtcNow.AddDays(-3),
         };
-        var adminB = new Admin
+        var adminB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantB,
@@ -141,12 +141,12 @@ public sealed class GetDeletedItemsMappingTests
 
         var repo = Substitute.For<IRecycleBinRepository>();
         repo.GetDeletedAdminsAsync(tenantA, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { adminA });
+            .Returns(new List<global::Identity.Domain.Entities.User> { adminA });
         repo.GetDeletedAdminsAsync(tenantB, Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { adminB });
+            .Returns(new List<global::Identity.Domain.Entities.User> { adminB });
         repo.GetDeletedAdminsAsync(tenantUnassigned, Arg.Any<CancellationToken>())
             .Returns(
-                new List<Admin>
+                new List<global::Identity.Domain.Entities.User>
                 {
                     new()
                     {

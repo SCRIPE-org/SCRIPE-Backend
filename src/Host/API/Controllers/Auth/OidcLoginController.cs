@@ -3,6 +3,7 @@ using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
@@ -102,6 +103,12 @@ public sealed class OidcLoginController : ControllerBase
                 {
                     new Claim(ClaimTypes.NameIdentifier, identityData.Id.ToString()),
                     new Claim(ClaimTypes.Name, identityData.Username),
+                    new Claim(
+                        AccountPrincipalTypes.ClaimName,
+                        identityData.IsAdmin
+                            ? AccountPrincipalTypes.User
+                            : AccountPrincipalTypes.CustomerAccount
+                    ),
                     new Claim("admin", identityData.IsAdmin ? "true" : "false"),
                 };
 

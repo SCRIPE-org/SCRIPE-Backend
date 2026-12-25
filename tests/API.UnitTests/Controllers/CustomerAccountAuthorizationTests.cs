@@ -44,7 +44,7 @@ public sealed class CustomerAccountAuthorizationTests
             claims.Add(new Claim("tenantId", tenantId.ToString()));
         }
         if (scenario == "duplicate")
-            claims.Add(new Claim("principal_type", "admin"));
+            claims.Add(new Claim("principal_type", "user"));
         if (scenario == "impersonation")
             claims.Add(new Claim("imp", "true"));
         if (scenario == "plugin")

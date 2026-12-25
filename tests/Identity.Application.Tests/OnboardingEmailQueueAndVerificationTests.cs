@@ -135,18 +135,18 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        Admin? provisionedAdmin = null;
-        var adminRepo = Substitute.For<IAdminRepository>();
+        global::Identity.Domain.Entities.User? provisionedAdmin = null;
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
-            .AddAsync(Arg.Do<Admin>(a => provisionedAdmin = a), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(ci.Arg<Admin>()));
+            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(a => provisionedAdmin = a), Arg.Any<CancellationToken>())
+            .Returns(ci => Task.FromResult(ci.Arg<global::Identity.Domain.Entities.User>()));
         adminRepo
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => provisionedAdmin);
 
         var adminSecurityService = Substitute.For<IAdminSecurityService>();
         adminSecurityService
-            .ExtractTokenData(Arg.Any<Admin>())
+            .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(new TokenGenerationModel([], [], null, null, [], [], false));
 
         var jwtService = Substitute.For<IJwtService>();
@@ -373,11 +373,11 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         ).Handle(new SendSignupOtpCommand("new@scripe.test"), CancellationToken.None);
 
         var adminId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,

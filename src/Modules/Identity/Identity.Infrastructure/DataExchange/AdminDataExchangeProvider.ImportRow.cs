@@ -14,9 +14,9 @@ public sealed partial class AdminDataExchangeProvider
         DataExchangeExecutionContext context,
         PreloadedChunkAssignability assignability,
         ICollection<CollidingAdminProjection> collidingAdmins,
-        IReadOnlyDictionary<Guid, Admin> byId,
-        Dictionary<string, Admin> byEmail,
-        Dictionary<string, Admin> byUsername,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> byId,
+        Dictionary<string, global::Identity.Domain.Entities.User> byEmail,
+        Dictionary<string, global::Identity.Domain.Entities.User> byUsername,
         IReadOnlyDictionary<string, Role> rolesByCode,
         IReadOnlyDictionary<string, UserGroup> groupsByCode,
         ICollection<DataExchangeGeneratedCredential> credentials,
@@ -109,7 +109,7 @@ public sealed partial class AdminDataExchangeProvider
                 "Prefixed administrator username exceeds maximum length of 100 characters."
             );
 
-        Admin? existing = null;
+        global::Identity.Domain.Entities.User? existing = null;
         if (
             IdentityDataExchangeHelpers.TryResolveTargetId(row) is { } targetId
             && byId.TryGetValue(targetId, out var foundById)

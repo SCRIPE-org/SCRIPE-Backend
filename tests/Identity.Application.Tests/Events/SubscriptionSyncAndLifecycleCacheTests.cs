@@ -9,10 +9,10 @@ using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Events;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -308,10 +308,10 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         };
         child.Suspend("Parent tenant suspended.", "ParentSuspended");
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetPagedAsync(1, 100)
-            .ReturnsForAnyArgs(((IReadOnlyList<Admin>)Array.Empty<Admin>(), 0));
+            .ReturnsForAnyArgs(((IReadOnlyList<global::Identity.Domain.Entities.User>)Array.Empty<global::Identity.Domain.Entities.User>(), 0));
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
@@ -421,8 +421,8 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         // 1. GetCurrentPrincipalQueryHandler strips CRM + PlatformOnly while preserving IsGloballyAvailable
         using var memCache = new MemoryCache(new MemoryCacheOptions());
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var admin = new Admin
+        var adminRepo = Substitute.For<IUserRepository>();
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenantId,
@@ -478,9 +478,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<AdminResponse>(admin)
+            .Map<UserResponse>(admin)
             .Returns(
-                new AdminResponse(
+                new UserResponse(
                     adminId.ToString("N"),
                     "member-admin",
                     "Test",
@@ -541,7 +541,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(admin);
+        db.Users.Add(admin);
         db.Permissions.AddRange(
             new Permission
             {
@@ -614,11 +614,11 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "SALES",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();

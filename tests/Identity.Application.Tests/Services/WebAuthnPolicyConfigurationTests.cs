@@ -149,7 +149,7 @@ public sealed class WebAuthnPolicyConfigurationTests
         var webAuthnService = CreateService(Environments.Production, opts);
 
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "passkey.ttl.admin",
@@ -158,7 +158,7 @@ public sealed class WebAuthnPolicyConfigurationTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -168,12 +168,12 @@ public sealed class WebAuthnPolicyConfigurationTests
         passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new List<AdminPasskey>
+                new List<UserPasskey>
                 {
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         CredentialId = "AQIDBA",
                         PublicKey = "AQIDBA",
                         DeviceName = "Key 1",

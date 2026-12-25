@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
 
 namespace Identity.Application.Services;

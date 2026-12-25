@@ -35,10 +35,10 @@ public sealed class SovereignAccountWorldTests
         var adminId = Guid.NewGuid();
         _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = allowedCidrsJson,
                 }
             );
@@ -136,7 +136,7 @@ public sealed class SovereignAccountWorldTests
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -150,7 +150,7 @@ public sealed class SovereignAccountWorldTests
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new AdminSecurityProfile { Id = Guid.NewGuid(), AdminId = adminId });
+            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), UserId = adminId });
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
@@ -259,7 +259,7 @@ public sealed class SovereignAccountWorldTests
         var permAdminsView = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "view",
         };
         var permCrmRead = new Permission
@@ -290,18 +290,18 @@ public sealed class SovereignAccountWorldTests
                 },
             ],
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,
             Username = "pat.operator",
             Email = "pat@scripe.org",
             PasswordHash = "hash",
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
@@ -341,7 +341,7 @@ public sealed class SovereignAccountWorldTests
             new CreateAccountIntegrationItemRequest(
                 ItemType: "PAT",
                 Name: "Enterprise BI Sync CLI",
-                Scopes: ["admins.view", "crm.read"],
+                Scopes: ["users.view", "crm.read"],
                 ExpiresInDays: 90,
                 AllowedCidrs: ["10.10.0.0/16"]
             )

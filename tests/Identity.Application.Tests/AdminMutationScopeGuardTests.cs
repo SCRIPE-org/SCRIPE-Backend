@@ -1,5 +1,5 @@
 using AstraFlow.Assertions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Xunit;
 
@@ -38,7 +38,7 @@ public sealed class AdminMutationScopeGuardTests
     public void CanMutateAccount_ShouldAllowRoleFreeTenantAccountInItsHomeTenant()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin { TenantId = tenantId, AdminRoles = [] };
+        var admin = new global::Identity.Domain.Entities.User { TenantId = tenantId, UserRoles = [] };
 
         AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
     }
@@ -59,7 +59,7 @@ public sealed class AdminMutationScopeGuardTests
         var tenantId = Guid.NewGuid();
         var admin = CreateAdmin(tenantId);
         admin.TenantId = tenantId;
-        admin.AdminRoles.Add(new AdminRole { TenantId = null });
+        admin.UserRoles.Add(new UserRole { TenantId = null });
 
         AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
     }
@@ -93,13 +93,13 @@ public sealed class AdminMutationScopeGuardTests
         AdminMutationScopeGuard.CanMutateAccount(admin, [membershipTenant]).Should().BeFalse();
     }
 
-    private static Admin CreateAdmin(params Guid[] tenantIds)
+    private static global::Identity.Domain.Entities.User CreateAdmin(params Guid[] tenantIds)
     {
-        return new Admin
+        return new global::Identity.Domain.Entities.User
         {
             TenantId = tenantIds.Length > 0 ? tenantIds[0] : null,
-            AdminRoles = tenantIds
-                .Select(tenantId => new AdminRole { TenantId = tenantId })
+            UserRoles = tenantIds
+                .Select(tenantId => new UserRole { TenantId = tenantId })
                 .ToList(),
         };
     }

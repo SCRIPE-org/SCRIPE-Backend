@@ -96,7 +96,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
         var handler = new UpsertRoleWorkspaceEntriesCommandHandler(
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -207,7 +207,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         roleRepo
             .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(zeroPermRole);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-zero").Returns(roleId);
         var dataScope = Substitute.For<IDataScopeService>();
@@ -441,7 +441,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -492,7 +492,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -527,7 +527,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -551,7 +551,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
             var del = new DeleteRoleWorkspaceEntryCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new WorkspaceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
@@ -763,7 +763,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             Substitute.For<ICacheService>(),
             CreateLocalizer(),
             reqFields,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             validator,
             Substitute.For<ILogger<AssignPermissionsToRoleCommandHandler>>(),
             auditSvc,

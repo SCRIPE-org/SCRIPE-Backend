@@ -3,13 +3,13 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Authorization;
-using Admin = Identity.Domain.Entities.Admin;
+using Admin = Identity.Domain.Entities.User;
 using Role = Identity.Domain.Entities.Role;
 
 namespace AuthorizationGates.Tests;
@@ -57,7 +57,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(ImpersonateAdminCommandHandler),
+        typeof(ImpersonateUserCommandHandler),
         "a non-Super-Admin may not impersonate a Super Admin"
     )]
     public async Task Impersonate_ShouldRefuse_WhenTheTargetIsASuperAdminAndTheCallerIsNot()
@@ -85,7 +85,7 @@ public sealed class PrivilegeEscalationRefusalTests
         );
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -100,7 +100,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(ImpersonateAdminCommandHandler),
+        typeof(ImpersonateUserCommandHandler),
         "the target may hold no permission the caller lacks"
     )]
     public async Task Impersonate_ShouldRefuse_WhenTheTargetHoldsAPermissionTheCallerLacks()
@@ -113,16 +113,16 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view", "admins.update");
+            .WithPermissions("users.view", "users.update");
 
         var tokenData = TokenDataFor(
             target,
-            permissions: ["admins.view", "admins.update", "admins.delete"]
+            permissions: ["users.view", "users.update", "users.delete"]
         );
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -131,7 +131,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(ImpersonateAdminCommandHandler),
+        typeof(ImpersonateUserCommandHandler),
         "the target must be at least as field-restricted as the caller"
     )]
     public async Task Impersonate_ShouldRefuse_WhenTheCallerIsFieldRestrictedAndTheTargetIsNot()
@@ -146,15 +146,15 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view")
-            .WithRestrictedFields("admins", "salary");
+            .WithPermissions("users.view")
+            .WithRestrictedFields("users", "salary");
 
-        var tokenData = TokenDataFor(target, permissions: ["admins.view"], restrictedFields: []);
+        var tokenData = TokenDataFor(target, permissions: ["users.view"], restrictedFields: []);
 
         var (handler, _) = BuildImpersonateHandler(caller, target, tokenData);
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -173,19 +173,19 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view")
-            .WithRestrictedFields("admins", "salary");
+            .WithPermissions("users.view")
+            .WithRestrictedFields("users", "salary");
 
         var tokenData = TokenDataFor(
             target,
-            permissions: ["admins.view"],
-            restrictedFields: new Dictionary<string, List<string>> { ["admins"] = ["salary"] }
+            permissions: ["users.view"],
+            restrictedFields: new Dictionary<string, List<string>> { ["users"] = ["salary"] }
         );
 
         var (handler, permissionCache) = BuildImpersonateHandler(caller, target, tokenData);
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -226,7 +226,7 @@ public sealed class PrivilegeEscalationRefusalTests
         );
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -238,7 +238,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(AssignRoleToAdminCommandHandler),
+        typeof(AssignRoleToUserCommandHandler),
         "a caller may not assign a role at or above its own best role priority"
     )]
     public async Task AssignRole_ShouldRefuse_WhenTheRoleOutranksTheCallersOwnBestPriority()
@@ -271,7 +271,7 @@ public sealed class PrivilegeEscalationRefusalTests
         );
 
         var result = await handler.Handle(
-            new AssignRoleToAdminCommand(TargetId.ToString(), role.Id.ToString(), null),
+            new AssignRoleToUserCommand(TargetId.ToString(), role.Id.ToString(), null),
             CancellationToken.None
         );
 
@@ -313,7 +313,7 @@ public sealed class PrivilegeEscalationRefusalTests
         );
 
         var result = await handler.Handle(
-            new AssignRoleToAdminCommand(TargetId.ToString(), role.Id.ToString(), null),
+            new AssignRoleToUserCommand(TargetId.ToString(), role.Id.ToString(), null),
             CancellationToken.None
         );
 
@@ -322,7 +322,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(ImpersonateAdminCommandHandler),
+        typeof(ImpersonateUserCommandHandler),
         "Personal Access Token callers cannot impersonate admins even when SystemProtectedAdmin is set"
     )]
     public async Task Impersonate_ShouldRefuse_WhenCallerUsesPersonalAccessToken()
@@ -339,7 +339,7 @@ public sealed class PrivilegeEscalationRefusalTests
         var (handler, _) = BuildImpersonateHandler(patCaller, target, TokenDataFor(target));
 
         var result = await handler.Handle(
-            new ImpersonateAdminCommand(TargetId.ToString()),
+            new ImpersonateUserCommand(TargetId.ToString()),
             CancellationToken.None
         );
 
@@ -396,11 +396,11 @@ public sealed class PrivilegeEscalationRefusalTests
         );
 
     private (
-        ImpersonateAdminCommandHandler Handler,
+        ImpersonateUserCommandHandler Handler,
         IAdminPermissionCache PermissionCache
     ) BuildImpersonateHandler(ICurrentUser caller, Admin target, TokenGenerationModel tokenData)
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
 
         var security = Substitute.For<IAdminSecurityService>();
@@ -408,7 +408,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
         var permissionCache = Substitute.For<IAdminPermissionCache>();
 
-        var handler = new ImpersonateAdminCommandHandler(
+        var handler = new ImpersonateUserCommandHandler(
             admins,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -426,11 +426,11 @@ public sealed class PrivilegeEscalationRefusalTests
     }
 
     private (
-        AssignRoleToAdminCommandHandler Handler,
+        AssignRoleToUserCommandHandler Handler,
         IIdentityUnitOfWork UnitOfWork
     ) BuildAssignRoleHandler(ICurrentUser caller, Admin target, Role role, Admin? callerWithRoles)
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetByIdAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
         admins.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns(callerWithRoles);
 
@@ -439,7 +439,7 @@ public sealed class PrivilegeEscalationRefusalTests
 
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
-        var handler = new AssignRoleToAdminCommandHandler(
+        var handler = new AssignRoleToUserCommandHandler(
             admins,
             roles,
             Substitute.For<ITenantRepository>(),

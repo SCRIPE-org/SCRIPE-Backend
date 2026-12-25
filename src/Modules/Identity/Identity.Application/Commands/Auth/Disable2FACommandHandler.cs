@@ -10,7 +10,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
-using AdminEntity = global::Identity.Domain.Entities.Admin;
+using AdminEntity = global::Identity.Domain.Entities.User;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
@@ -23,7 +23,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Disable2FACommandHandler
     : IRequestHandler<Disable2FACommand, Result<bool>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -45,7 +45,7 @@ public sealed partial class Disable2FACommandHandler
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
     /// </summary>
     public Disable2FACommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
@@ -111,7 +111,7 @@ public sealed partial class Disable2FACommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var policyTenantId = adminWithRoles.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",

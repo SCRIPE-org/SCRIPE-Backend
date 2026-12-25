@@ -156,7 +156,7 @@ public sealed class FeatureOverrideQuotaSyncTests
         );
         var adminsFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
@@ -259,7 +259,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "10"
                     && d["Venue.MaxResources"] == "50"
-                    && d["Identity.Admins.MaxPerTenant"] == "25"
+                    && d["Identity.Users.MaxPerTenant"] == "25"
                 ),
                 parentTenantId,
                 Arg.Any<CancellationToken>()
@@ -281,7 +281,7 @@ public sealed class FeatureOverrideQuotaSyncTests
         );
         var adminsFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
@@ -366,7 +366,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 tenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "25"
-                    && d["Identity.Admins.MaxPerTenant"] == "25"
+                    && d["Identity.Users.MaxPerTenant"] == "25"
                 ),
                 null,
                 Arg.Any<CancellationToken>()
@@ -502,7 +502,7 @@ public sealed class FeatureOverrideQuotaSyncTests
         );
         var adminsFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
@@ -583,7 +583,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 tenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "0"
-                    && d["Identity.Admins.MaxPerTenant"] == "3"
+                    && d["Identity.Users.MaxPerTenant"] == "3"
                 ),
                 null,
                 Arg.Any<CancellationToken>()
@@ -752,7 +752,7 @@ public sealed class FeatureOverrideQuotaSyncTests
         );
         var adminsFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
@@ -869,7 +869,7 @@ public sealed class FeatureOverrideQuotaSyncTests
 
         var ahlyAdminCounter = await harness.ReadAsync(
             DevSeedConstants.AhlyTenantId,
-            QuotaResourceTypes.Admin
+            QuotaResourceTypes.User
         );
         ahlyAdminCounter.Should().NotBeNull();
         ahlyAdminCounter!.Max.Should().Be(25);

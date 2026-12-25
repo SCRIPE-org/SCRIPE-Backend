@@ -39,7 +39,7 @@ public sealed partial class MustChangePasswordMiddleware
         MyRegex1(),
         // Get current principal profile
         MyRegex2(),
-        // Refresh token (admin + user active routes)
+        // Refresh token (user and customer account routes)
         MyRegex3(),
         MyRegex4(),
         // Logout
@@ -138,28 +138,28 @@ public sealed partial class MustChangePasswordMiddleware
     }
 
     [GeneratedRegex(
-        @"^/api/v\d+/admins/[^/]+/change-password$",
+        @"^/api/v\d+/users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/force-change-password$",
+        @"^/api/v\d+/auth/user/force-change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex1();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/principal$",
+        @"^/api/v\d+/auth/user/principal$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex2();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/refresh$",
+        @"^/api/v\d+/auth/user/refresh$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -173,7 +173,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex4();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/logout$",
+        @"^/api/v\d+/auth/user/logout$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -187,35 +187,35 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex6();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/revoke$",
+        @"^/api/v\d+/auth/user/revoke$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex7();
 
     [GeneratedRegex(
-        @"^/api/admins/[^/]+/change-password$",
+        @"^/api/users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex8();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/force-change-password$",
+        @"^/api/auth/user/force-change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex9();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/principal$",
+        @"^/api/auth/user/principal$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex10();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/refresh$",
+        @"^/api/auth/user/refresh$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -229,7 +229,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex12();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/logout$",
+        @"^/api/auth/user/logout$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -243,7 +243,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex14();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/revoke$",
+        @"^/api/auth/user/revoke$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -274,7 +274,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex CustomerAccountCurrentRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|customer-account)/password-policy$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/password-policy$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

@@ -13,7 +13,7 @@ namespace Identity.Domain.Entities;
 public class DeviceRegistration : AuditableEntity<Guid>
 {
     /// <summary>Owning admin (system/staff side). Mutually exclusive with CustomerAccountId.</summary>
-    public Guid? AdminId { get; set; }
+    public Guid? UserId { get; set; }
 
     /// <summary>Owning user (client side). Mutually exclusive with AdminId.</summary>
     public Guid? CustomerAccountId { get; set; }
@@ -55,7 +55,7 @@ public class DeviceRegistration : AuditableEntity<Guid>
 
     // Navigation
     /// <summary>Navigation property to the owning administrator, if admin-owned.</summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the owning end user, if user-owned.</summary>
     public virtual CustomerAccount? CustomerAccount { get; set; }

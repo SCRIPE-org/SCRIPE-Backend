@@ -115,7 +115,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
                 ctx.Response.StatusCode = StatusCodes.Status200OK;
                 ctx.Response.ContentType = "application/json";
                 await ctx.Response.WriteAsync(
-                    """{"purpose":"login","type":"admin","accessToken":"jwt-1","refreshToken":"rt-secret","staySignedIn":true}""",
+                    """{"purpose":"login","type":"user","accessToken":"jwt-1","refreshToken":"rt-secret","staySignedIn":true}""",
                     Encoding.UTF8
                 );
             },
@@ -133,7 +133,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             clock.Current
         );
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetRelayResponsePrincipalType("jwt-1").Returns("admin");
+        jwt.GetRelayResponsePrincipalType("jwt-1").Returns("user");
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         relayCtx.RequestServices = services;
@@ -142,7 +142,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
             .ToString()
             .Should()
-            .Be("admin");
+            .Be("user");
 
         relayCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         relayCtx
@@ -198,7 +198,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         // 1. Valid first use passes; replay fails with 401
         var first = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             """{"refreshToken":"rt-1"}""",
             clock.Current,
             nonce: "nonce-unique-1111111111"
@@ -207,7 +207,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
 
         var replay = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             """{"refreshToken":"rt-1"}""",
             clock.Current,
             nonce: "nonce-unique-1111111111"
@@ -220,7 +220,7 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         // 2. Expired ts (> 30s skew) rejected
         var expired = CreateSignedRequest(
             "POST",
-            "/api/v1/auth/admin/refresh",
+            "/api/v1/auth/user/refresh",
             "{}",
             clock.Current.AddSeconds(-35),
             nonce: "nonce-unique-2222222222"
@@ -314,9 +314,9 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
     [Theory]
     [InlineData(
         null,
-        "admin",
+        "user",
         true,
-        "/api/v1/auth/admin/refresh",
+        "/api/v1/auth/user/refresh",
         "SESSION_ROTATED_SIGN_IN_REQUIRED"
     )]
     [InlineData(
@@ -335,17 +335,18 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
     )]
     [InlineData(
         null,
-        "admin",
+        "user",
         true,
-        "/api/v1/admins/enc-admin-1/change-password",
+        "/api/v1/users/enc-admin-1/change-password",
         "PASSWORD_CHANGED_SIGN_IN_REQUIRED"
     )]
-    [InlineData(null, "admin")]
-    [InlineData("invalid", "admin")]
+    [InlineData(null, "user")]
+    [InlineData("invalid", "user")]
+    [InlineData("admin", "admin")]
     [InlineData("customer_account", "Customer_Account")]
-    [InlineData("admin", "admin", false)]
-    [InlineData("customer_account", "admin")]
-    [InlineData("admin", "customer_account")]
+    [InlineData("user", "user", false)]
+    [InlineData("customer_account", "user")]
+    [InlineData("user", "customer_account")]
     public async Task Relay_RejectsInvalidOrConflictingFamilyWithoutReturningTokens(
         string? validatedFamily,
         string declaredFamily,

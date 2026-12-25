@@ -569,10 +569,17 @@ public abstract class PartyKernelDbContext : BaseDbContext
         }
     }
 
+    protected override void ApplyConfigurations(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PartyKernelDbContext).Assembly);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PartyKernelDbContext).Assembly);
+        // Existing migrations use this exact table name for all providers.
+        modelBuilder.Entity<PartyLookupSearchTerm>().ToTable("PartyLookupSearchTerms");
+
         ApplyTenantFilters(modelBuilder);
     }
 }

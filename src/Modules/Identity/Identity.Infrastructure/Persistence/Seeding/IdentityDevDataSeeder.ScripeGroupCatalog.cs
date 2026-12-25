@@ -108,6 +108,6 @@ public partial class IdentityDevDataSeeder
             ["finance.payments"] =
                 "[\"amount\",\"allocatedAmount\",\"unallocatedAmount\",\"externalReference\"]",
             ["parties"] = "[\"linkedAdminId\",\"linkedCustomerAccountId\"]",
-            ["admins"] = "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]",
+            ["users"] = "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]",
         };
 }

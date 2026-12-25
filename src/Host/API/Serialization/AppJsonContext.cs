@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Core.Application.Common;
 using global::Identity.Application.DTOs.Account;
-using global::Identity.Application.DTOs.Admin;
+using global::Identity.Application.DTOs.User;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.CustomerAccount;
 using global::Identity.Application.DTOs.Menu;
@@ -29,21 +29,21 @@ namespace API.Serialization;
 [JsonSerializable(typeof(ActiveSessionResponse))]
 [JsonSerializable(typeof(List<ActiveSessionResponse>))]
 // Admin
-[JsonSerializable(typeof(AdminResponse))]
-[JsonSerializable(typeof(AdminListResponse))]
-[JsonSerializable(typeof(AdminRoleResponse))]
+[JsonSerializable(typeof(UserResponse))]
+[JsonSerializable(typeof(UserListResponse))]
+[JsonSerializable(typeof(UserRoleResponse))]
 [JsonSerializable(typeof(EffectiveLandingDiagnosticResponse))]
 [JsonSerializable(typeof(LandingResolutionCandidateTraceDto))]
 [JsonSerializable(typeof(WorkspaceEntryDiagnosticDto))]
 [JsonSerializable(typeof(WorkspaceEntryCandidateTraceDto))]
 [JsonSerializable(typeof(List<WorkspaceEntryDiagnosticDto>))]
 [JsonSerializable(typeof(List<WorkspaceEntryCandidateTraceDto>))]
-[JsonSerializable(typeof(List<AdminListResponse>))]
+[JsonSerializable(typeof(List<UserListResponse>))]
 // Account
 [JsonSerializable(typeof(AccountPreferencesDto))]
 [JsonSerializable(typeof(StartupPreferenceEntryDto))]
 [JsonSerializable(typeof(SetAdminWorkspaceEntryRequest))]
-[JsonSerializable(typeof(AdminWorkspaceEntryPreferenceDto))]
+[JsonSerializable(typeof(UserWorkspaceEntryPreferenceDto))]
 // Navigation & Menu
 [JsonSerializable(typeof(AuthorizedNavigationResponse))]
 [JsonSerializable(typeof(WorkspaceMenuGroup))]

@@ -107,7 +107,7 @@ public sealed class CrossTenantMembershipIsolationTests
             new Permission
             {
                 Id = adminsPermId,
-                Resource = "admins",
+                Resource = "users",
                 Action = "view",
                 RequiredModule = "Identity",
                 IsActive = true,
@@ -210,7 +210,7 @@ public sealed class CrossTenantMembershipIsolationTests
             }
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = homeTenantA,
@@ -219,12 +219,12 @@ public sealed class CrossTenantMembershipIsolationTests
             PasswordHash = "h",
             IsActive = true,
         };
-        db.Admins.Add(admin);
-        db.AdminRoles.Add(
-            new AdminRole
+        db.Users.Add(admin);
+        db.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = homeRole.Id,
                 IsActive = true,
             }
@@ -258,23 +258,23 @@ public sealed class CrossTenantMembershipIsolationTests
             IsActive = true,
         };
         db.UserGroups.AddRange(homeGroup, targetGroup, otherGroup);
-        db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+        db.UserGroupMemberships.AddRange(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = targetGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = otherGroup.Id,
             }
         );
@@ -290,7 +290,7 @@ public sealed class CrossTenantMembershipIsolationTests
             {
                 Id = Guid.NewGuid(),
                 UserGroupId = targetGroup.Id,
-                PermissionCode = "admins",
+                PermissionCode = "users",
                 RestrictedFieldsJson = "[\"phoneNumber\",\"email\"]",
             },
             new UserGroupRestriction
@@ -305,11 +305,11 @@ public sealed class CrossTenantMembershipIsolationTests
         var membership = new TenantMembership
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             MemberTenantId = targetTenantB,
             EffectiveRoleCode = "T_SCRIPE_CRM_MANAGER",
             GrantedAt = DateTime.UtcNow,
-            GrantedByAdminId = adminId,
+            GrantedByUserId = adminId,
         };
         db.TenantMemberships.Add(membership);
         await db.SaveChangesAsync();
@@ -318,7 +318,7 @@ public sealed class CrossTenantMembershipIsolationTests
             new StubProvider(
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("crm.opportunities", "read", "CRM", requiredFeature: "CRM.Enabled"),
-                Def("admins", "view", "Identity", isGloballyAvailable: true),
+                Def("users", "view", "Identity", isGloballyAvailable: true),
                 Def("parties", "view", "PartyKernel", isGloballyAvailable: true)
             ),
         ]);
@@ -340,8 +340,8 @@ public sealed class CrossTenantMembershipIsolationTests
             .Permissions.Should()
             .BeEquivalentTo(["crm.leads.view", "crm.opportunities.read"]);
         explicitCtx.RestrictedFields.Should().NotBeNull();
-        explicitCtx.RestrictedFields!.Should().ContainKey("admins");
-        explicitCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
+        explicitCtx.RestrictedFields!.Should().ContainKey("users");
+        explicitCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
         explicitCtx.RestrictedFields!.Should().NotContainKey("parties");
         explicitCtx.RestrictedFields!.Should().NotContainKey("crm.opportunities");
 
@@ -351,7 +351,7 @@ public sealed class CrossTenantMembershipIsolationTests
         var mirroredCtx = await resolver.ResolveAsync(adminId, targetTenantB);
         mirroredCtx.Should().NotBeNull();
         mirroredCtx!.RestrictedFields.Should().NotBeNull();
-        mirroredCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
+        mirroredCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
         mirroredCtx
             .RestrictedFields!["crm.opportunities"]
             .Should()
@@ -461,6 +461,7 @@ public sealed class CrossTenantMembershipIsolationTests
     {
         var claims = new List<Claim>
         {
+            new("principal_type", "user"),
             new("admin", "true"),
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new("auth_method", "pat"),

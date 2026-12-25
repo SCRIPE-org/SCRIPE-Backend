@@ -20,7 +20,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
@@ -590,7 +590,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdentifierForLoginAsync("ahly.admin", TenantA, Arg.Any<CancellationToken>())
             .Returns(ssoAdmin);
@@ -643,9 +643,9 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<Identity.Application.DTOs.Admin.AdminResponse>(Arg.Any<AdminEntity>())
+            .Map<Identity.Application.DTOs.User.UserResponse>(Arg.Any<AdminEntity>())
             .Returns(
-                new Identity.Application.DTOs.Admin.AdminResponse(
+                new Identity.Application.DTOs.User.UserResponse(
                     hybridAdmin.Id.ToString(),
                     hybridAdmin.Username,
                     null,
@@ -683,7 +683,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 )
             );
 
-        var handler = new AdminLoginCommandHandler(
+        var handler = new UserLoginCommandHandler(
             adminRepo,
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
@@ -701,7 +701,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             Substitute.For<IRoleMenuItemRepository>(),
             CreateLocalizer(),
             mapper,
-            NullLogger<AdminLoginCommandHandler>.Instance,
+            NullLogger<UserLoginCommandHandler>.Instance,
             Substitute.For<IEmailSender>(),
             Substitute.For<IAccountSetupService>(),
             securityPolicyService: securityPolicy,
@@ -710,7 +710,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         // 1. AuthBaseUrl does NOT bypass SsoOnly policy
         var ssoRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "ahly.admin",
                 "Pass#1234",
                 TenantId: "enc-tenant-a",
@@ -725,7 +725,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         // 2. AuthBaseUrl does NOT allow cross-tenant login when admin is not a member of Tenant B
         var crossTenantRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "ahly.admin",
                 "Pass#1234",
                 TenantId: "enc-tenant-b",
@@ -740,7 +740,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         // 3. Valid Hybrid tenant admin logging in from https://auth.scripe.org succeeds
         var okRes = await handler.Handle(
-            new AdminLoginCommand(
+            new UserLoginCommand(
                 "bravo.admin",
                 "Pass#1234",
                 TenantId: "enc-tenant-b",
@@ -803,7 +803,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "Browser",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );
@@ -817,7 +817,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = hybridAdmin.Id,
+                    UserId = hybridAdmin.Id,
                     TenantId = TenantB,
                     Token = "rt-admin",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -839,7 +839,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "Browser",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );

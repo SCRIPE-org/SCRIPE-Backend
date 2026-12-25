@@ -34,13 +34,13 @@ public sealed class QrLoginMfaEnrollmentTests
             Id = sessionId,
             SessionToken = "qr-token-mfa",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = adminId,
+            ApprovedByUserId = adminId,
             TenantId = tenantId,
             InitiatorIp = "127.0.0.1",
             InitiatorUserAgent = "Mozilla/5.0",
             ExpiresAt = DateTime.UtcNow.AddMinutes(3),
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "qr.mfa",
@@ -67,13 +67,13 @@ public sealed class QrLoginMfaEnrollmentTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt("qr-session-mfa").Returns(sessionId);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(

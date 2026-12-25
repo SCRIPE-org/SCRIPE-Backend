@@ -7,7 +7,7 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="Admin"/> entities by tenant ID.
 /// </summary>
-public sealed class AdminByTenantSpec : Specification<Admin>
+public sealed class AdminByTenantSpec : Specification<global::Identity.Domain.Entities.User>
 {
     private readonly Guid? _tenantId;
 
@@ -21,5 +21,5 @@ public sealed class AdminByTenantSpec : Specification<Admin>
     /// Builds the predicate expression matching admins for the configured tenant.
     /// </summary>
     /// <returns>An expression matching <see cref="Admin"/> entities by tenant ID.</returns>
-    public override Expression<Func<Admin, bool>> ToExpression() => a => a.TenantId == _tenantId;
+    public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() => a => a.TenantId == _tenantId;
 }

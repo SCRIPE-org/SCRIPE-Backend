@@ -21,7 +21,7 @@ public sealed class PartyMapsTests
             Id = Guid.NewGuid(),
             Type = PartyType.Person,
             DisplayName = "Mina",
-            LinkedAdminId = Guid.NewGuid(),
+            LinkedUserId = Guid.NewGuid(),
             LinkedCustomerAccountId = Guid.NewGuid(),
         };
 
@@ -29,7 +29,7 @@ public sealed class PartyMapsTests
         var list = entity.ToListResponse(ids);
 
         detail.Id.Should().Be($"enc-{entity.Id}");
-        detail.LinkedAdminId.Should().Be($"enc-{entity.LinkedAdminId}");
+        detail.LinkedAdminId.Should().Be($"enc-{entity.LinkedUserId}");
         detail.LinkedCustomerAccountId.Should().Be($"enc-{entity.LinkedCustomerAccountId}");
         list.LinkedAdminId.Should().Be(detail.LinkedAdminId);
         list.LinkedCustomerAccountId.Should().Be(detail.LinkedCustomerAccountId);

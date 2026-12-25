@@ -15,7 +15,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
     : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ILocalizer _l;
     private readonly ITenantRepository? _tenantRepository;
     private readonly IRlsElevationScope? _rlsElevation;
@@ -30,7 +30,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
     /// <param name="rlsElevation">Optional RLS elevation scope for OIDC/SAML subject claim lookup.</param>
     public GetOidcProfileClaimsQueryHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ILocalizer localizer,
         ITenantRepository? tenantRepository = null,
         IRlsElevationScope? rlsElevation = null

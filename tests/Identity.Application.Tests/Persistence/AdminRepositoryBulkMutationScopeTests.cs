@@ -20,26 +20,26 @@ public sealed class AdminRepositoryBulkMutationScopeTests
         var roleB = CreateRole(tenantB);
         var globalRoleDefinition = CreateRole(null);
         var inScope = CreateAdmin(tenantA, "in-scope");
-        inScope.AdminRoles = [CreateAdminRole(tenantA, roleA.Id)];
+        inScope.UserRoles = [CreateAdminRole(tenantA, roleA.Id)];
         var roleFree = CreateAdmin(tenantA, "role-free");
-        roleFree.AdminRoles = [];
+        roleFree.UserRoles = [];
 
         var sharedWithB = CreateAdmin(tenantA, "shared-foreign-role");
-        sharedWithB.AdminRoles = [CreateAdminRole(tenantB, roleB.Id)];
+        sharedWithB.UserRoles = [CreateAdminRole(tenantB, roleB.Id)];
 
         var globalRole = CreateAdmin(tenantA, "global-role");
-        globalRole.AdminRoles = [CreateAdminRole(null, globalRoleDefinition.Id)];
+        globalRole.UserRoles = [CreateAdminRole(null, globalRoleDefinition.Id)];
 
         var platformAdmin = CreateAdmin(null, "platform");
 
         var deletedForeignRole = CreateAdmin(tenantA, "deleted-foreign-role");
         var deletedAssignment = CreateAdminRole(tenantB, roleB.Id);
         deletedAssignment.IsDeleted = true;
-        deletedForeignRole.AdminRoles = [deletedAssignment];
+        deletedForeignRole.UserRoles = [deletedAssignment];
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
         db.Tenants.AddRange(CreateTenant(tenantA, "tenant-a"), CreateTenant(tenantB, "tenant-b"));
-        db.Admins.AddRange(
+        db.Users.AddRange(
             inScope,
             roleFree,
             sharedWithB,
@@ -50,9 +50,9 @@ public sealed class AdminRepositoryBulkMutationScopeTests
         db.Roles.AddRange(roleA, roleB, globalRoleDefinition);
         await db.SaveChangesAsync();
 
-        var repository = new AdminRepository(db, Substitute.For<ICurrentUser>());
+        var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var ids = await repository
-            .ApplyBulkMutationTenantScope(db.Admins, [tenantA])
+            .ApplyBulkMutationTenantScope(db.Users, [tenantA])
             .Select(admin => admin.Id)
             .ToListAsync();
 
@@ -67,12 +67,12 @@ public sealed class AdminRepositoryBulkMutationScopeTests
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
         db.Tenants.Add(CreateTenant(tenantId, "scope-tenant"));
-        db.Admins.Add(admin);
+        db.Users.Add(admin);
         await db.SaveChangesAsync();
 
-        var repository = new AdminRepository(db, Substitute.For<ICurrentUser>());
+        var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var ids = await repository
-            .ApplyBulkMutationTenantScope(db.Admins, [])
+            .ApplyBulkMutationTenantScope(db.Users, [])
             .Select(candidate => candidate.Id)
             .ToListAsync();
 
@@ -90,12 +90,12 @@ public sealed class AdminRepositoryBulkMutationScopeTests
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
         db.Tenants.AddRange(CreateTenant(tenantA, "ambient-a"), CreateTenant(tenantB, "ambient-b"));
-        db.Admins.AddRange(ownAdmin, otherTenantAdmin, platformAdmin);
+        db.Users.AddRange(ownAdmin, otherTenantAdmin, platformAdmin);
         await db.SaveChangesAsync();
 
-        var repository = new AdminRepository(db, Substitute.For<ICurrentUser>());
+        var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var ids = await repository
-            .ApplyBulkMutationTenantScope(db.Admins, null)
+            .ApplyBulkMutationTenantScope(db.Users, null)
             .Select(candidate => candidate.Id)
             .ToListAsync();
 
@@ -114,33 +114,33 @@ public sealed class AdminRepositoryBulkMutationScopeTests
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
         db.Tenants.Add(CreateTenant(tenantId, "guardian-tenant"));
-        db.Admins.AddRange(ordinary, protectedAdmin, lastSuperAdmin);
+        db.Users.AddRange(ordinary, protectedAdmin, lastSuperAdmin);
         await db.SaveChangesAsync();
 
-        var ids = await AdminRepository
-            .ApplyTenantGuardianProtection(db.Admins)
+        var ids = await UserRepository
+            .ApplyTenantGuardianProtection(db.Users)
             .Select(candidate => candidate.Id)
             .ToListAsync();
 
         ids.Should().ContainSingle().Which.Should().Be(ordinary.Id);
     }
 
-    private static Admin CreateAdmin(Guid? tenantId, string suffix)
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid? tenantId, string suffix)
     {
-        return new Admin
+        return new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Username = $"admin-{suffix}",
             Email = $"{suffix}@example.test",
             PasswordHash = "test-hash",
-            AdminRoles = [],
+            UserRoles = [],
         };
     }
 
-    private static AdminRole CreateAdminRole(Guid? tenantId, Guid roleId)
+    private static UserRole CreateAdminRole(Guid? tenantId, Guid roleId)
     {
-        return new AdminRole
+        return new UserRole
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,

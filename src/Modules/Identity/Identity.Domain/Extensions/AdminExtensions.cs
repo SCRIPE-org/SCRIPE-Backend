@@ -10,7 +10,7 @@ public static class AdminExtensions
     /// A system admin is one who has IsSuperAdmin=true AND no TenantId assignment.
     /// This unifies the two separate checks that were inconsistently used across the codebase.
     /// </summary>
-    public static bool IsSystemAdmin(this Entities.Admin admin)
+    public static bool IsSystemAdmin(this Entities.User admin)
     {
         return admin.IsSuperAdmin && admin.TenantId == null;
     }
@@ -18,7 +18,7 @@ public static class AdminExtensions
     /// <summary>
     /// Checks if the admin belongs to a specific tenant
     /// </summary>
-    public static bool BelongsToTenant(this Entities.Admin admin, Guid tenantId)
+    public static bool BelongsToTenant(this Entities.User admin, Guid tenantId)
     {
         return admin.TenantId == tenantId;
     }
@@ -26,7 +26,7 @@ public static class AdminExtensions
     /// <summary>
     /// Gets the display name for the admin
     /// </summary>
-    public static string GetDisplayName(this Entities.Admin admin)
+    public static string GetDisplayName(this Entities.User admin)
     {
         if (!string.IsNullOrEmpty(admin.FirstName) || !string.IsNullOrEmpty(admin.LastName))
             return $"{admin.FirstName} {admin.LastName}".Trim();

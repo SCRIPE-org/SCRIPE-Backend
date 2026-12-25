@@ -178,6 +178,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                     [
                         new(ClaimTypes.NameIdentifier, adminId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
+                        new("principal_type", "user"),
                         new("admin", "true"),
                     ],
                     "Bearer"
@@ -267,6 +268,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                     [
                         new(ClaimTypes.NameIdentifier, adminId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
+                        new("principal_type", "user"),
                         new("admin", "true"),
                     ],
                     "Bearer"
@@ -337,6 +339,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                     [
                         new(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
                         new("auth_method", "api_key"),
+                        new("principal_type", "user"),
                         new("admin", "true"),
                     ],
                     "ApiKeyAuthentication"
@@ -395,6 +398,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                     [
                         new(ClaimTypes.NameIdentifier, adminId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
+                        new("principal_type", "user"),
                         new("admin", "true"),
                         new("auth_method", "pat"),
                         new("pat_scope", "crm.leads.view"),
@@ -469,7 +473,9 @@ public sealed class MembershipPipelineAndColdCacheTests
         var callerContext = Substitute.For<HubCallerContext>();
         callerContext.ConnectionId.Returns("conn-1");
         callerContext.User.Returns(
-            new ClaimsPrincipal(new ClaimsIdentity([new("admin", "true")], "Bearer"))
+            new ClaimsPrincipal(
+                new ClaimsIdentity([new("principal_type", "user"), new("admin", "true")], "Bearer")
+            )
         );
 
         var hub = new AuditHub(

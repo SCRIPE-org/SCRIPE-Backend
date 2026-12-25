@@ -20,7 +20,7 @@ public sealed class CustomerAccountSchemaMigrationTests
     {
         using var context = new SqlServerIdentityDbContext(
             new DbContextOptionsBuilder<SqlServerIdentityDbContext>().UseSqlServer().Options,
-            new DatabaseOptions()
+            new DatabaseOptions { Provider = DatabaseProvider.SqlServer.ToString() }
         );
         var sql = context.GetService<IMigrator>().GenerateScript(from, to);
 
@@ -35,7 +35,7 @@ public sealed class CustomerAccountSchemaMigrationTests
     {
         using var context = new OracleIdentityDbContext(
             new DbContextOptionsBuilder<OracleIdentityDbContext>().UseOracle().Options,
-            new DatabaseOptions()
+            new DatabaseOptions { Provider = DatabaseProvider.Oracle.ToString() }
         );
         var sql = context.GetService<IMigrator>().GenerateScript(from, to);
 

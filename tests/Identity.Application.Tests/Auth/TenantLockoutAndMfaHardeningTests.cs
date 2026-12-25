@@ -33,7 +33,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
     private readonly IDistributedCache _cache = new MemoryDistributedCache(
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
@@ -113,7 +113,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
             .GetByIdAsync(parentTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(parentTenant);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = childTenantId,
@@ -180,7 +180,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var policySvc = Substitute.For<ISecurityPolicyService>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "2fa-adm",
@@ -390,8 +390,8 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var activeImpToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = targetId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = targetId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-rt",
             CreatedAt = tokenCreated,
             ExpiresAt = DateTime.UtcNow.AddHours(4),
@@ -411,7 +411,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
             .Returns(true);
 
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
-        var handler = new Identity.Application.Commands.Admin.StopImpersonationCommandHandler(
+        var handler = new Identity.Application.Commands.User.StopImpersonationCommandHandler(
             _adminRepo,
             _refreshRepo,
             Substitute.For<IJwtService>(),
@@ -426,7 +426,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
 
         var result = await handler.Handle(
-            new Identity.Application.Commands.Admin.StopImpersonationCommand("imp-rt"),
+            new Identity.Application.Commands.User.StopImpersonationCommand("imp-rt"),
             CancellationToken.None
         );
 

@@ -21,7 +21,7 @@ public sealed class GetAccountSecurityQueryHandler
     : IRequestHandler<GetAccountSecurityQuery, Result<AccountSecurityDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
@@ -41,7 +41,7 @@ public sealed class GetAccountSecurityQueryHandler
     /// </summary>
     public GetAccountSecurityQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,

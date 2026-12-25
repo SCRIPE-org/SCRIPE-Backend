@@ -26,7 +26,7 @@ public sealed class SovereignAccountPlanAndPurityTests
         var adminId = Guid.NewGuid();
         _ctx.CurrentUser.Id.Returns(adminId);
 
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -40,10 +40,10 @@ public sealed class SovereignAccountPlanAndPurityTests
             .Returns(platformAdmin);
         _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     SupportVerificationPin = "991-204",
                 }
             );
@@ -69,7 +69,7 @@ public sealed class SovereignAccountPlanAndPurityTests
         Assert.Equal("Platform Sovereign Control Plane", result.Value.EditionDisplayName);
         Assert.Null(result.Value.SupportVerificationPin);
         Assert.Contains(result.Value.Quotas, q =>
-            q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited
+            q.QuotaCode == "Identity.Users.MaxPerTenant" && q.IsUnlimited
         );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -82,7 +82,7 @@ public sealed class SovereignAccountPlanAndPurityTests
     {
         var adminId = Guid.NewGuid();
         _ctx.CurrentUser.Id.Returns(adminId);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "ops",
@@ -92,9 +92,9 @@ public sealed class SovereignAccountPlanAndPurityTests
         _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
+            .Returns((UserPreference?)null);
         _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminSecurityProfile?)null);
+            .Returns((UserSecurityProfile?)null);
 
         var prefHandler = new GetAccountPreferencesQueryHandler(
             _ctx.CurrentUser,

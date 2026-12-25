@@ -24,7 +24,7 @@ public sealed record Verify2FAResult(
     string AccessToken,
     string RefreshToken,
     DateTime ExpiresAt,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
+    Identity.Application.DTOs.User.UserResponse? UserProfile = null,
     bool MustChangePassword = false,
     string? SubscriptionStatus = null,
     string? GracePhase = null,

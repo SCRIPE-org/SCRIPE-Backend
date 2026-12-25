@@ -59,16 +59,16 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .AsNoTracking()
             .Where(m =>
                 !m.IsDeleted
-                && m.AdminId == adminId
+                && m.UserId == adminId
                 && m.MemberTenantId == targetTenantId
                 && (m.ExpiresAt == null || m.ExpiresAt > now)
                 && !m.MemberTenant.IsDeleted
                 && m.MemberTenant.IsActive
                 && !m.MemberTenant.IsSuspended
-                && !m.Admin.IsDeleted
-                && m.Admin.IsActive
+                && !m.User.IsDeleted
+                && m.User.IsActive
             )
-            .Select(m => new { m.EffectiveRoleCode, AdminHomeTenantId = m.Admin.TenantId })
+            .Select(m => new { m.EffectiveRoleCode, AdminHomeTenantId = m.User.TenantId })
             .FirstOrDefaultAsync(ct);
 
         if (membership is null)
@@ -132,10 +132,10 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             && membership.AdminHomeTenantId.HasValue;
 
         var groupRestrictions = await _db
-            .AdminUserGroups.IgnoreQueryFilters()
+            .UserGroupMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(aug =>
-                aug.AdminId == adminId
+                aug.UserId == adminId
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted
@@ -189,10 +189,10 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
     )
     {
         var directRoles = await _db
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(ar =>
-                ar.AdminId == adminId
+                ar.UserId == adminId
                 && ar.IsActive
                 && !ar.IsDeleted
                 && (ar.ExpiresAt == null || ar.ExpiresAt > now)
@@ -225,10 +225,10 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .ToListAsync(ct);
 
         var groupRoles = await _db
-            .AdminUserGroups.IgnoreQueryFilters()
+            .UserGroupMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(aug =>
-                aug.AdminId == adminId
+                aug.UserId == adminId
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted

@@ -16,7 +16,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     : IRequestHandler<BulkDeleteCustomerAccountsCommand, Result<int>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -28,7 +28,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     /// </summary>
     public BulkDeleteCustomerAccountsCommandHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -108,12 +108,12 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
         }
         else
         {
-            var isGlobal = isProtected && admin.AdminRoles.Any(ar => ar.TenantId == null);
+            var isGlobal = isProtected && admin.UserRoles.Any(ar => ar.TenantId == null);
 
             if (!isGlobal)
             {
                 var explicitlyAssignedTenantIds = admin
-                    .AdminRoles.Where(ar => ar.TenantId.HasValue)
+                    .UserRoles.Where(ar => ar.TenantId.HasValue)
                     .Select(ar => ar.TenantId!.Value)
                     .Distinct()
                     .ToList();

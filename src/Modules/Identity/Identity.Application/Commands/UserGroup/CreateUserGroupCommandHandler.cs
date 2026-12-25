@@ -23,7 +23,7 @@ public sealed class CreateUserGroupCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
@@ -37,7 +37,7 @@ public sealed class CreateUserGroupCommandHandler
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,

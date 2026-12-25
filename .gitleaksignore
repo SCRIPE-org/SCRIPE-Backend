@@ -25,4 +25,8 @@
 1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:1014
 1bd96ee854f917379aff61363955a97d0198ee4a:tests/CRM.Application.Tests/Workflows/CrmWorkflowBypassAndGovernanceHardeningTests.cs:generic-api-key:1065
 
+# Synthetic test-fixture relay nonces next to "change-password" route strings in SessionRelayParityAndScopedOidcCookieTests (0e3f6b4dd)
+0e3f6b4dd5e4c95e34ed116c09beb0d67649b6c1:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:360
+0e3f6b4dd5e4c95e34ed116c09beb0d67649b6c1:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:361
+
 

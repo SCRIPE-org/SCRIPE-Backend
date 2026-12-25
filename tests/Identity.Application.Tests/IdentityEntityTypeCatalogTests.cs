@@ -35,15 +35,11 @@ public class IdentityEntityTypeCatalogTests
 
         new IdentityEntityTypeCatalog().Register(registry);
 
-        // Reversed 2026-08-14: Admin is a real, distinct entity from User (its
-        // own table, same credential surface), with a full CRUD screen. The
-        // earlier exclusion rationale ("platform infrastructure") didn't hold
-        // once checked against User, which carries identical infrastructure
-        // and is registered -- see IdentityEntityTypeCatalog.cs's own comment.
-        var item = registry.Get("identity.admin");
+        // Operational users and customer accounts have distinct CRUD and field restrictions.
+        var item = registry.Get("identity.user");
         Assert.NotNull(item);
         Assert.Equal("Identity", item!.OwningModule);
-        Assert.Equal("admins", item.PermissionResource);
+        Assert.Equal("users", item.PermissionResource);
     }
 
     [Fact]
@@ -98,7 +94,7 @@ public class IdentityEntityTypeCatalogTests
     {
         var checker = new IdentityEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
-            ["identity.customer-account", "identity.user-group", "identity.admin"],
+            ["identity.customer-account", "identity.user-group", "identity.user"],
             checker.HandledKeys
         );
     }

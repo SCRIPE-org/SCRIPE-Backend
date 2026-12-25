@@ -17,7 +17,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
@@ -183,7 +183,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _adminReader
             .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         var command = new UpdateStaffMemberCommand(
             "enc-id",
@@ -1068,7 +1068,7 @@ public sealed class UpdateStaffMemberCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _adminReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AdminSummary(userId, tenantId, "hana", "hana@academy.eg")));
+            .Returns(Result.Success(new UserSummary(userId, tenantId, "hana", "hana@academy.eg")));
         _repository
             .ExistsByIdentityUserIdAsync(tenantId, userId, id, Arg.Any<CancellationToken>())
             .Returns(true);

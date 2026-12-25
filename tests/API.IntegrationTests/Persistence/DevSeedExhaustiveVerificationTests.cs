@@ -97,7 +97,7 @@ public class DevSeedExhaustiveVerificationTests
 
         // 1. Platform Admins Invariant: Only ONE protected platform admin (superadmin)
         var platformAdmins = await identityCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => a.TenantId == null)
             .ToListAsync();
 
@@ -127,7 +127,7 @@ public class DevSeedExhaustiveVerificationTests
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
             var tenantAdmins = await identityCtx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Where(a => a.TenantId == tenantId)
                 .ToListAsync();
 
@@ -342,7 +342,7 @@ public class DevSeedExhaustiveVerificationTests
         DevSeedConstants.AllTenantIds.Should().NotContain(scripeId);
 
         var scripeAdmin = await identityCtx
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a =>
                 a.TenantId == scripeId
                 && a.Username == InternalTenantConstants.ScripeTenantAdminUsername

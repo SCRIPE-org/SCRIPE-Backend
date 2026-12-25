@@ -91,7 +91,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             .BeTrue();
         (
             await idMig
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AnyAsync(a => a.Username == InternalTenantConstants.PlatformSuperAdminUsername)
         )
             .Should()
@@ -116,10 +116,10 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             .Be(InternalTenantConstants.ScripeTenantName);
 
         // 2. Invalid password attempt on scripeadmin writes lockout/failed-login telemetry under Enforce RLS without 500/42501.
-        using var invalidReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/admin/login");
+        using var invalidReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/login");
         RlsDualRoleHttpWebApplicationFactory.AddMutationSecurityHeaders(invalidReq);
         invalidReq.Content = JsonContent.Create(
-            new AdminLoginRequest(
+            new UserLoginRequest(
                 Identifier: InternalTenantConstants.ScripeTenantAdminUsername,
                 Password: "WrongPassword!999",
                 TenantId: null,
@@ -136,7 +136,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
 
         using var refreshReq = new HttpRequestMessage(
             HttpMethod.Post,
-            "/api/v1/auth/admin/refresh"
+            "/api/v1/auth/user/refresh"
         );
         RlsDualRoleHttpWebApplicationFactory.AddMutationSecurityHeaders(refreshReq);
         refreshReq.Headers.TryAddWithoutValidation(

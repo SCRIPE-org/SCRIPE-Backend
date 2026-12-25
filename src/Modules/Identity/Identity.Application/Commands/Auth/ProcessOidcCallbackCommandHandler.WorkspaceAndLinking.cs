@@ -46,7 +46,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 continue;
             }
 
-            if (row.AdminId is { } adminId)
+            if (row.UserId is { } adminId)
             {
                 var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
                 if (admin is not null && admin.TenantId == userInfo.TenantId)
@@ -79,8 +79,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 ct
             );
 
-        var adminIds = rows.Where(r => r.AdminId.HasValue)
-            .Select(r => r.AdminId!.Value)
+        var adminIds = rows.Where(r => r.UserId.HasValue)
+            .Select(r => r.UserId!.Value)
             .Distinct()
             .ToList();
         var userRow = rows.FirstOrDefault(r => r.CustomerAccountId.HasValue);
@@ -180,7 +180,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         );
     }
 
-    private async Task<List<Identity.Domain.Entities.Admin>> ResolveActiveAdminsAsync(
+    private async Task<List<Identity.Domain.Entities.User>> ResolveActiveAdminsAsync(
         OidcUserInfo userInfo,
         CancellationToken ct
     )
@@ -230,7 +230,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (_tenantDomainRepository is null)
             return [];
 
-        var verified = new List<Identity.Domain.Entities.Admin>();
+        var verified = new List<Identity.Domain.Entities.User>();
         foreach (var candidate in policyAllowed)
         {
             if (

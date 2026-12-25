@@ -11,7 +11,7 @@ public sealed class IdentityEntityExistenceCheckerTests
     private readonly ICustomerAccountRepository _users =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IUserGroupRepository _userGroups = Substitute.For<IUserGroupRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IdentityEntityExistenceChecker _checker;
 
     public IdentityEntityExistenceCheckerTests()
@@ -33,7 +33,7 @@ public sealed class IdentityEntityExistenceCheckerTests
             .Returns(new List<Guid> { existingId });
 
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [existingId, missingId],
             tenantId: null,
             CancellationToken.None
@@ -66,7 +66,7 @@ public sealed class IdentityEntityExistenceCheckerTests
     public async Task ExistsBatchAsync_ShouldReturnEmptySet_WhenNoIdsRequested()
     {
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [],
             tenantId: null,
             CancellationToken.None

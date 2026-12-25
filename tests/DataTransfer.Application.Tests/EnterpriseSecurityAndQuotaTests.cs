@@ -577,7 +577,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             .BeEquivalentTo(
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+                    ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
                     ["Identity.CustomerAccounts.MaxPerTenant"] = QuotaResourceTypes.CustomerAccount,
                     ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
                     ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,

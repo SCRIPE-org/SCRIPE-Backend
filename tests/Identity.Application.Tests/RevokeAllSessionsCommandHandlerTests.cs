@@ -48,7 +48,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = "other-device-token",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
             },
@@ -89,7 +89,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = _adminId,
+                UserId = _adminId,
                 Token = currentTokenHash,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
             },
@@ -123,7 +123,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         Token = "other-device-token",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
@@ -168,21 +168,21 @@ public sealed class RevokeAllSessionsCommandHandlerTests
                     new()
                     {
                         Id = callerSessionId,
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         Token = currentTokenHash,
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
                     new()
                     {
                         Id = siblingSession1Id,
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         Token = "sibling-hash-1",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
                     new()
                     {
                         Id = siblingSession2Id,
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         Token = "sibling-hash-2",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },

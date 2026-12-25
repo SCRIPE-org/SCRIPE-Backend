@@ -13,7 +13,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Authorization;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 using UserGroupEntity = Identity.Domain.Entities.UserGroup;
@@ -58,11 +58,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             Username = "caller",
             Email = "caller@example.test",
         };
-        admin.AdminRoles.Add(
-            new AdminRole
+        admin.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = role.Id,
                 Role = role,
                 IsActive = true,
@@ -85,12 +85,12 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             NameEn = "Restricted",
             NameAr = "مقيد",
             IsActive = true,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
-                new AdminUserGroup
+                new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = groupId,
                 },
             ],
@@ -117,7 +117,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     public async Task CreateRole_ShouldRefuse_WhenNonProtectedCallerClaimsPriorityZero()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var quota = Substitute.For<ITenantQuotaService>();
@@ -168,7 +168,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     public async Task UpdateRole_ShouldRefuse_WhenNonProtectedCallerHasOnlyInactiveRole()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -227,7 +227,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     public async Task CloneRole_ShouldRefuse_WhenSourceRoleHasHigherPrivilegeThanCaller()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
             .GetAccessibleTenantIdsAsync("roles.create", Arg.Any<CancellationToken>())
@@ -297,7 +297,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         var handler = new AddMembersToGroupCommandHandler(
             repo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             caller,
             _enc,
             _l
@@ -362,7 +362,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     public async Task RemoveMember_ShouldRefuse_WhenCallerRemovesSelfFromRestrictingGroup()
     {
         var repo = Substitute.For<IUserGroupRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var group = RestrictingGroupFor(GroupId, CallerId);
         repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
         repo.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
@@ -415,7 +415,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var handler = new UpdateUserGroupCommandHandler(
             repo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             uow,
             caller,
             _enc,
@@ -465,7 +465,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             _enc,
             Substitute.For<ITenantQuotaService>(),
             _l,
-            Substitute.For<IAdminRepository>()
+            Substitute.For<IUserRepository>()
         );
 
         var result = await handler.Handle(
@@ -714,7 +714,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
         currentUser.IsPersonalAccessToken.Returns(true);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
 
         var handler = new CreateAccountGovernanceActionCommandHandler(
             currentUser,
@@ -772,7 +772,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         roleRepo.GetByIdAsync(RoleId, Arg.Any<CancellationToken>()).Returns(targetRole);
         roleRepo.CountAdminsWithRoleAsync(RoleId, Arg.Any<CancellationToken>()).Returns(0);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(AdminWithPriority(CallerId, 50));
@@ -849,7 +849,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
                 }
             );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(AdminWithPriority(CallerId, 50));
@@ -928,7 +928,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
                 }
             );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(AdminWithPriority(CallerId, 1));

@@ -21,7 +21,7 @@ public static partial class GuardianTriggerSeeder
         try
         {
             var rawSchema = context
-                .Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))
+                .Model.FindEntityType(typeof(Identity.Domain.Entities.User))
                 ?.GetSchema()
                 ?? "IDENTITY";
             var schema = SqlIdentifier.Require(rawSchema.ToUpperInvariant());
@@ -55,7 +55,7 @@ public static partial class GuardianTriggerSeeder
         [
             $@"
 CREATE OR REPLACE TRIGGER {prefix}""TR_GUARDIAN_ADMIN_DELETE""
-BEFORE DELETE ON {prefix}""ADMINS""
+BEFORE DELETE ON {prefix}""USERS""
 FOR EACH ROW
 BEGIN
     IF :OLD.""IS_PROTECTED"" = 1 THEN

@@ -12,13 +12,13 @@ namespace Identity.Application.Queries.Auth;
 public sealed class DiscoverWorkspacesQueryHandler
     : IRequestHandler<DiscoverWorkspacesQuery, Result<DiscoverWorkspacesResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DiscoverWorkspacesQueryHandler"/>.
     /// </summary>
     /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
-    public DiscoverWorkspacesQueryHandler(IAdminRepository adminRepository)
+    public DiscoverWorkspacesQueryHandler(IUserRepository adminRepository)
     {
         _adminRepository = adminRepository;
     }

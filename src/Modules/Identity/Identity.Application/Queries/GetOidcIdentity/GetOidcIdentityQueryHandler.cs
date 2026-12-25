@@ -16,7 +16,7 @@ public sealed class GetOidcIdentityQueryHandler
     : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
@@ -35,7 +35,7 @@ public sealed class GetOidcIdentityQueryHandler
     /// <param name="adminPasskeyRepository">Optional passkey repository used to verify MFA enrollment.</param>
     public GetOidcIdentityQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         ILocalizer localizer,
@@ -73,7 +73,7 @@ public sealed class GetOidcIdentityQueryHandler
             return Error.Problem(_l["auth.invalidRefreshToken"] ?? "Invalid refresh token");
         }
 
-        if (refreshToken.ImpersonatorAdminId.HasValue)
+        if (refreshToken.ImpersonatorUserId.HasValue)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
@@ -84,10 +84,10 @@ public sealed class GetOidcIdentityQueryHandler
 
         var now = DateTime.UtcNow;
 
-        if (refreshToken.AdminId.HasValue)
+        if (refreshToken.UserId.HasValue)
         {
             var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(
-                refreshToken.AdminId.Value,
+                refreshToken.UserId.Value,
                 cancellationToken
             );
             if (admin == null || admin.IsDeleted || !admin.IsActive || !admin.IsAccountActivated)

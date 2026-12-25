@@ -30,7 +30,7 @@ public sealed class OperationalScopeGrantRepository
         var now = DateTime.UtcNow;
         return await AsNoTracking()
             .Where(g =>
-                g.AdminId == adminId
+                g.UserId == adminId
                 && g.TenantId == tenantId
                 && !g.IsDeleted
                 && !g.IsRevoked
@@ -57,7 +57,7 @@ public sealed class OperationalScopeGrantRepository
             .AsNoTracking()
             .AnyAsync(
                 g =>
-                    g.AdminId == adminId
+                    g.UserId == adminId
                     && g.TenantId == tenantId
                     && g.TargetKind
                         == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
@@ -89,7 +89,7 @@ public sealed class OperationalScopeGrantRepository
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(g =>
-                g.AdminId == adminId
+                g.UserId == adminId
                 && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
                 && g.TargetId == g.TenantId
                 && !g.IsDeleted

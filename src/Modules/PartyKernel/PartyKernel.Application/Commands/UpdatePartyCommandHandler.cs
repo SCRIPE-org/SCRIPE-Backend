@@ -16,14 +16,14 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
 {
     private readonly IPartyRepository _repository;
     private readonly IPartyKernelUnitOfWork _unitOfWork;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _adminReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ILocalizer _l;
 
     public UpdatePartyCommandHandler(
         IPartyRepository repository,
         IPartyKernelUnitOfWork unitOfWork,
-        IAdminReader adminReader,
+        IUserReader adminReader,
         ICustomerAccountReader customerAccountReader,
         ILocalizer localizer
     )
@@ -63,7 +63,7 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         var tenantId = entity.TenantId.Value;
 
         // Cross-module references: Admin/User live in Identity, which PartyKernel cannot
-        // reference directly (rule 9). Validated via the read-only IAdminReader/ICustomerAccountReader
+        // reference directly (rule 9). Validated via the read-only IUserReader/ICustomerAccountReader
         // adapters against the party's own tenant — see F-18b. A party with no tenant
         // cannot be safely updated through this tenant-facing command.
         if (request.LinkedAdminId.HasValue)
@@ -109,7 +109,7 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         }
 
         entity.DisplayName = request.DisplayName;
-        entity.LinkedAdminId = request.LinkedAdminId;
+        entity.LinkedUserId = request.LinkedAdminId;
         entity.LinkedCustomerAccountId = request.LinkedCustomerAccountId;
         entity.AdvanceRowVersion();
 

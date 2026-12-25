@@ -264,17 +264,17 @@ public sealed class RlsTableTaxonomyCoverageTests
         foreach (
             var sovereignEntity in new[]
             {
-                "Admin",
-                "AdminDelegation",
-                "AdminPreference",
-                "AdminRole",
-                "AdminSecurityProfile",
-                "AdminWorkspacePin",
+                "User",
+                "UserDelegation",
+                "UserPreference",
+                "UserRole",
+                "UserSecurityProfile",
+                "UserWorkspacePin",
                 "PersonalAccessToken",
                 "DeviceRegistration",
                 "RefreshToken",
                 "OtpCode",
-                "AdminPasskey",
+                "UserPasskey",
                 "ScopeGrant",
             }
         )
@@ -287,7 +287,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             );
         }
 
-        // 6. WebAuthnChallenge nullable AdminId fail-closed outside bypass
+        // 6. WebAuthnChallenge nullable UserId fail-closed outside bypass
         Assert.True(registry.TryGetSpec("WebAuthnChallenge", "Identity", out var webAuthnSpec));
         Assert.Equal(RlsTableTier.ChildParentScoped, webAuthnSpec!.Tier);
         Assert.False(webAuthnSpec.AllowPlatformScope);
@@ -482,7 +482,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             ("Identity", "DeviceRegistration"),
             ("Identity", "RefreshToken"),
             ("Identity", "OtpCode"),
-            ("Identity", "AdminPasskey"),
+            ("Identity", "UserPasskey"),
             ("Identity", "ScopeGrant"),
             ("CRM", "CrmLead"),
             ("Venue", "Reservation"),

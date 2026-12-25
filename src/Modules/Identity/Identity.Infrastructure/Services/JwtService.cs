@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
@@ -75,7 +76,7 @@ public sealed class JwtService : IJwtService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new(ClaimTypes.Name, username),
-            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.Admin),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
             new("admin", "true"),
         };
 
@@ -140,7 +141,7 @@ public sealed class JwtService : IJwtService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, customerAccountId.ToString()),
             new(ClaimTypes.Name, username),
-            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.CustomerAccount),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.CustomerAccount),
             new("admin", "false"),
         };
 
@@ -230,8 +231,8 @@ public sealed class JwtService : IJwtService
             )
             {
                 family = isAdmin
-                    ? AccountPrincipalClaims.Admin
-                    : AccountPrincipalClaims.CustomerAccount;
+                    ? AccountPrincipalTypes.User
+                    : AccountPrincipalTypes.CustomerAccount;
                 return (true, userId, username);
             }
 

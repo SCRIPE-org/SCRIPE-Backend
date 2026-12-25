@@ -7,13 +7,14 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for Admin records.
 /// </summary>
-public class AdminConfiguration : IEntityTypeConfiguration<Admin>
+public class AdminConfiguration : IEntityTypeConfiguration<global::Identity.Domain.Entities.User>
 {
     /// <summary>
     /// Configures the <see cref="Admin"/> entity mapping.
     /// </summary>
-    public void Configure(EntityTypeBuilder<Admin> builder)
+    public void Configure(EntityTypeBuilder<global::Identity.Domain.Entities.User> builder)
     {
+        builder.ToTable("Users");
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Username).IsRequired().HasMaxLength(100);
@@ -76,9 +77,9 @@ public class AdminConfiguration : IEntityTypeConfiguration<Admin>
         builder.Property(a => a.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder
-            .HasMany(a => a.AdminRoles)
-            .WithOne(ar => ar.Admin)
-            .HasForeignKey(ar => ar.AdminId)
+            .HasMany(a => a.UserRoles)
+            .WithOne(ar => ar.User)
+            .HasForeignKey(ar => ar.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

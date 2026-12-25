@@ -23,7 +23,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 {
     private readonly IOidcClientService _oidcClientService;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
@@ -45,7 +45,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     public ProcessOidcCallbackCommandHandler(
         IOidcClientService oidcClientService,
         IExternalLoginRepository externalLoginRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,

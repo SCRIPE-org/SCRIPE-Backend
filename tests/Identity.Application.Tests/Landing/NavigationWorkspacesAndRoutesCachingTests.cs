@@ -211,7 +211,7 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
 
         pinRepo
             .GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminWorkspacePin>());
+            .Returns(Array.Empty<UserWorkspacePin>());
 
         var handler = new GetAuthorizedWorkspacesQueryHandler(
             wsRepo,
@@ -233,7 +233,7 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
         freshResult.Value![0].PinSortOrder.Should().BeNull();
         await pinRepo
             .DidNotReceive()
-            .AddAsync(Arg.Any<AdminWorkspacePin>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<UserWorkspacePin>(), Arg.Any<CancellationToken>());
         await pinRepo
             .DidNotReceive()
             .HasAnyPinsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
@@ -241,7 +241,7 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
         // Case 2: Explicitly persisted pin returns IsPinned = true with its sort order
         pinRepo
             .GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>())
-            .Returns([AdminWorkspacePin.Create(adminId, tenantId, workspaceId, sortOrder: 10)]);
+            .Returns([UserWorkspacePin.Create(adminId, tenantId, workspaceId, sortOrder: 10)]);
         var pinnedResult = await handler.Handle(
             new GetAuthorizedWorkspacesQuery(),
             CancellationToken.None

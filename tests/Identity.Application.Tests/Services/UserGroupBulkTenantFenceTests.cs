@@ -83,13 +83,13 @@ public class UserGroupBulkTenantFenceTests
         var platform = Group(null, "platform-group");
         seeder.Set<UserGroup>().AddRange(foreign, own, platform);
 
-        var foreignJunction = new AdminUserGroup
+        var foreignJunction = new UserGroupMembership
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             UserGroupId = foreign.Id,
         };
-        seeder.Set<AdminUserGroup>().Add(foreignJunction);
+        seeder.Set<UserGroupMembership>().Add(foreignJunction);
 
         seeder.SaveChanges();
         return (foreign.Id, foreignJunction.Id, own.Id);
@@ -103,7 +103,7 @@ public class UserGroupBulkTenantFenceTests
         // Read through a PLATFORM context: a caller-tenant context could not see the row either way,
         // so asserting its survival from inside the caller's scope would prove nothing.
         await using var reader = IdentityTestDbContextFactory.Create(null, _dbName);
-        return await reader.Set<AdminUserGroup>().AnyAsync(j => j.Id == junctionId);
+        return await reader.Set<UserGroupMembership>().AnyAsync(j => j.Id == junctionId);
     }
 
     [Fact]

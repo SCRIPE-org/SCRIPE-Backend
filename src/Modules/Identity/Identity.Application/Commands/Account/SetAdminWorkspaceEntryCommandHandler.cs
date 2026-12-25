@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Account;
 /// in the server-resolved operating context.
 /// </summary>
 public sealed class SetAdminWorkspaceEntryCommandHandler
-    : IRequestHandler<SetAdminWorkspaceEntryCommand, Result<AdminWorkspaceEntryPreferenceDto>>
+    : IRequestHandler<SetAdminWorkspaceEntryCommand, Result<UserWorkspaceEntryPreferenceDto>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IMenuAccessEvaluationService _menuEvaluationService;
@@ -52,7 +52,7 @@ public sealed class SetAdminWorkspaceEntryCommandHandler
     /// Validates live workspace &amp; menu authorization, rejects role-enforced overrides for non-SuperAdmins,
     /// persists or reactivates the preference, and bumps only the caller's personal navigation cache stamp.
     /// </summary>
-    public async Task<Result<AdminWorkspaceEntryPreferenceDto>> Handle(
+    public async Task<Result<UserWorkspaceEntryPreferenceDto>> Handle(
         SetAdminWorkspaceEntryCommand request,
         CancellationToken ct
     )
@@ -151,7 +151,7 @@ public sealed class SetAdminWorkspaceEntryCommandHandler
 
         if (existing is null)
         {
-            existing = AdminWorkspaceEntryPreference.Create(
+            existing = UserWorkspaceEntryPreference.Create(
                 adminId,
                 contextKey,
                 validatedWorkspace.Workspace.Id,
@@ -186,7 +186,7 @@ public sealed class SetAdminWorkspaceEntryCommandHandler
         if (updatedAt == default)
             updatedAt = DateTime.UtcNow;
 
-        return new AdminWorkspaceEntryPreferenceDto(
+        return new UserWorkspaceEntryPreferenceDto(
             WorkspaceKey: validatedWorkspace.Workspace.Key,
             ContextKey: existing.ContextKey,
             Target: normalizedTarget,

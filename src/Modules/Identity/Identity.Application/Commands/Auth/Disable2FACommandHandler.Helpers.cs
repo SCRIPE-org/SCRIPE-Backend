@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using AdminEntity = global::Identity.Domain.Entities.Admin;
+using AdminEntity = global::Identity.Domain.Entities.User;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
@@ -20,7 +20,7 @@ public sealed partial class Disable2FACommandHandler
         if (admin.TenantId.HasValue)
             return admin.TenantId.Value == currentTenantId;
 
-        return adminWithRoles.AdminRoles.Any(ar =>
+        return adminWithRoles.UserRoles.Any(ar =>
             !ar.TenantId.HasValue || ar.TenantId == currentTenantId
         );
     }

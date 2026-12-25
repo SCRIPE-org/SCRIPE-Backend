@@ -36,7 +36,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     {
         var adminId = Guid.NewGuid();
         var linkId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "sso.only",
@@ -50,19 +50,19 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = linkId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     ProviderName = "google",
                     ProviderKey = "g-1",
                 }
             );
         extRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
 
-        var adminUnlink = new UnlinkAdminExternalAccountCommandHandler(
+        var adminUnlink = new UnlinkUserExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             adminRepo,
@@ -71,7 +71,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         // No password, no passkey, single external link -> blocked!
         var blocked = await adminUnlink.Handle(
-            new UnlinkAdminExternalAccountCommand(adminId, linkId),
+            new UnlinkUserExternalAccountCommand(adminId, linkId),
             CancellationToken.None
         );
         blocked.IsFailure.Should().BeTrue();
@@ -80,7 +80,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         // Once a passkey is enrolled, unlinking the sole external provider succeeds.
         passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
         var allowedWithPasskey = await adminUnlink.Handle(
-            new UnlinkAdminExternalAccountCommand(adminId, linkId),
+            new UnlinkUserExternalAccountCommand(adminId, linkId),
             CancellationToken.None
         );
         allowedWithPasskey.IsSuccess.Should().BeTrue();
@@ -225,7 +225,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     public async Task LockedOutAdmin_ShouldBeBlockedAcrossSudoRefreshAndHandoffFlows()
     {
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "locked.admin",
@@ -235,7 +235,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
@@ -316,7 +316,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     Token = "h",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -337,7 +337,12 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             Substitute.For<IMapper>()
         );
         var refreshBlocked = await refreshHandler.Handle(
-            new RefreshTokenCommand("rt-live", "Chrome", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "rt-live",
+                "Chrome",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
         refreshBlocked.IsFailure.Should().BeTrue();
@@ -360,7 +365,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                         State = "state-1",
                         Protocol = "oidc",
                         Purpose = ExternalAuthPurposes.Login,
-                        PrincipalType = "admin",
+                        PrincipalType = "user",
                         AccessToken = syntheticJwt,
                         RefreshToken = "rt-handoff",
                         ExpiresAt = DateTime.UtcNow.AddMinutes(30),

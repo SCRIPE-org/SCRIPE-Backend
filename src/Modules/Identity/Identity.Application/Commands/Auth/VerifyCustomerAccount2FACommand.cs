@@ -18,7 +18,8 @@ public sealed record VerifyCustomerAccount2FACommand(
     string? TwoFactorPendingToken = null,
     bool StaySignedIn = false,
     string? ReturnOrigin = null,
-    string? ReturnPath = null
+    string? ReturnPath = null,
+    string? RequestOrigin = null
 )
     : ICommand<TokenResponse>,
         IInvalidatesCache,

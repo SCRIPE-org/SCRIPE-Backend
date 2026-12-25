@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -110,7 +111,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             {
                 return new OidcAuthResult(
                     RequiresWorkspaceSelection: false,
-                    Type: "customer_account",
+                    Type: AccountPrincipalTypes.CustomerAccount,
                     ProviderName: userInfo.ProviderName,
                     Email: userInfo.Email,
                     Requires2FA: true,
@@ -129,7 +130,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "customer_account",
+                Type: AccountPrincipalTypes.CustomerAccount,
                 AccessToken: tokens.AccessToken,
                 RefreshToken: tokens.RefreshToken,
                 ExpiresAt: tokens.ExpiresAt,
@@ -160,7 +161,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
             return new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "customer_account",
+                Type: AccountPrincipalTypes.CustomerAccount,
                 ProviderName: userInfo.ProviderName,
                 Email: userInfo.Email,
                 Requires2FA: true,
@@ -204,7 +205,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
-            Type: "customer_account",
+            Type: AccountPrincipalTypes.CustomerAccount,
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),

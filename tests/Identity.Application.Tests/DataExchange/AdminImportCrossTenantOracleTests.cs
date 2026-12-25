@@ -52,7 +52,7 @@ public sealed class AdminImportCrossTenantOracleTests
         var permView = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "view",
             NameEn = "View Admins",
             IsActive = true,
@@ -99,7 +99,7 @@ public sealed class AdminImportCrossTenantOracleTests
         };
         db.Roles.AddRange(roleA, roleAJunior);
 
-        var actorA = new Admin
+        var actorA = new global::Identity.Domain.Entities.User
         {
             Id = actorAId,
             TenantId = tenantAId,
@@ -107,9 +107,9 @@ public sealed class AdminImportCrossTenantOracleTests
             Email = "actor@alpha.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantAId,
@@ -120,7 +120,7 @@ public sealed class AdminImportCrossTenantOracleTests
             ],
         };
 
-        var sameTenantAdmin = new Admin
+        var sameTenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = tenantAAdminId,
             TenantId = tenantAId,
@@ -132,7 +132,7 @@ public sealed class AdminImportCrossTenantOracleTests
         };
 
         // Foreign tenant admin whose Username happens to collide with alpha's prefixed format
-        var foreignTenantAdmin = new Admin
+        var foreignTenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = tenantBAdminId,
             TenantId = tenantBId,
@@ -143,7 +143,7 @@ public sealed class AdminImportCrossTenantOracleTests
         };
 
         // Platform SuperAdmin (TenantId == null, IsProtected == true)
-        var platformSuperAdmin = new Admin
+        var platformSuperAdmin = new global::Identity.Domain.Entities.User
         {
             Id = superAdminId,
             TenantId = null,
@@ -155,11 +155,11 @@ public sealed class AdminImportCrossTenantOracleTests
             IsActive = true,
         };
 
-        db.Admins.AddRange(actorA, sameTenantAdmin, foreignTenantAdmin, platformSuperAdmin);
+        db.Users.AddRange(actorA, sameTenantAdmin, foreignTenantAdmin, platformSuperAdmin);
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(actorAId, Arg.Any<CancellationToken>()).Returns(actorA);
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -268,12 +268,12 @@ public sealed class AdminImportCrossTenantOracleTests
 
         db.ChangeTracker.Clear();
         var reloadedSameTenant = await db
-            .Admins.IgnoreQueryFilters()
-            .Include(a => a.AdminRoles)
+            .Users.IgnoreQueryFilters()
+            .Include(a => a.UserRoles)
             .SingleAsync(a => a.Id == tenantAAdminId);
         reloadedSameTenant.FirstName.Should().Be("AfterUpdated");
         reloadedSameTenant
-            .AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
+            .UserRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
             .Select(ar => ar.RoleId)
             .Should()
             .ContainSingle()

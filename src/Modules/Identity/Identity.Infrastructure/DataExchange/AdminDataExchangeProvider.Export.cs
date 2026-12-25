@@ -21,7 +21,7 @@ public sealed partial class AdminDataExchangeProvider
         var maxRows = Math.Clamp(query.MaxRows, 1, 50_000);
 
         var baseQuery = db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a => !a.IsDeleted && a.TenantId == query.TenantId);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -106,17 +106,17 @@ public sealed partial class AdminDataExchangeProvider
                 foreach (var idBatch in adminIds.Chunk(200))
                 {
                     var batchRoles = await db
-                        .AdminRoles.AsNoTracking()
+                        .UserRoles.AsNoTracking()
                         .Where(ar =>
                             !ar.IsDeleted
                             && ar.IsActive
-                            && idBatch.Contains(ar.AdminId)
+                            && idBatch.Contains(ar.UserId)
                             && ar.Role != null
                             && !ar.Role.IsDeleted
                         )
-                        .Select(ar => new { ar.AdminId, ar.Role.Code })
+                        .Select(ar => new { ar.UserId, ar.Role.Code })
                         .ToListAsync(ct);
-                    roleRows.AddRange(batchRoles.Select(x => (x.AdminId, x.Code)));
+                    roleRows.AddRange(batchRoles.Select(x => (x.UserId, x.Code)));
                 }
 
                 foreach (var grp in roleRows.GroupBy(x => x.AdminId))
@@ -130,18 +130,18 @@ public sealed partial class AdminDataExchangeProvider
                 foreach (var idBatch in adminIds.Chunk(200))
                 {
                     var batchGroups = await db
-                        .AdminUserGroups.AsNoTracking()
+                        .UserGroupMemberships.AsNoTracking()
                         .Where(aug =>
                             !aug.IsDeleted
                             && aug.IsActive
-                            && idBatch.Contains(aug.AdminId)
+                            && idBatch.Contains(aug.UserId)
                             && aug.UserGroup != null
                             && !aug.UserGroup.IsDeleted
                             && aug.UserGroup.IsActive
                         )
-                        .Select(aug => new { aug.AdminId, aug.UserGroup.Code })
+                        .Select(aug => new { aug.UserId, aug.UserGroup.Code })
                         .ToListAsync(ct);
-                    groupRows.AddRange(batchGroups.Select(x => (x.AdminId, x.Code)));
+                    groupRows.AddRange(batchGroups.Select(x => (x.UserId, x.Code)));
                 }
 
                 foreach (var grp in groupRows.GroupBy(x => x.AdminId))

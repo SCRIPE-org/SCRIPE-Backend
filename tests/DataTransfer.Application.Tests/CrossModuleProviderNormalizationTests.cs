@@ -861,7 +861,7 @@ public sealed class CrossModuleProviderNormalizationTests
 
         // Admin
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var currentUser = new TestCurrentUser(tenantId);
@@ -939,7 +939,7 @@ public sealed class CrossModuleProviderNormalizationTests
         adminExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         adminExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedAdmin = await identityDb.Set<Admin>().SingleAsync();
+        var savedAdmin = await identityDb.Set<global::Identity.Domain.Entities.User>().SingleAsync();
         savedAdmin.Email.Should().Be("ops.admin@club.test");
         savedAdmin.PhoneNumber.Should().Be("+201007778899");
         savedAdmin.IsAvailableForOperations.Should().BeFalse();

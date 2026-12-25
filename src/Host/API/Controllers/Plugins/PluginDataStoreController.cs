@@ -37,7 +37,7 @@ public class PluginDataStoreController(
     /// prevent unbounded responses for namespaces holding large key counts.
     /// </summary>
     [HttpGet("{installationId}/{ns}")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> List(
@@ -82,7 +82,7 @@ public class PluginDataStoreController(
 
     /// <summary>Set (upsert) a data entry. Tenant resolved from JWT.</summary>
     [HttpPost("{installationId}/{ns}/{key}")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -130,7 +130,7 @@ public class PluginDataStoreController(
 
     /// <summary>Delete a data entry. Tenant resolved from JWT.</summary>
     [HttpDelete("{installationId}/{ns}/{key}")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

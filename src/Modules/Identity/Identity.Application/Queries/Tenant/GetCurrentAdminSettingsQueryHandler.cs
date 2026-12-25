@@ -20,7 +20,7 @@ namespace Identity.Application.Queries.Tenant;
 public sealed class GetCurrentAdminSettingsQueryHandler
     : IRequestHandler<GetCurrentAdminSettingsQuery, Result<AdminSettingsResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
@@ -31,7 +31,7 @@ public sealed class GetCurrentAdminSettingsQueryHandler
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetCurrentAdminSettingsQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         ILocalizer localizer
     )

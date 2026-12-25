@@ -18,7 +18,7 @@ public sealed partial class AdminLandingResolutionService
     {
         var contextType = string.Equals(
             contextKey,
-            AdminWorkspaceEntryPreference.PlatformContextKey,
+            UserWorkspaceEntryPreference.PlatformContextKey,
             StringComparison.OrdinalIgnoreCase
         )
             ? "platform"

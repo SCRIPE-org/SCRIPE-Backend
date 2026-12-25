@@ -16,7 +16,7 @@ namespace Identity.Infrastructure.Services;
 public partial class TenantQuotaService : ITenantQuotaService
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly IIdentityProviderRepository _identityProviderRepository;
@@ -36,7 +36,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     /// </summary>
     public TenantQuotaService(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository roleRepository,
         IUserGroupRepository userGroupRepository,
         IIdentityProviderRepository identityProviderRepository,
@@ -69,7 +69,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     public Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default) =>
         CheckQuotaAsync(
             tenantId,
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             s => s?.MaxAdmins ?? -1,
             token => _adminRepository.CountByTenantIdAsync(tenantId, token),
             _l.Entity("admin"),

@@ -19,7 +19,7 @@ public sealed partial class IdentityAdminLookupProvider
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminProjectionFields))
         {
             return null;
@@ -54,7 +54,7 @@ public sealed partial class IdentityAdminLookupProvider
             return result;
         }
 
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminSearchOrProjectionFields))
         {
             return result;
@@ -91,7 +91,7 @@ public sealed partial class IdentityAdminLookupProvider
         return result;
     }
 
-    private static EntityLookupRow Project(Domain.Entities.Admin admin) =>
+    private static EntityLookupRow Project(Domain.Entities.User admin) =>
         new(
             new EntityLookupItem(
                 admin.Id,
@@ -108,10 +108,10 @@ public sealed partial class IdentityAdminLookupProvider
         StringComparer.OrdinalIgnoreCase
     )
     {
-        nameof(Domain.Entities.Admin.FirstName),
-        nameof(Domain.Entities.Admin.LastName),
-        nameof(Domain.Entities.Admin.Username),
-        nameof(Domain.Entities.Admin.IsActive),
+        nameof(Domain.Entities.User.FirstName),
+        nameof(Domain.Entities.User.LastName),
+        nameof(Domain.Entities.User.Username),
+        nameof(Domain.Entities.User.IsActive),
     };
 
     private static readonly HashSet<string> AdminSearchOrProjectionFields = new(
@@ -119,7 +119,7 @@ public sealed partial class IdentityAdminLookupProvider
         StringComparer.OrdinalIgnoreCase
     )
     {
-        nameof(Domain.Entities.Admin.Email),
+        nameof(Domain.Entities.User.Email),
     };
 
     private static string BuildDisplayName(string? first, string? last, string? username, Guid id)

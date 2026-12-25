@@ -150,7 +150,7 @@ public sealed partial class BiometricSudoVerifyHandler
             );
 
         var passkey = await FindOwnedPasskeyAsync(request.CredentialIdBase64, ct);
-        if (passkey is null || passkey.IsDeleted || passkey.AdminId != adminId.Value)
+        if (passkey is null || passkey.IsDeleted || passkey.UserId != adminId.Value)
         {
             var failureResult = await _sudoService.RecordFailedAttemptAsync(
                 adminId.Value,

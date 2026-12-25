@@ -4,7 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -25,7 +25,7 @@ public sealed class SovereignAccountTestContext
         Substitute.For<ISovereignAccountRepository>();
 
     /// <summary>Gets the substituted admin repository.</summary>
-    public IAdminRepository AdminRepo { get; } = Substitute.For<IAdminRepository>();
+    public IUserRepository AdminRepo { get; } = Substitute.For<IUserRepository>();
 
     /// <summary>Gets the substituted passkey repository.</summary>
     public IAdminPasskeyRepository PasskeyRepo { get; } = Substitute.For<IAdminPasskeyRepository>();
@@ -131,11 +131,11 @@ public sealed class SovereignAccountTestContext
             });
 
         Mapper
-            .Map<AdminResponse>(Arg.Any<Admin>())
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(ci =>
             {
-                var a = ci.Arg<Admin>();
-                return new AdminResponse(
+                var a = ci.Arg<global::Identity.Domain.Entities.User>();
+                return new UserResponse(
                     $"enc_{a.Id:N}",
                     a.Username,
                     a.FirstName,

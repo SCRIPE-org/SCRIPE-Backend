@@ -1,10 +1,11 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -14,14 +15,29 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class Verify2FACommandHandler
 {
-    private Task<Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>> ValidateHandoffOriginAsync(
+    private async Task<
+        Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>
+    > ValidateHandoffOriginAsync(
         Verify2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
         AdminEntity admin,
         CancellationToken ct
-    ) =>
-        PostMfaHandoffHelper.ValidateForPrincipalAsync(
+    )
+    {
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                request.RequestOrigin,
+                admin.TenantId,
+                admin.Tenant?.Code,
+                ct
+            );
+            if (originError is not null)
+                return originError;
+        }
+
+        return await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             request.ReturnOrigin,
             request.ReturnPath,
             isPendingPath,
@@ -35,6 +51,7 @@ public sealed partial class Verify2FACommandHandler
             ticket,
             _tenancySettings?.Value
         );
+    }
 
     private async Task<Verify2FAResult> FinalizeVerify2FAResultAsync(
         Verify2FAResult directResult,
@@ -52,7 +69,7 @@ public sealed partial class Verify2FACommandHandler
             handoffOrigin,
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
-                PrincipalType: "admin",
+                PrincipalType: AccountPrincipalTypes.User,
                 TenantId: admin.TenantId,
                 TenantCode: admin.Tenant?.Code,
                 Email: admin.Email,
@@ -119,7 +136,7 @@ public sealed partial class Verify2FACommandHandler
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
@@ -135,9 +152,7 @@ public sealed partial class Verify2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;

@@ -9,7 +9,6 @@ public sealed class PartyLookupSearchTermConfiguration
 {
     public void Configure(EntityTypeBuilder<PartyLookupSearchTerm> builder)
     {
-        builder.ToTable("PartyLookupSearchTerms");
         builder.HasKey(term => new
         {
             term.PartyId,

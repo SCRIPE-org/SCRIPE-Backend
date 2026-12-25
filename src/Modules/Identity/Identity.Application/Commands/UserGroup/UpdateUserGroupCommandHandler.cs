@@ -28,7 +28,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
@@ -41,7 +41,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
@@ -186,11 +186,11 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         if (_permissionCache != null)
         {
             var details = await _repo.GetByIdWithDetailsAsync(group.Id, ct);
-            if (details?.AdminUserGroups is { Count: > 0 })
+            if (details?.UserGroupMemberships is { Count: > 0 })
             {
-                foreach (var member in details.AdminUserGroups)
+                foreach (var member in details.UserGroupMemberships)
                 {
-                    _permissionCache.InvalidateAdmin(member.AdminId);
+                    _permissionCache.InvalidateAdmin(member.UserId);
                 }
             }
             else

@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 
 namespace Identity.Application.DTOs.Account;
 
@@ -15,7 +15,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="OperatingTimezone">Preferred IANA operating timezone identifier.</param>
 /// <param name="NumeralSystem">Preferred numeral rendering system.</param>
 public sealed record AccountContextDto(
-    AdminResponse Admin,
+    UserResponse Admin,
     AccountTelemetryHudDto TelemetryHud,
     string ThemeMode,
     string AccentHue,

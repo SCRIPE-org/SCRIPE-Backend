@@ -13,7 +13,7 @@ public static partial class GuardianTriggerSeeder
         await context.Database.ExecuteSqlRawAsync(
             @"
 DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
-CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Users
 BEGIN
     SELECT CASE WHEN OLD.IsProtected = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete protected super admin') END;
     SELECT CASE WHEN OLD.IsLastSuperAdminInTenant = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant') END;
@@ -91,7 +91,7 @@ END;
         await context.Database.ExecuteSqlRawAsync(
             @"
 DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
-CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Users
 FOR EACH ROW
 BEGIN
     IF OLD.IsProtected = 1 THEN

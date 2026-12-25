@@ -25,18 +25,18 @@ public sealed class IdentityAuditRedactionMetadataTests
     [Fact]
     public void Admin_personal_and_authentication_values_are_marked_for_audit_redaction()
     {
-        AssertRedacted<Admin>(nameof(Admin.FirstName));
-        AssertRedacted<Admin>(nameof(Admin.LastName));
-        AssertRedacted<Admin>(nameof(Admin.PhoneNumber));
-        AssertRedacted<Admin>(nameof(Admin.Email));
-        AssertRedacted<Admin>(nameof(Admin.Username));
-        AssertRedacted<Admin>(nameof(Admin.PasswordHash));
-        AssertRedacted<Admin>(nameof(Admin.AccountSetupTokenHash));
-        AssertRedacted<Admin>(nameof(Admin.MagicLinkTokenHash));
-        AssertRedacted<Admin>(nameof(Admin.PasswordResetTokenHash));
-        AssertRedacted<Admin>(nameof(Admin.TwoFactorSecret));
-        AssertRedacted<Admin>(nameof(Admin.BackupCodesJson));
-        AssertRedacted<Admin>(nameof(Admin.LastTwoFactorCodeUsed));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.FirstName));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.LastName));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.PhoneNumber));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.Email));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.Username));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.PasswordHash));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.AccountSetupTokenHash));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.MagicLinkTokenHash));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.PasswordResetTokenHash));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.TwoFactorSecret));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.BackupCodesJson));
+        AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.LastTwoFactorCodeUsed));
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public sealed class IdentityAuditRedactionMetadataTests
         AssertRedacted<OAuthApplication>(nameof(OAuthApplication.ClientSecretHash));
         AssertRedacted<OAuthApplication>(nameof(OAuthApplication.SamlSpCertificate));
         AssertRedacted<TenantDomain>(nameof(TenantDomain.VerificationToken));
-        AssertRedacted<AdminPasskey>(nameof(AdminPasskey.CredentialId));
-        AssertRedacted<AdminPasskey>(nameof(AdminPasskey.PublicKey));
+        AssertRedacted<UserPasskey>(nameof(UserPasskey.CredentialId));
+        AssertRedacted<UserPasskey>(nameof(UserPasskey.PublicKey));
         AssertRedacted<WebAuthnChallenge>(nameof(WebAuthnChallenge.Challenge));
         AssertRedacted<Tenant>(nameof(Tenant.Address));
     }

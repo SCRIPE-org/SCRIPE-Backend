@@ -27,7 +27,7 @@ public sealed partial class CreateTenantCommandHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -55,7 +55,7 @@ public sealed partial class CreateTenantCommandHandler
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,

@@ -11,6 +11,7 @@ Canonical party domain entities, create-receipt primitives, enums, repository co
 
 ## Invariants
 - **Typed Party Specialization**: Every `Party` declares a `PartyType` (`Person` or `Organization`) backed by its corresponding typed profile (`PartyPerson` or `PartyOrganization`) sharing the same `TenantId`.
+- **Disjoint Principal Links**: `Party` exposes separate optional logical references `LinkedUserId` (operational `Identity.User`, renamed from `linked_admin_id`) and `LinkedCustomerAccountId` (customer `Identity.CustomerAccount`), with zero cross-module EF FKs.
 - **Strict Tenant Receipts & Usage Counters**: `PartyTenantUsage` and the three `*CreateReceipt` entities enforce non-nullable `Guid TenantId` (`StrictTenant`) for atomic quota tracking and duplicate-creation prevention.
 - **Zero Peer Dependencies**: `PartyKernel.Domain.csproj` references only `Core.Domain.csproj`.
 

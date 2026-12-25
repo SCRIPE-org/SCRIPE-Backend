@@ -28,7 +28,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
             .Returns(new List<MenuItem>());
         _pinRepository
             .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AdminWorkspacePin>());
+            .Returns(new List<UserWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

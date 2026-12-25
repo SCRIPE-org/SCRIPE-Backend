@@ -11,7 +11,7 @@ public partial class IdentityDevDataSeeder
     private static async Task<int> SyncScripeStaffGroupMembershipsAsync(
         IdentityDbContext context,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, Admin> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
         IReadOnlyDictionary<string, UserGroup> groupsByCode,
         IReadOnlyList<Guid> trackedAdminIds,
         HashSet<Guid> managedGroupIds,
@@ -20,8 +20,8 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingMemberships = await context
-            .AdminUserGroups.IgnoreQueryFilters()
-            .Where(aug => trackedAdminIds.Contains(aug.AdminId))
+            .UserGroupMemberships.IgnoreQueryFilters()
+            .Where(aug => trackedAdminIds.Contains(aug.UserId))
             .ToListAsync(ct);
 
         var changes = 0;
@@ -33,7 +33,7 @@ public partial class IdentityDevDataSeeder
                 .Select(c => groupsByCode[c].Id)
                 .ToHashSet();
 
-            var adminLinks = existingMemberships.Where(m => m.AdminId == adminId).ToList();
+            var adminLinks = existingMemberships.Where(m => m.UserId == adminId).ToList();
             foreach (
                 var stale in adminLinks.Where(m =>
                     managedGroupIds.Contains(m.UserGroupId)
@@ -41,7 +41,7 @@ public partial class IdentityDevDataSeeder
                 )
             )
             {
-                context.AdminUserGroups.Remove(stale);
+                context.UserGroupMemberships.Remove(stale);
                 changes++;
             }
 
@@ -50,11 +50,11 @@ public partial class IdentityDevDataSeeder
                 var match = adminLinks.FirstOrDefault(m => m.UserGroupId == groupId);
                 if (match is null)
                 {
-                    await context.AdminUserGroups.AddAsync(
-                        new AdminUserGroup
+                    await context.UserGroupMemberships.AddAsync(
+                        new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId,
+                            UserId = adminId,
                             UserGroupId = groupId,
                             IsDeleted = false,
                             CreatedAt = utcNow.AddMonths(-6),

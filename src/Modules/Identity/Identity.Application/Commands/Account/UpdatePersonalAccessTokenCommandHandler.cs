@@ -24,7 +24,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
@@ -39,7 +39,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IFeatureChecker? featureChecker = null
@@ -99,7 +99,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
 
         var tenantId = admin?.TenantId ?? _currentUser.TenantId;
         var pat = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(patId, ct);
-        if (pat is null || pat.AdminId != adminId || pat.TenantId != tenantId)
+        if (pat is null || pat.UserId != adminId || pat.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;

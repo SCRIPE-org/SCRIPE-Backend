@@ -439,7 +439,7 @@ public sealed class IdempotencyGovernanceTests
     {
         var secretCommandTypes = new[]
         {
-            typeof(Identity.Application.Commands.Auth.AdminLoginCommand),
+            typeof(Identity.Application.Commands.Auth.UserLoginCommand),
             typeof(Identity.Application.Commands.Auth.CompleteSamlLoginCommand),
             typeof(Identity.Application.Commands.Auth.AuthenticateExternalSamlUserCommand),
             typeof(Identity.Application.Commands.Auth.ExternalLoginCommand),
@@ -538,14 +538,14 @@ public sealed class IdempotencyGovernanceTests
         {
             // Identity: Return status or confirmation, OTP sent out-of-band via email/SMS, no secret in response
             "RequestPasswordResetCommand",
-            "AdminRequestPasswordResetCommand",
+            "UserRequestPasswordResetCommand",
             "SendSignupOtpCommand",
             "SendEmailVerificationCommand",
             "SendPhoneVerificationCommand",
             "ResetPasswordWithOtpCommand",
-            "AdminResetPasswordWithOtpCommand",
-            "ChangeAdminPasswordCommand",
-            "ResetAdminPasswordCommand",
+            "UserResetPasswordWithOtpCommand",
+            "ChangeUserPasswordCommand",
+            "ResetUserPasswordCommand",
             "RequestPhoneOtpLoginCommand",
             "RequestMagicLinkLoginCommand",
             "VerifyPasskeyAuthenticationCommand",

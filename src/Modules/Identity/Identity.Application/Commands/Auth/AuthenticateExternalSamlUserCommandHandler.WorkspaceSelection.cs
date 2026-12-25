@@ -1,9 +1,10 @@
 using System.Security.Cryptography;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -72,7 +73,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
-            Type: "admin",
+            Type: AccountPrincipalTypes.User,
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,

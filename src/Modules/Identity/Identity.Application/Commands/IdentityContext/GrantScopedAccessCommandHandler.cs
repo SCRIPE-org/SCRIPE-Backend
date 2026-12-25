@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -35,7 +35,7 @@ public sealed partial class GrantScopedAccessCommandHandler
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IDataScopeService? _dataScopeService;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
     private readonly ILogger<GrantScopedAccessCommandHandler>? _logger;
@@ -52,7 +52,7 @@ public sealed partial class GrantScopedAccessCommandHandler
         IAdminPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IDataScopeService? dataScopeService = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
         ILogger<GrantScopedAccessCommandHandler>? logger = null
@@ -226,7 +226,7 @@ public sealed partial class GrantScopedAccessCommandHandler
 
         var grant = new ScopeGrant
         {
-            AdminId = adminId,
+            UserId = adminId,
             TenantId = targetTenantId,
             PermissionId = permission.Id,
             Scope = request.Scope,
@@ -235,7 +235,7 @@ public sealed partial class GrantScopedAccessCommandHandler
             Reason = request.Reason,
             GrantedAt = DateTime.UtcNow,
             ExpiresAt = request.ExpiresAt,
-            GrantedByAdminId = _currentUser.Id.Value,
+            GrantedByUserId = _currentUser.Id.Value,
         };
 
         grant.MarkGranted();

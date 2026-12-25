@@ -22,7 +22,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IPasswordHistoryRepository _passwordHistoryRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -43,7 +43,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         ITenantPasswordValidator passwordValidator,
         ISecurityPolicyService securityPolicyService,
         IPasswordHistoryRepository passwordHistoryRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -151,7 +151,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
 
     /// <inheritdoc />
     public async Task<Result<PasswordMutationOutcome>> MutateAdminPasswordAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default
@@ -166,7 +166,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         var effectiveTenantId = options.ValidationContext?.TenantId ?? admin.TenantId;
         var validationContext = BuildAdminValidationContext(admin, options.ValidationContext);
         var candidateResult = await ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.Admin,
+            PasswordPrincipalType.User,
             admin.Id,
             admin.PasswordHash,
             newPassword,
@@ -209,7 +209,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         if (options.RecordHistory)
         {
             await AppendPasswordHistoryAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 previousHash,
                 newHash,
@@ -236,7 +236,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         {
             await _unitOfWork.SaveChangesAsync(ct);
             revocationCutoff = await PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.Admin,
+                PasswordPrincipalType.User,
                 admin.Id,
                 recipientEmail,
                 displayName,
@@ -251,7 +251,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
 
         return new PasswordMutationOutcome(
             admin.Id,
-            PasswordPrincipalType.Admin,
+            PasswordPrincipalType.User,
             now,
             revocationCutoff
         );

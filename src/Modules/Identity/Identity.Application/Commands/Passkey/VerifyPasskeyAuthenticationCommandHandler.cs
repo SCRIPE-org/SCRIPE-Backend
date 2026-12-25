@@ -24,7 +24,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
@@ -50,7 +50,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
     /// </summary>
     public VerifyPasskeyAuthenticationHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
@@ -158,7 +158,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 _logger.LogWarning(
                     "Passkey authentication rejected for passkey {PasskeyId} (admin {AdminId}): unexpected userHandle byte length {Length}.",
                     passkey.Id,
-                    passkey.AdminId,
+                    passkey.UserId,
                     userHandleBytes.Length
                 );
                 return Error.Unauthorized(
@@ -168,13 +168,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
 
             var claimedAdminId = new Guid(userHandleBytes);
-            if (passkey.AdminId != claimedAdminId)
+            if (passkey.UserId != claimedAdminId)
             {
                 _logger.LogWarning(
                     "Passkey authentication rejected for passkey {PasskeyId}: claimed userHandle admin {ClaimedAdminId} does not match passkey owner {OwnerAdminId}.",
                     passkey.Id,
                     claimedAdminId,
-                    passkey.AdminId
+                    passkey.UserId
                 );
                 return Error.Unauthorized(
                     ErrorCodes.InvalidCredentials,
@@ -184,15 +184,15 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         }
 
         if (
-            consumedChallenge.AdminId.HasValue
-            && consumedChallenge.AdminId.Value != passkey.AdminId
+            consumedChallenge.UserId.HasValue
+            && consumedChallenge.UserId.Value != passkey.UserId
         )
         {
             _logger.LogWarning(
                 "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to admin {ChallengeAdminId} does not match passkey owner {OwnerAdminId}.",
                 passkey.Id,
-                consumedChallenge.AdminId.Value,
-                passkey.AdminId
+                consumedChallenge.UserId.Value,
+                passkey.UserId
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
@@ -217,7 +217,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         );
     }
 
-    private async Task<AdminPasskey?> FindPasskeyByAnyEncodingAsync(
+    private async Task<UserPasskey?> FindPasskeyByAnyEncodingAsync(
         string credentialIdInput,
         CancellationToken ct
     )

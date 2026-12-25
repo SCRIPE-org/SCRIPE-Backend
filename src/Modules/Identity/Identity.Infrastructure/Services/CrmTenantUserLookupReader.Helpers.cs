@@ -19,7 +19,7 @@ public sealed partial class CrmTenantUserLookupReader
     )
     {
         var adminQuery = _dbContext
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a => a.TenantId != null && a.TenantId == tenantId && !a.IsDeleted && a.IsActive);
 
         foreach (var tok in searchTokens)
@@ -30,7 +30,7 @@ public sealed partial class CrmTenantUserLookupReader
                 || (a.LastName != null && a.LastName.ToLower().Contains(token))
                 || a.Username.ToLower().Contains(token)
                 || (includeEmailInSearch && a.Email != null && a.Email.ToLower().Contains(token))
-                || a.AdminRoles.Any(ar =>
+                || a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && (
                         ar.Role.NameEn.ToLower().Contains(token)
@@ -53,7 +53,7 @@ public sealed partial class CrmTenantUserLookupReader
                 a.Username,
                 a.Email,
                 PrimaryRole = a
-                    .AdminRoles.Where(ar => !ar.IsDeleted)
+                    .UserRoles.Where(ar => !ar.IsDeleted)
                     .Select(ar => ar.Role.NameEn)
                     .FirstOrDefault(),
             })

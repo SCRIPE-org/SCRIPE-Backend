@@ -25,13 +25,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         using var _ = BeginPreAuth(nameof(AddAsync));
         if (!entity.TenantId.HasValue)
         {
-            if (entity.AdminId.HasValue)
+            if (entity.UserId.HasValue)
             {
                 entity.TenantId = await Context
-                    .Set<Admin>()
+                    .Set<global::Identity.Domain.Entities.User>()
                     .AsNoTracking()
                     .IgnoreQueryFilters()
-                    .Where(a => a.Id == entity.AdminId.Value)
+                    .Where(a => a.Id == entity.UserId.Value)
                     .Select(a => a.TenantId)
                     .FirstOrDefaultAsync(ct);
             }

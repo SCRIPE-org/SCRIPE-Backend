@@ -20,7 +20,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     private readonly Guid _targetId = Guid.NewGuid();
     private readonly IOperationalScopeGrantRepository _grants =
         Substitute.For<IOperationalScopeGrantRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly ITenantMembershipRepository _memberships =
         Substitute.For<ITenantMembershipRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -41,7 +41,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _ids.TryDecrypt("target-id").Returns(_targetId);
         _admins
             .GetByIdAsync(_recipientId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _recipientId, TenantId = _tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _recipientId, TenantId = _tenantId });
         _verifier
             .VerifyAsync(_tenantId, Arg.Any<string>(), _targetId, Arg.Any<CancellationToken>())
             .Returns(
@@ -89,11 +89,11 @@ public sealed class OperationalScopeGrantCommandHandlerTests
             .AddAsync(
                 Arg.Is<OperationalScopeGrant>(grant =>
                     grant.TenantId == _tenantId
-                    && grant.AdminId == _recipientId
+                    && grant.UserId == _recipientId
                     && grant.TargetKind == OperationalScopeTargetKind.Facility
                     && grant.TargetId == _targetId
                     && grant.Reason == "temporary venue cover"
-                    && grant.GrantedByAdminId == _managerId
+                    && grant.GrantedByUserId == _managerId
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -121,7 +121,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _admins
             .GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = _recipientId,
                     IsActive = true,
@@ -146,7 +146,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<OperationalScopeGrant>(grant =>
-                    grant.AdminId == _recipientId
+                    grant.UserId == _recipientId
                     && grant.TenantId == _tenantId
                     && grant.TargetKind == OperationalScopeTargetKind.TenantContext
                     && grant.TargetId == _tenantId
@@ -170,7 +170,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _admins
             .GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = _recipientId,
                     IsActive = true,
@@ -389,7 +389,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         _ids.TryDecrypt("admin-id").Returns(_managerId);
         _admins
             .GetByIdAsync(_managerId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _managerId, TenantId = _tenantId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _managerId, TenantId = _tenantId });
 
         var result = await GrantHandler()
             .Handle(Command("pat self-grant attempt"), CancellationToken.None);

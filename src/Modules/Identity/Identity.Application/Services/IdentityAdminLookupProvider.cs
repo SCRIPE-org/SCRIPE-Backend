@@ -10,8 +10,8 @@ namespace Identity.Application.Services;
 /// stored <c>EntityReference</c> to an admin can render a name.
 ///
 /// <para>
-/// Reads through <see cref="IAdminRepository.GetPagedAsync"/> and
-/// <see cref="IAdminRepository.GetLookupByIdAsync"/> — matching the Identity admin list and detail
+/// Reads through <see cref="IUserRepository.GetPagedAsync"/> and
+/// <see cref="IUserRepository.GetLookupByIdAsync"/> — matching the Identity admin list and detail
 /// screens while delegating permission and scope enforcement to <see cref="IEntityLookupRegistry"/>.
 /// </para>
 ///
@@ -25,14 +25,14 @@ namespace Identity.Application.Services;
 /// </para>
 /// </summary>
 public sealed partial class IdentityAdminLookupProvider(
-    IAdminRepository admins,
+    IUserRepository admins,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
     /// <summary>
     /// Registry entity type key handled by this lookup provider.
     /// </summary>
-    public const string AdminKey = "identity.admin";
+    public const string AdminKey = "identity.user";
 
     /// <summary>
     /// Gets the entity type keys handled by this provider.
@@ -58,7 +58,7 @@ public sealed partial class IdentityAdminLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFields.GetRestrictedFieldsAsync("admins", ct);
+        var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
         if (restricted.Overlaps(AdminSearchOrProjectionFields))
         {
             // Admin search also matches Email, even though Email is intentionally not projected.

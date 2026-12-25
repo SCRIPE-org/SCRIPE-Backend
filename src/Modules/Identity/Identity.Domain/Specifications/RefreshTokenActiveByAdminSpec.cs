@@ -23,7 +23,7 @@ public sealed class RefreshTokenActiveByAdminSpec : Specification<RefreshToken>
     /// <returns>An expression matching active <see cref="RefreshToken"/> entities by admin ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
         rt =>
-            rt.AdminId == _adminId
+            rt.UserId == _adminId
             && rt.RevokedAt == null
             && rt.ExpiresAt > DateTime.UtcNow
             && (!rt.AbsoluteExpiresAt.HasValue || rt.AbsoluteExpiresAt.Value > DateTime.UtcNow);

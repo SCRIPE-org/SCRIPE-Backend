@@ -11,12 +11,12 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
     private async Task<Error?> EnsureAdminExternalLoginsAsync(
-        List<Identity.Domain.Entities.Admin> admins,
+        List<Identity.Domain.Entities.User> admins,
         OidcUserInfo userInfo,
         CancellationToken ct
     )
     {
-        var pending = new List<Identity.Domain.Entities.Admin>();
+        var pending = new List<Identity.Domain.Entities.User>();
         foreach (var admin in admins)
         {
             var existing = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
@@ -44,7 +44,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
                 {
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     ProviderName = userInfo.ProviderName,
                     IdentityProviderId = userInfo.IdentityProviderId,
                     ProviderKey = userInfo.Subject,

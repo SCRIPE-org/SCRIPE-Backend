@@ -103,7 +103,7 @@ public class Tenant : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public virtual ICollection<Role> Roles { get; set; } = [];
 
     /// <summary>Admin role assignments within this tenant.</summary>
-    public virtual ICollection<AdminRole> AdminRoles { get; set; } = [];
+    public virtual ICollection<UserRole> UserRoles { get; set; } = [];
 
     /// <summary>Permission overrides granted to this tenant.</summary>
     public virtual ICollection<TenantPermission> TenantPermissions { get; set; } = [];

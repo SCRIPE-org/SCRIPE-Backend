@@ -74,7 +74,7 @@ public sealed class CustomDomainOriginHardeningTests
             Name = "Club B",
             IsActive = true,
         };
-        var adminB = new Admin
+        var adminB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = clubB.Id,
@@ -106,7 +106,7 @@ public sealed class CustomDomainOriginHardeningTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([adminB]);
@@ -122,7 +122,7 @@ public sealed class CustomDomainOriginHardeningTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminB.Id,
+                    UserId = adminB.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
@@ -217,7 +217,7 @@ public sealed class CustomDomainOriginHardeningTests
             Name = "Club A",
             IsActive = true,
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = clubA.Id,
@@ -231,7 +231,7 @@ public sealed class CustomDomainOriginHardeningTests
         };
         var pendingToken = await pendingTickets.IssueAsync(admin.Id, "oidc", staySignedIn: false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
             .Returns(admin);

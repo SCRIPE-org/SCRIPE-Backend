@@ -65,15 +65,15 @@ public sealed class RevokeRefreshTokenCommandHandler
             return Result.Success(); // Silent success - token already invalid
         }
 
-        var accountId = token.AdminId ?? token.CustomerAccountId;
+        var accountId = token.UserId ?? token.CustomerAccountId;
         var revokedJtis = new HashSet<string>(StringComparer.Ordinal);
 
         if (token.RevokedAt.HasValue)
         {
-            await RevokeBoundSessionJtiAsync(token.Id, token.AdminId, revokedJtis, ct);
+            await RevokeBoundSessionJtiAsync(token.Id, token.UserId, revokedJtis, ct);
             await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, ct);
-            if (token.AdminId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
-                await _sudoService.LockAsync(token.AdminId.Value, ct);
+            if (token.UserId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
+                await _sudoService.LockAsync(token.UserId.Value, ct);
             return Result.Success();
         }
 
@@ -101,7 +101,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
                 await RevokeBoundSessionJtiAsync(
                     token.Id,
-                    token.AdminId,
+                    token.UserId,
                     revokedJtis,
                     transactionCt
                 );
@@ -126,22 +126,22 @@ public sealed class RevokeRefreshTokenCommandHandler
             }
             else
             {
-                await RevokeBoundSessionJtiAsync(token.Id, token.AdminId, revokedJtis, ct);
+                await RevokeBoundSessionJtiAsync(token.Id, token.UserId, revokedJtis, ct);
                 await RevokeCurrentDeviceJtiAsync(accountId, revokedJtis, ct);
-                if (token.AdminId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
-                    await _sudoService.LockAsync(token.AdminId.Value, ct);
+                if (token.UserId.HasValue && _sudoService is not null && revokedJtis.Count == 0)
+                    await _sudoService.LockAsync(token.UserId.Value, ct);
                 return Result.Success();
             }
         }
 
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            _permissionCache.InvalidateAdmin(token.AdminId.Value);
+            _permissionCache.InvalidateAdmin(token.UserId.Value);
             if (
                 _sudoService is not null
-                && (_currentUser?.Id == token.AdminId.Value || revokedJtis.Count == 0)
+                && (_currentUser?.Id == token.UserId.Value || revokedJtis.Count == 0)
             )
-                await _sudoService.LockAsync(token.AdminId.Value, ct);
+                await _sudoService.LockAsync(token.UserId.Value, ct);
         }
 
         return Result.Success();
@@ -160,7 +160,7 @@ public sealed class RevokeRefreshTokenCommandHandler
                 var visitedIds = new HashSet<Guid> { headToken.Id };
                 await RevokeBoundSessionJtiAsync(
                     headToken.Id,
-                    headToken.AdminId,
+                    headToken.UserId,
                     revokedJtis,
                     transactionCt
                 );
@@ -192,7 +192,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
                     await RevokeBoundSessionJtiAsync(
                         child.Id,
-                        child.AdminId,
+                        child.UserId,
                         revokedJtis,
                         transactionCt
                     );

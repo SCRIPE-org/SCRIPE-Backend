@@ -12,14 +12,14 @@ namespace Identity.Application.Features.Email.Queries;
 public sealed class SearchRecipientsQueryHandler
     : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>
 {
-    private readonly IAdminRepository _adminRepo;
+    private readonly IUserRepository _adminRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SearchRecipientsQueryHandler"/>.
     /// </summary>
     public SearchRecipientsQueryHandler(
-        IAdminRepository adminRepo,
+        IUserRepository adminRepo,
         IIdEncryptionService idEncryption
     )
     {

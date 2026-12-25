@@ -10,20 +10,20 @@ namespace Identity.Domain.Interfaces;
 public interface ISovereignAccountRepository
 {
     /// <summary>Retrieves or creates the administrator's security profile record.</summary>
-    Task<AdminSecurityProfile> GetOrCreateSecurityProfileAsync(
+    Task<UserSecurityProfile> GetOrCreateSecurityProfileAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>Retrieves the administrator's security profile without change tracking.</summary>
-    Task<AdminSecurityProfile?> GetSecurityProfileReadOnlyAsync(
+    Task<UserSecurityProfile?> GetSecurityProfileReadOnlyAsync(
         Guid adminId,
         CancellationToken ct = default
     );
 
     /// <summary>Retrieves or creates the administrator's UI and notification preference record.</summary>
-    Task<AdminPreference> GetOrCreatePreferenceAsync(
+    Task<UserPreference> GetOrCreatePreferenceAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -33,25 +33,25 @@ public interface ISovereignAccountRepository
     /// Retrieves an existing tracked preference record or stages a new default record for insertion,
     /// returning whether the record already existed in storage.
     /// </summary>
-    Task<(AdminPreference Preference, bool AlreadyExisted)> GetOrCreatePreferenceTrackedAsync(
+    Task<(UserPreference Preference, bool AlreadyExisted)> GetOrCreatePreferenceTrackedAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>Retrieves the administrator's preferences without change tracking.</summary>
-    Task<AdminPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default);
+    Task<UserPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>Lists delegations granted by or targeting the administrator.</summary>
-    Task<IReadOnlyList<AdminDelegation>> GetDelegationsAsync(
+    Task<IReadOnlyList<UserDelegation>> GetDelegationsAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>Persists a new delegation record.</summary>
-    Task<AdminDelegation> AddDelegationAsync(
-        AdminDelegation delegation,
+    Task<UserDelegation> AddDelegationAsync(
+        UserDelegation delegation,
         CancellationToken ct = default
     );
 
@@ -123,7 +123,7 @@ public interface ISovereignAccountRepository
     Task<int> CountActiveTenantSuperAdminsAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>Searches active colleagues strictly scoped to caller's tenancy or platform control plane.</summary>
-    Task<IReadOnlyList<Admin>> SearchColleaguesAsync(
+    Task<IReadOnlyList<global::Identity.Domain.Entities.User>> SearchColleaguesAsync(
         Guid? tenantId,
         bool platformScope,
         Guid excludeAdminId,
@@ -133,7 +133,7 @@ public interface ISovereignAccountRepository
     );
 
     /// <summary>Resolves a delegation target colleague inside the caller's authorized boundary.</summary>
-    Task<Admin?> ResolveDelegationTargetAsync(
+    Task<global::Identity.Domain.Entities.User?> ResolveDelegationTargetAsync(
         Guid? tenantId,
         bool platformScope,
         Guid callerAdminId,

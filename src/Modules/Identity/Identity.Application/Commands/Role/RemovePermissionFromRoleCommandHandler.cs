@@ -24,7 +24,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService? _guardianService;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IRoleAuditService? _roleAuditService;
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
@@ -41,7 +41,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ITenantGuardianService? guardianService = null,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IRoleAuditService? roleAuditService = null,
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null

@@ -1,0 +1,151 @@
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Emails;
+using Core.Application.Localization;
+using Core.Application.Settings;
+using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Identity.Application.Commands.User;
+
+/// <summary>
+/// Handler for <see cref="CreateAdminCommand"/> implementing invitation-only administrator onboarding.
+/// Generates a cryptographically strong setup token, dispatches an activation link via email, and keeps
+/// login blocked until the invitee sets their own credentials.
+/// </summary>
+public sealed partial class CreateUserCommandHandler
+    : IRequestHandler<CreateUserCommand, Result<string>>
+{
+    private readonly IUserRepository _adminRepository;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IUserGroupRepository _userGroupRepository;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IIdentityUnitOfWork _unitOfWork;
+    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
+    private readonly ITenantQuotaService _quotaService;
+    private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
+    private readonly IEmailSender _emailSender;
+    private readonly ITenantUrlResolver _urlResolver;
+    private readonly TenancySettings _tenancySettings;
+    private readonly ILogger<CreateUserCommandHandler> _logger;
+    private readonly ILocalizer _l;
+    private readonly IEmailQueue? _emailQueue;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateAdminCommandHandler"/> class.
+    /// </summary>
+    public CreateUserCommandHandler(
+        IUserRepository adminRepository,
+        IRoleRepository roleRepository,
+        IUserGroupRepository userGroupRepository,
+        ITenantRepository tenantRepository,
+        IPasswordHasher passwordHasher,
+        IIdEncryptionService idEncryption,
+        IIdentityUnitOfWork unitOfWork,
+        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
+        ITenantQuotaService quotaService,
+        IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
+        IEmailSender emailSender,
+        ITenantUrlResolver urlResolver,
+        IOptions<TenancySettings> tenancySettings,
+        ILogger<CreateUserCommandHandler> logger,
+        ILocalizer localizer,
+        IEmailQueue? emailQueue = null
+    )
+    {
+        _adminRepository = adminRepository;
+        _roleRepository = roleRepository;
+        _userGroupRepository = userGroupRepository;
+        _tenantRepository = tenantRepository;
+        _passwordHasher = passwordHasher;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
+        _quotaService = quotaService;
+        _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
+        _emailSender = emailSender;
+        _urlResolver = urlResolver;
+        _tenancySettings = tenancySettings.Value;
+        _logger = logger;
+        _l = localizer;
+        _emailQueue = emailQueue;
+    }
+
+    /// <summary>
+    /// Validates inputs, enforces scope and role/group guards, provisions the admin, and schedules a setup email.
+    /// </summary>
+    public async Task<Result<string>> Handle(CreateUserCommand request, CancellationToken ct)
+    {
+        // ===== VALIDATE AT LEAST ONE ROLE OR GROUP =====
+
+        if (
+            (request.RoleIds == null || request.RoleIds.Count == 0)
+            && (request.UserGroupIds == null || request.UserGroupIds.Count == 0)
+        )
+        {
+            return Error.Validation(ErrorCodes.Required, _l["validation.atLeastOneRoleOrGroup"]);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            return Error.Validation(
+                ErrorCodes.Required,
+                _l["validation.required", new { field = _l["fields.email"] }]
+            );
+        }
+
+        // ===== ENFORCE TENANT SETTINGS =====
+
+        var validationResult = await ValidateScopeAndAssignmentsAsync(request, ct);
+        if (validationResult.IsFailure)
+            return validationResult.Error;
+
+        var (roleIds, groupIds, username, resolvedTenant) = validationResult.Value;
+
+        var persistResult = await PersistAdminInTransactionAsync(
+            request,
+            roleIds,
+            groupIds,
+            username,
+            ct
+        );
+        if (persistResult.IsFailure)
+            return persistResult.Error;
+
+        var (encryptedAdminId, admin, rawSetupToken) = persistResult.Value;
+
+        // Notify quota counter system of the new admin (outside transaction, after commit)
+        if (request.TenantId.HasValue)
+            await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "user", ct);
+
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            await QueueSetupEmailAsync(
+                request.Email,
+                username,
+                admin.Id,
+                rawSetupToken,
+                resolvedTenant,
+                ct
+            );
+        }
+
+        return encryptedAdminId;
+    }
+}

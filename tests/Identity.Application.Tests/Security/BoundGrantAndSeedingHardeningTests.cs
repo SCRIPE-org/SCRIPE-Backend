@@ -129,15 +129,15 @@ public sealed class BoundGrantAndSeedingHardeningTests
             ],
         };
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = null,
             IsProtected = false,
             IsSuperAdmin = false,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     RoleId = role.Id,
@@ -194,9 +194,9 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 IsActive = true,
             },
         ];
-        admin.AdminRoles =
+        admin.UserRoles =
         [
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
                 RoleId = tenantRole.Id,
@@ -210,7 +210,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = TenantA,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchId,
@@ -221,7 +221,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             new ScopeGrant
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = TenantA,
                 PermissionId = perm.Id,
                 Permission = perm,
@@ -405,16 +405,16 @@ public sealed class BoundGrantAndSeedingHardeningTests
             ],
         };
         var callerAdminId = Guid.NewGuid();
-        var callerAdmin = new Admin
+        var callerAdmin = new global::Identity.Domain.Entities.User
         {
             Id = callerAdminId,
             TenantId = TenantA,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = callerAdminId,
+                    UserId = callerAdminId,
                     RoleId = callerRole.Id,
                     Role = callerRole,
                     TenantId = TenantA,
@@ -437,7 +437,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
         );
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
             .Returns(callerAdmin);

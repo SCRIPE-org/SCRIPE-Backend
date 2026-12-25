@@ -22,7 +22,7 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly IEntityExistenceRegistry _entityExistence =
         Substitute.For<IEntityExistenceRegistry>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -186,7 +186,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _adminReader
             .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());

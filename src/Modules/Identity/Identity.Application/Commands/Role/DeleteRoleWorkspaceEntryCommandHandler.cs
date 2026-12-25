@@ -17,7 +17,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
     : IRequestHandler<DeleteRoleWorkspaceEntryCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IRoleWorkspaceEntryPolicyRepository _rolePolicyRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -33,7 +33,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
     /// </summary>
     public DeleteRoleWorkspaceEntryCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IWorkspaceRepository workspaceRepository,
         IRoleWorkspaceEntryPolicyRepository rolePolicyRepository,
         IIdentityUnitOfWork unitOfWork,

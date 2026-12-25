@@ -2,7 +2,7 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -73,7 +73,7 @@ public sealed class AdminRoleMutationScopeGuardTests
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.CanAccessTenant(tenantB).Returns(true);
 
-        var target = new Admin
+        var target = new global::Identity.Domain.Entities.User
         {
             Id = targetId,
             Username = "target",
@@ -81,17 +81,17 @@ public sealed class AdminRoleMutationScopeGuardTests
             TenantId = tenantA,
         };
         var callerRole = new Role { Id = Guid.NewGuid(), Priority = 1 };
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = callerId,
             Username = "caller",
             Email = "caller@example.test",
             TenantId = tenantA,
-            AdminRoles = [new AdminRole { Role = callerRole, IsActive = true }],
+            UserRoles = [new UserRole { Role = callerRole, IsActive = true }],
         };
         var role = new Role { Id = roleId, Priority = 10 };
 
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var adminRepository = Substitute.For<IUserRepository>();
         adminRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
         adminRepository.GetWithRolesAsync(callerId, Arg.Any<CancellationToken>()).Returns(caller);
         var roleRepository = Substitute.For<IRoleRepository>();
@@ -103,7 +103,7 @@ public sealed class AdminRoleMutationScopeGuardTests
             .Returns(new Tenant { Id = tenantB });
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var encryption = Substitute.For<IIdEncryptionService>();
@@ -111,7 +111,7 @@ public sealed class AdminRoleMutationScopeGuardTests
         encryption.TryDecrypt("role").Returns(roleId);
         encryption.TryDecrypt("tenant-b").Returns(tenantB);
 
-        var handler = new AssignRoleToAdminCommandHandler(
+        var handler = new AssignRoleToUserCommandHandler(
             adminRepository,
             roleRepository,
             tenantRepository,
@@ -125,7 +125,7 @@ public sealed class AdminRoleMutationScopeGuardTests
         );
 
         var result = await handler.Handle(
-            new AssignRoleToAdminCommand("target", "role", "tenant-b"),
+            new AssignRoleToUserCommand("target", "role", "tenant-b"),
             CancellationToken.None
         );
 

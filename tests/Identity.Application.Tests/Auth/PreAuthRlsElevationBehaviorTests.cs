@@ -6,7 +6,7 @@ using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Queries.Account;
@@ -32,10 +32,10 @@ public sealed class PreAuthRlsElevationBehaviorTests
         var disposable = Substitute.For<IDisposable>();
         elevation.Begin(RlsElevationReason.PreAuthLookup, Arg.Any<string>()).Returns(disposable);
 
-        var behavior = new PreAuthRlsElevationBehavior<AdminLoginCommand, Result<TokenResponse>>(
+        var behavior = new PreAuthRlsElevationBehavior<UserLoginCommand, Result<TokenResponse>>(
             elevation
         );
-        var command = new AdminLoginCommand("admin@example.com", "Secret!123", null, null, null);
+        var command = new UserLoginCommand("admin@example.com", "Secret!123", null, null, null);
         var called = false;
 
         var result = await behavior.Handle(
@@ -45,7 +45,10 @@ public sealed class PreAuthRlsElevationBehaviorTests
                 called = true;
                 elevation
                     .Received(1)
-                    .Begin(RlsElevationReason.PreAuthLookup, "PreAuth.AdminLoginCommand");
+                    .Begin(
+                        RlsElevationReason.PreAuthLookup,
+                        $"PreAuth.{nameof(UserLoginCommand)}"
+                    );
                 disposable.DidNotReceive().Dispose();
                 return Task.FromResult(Result.Failure<TokenResponse>(Error.Unauthorized("x", "y")));
             },
@@ -64,11 +67,11 @@ public sealed class PreAuthRlsElevationBehaviorTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
 
-        var behavior = new PreAuthRlsElevationBehavior<AdminLoginCommand, Result<TokenResponse>>(
+        var behavior = new PreAuthRlsElevationBehavior<UserLoginCommand, Result<TokenResponse>>(
             elevation,
             currentUser
         );
-        var command = new AdminLoginCommand("admin@example.com", "Secret!123", null, null, null);
+        var command = new UserLoginCommand("admin@example.com", "Secret!123", null, null, null);
 
         var result = await behavior.Handle(
             command,
@@ -100,7 +103,7 @@ public sealed class PreAuthRlsElevationBehaviorTests
     [Fact]
     public void AllowAnonymousAuthCommands_ShouldImplementPreAuthMarker_AndAuthenticatedCommandsShouldNot()
     {
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(AdminLoginCommand)).Should().BeTrue();
+        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(UserLoginCommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(RefreshTokenCommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(Verify2FACommand)).Should().BeTrue();
         typeof(IPreAuthRlsRequest)
@@ -126,7 +129,7 @@ public sealed class PreAuthRlsElevationBehaviorTests
 
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(Confirm2FACommand)).Should().BeFalse();
         typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(Disable2FACommand)).Should().BeFalse();
-        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(DeleteAdminCommand)).Should().BeFalse();
+        typeof(IPreAuthRlsRequest).IsAssignableFrom(typeof(DeleteUserCommand)).Should().BeFalse();
     }
 
     [Fact]

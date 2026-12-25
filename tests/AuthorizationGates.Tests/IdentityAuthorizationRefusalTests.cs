@@ -151,7 +151,7 @@ public sealed class IdentityAuthorizationRefusalTests
         var devices = Substitute.For<IDeviceRegistrationRepository>();
         devices
             .GetByIdAsync(deviceId, Arg.Any<CancellationToken>())
-            .Returns(new DeviceRegistration { Id = deviceId, AdminId = OtherAdminId });
+            .Returns(new DeviceRegistration { Id = deviceId, UserId = OtherAdminId });
 
         // Deliberately over-endowed except in the one dimension that matters: this caller holds
         // every identity-context permission there is and is a Super Admin. Neither buys access to
@@ -186,7 +186,7 @@ public sealed class IdentityAuthorizationRefusalTests
         // Positive control: identical call, only the owner differs.
         var deviceId = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
-        var device = new DeviceRegistration { Id = deviceId, AdminId = CallerId };
+        var device = new DeviceRegistration { Id = deviceId, UserId = CallerId };
         devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>()).Returns(device);
 
         // Note this caller holds NO permissions and no role at all: ownership is the authority.
@@ -206,7 +206,7 @@ public sealed class IdentityAuthorizationRefusalTests
         // ownership would still pass every other test in this section.
         var deviceId = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
-        var device = new DeviceRegistration { Id = deviceId, AdminId = OtherAdminId };
+        var device = new DeviceRegistration { Id = deviceId, UserId = OtherAdminId };
         devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>()).Returns(device);
 
         var systemAdmin = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
@@ -266,7 +266,7 @@ public sealed class IdentityAuthorizationRefusalTests
 
         return new DeleteTenantCommandHandler(
             tenants,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             _enc,
@@ -893,7 +893,7 @@ public sealed class IdentityAuthorizationRefusalTests
     [Fact]
     public async Task UpdateCurrentAdminSettings_ShouldRefuse_WhenImpersonatingOrOverrideLocked()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = CallerId,
             TenantId = TenantA,
@@ -901,7 +901,7 @@ public sealed class IdentityAuthorizationRefusalTests
             Username = "admin_a",
             PasswordHash = "hash",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(admin);

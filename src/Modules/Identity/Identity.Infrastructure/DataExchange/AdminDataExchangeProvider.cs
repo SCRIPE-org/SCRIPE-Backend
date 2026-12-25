@@ -11,13 +11,13 @@ namespace Identity.Infrastructure.DataExchange;
 /// <summary>
 /// SCRIPE Data Exchange provider for Tenant Administrators (<c>identity.admin</c>).
 /// Enforces non-mappable secret exclusions, <see cref="Identity.Application.Commands.RoleAssignabilityGuard"/> privilege checks,
-/// protected/superadmin immutability, quota reconciliation via <c>QuotaResourceTypes.Admin</c>,
+/// protected/superadmin immutability, quota reconciliation via <c>QuotaResourceTypes.User</c>,
 /// and three controlled bulk onboarding modes (<see cref="DataExchangeIdentityOnboardingMode"/>).
 /// </summary>
 public sealed partial class AdminDataExchangeProvider(
     IdentityDbContext db,
     IRoleRepository roleRepository,
-    IAdminRepository adminRepository,
+    IUserRepository adminRepository,
     ICurrentUser currentUser,
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
@@ -28,7 +28,7 @@ public sealed partial class AdminDataExchangeProvider(
 ) : IEntityDataExchangeProvider
 {
     /// <inheritdoc />
-    public string EntityKey => "identity.admin";
+    public string EntityKey => "identity.user";
 
     /// <inheritdoc />
     public ValueTask<DataExchangeEntityDescriptor> GetDescriptorAsync(
@@ -253,18 +253,18 @@ public sealed partial class AdminDataExchangeProvider(
             new DataExchangeEntityDescriptor(
                 EntityKey: EntityKey,
                 OwningModule: "Identity",
-                DisplayNameEn: "Administrators",
-                DisplayNameAr: "المشرفون",
-                DescriptionEn: "Import and export tenant administrators with role validation, secret exclusion, and staged/auto-password onboarding.",
-                DescriptionAr: "استيراد وتصدير مشرفي المستأجر مع التحقق من الأدوار وحماية الأسرار وخيارات التهيئة.",
-                RequiredFeatureKey: "Identity.Admins.Enabled",
+                DisplayNameEn: "Users",
+                DisplayNameAr: "المستخدمون",
+                DescriptionEn: "Import and export tenant users with role validation, secret exclusion, and staged/auto-password onboarding.",
+                DescriptionAr: "استيراد وتصدير مستخدمي المستأجر مع التحقق من الأدوار وحماية الأسرار وخيارات التهيئة.",
+                RequiredFeatureKey: "Identity.Users.Enabled",
                 ModuleImportFeatureKey: "Identity.BulkProvisioning",
-                RequiredImportPermission: "admins.import",
-                RequiredExportPermission: "admins.export",
-                RequiredCreatePermission: "admins.create",
-                RequiredUpdatePermission: "admins.update",
-                RequiredViewPermission: "admins.view",
-                QuotaResourceType: QuotaResourceTypes.Admin,
+                RequiredImportPermission: "users.import",
+                RequiredExportPermission: "users.export",
+                RequiredCreatePermission: "users.create",
+                RequiredUpdatePermission: "users.update",
+                RequiredViewPermission: "users.view",
+                QuotaResourceType: QuotaResourceTypes.User,
                 SupportsBulkAutoCreateLookup: false,
                 SupportsIdentityOnboardingModes: true,
                 SupportedModes:
@@ -275,7 +275,7 @@ public sealed partial class AdminDataExchangeProvider(
                 ],
                 ParentEntityKeys: [],
                 Columns: columns,
-                QuotaFeatureKey: "Identity.Admins.MaxPerTenant"
+                QuotaFeatureKey: "Identity.Users.MaxPerTenant"
             )
         );
     }

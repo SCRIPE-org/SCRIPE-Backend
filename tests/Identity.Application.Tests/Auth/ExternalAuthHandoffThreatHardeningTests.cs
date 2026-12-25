@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -152,7 +152,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             .IsValid.Should()
             .BeFalse();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var adminHandler = new Verify2FACommandHandler(
             adminRepo,
@@ -303,7 +303,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         };
         var idpId = Guid.NewGuid();
 
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins
             .GetByIdsWithTenantAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -322,7 +322,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = admin.Id,
                     IdentityProviderId = idpId,
                     ProviderName = "Google",
                     ProviderKey = "sub-1",
@@ -528,7 +528,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 IsActive = true,
             },
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdIgnoreFiltersAsync(ownerId, Arg.Any<CancellationToken>())
             .Returns(ownerAdmin);
@@ -581,6 +581,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             State = "st-link",
             Protocol = "oidc",
             Purpose = ExternalAuthPurposes.Link,
+            PrincipalType = "user",
             ExpectedLinkAdminId = ownerId,
             TargetTenantId = tenantId,
             Linked = true,
@@ -635,7 +636,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         await loginRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<ExternalLogin>(l => l.AdminId == ownerId && l.ProviderKey == "sub-99"),
+                Arg.Is<ExternalLogin>(l => l.UserId == ownerId && l.ProviderKey == "sub-99"),
                 Arg.Any<CancellationToken>()
             );
 
@@ -655,6 +656,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             State = "st-login",
             Protocol = "oidc",
             Purpose = ExternalAuthPurposes.Login,
+            PrincipalType = "user",
             ReturnOrigin = "https://portal.x.com",
             TargetTenantId = tenantId,
             AccessToken = "jwt",

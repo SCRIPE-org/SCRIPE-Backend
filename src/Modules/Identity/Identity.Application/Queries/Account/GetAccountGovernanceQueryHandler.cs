@@ -5,7 +5,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -19,7 +19,7 @@ public sealed class GetAccountGovernanceQueryHandler
     : IRequestHandler<GetAccountGovernanceQuery, Result<AccountGovernanceDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
@@ -33,7 +33,7 @@ public sealed class GetAccountGovernanceQueryHandler
     /// </summary>
     public GetAccountGovernanceQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
@@ -69,7 +69,7 @@ public sealed class GetAccountGovernanceQueryHandler
         if (admin is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var mapped = _mapper.Map<AdminResponse>(admin);
+        var mapped = _mapper.Map<UserResponse>(admin);
         var delegations = (
             await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct)
         ) ?? [];
@@ -144,13 +144,13 @@ public sealed class GetAccountGovernanceQueryHandler
         foreach (var d in delegations)
         {
             var grantorName = await _sovereignRepository.ResolveAdminDisplayNameAsync(
-                d.PrincipalAdminId,
+                d.PrincipalUserId,
                 ct
             ) ?? "Grantor Admin";
             var delegateName = !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
                 ? d.DelegateDisplayName
                 : (
-                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateAdminId, ct)
+                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateUserId, ct)
                     ?? "Delegate Admin"
                 );
 
@@ -169,9 +169,9 @@ public sealed class GetAccountGovernanceQueryHandler
             delegationDtos.Add(
                 new AccountDelegationItemDto(
                     _idEncryption.Encrypt(d.Id),
-                    _idEncryption.Encrypt(d.PrincipalAdminId),
+                    _idEncryption.Encrypt(d.PrincipalUserId),
                     grantorName,
-                    _idEncryption.Encrypt(d.DelegateAdminId),
+                    _idEncryption.Encrypt(d.DelegateUserId),
                     delegateName,
                     perms,
                     d.StartsAtUtc,

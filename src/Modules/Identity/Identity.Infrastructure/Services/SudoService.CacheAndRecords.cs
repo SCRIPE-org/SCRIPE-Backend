@@ -12,7 +12,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class SudoService
 {
-    private static bool IsAdminUnavailableForSudo([NotNullWhen(false)] Admin? admin) =>
+    private static bool IsAdminUnavailableForSudo([NotNullWhen(false)] global::Identity.Domain.Entities.User? admin) =>
         admin is null
         || admin.IsDeleted
         || !admin.IsActive

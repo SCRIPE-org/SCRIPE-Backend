@@ -150,7 +150,8 @@ public class CurrentUserService : ICurrentUser
     public bool IsAuthenticated =>
         Ambient is not null || (User?.Identity?.IsAuthenticated ?? false);
 
-    public bool IsAdmin => Ambient?.IsAdmin ?? (User?.FindFirst("admin")?.Value == "true");
+    public bool IsAdmin =>
+        Ambient?.IsAdmin ?? AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(User);
 
     private Guid? _claimTenantId
     {
@@ -242,7 +243,8 @@ public class CurrentUserService : ICurrentUser
         );
 
     public bool IsSuperAdmin =>
-        !IsMembershipContext
+        IsAdmin
+        && !IsMembershipContext
         && !IsApiKeyAuthenticated
         && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
 
@@ -275,7 +277,7 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
                 return ambient.IsSystemProtectedAdmin;
 
-            if (IsPersonalAccessToken || IsApiKeyAuthenticated)
+            if (!IsAdmin || IsPersonalAccessToken || IsApiKeyAuthenticated)
                 return false;
 
             if (!Id.HasValue)
@@ -312,6 +314,9 @@ public class CurrentUserService : ICurrentUser
                     ? ambient.ContextTenantId
                     : null;
             }
+
+            if (!IsAdmin)
+                return null;
 
             var context = _httpContextAccessor.HttpContext;
             if (
@@ -386,7 +391,7 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRoles;
             }
 
-            if (!Id.HasValue)
+            if (!IsAdmin || !Id.HasValue)
                 return [];
 
             if (
@@ -420,7 +425,7 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
                 return GetAmbientPermissions(ambient);
 
-            if (!Id.HasValue)
+            if (!IsAdmin || !Id.HasValue)
                 return [];
 
             if (IsPersonalAccessToken)
@@ -476,7 +481,7 @@ public class CurrentUserService : ICurrentUser
         if (Ambient is { } ambient)
             return GetAmbientPermissions(ambient).Contains(permission);
 
-        if (!Id.HasValue)
+        if (!IsAdmin || !Id.HasValue)
             return false;
 
         if (IsPersonalAccessToken)
@@ -517,7 +522,7 @@ public class CurrentUserService : ICurrentUser
         if (Ambient is { } ambient)
             return GetAmbientPermissions(ambient).Contains(permission);
 
-        if (!Id.HasValue)
+        if (!IsAdmin || !Id.HasValue)
             return false;
         if (IsPersonalAccessToken)
         {
@@ -636,7 +641,8 @@ public class CurrentUserService : ICurrentUser
 
     private bool IsDescendantTarget(Guid effectiveTenantId, Guid targetTenantId)
     {
-        var hierarchyService = _tenantHierarchyService
+        var hierarchyService =
+            _tenantHierarchyService
             ?? _serviceProvider?.GetService(typeof(ITenantHierarchyService))
                 as ITenantHierarchyService
             ?? _httpContextAccessor.HttpContext?.RequestServices?.GetService(
@@ -675,6 +681,9 @@ public class CurrentUserService : ICurrentUser
                 );
                 return _cachedRestrictedFields;
             }
+
+            if (!IsAdmin)
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -744,6 +753,9 @@ public class CurrentUserService : ICurrentUser
                 return _cachedPermissionScopes;
             }
 
+            if (!IsAdmin)
+                return new Dictionary<string, string>();
+
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
                     TenantContextRequestItemKeys.ValidatedContextMode,
@@ -808,6 +820,10 @@ public class CurrentUserService : ICurrentUser
                     )
                     : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 resolved = _cachedPermissionRecordScopes;
+            }
+            else if (!IsAdmin)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
             else if (IsMembershipContext)
             {
@@ -880,6 +896,10 @@ public class CurrentUserService : ICurrentUser
                     ? ambient.BoundGrants.ToArray()
                     : Array.Empty<BoundGrant>();
                 resolved = _cachedBoundGrants;
+            }
+            else if (!IsAdmin)
+            {
+                return Array.Empty<BoundGrant>();
             }
             else if (IsMembershipContext)
             {

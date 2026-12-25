@@ -19,7 +19,7 @@ public sealed class OperationalScopeAccessResolverTests
     private readonly Guid _adminId = Guid.NewGuid();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantRepository _tenants = Substitute.For<ITenantRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
     private readonly IOperationalScopeGrantRepository _grants =
         Substitute.For<IOperationalScopeGrantRepository>();
     private readonly IAuditService _audit = Substitute.For<IAuditService>();
@@ -34,7 +34,7 @@ public sealed class OperationalScopeAccessResolverTests
         _currentUser.HasPermissionForTenant("venue.scope.override", _tenantId).Returns(false);
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+            .Returns((global::Identity.Domain.Entities.User?)null);
         _grants
             .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<OperationalScopeGrant>());
@@ -116,7 +116,7 @@ public sealed class OperationalScopeAccessResolverTests
         SetMode(VenueOperatorScopeMode.Restricted);
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _adminId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId });
 
         var allowed = await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None);
 
@@ -153,7 +153,7 @@ public sealed class OperationalScopeAccessResolverTests
 
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = _adminId });
+            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId });
 
         _currentUser.IsPersonalAccessToken.Returns(true);
         (await _sut.CanAccessAsync(_tenantId, Target(), CancellationToken.None)).Should().BeFalse();
@@ -295,7 +295,7 @@ public sealed class OperationalScopeAccessResolverTests
                     {
                         Id = Guid.NewGuid(),
                         TenantId = _tenantId,
-                        AdminId = _adminId,
+                        UserId = _adminId,
                         TargetKind = OperationalScopeTargetKind.Site,
                         TargetId = allowedTarget.SiteId,
                         GrantedAt = DateTime.UtcNow.AddMinutes(-5),

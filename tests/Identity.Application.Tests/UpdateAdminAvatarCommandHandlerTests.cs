@@ -27,18 +27,18 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class UpdateAdminAvatarCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IImageService _imageService = Substitute.For<IImageService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMediaFileRegistrar _mediaFileRegistrar =
         Substitute.For<IMediaFileRegistrar>();
-    private readonly UpdateAdminAvatarCommandHandler _handler;
+    private readonly UpdateUserAvatarCommandHandler _handler;
 
     public UpdateAdminAvatarCommandHandlerTests()
     {
-        _handler = new UpdateAdminAvatarCommandHandler(
+        _handler = new UpdateUserAvatarCommandHandler(
             _adminRepository,
             _imageService,
             _unitOfWork,
@@ -54,7 +54,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
         // Arrange
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "jdoe",
@@ -81,7 +81,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
             Arg.Any<CancellationToken>()
         );
 
-        var command = new UpdateAdminAvatarCommand(
+        var command = new UpdateUserAvatarCommand(
             adminId,
             new MemoryStream(new byte[] { 1, 2, 3 }),
             "avatar.png"
@@ -116,7 +116,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
     {
         // Arrange — a tenant-less global/system admin uploading their own avatar.
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "root",
@@ -143,7 +143,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
             Arg.Any<CancellationToken>()
         );
 
-        var command = new UpdateAdminAvatarCommand(
+        var command = new UpdateUserAvatarCommand(
             adminId,
             new MemoryStream(new byte[] { 1, 2, 3 }),
             "avatar.png"

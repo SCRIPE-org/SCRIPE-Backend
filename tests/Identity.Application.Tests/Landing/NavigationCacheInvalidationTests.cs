@@ -9,7 +9,7 @@ using Core.Application.Localization;
 using Core.Application.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Account;
@@ -101,7 +101,7 @@ public sealed class NavigationCacheInvalidationTests
             "r-1",
             Array.Empty<PermissionAssignment>()
         );
-        IInvalidatesCache changePwd = new ChangeAdminPasswordCommand("a-1", "old", "NewPass1!");
+        IInvalidatesCache changePwd = new ChangeUserPasswordCommand("a-1", "old", "NewPass1!");
         IInvalidatesCache togglePin = new ToggleWorkspacePinCommand("crm");
         IInvalidatesCache updatePrefs = new UpdateAccountPreferencesCommand(
             new UpdateAccountPreferencesRequest()

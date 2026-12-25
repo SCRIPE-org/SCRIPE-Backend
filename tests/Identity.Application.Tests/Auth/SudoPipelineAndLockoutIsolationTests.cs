@@ -140,7 +140,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
     {
         var adminId = Guid.NewGuid();
         var drillDownTenantId = Guid.NewGuid();
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -151,7 +151,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(platformAdmin);
@@ -234,7 +234,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     CeremonyType = "sudo",
                     Challenge = b64UrlChallenge,
                     ChallengeToken = "tok-1",

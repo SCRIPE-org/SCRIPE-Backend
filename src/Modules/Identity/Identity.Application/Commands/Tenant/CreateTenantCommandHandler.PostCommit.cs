@@ -13,7 +13,7 @@ public sealed partial class CreateTenantCommandHandler
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Guid? resolvedParentId,
-        Identity.Domain.Entities.Admin superAdminUser,
+        Identity.Domain.Entities.User superAdminUser,
         string adminUsername,
         string rawToken,
         CancellationToken ct
@@ -24,7 +24,7 @@ public sealed partial class CreateTenantCommandHandler
             await _quotaService.OnResourceCreatedAsync(resolvedParentId.Value, "subtenant", ct);
         }
 
-        await _quotaService.OnResourceCreatedAsync(tenant.Id, "admin", ct);
+        await _quotaService.OnResourceCreatedAsync(tenant.Id, "user", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // SuperAdmin + Default roles.
 
@@ -99,7 +99,7 @@ public sealed partial class CreateTenantCommandHandler
     private async Task TrySaveAdminCustomFieldsAsync(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
-        Identity.Domain.Entities.Admin superAdminUser,
+        Identity.Domain.Entities.User superAdminUser,
         CancellationToken ct
     )
     {
@@ -111,7 +111,7 @@ public sealed partial class CreateTenantCommandHandler
         try
         {
             var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 superAdminUser.Id,
                 tenant.Id,
                 request.AdminCustomFieldValues,

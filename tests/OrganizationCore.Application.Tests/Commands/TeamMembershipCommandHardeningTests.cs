@@ -24,7 +24,7 @@ public sealed class TeamMembershipCommandHardeningTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly IDepartmentRepository _departmentRepository =
         Substitute.For<IDepartmentRepository>();
     private readonly IOperationalScopeAccessResolver _scopeResolver =
@@ -108,7 +108,7 @@ public sealed class TeamMembershipCommandHardeningTests
             .Returns(true);
         _adminReader
             .GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<AdminSummary>(Error.NotFound(ErrorCodes.NotFound, "Missing")));
+            .Returns(Result.Failure<UserSummary>(Error.NotFound(ErrorCodes.NotFound, "Missing")));
 
         var handler = new UpsertTeamMemberCommandHandler(
             _teamRepository,
@@ -184,7 +184,7 @@ public sealed class TeamMembershipCommandHardeningTests
             .GetByIdAsync(tenantId, callerId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(callerId, tenantId, "rep@scripe.org", "rep@scripe.org")
+                    new UserSummary(callerId, tenantId, "rep@scripe.org", "rep@scripe.org")
                 )
             );
 

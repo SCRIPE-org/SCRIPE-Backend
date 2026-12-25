@@ -27,7 +27,7 @@ public static partial class RoleAssignabilityGuard
     /// </summary>
     public static async Task<Result> ValidateRoleIdsAsync(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<Guid> roleIds,
         Guid? targetTenantId,
@@ -76,7 +76,7 @@ public static partial class RoleAssignabilityGuard
     public static async Task<Result> ValidateUserGroupIdsAsync(
         IUserGroupRepository userGroupRepository,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<Guid> groupIds,
         Guid? targetTenantId,
@@ -139,7 +139,7 @@ public static partial class RoleAssignabilityGuard
     /// </summary>
     public static async Task<Result> ValidateAgainstCallerPrivilegeAsync(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<RoleEntity> roles,
         ILocalizer l,

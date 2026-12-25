@@ -191,7 +191,7 @@ public sealed class UpdateTenantPlanFieldRestrictionTests
     [Fact]
     public async Task Handle_RestrictionOnDifferentResource_DoesNotAffectTenantPlansWrite()
     {
-        SetRestrictedFields("admins", "Email");
+        SetRestrictedFields("users", "Email");
         SetRestrictedFields("tenantplans"); // nothing restricted for this resource
 
         var command = BuildCommand("New Plan Name");

@@ -7,8 +7,8 @@ using Core.Domain.Entities;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -64,7 +64,7 @@ public sealed class SessionRevocationAndTheftAlertTests
         var reusedToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "stolen-replayed-rt",
             CreatedAt = DateTime.UtcNow.AddHours(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(23),
@@ -93,7 +93,7 @@ public sealed class SessionRevocationAndTheftAlertTests
 
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             CreateRealJwtService(),
             uow,
@@ -108,7 +108,12 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("stolen-replayed-rt", "Attacker", "203.0.113.42"),
+            new RefreshTokenCommand(
+                "stolen-replayed-rt",
+                "Attacker",
+                "203.0.113.42",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -137,14 +142,14 @@ public sealed class SessionRevocationAndTheftAlertTests
         var revCache = CreateRealRevocationCache();
         var issuedAt = DateTime.UtcNow.AddMinutes(-2);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "multi.device",
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var adminSec = Substitute.For<IAdminSecurityService>();
         adminSec
@@ -176,7 +181,9 @@ public sealed class SessionRevocationAndTheftAlertTests
                 )
             );
         var mapper = Substitute.For<IMapper>();
-        mapper.Map<AdminResponse>(Arg.Any<Admin>()).Returns((AdminResponse?)null!);
+        mapper
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns((UserResponse?)null!);
 
         var issuer = new SessionIssuerService(
             adminRepo,
@@ -197,10 +204,10 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
         var sessionA = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
+            new UserSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
         );
         var sessionB = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
+            new UserSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
         );
         sessionA.IsSuccess.Should().BeTrue();
         sessionB.IsSuccess.Should().BeTrue();

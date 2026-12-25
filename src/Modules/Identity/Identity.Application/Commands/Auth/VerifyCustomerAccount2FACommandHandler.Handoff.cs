@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -12,14 +13,30 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyCustomerAccount2FACommandHandler
 {
-    private Task<Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>> ValidateHandoffOriginAsync(
+    private async Task<
+        Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>
+    > ValidateHandoffOriginAsync(
         VerifyCustomerAccount2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
         CustomerAccountEntity user,
         CancellationToken ct
-    ) =>
-        PostMfaHandoffHelper.ValidateForPrincipalAsync(
+    )
+    {
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError =
+                await _authOriginPolicyEvaluator.ValidateCustomerAccountLoginOriginAsync(
+                    request.RequestOrigin,
+                    user.TenantId,
+                    user.Tenant?.Code,
+                    ct
+                );
+            if (originError is not null)
+                return originError;
+        }
+
+        return await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             request.ReturnOrigin,
             request.ReturnPath,
             isPendingPath,
@@ -33,6 +50,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             ticket,
             _tenancySettings?.Value
         );
+    }
 
     private async Task<TokenResponse> FinalizeCustomerAccount2FAResultAsync(
         TokenResponse directResult,
@@ -50,7 +68,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             handoffOrigin,
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
-                PrincipalType: "customer_account",
+                PrincipalType: AccountPrincipalTypes.CustomerAccount,
                 TenantId: user.TenantId,
                 TenantCode: user.Tenant?.Code,
                 Email: user.Email,

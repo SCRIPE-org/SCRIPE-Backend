@@ -203,7 +203,7 @@ public class RequestLoggingMiddleware
 
     /// <summary>
     /// Extracts a human-readable entity type from the API path.
-    /// e.g., "/api/admins/123" → "Admin", "/api/roles" → "Role"
+    /// e.g., "/api/users/123" → "User", "/api/roles" → "Role"
     /// </summary>
     private static string? ExtractEntityType(string path)
     {
@@ -221,7 +221,7 @@ public class RequestLoggingMiddleware
         // Map plural API resource names to singular entity type names
         return resource switch
         {
-            "admins" => "Admin",
+            "users" => "User",
             "roles" => "Role",
             "tenants" => "Tenant",
             "customer-accounts" => "CustomerAccount",

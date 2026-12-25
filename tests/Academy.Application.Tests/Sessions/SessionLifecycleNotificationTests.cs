@@ -23,7 +23,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Substitute.For<INotificationService>();
     private readonly IPersonnelDirectoryReader _staffReader =
         Substitute.For<IPersonnelDirectoryReader>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly SessionLifecycleNotificationService _service;
 
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -104,7 +104,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
+                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
             ]);
 
         var count = await _service.ProcessDueRemindersAsync(nowUtc);
@@ -447,7 +447,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         var branchAdminId = Guid.NewGuid();
 
-        // IAdminReader returns only users authorized for this specific branch
+        // IUserReader returns only users authorized for this specific branch
         _adminReader
             .GetAdminsWithPermissionAsync(
                 _tenantId,
@@ -456,7 +456,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(branchAdminId, _tenantId, "branch.admin", "admin@test.local"),
+                new UserSummary(branchAdminId, _tenantId, "branch.admin", "admin@test.local"),
             ]);
 
         var count = await _service.ProcessDueRemindersAsync(nowUtc);
@@ -504,8 +504,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(arAdminId, _tenantId, "ar.admin", "ar@test.local", "ar"),
-                new AdminSummary(enAdminId, _tenantId, "en.admin", "en@test.local", "en"),
+                new UserSummary(arAdminId, _tenantId, "ar.admin", "ar@test.local", "ar"),
+                new UserSummary(enAdminId, _tenantId, "en.admin", "en@test.local", "en"),
             ]);
 
         var count = await _service.ProcessDueRemindersAsync(nowUtc);
@@ -570,7 +570,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
+                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
             ]);
 
         var expectedKey =
@@ -644,7 +644,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
+                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
             ]);
 
         var result = await _service.NotifySessionCompletedAsync(_tenantId, session.Id);

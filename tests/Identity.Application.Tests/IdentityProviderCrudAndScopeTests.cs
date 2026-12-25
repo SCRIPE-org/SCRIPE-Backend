@@ -552,11 +552,11 @@ public sealed class IdentityProviderCrudAndScopeTests
         currentUser.IsAdmin.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     Username = "plat",
@@ -647,7 +647,7 @@ public sealed class IdentityProviderCrudAndScopeTests
             );
         var saml = Substitute.For<ISamlClientService>();
 
-        var initHandler = new InitiateAdminExternalLoginLinkCommandHandler(
+        var initHandler = new InitiateUserExternalLoginLinkCommandHandler(
             currentUser,
             idpRepo,
             Substitute.For<ITenantRepository>(),
@@ -657,7 +657,7 @@ public sealed class IdentityProviderCrudAndScopeTests
             loc
         );
         var initRes = await initHandler.Handle(
-            new InitiateAdminExternalLoginLinkCommand(
+            new InitiateUserExternalLoginLinkCommand(
                 "enc-okta",
                 "https://app.example.com/sso/callback",
                 "https://api.example.com/cb"
@@ -676,21 +676,21 @@ public sealed class IdentityProviderCrudAndScopeTests
                 new ExternalLogin
                 {
                     Id = loginId,
-                    AdminId = adminId,
+                    UserId = adminId,
                     ProviderName = "okta",
                     ProviderKey = "sub-1",
                 }
             );
         extRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
 
-        var unlinkHandler = new UnlinkAdminExternalAccountCommandHandler(
+        var unlinkHandler = new UnlinkUserExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             adminRepo,
             passkeyRepo
         );
         var unlinkRes = await unlinkHandler.Handle(
-            new UnlinkAdminExternalAccountCommand(adminId, loginId),
+            new UnlinkUserExternalAccountCommand(adminId, loginId),
             CancellationToken.None
         );
         unlinkRes.IsFailure.Should().BeTrue();
@@ -823,7 +823,7 @@ public sealed class IdentityProviderCrudAndScopeTests
 
         var handler = new BeginPasskeyRegistrationHandler(
             user,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IAdminPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -883,7 +883,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                 hostEnvironment: devHost
             );
             var seeded = await devDb
-                .Admins.AsNoTracking()
+                .Users.AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
             seeded.MustChangePassword.Should().BeTrue();
         }

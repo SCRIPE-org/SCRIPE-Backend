@@ -17,7 +17,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
@@ -141,7 +141,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(adminId);
         _adminReader
             .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());

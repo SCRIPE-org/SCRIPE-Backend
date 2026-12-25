@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
@@ -31,8 +31,8 @@ public sealed class SudoProtectedCommandsBehaviorTests
         );
 
         await AssertBlockedAsync(new RevokeSessionCommand(adminId, "tok-1"), cu, eval, sudo);
-        await AssertBlockedAsync<ChangeAdminPasswordCommand, TokenResponse>(
-            new ChangeAdminPasswordCommand(adminId.ToString(), "Old!Pass1", "New!Pass2"),
+        await AssertBlockedAsync<ChangeUserPasswordCommand, TokenResponse>(
+            new ChangeUserPasswordCommand(adminId.ToString(), "Old!Pass1", "New!Pass2"),
             cu,
             eval,
             sudo

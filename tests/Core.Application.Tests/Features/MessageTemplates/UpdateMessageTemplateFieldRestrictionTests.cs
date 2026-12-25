@@ -123,7 +123,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
     {
         var resolver = BuildResolver();
         resolver
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase))
             );

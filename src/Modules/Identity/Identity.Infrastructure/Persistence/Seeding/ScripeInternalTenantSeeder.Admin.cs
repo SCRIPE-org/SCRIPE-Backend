@@ -30,7 +30,7 @@ public static partial class ScripeInternalTenantSeeder
     )
     {
         var existingAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
@@ -57,7 +57,7 @@ public static partial class ScripeInternalTenantSeeder
                 "SCRIPE internal tenant admin"
             );
 
-        var newAdmin = new Admin
+        var newAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = InternalTenantConstants.ScripeTenantAdminUsername,
@@ -76,7 +76,7 @@ public static partial class ScripeInternalTenantSeeder
             CreatedAt = DateTime.UtcNow,
         };
 
-        await context.Admins.AddAsync(newAdmin, ct);
+        await context.Users.AddAsync(newAdmin, ct);
         await SaveAndClearAsync(context, ct);
 
         logger.LogInformation(
@@ -119,7 +119,7 @@ public static partial class ScripeInternalTenantSeeder
         }
 
         var collidesWithPlatformAdmin = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AnyAsync(a => a.TenantId == null && a.Email.ToLower() == email, ct);
 
         if (collidesWithPlatformAdmin)
@@ -142,19 +142,19 @@ public static partial class ScripeInternalTenantSeeder
     )
     {
         var existingLink = await context
-            .AdminRoles.IgnoreQueryFilters()
+            .UserRoles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                ar => ar.AdminId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
+                ar => ar.UserId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
                 ct
             );
 
         if (existingLink is null)
         {
-            await context.AdminRoles.AddAsync(
-                new AdminRole
+            await context.UserRoles.AddAsync(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = adminId,
                     RoleId = roleId,
                     TenantId = scripeTenantId,
                     InheritToChildren = true,

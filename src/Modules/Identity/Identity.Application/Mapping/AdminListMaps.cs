@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
@@ -13,7 +13,7 @@ public static partial class AdminListMaps
     /// Maps an <see cref="AdminListMapModel"/> to an <see cref="AdminListMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial AdminListMapDto ToDto(this AdminListMapModel model);
+    public static partial UserListMapDto ToDto(this AdminListMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -33,7 +33,7 @@ public static partial class AdminListMaps
     /// <summary>
     /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminListMapModel"/>.
     /// </summary>
-    public static AdminListMapModel ToModel(this Admin entity, SecureIdMapper ids)
+    public static AdminListMapModel ToModel(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -54,19 +54,19 @@ public static partial class AdminListMaps
             TenantName = entity.Tenant?.Name,
             IsSuperAdmin = entity.IsSuperAdmin,
             RoleNamesEn = entity
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                 .Select(ar => ar.Role!.NameEn)
                 .ToList(),
             RoleNamesAr = entity
-                .AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
+                .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                 .Select(ar => ar.Role!.NameAr)
                 .ToList(),
             GroupNamesEn = entity
-                .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
                 .Select(aug => aug.UserGroup!.NameEn)
                 .ToList(),
             GroupNamesAr = entity
-                .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
+                .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.UserGroup != null)
                 .Select(aug => aug.UserGroup!.NameAr)
                 .ToList(),
             Notes = entity.Notes,
@@ -79,10 +79,10 @@ public static partial class AdminListMaps
     /// <summary>
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminListResponse"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static AdminListResponse ToListResponse(this Admin entity, SecureIdMapper ids)
+    public static UserListResponse ToListResponse(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new AdminListResponse(
+        return new UserListResponse(
             dto.Id,
             dto.Username,
             dto.FirstName,

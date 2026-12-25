@@ -39,7 +39,7 @@ public sealed partial class AdminDataExchangeProvider
                 .Where(m =>
                     !m.IsDeleted
                     && m.IsActive
-                    && m.AdminId == actorId
+                    && m.UserId == actorId
                     && m.MemberTenantId == context.TenantId
                     && (!m.ExpiresAt.HasValue || m.ExpiresAt > now)
                 )
@@ -142,9 +142,9 @@ public sealed partial class AdminDataExchangeProvider
                 context.CancellationToken
             );
             callerAdmin ??= await db
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Include(a => a.AdminRoles)
+                .Include(a => a.UserRoles)
                     .ThenInclude(ar => ar.Role)
                         .ThenInclude(r => r.RolePermissions)
                             .ThenInclude(rp => rp.Permission)
@@ -154,7 +154,7 @@ public sealed partial class AdminDataExchangeProvider
                 );
 
             var activeAssignments = callerAdmin
-                ?.AdminRoles.Where(ar =>
+                ?.UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
                     && ar.Role is not null

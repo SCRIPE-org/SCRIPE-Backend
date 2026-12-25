@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Core.Application.Authorization;
 using global::Identity.Application.Queries.GetOidcProfileClaims;
 using global::Identity.Application.Queries.ValidateOidcClientCredentials;
 using global::Identity.Application.Queries.ValidateOidcTokenPrincipal;
@@ -28,7 +29,8 @@ public sealed partial class OidcServerController
     [AllowAnonymous]
     public async Task<IActionResult> Exchange()
     {
-        var request = HttpContext.GetOpenIddictServerRequest()
+        var request =
+            HttpContext.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException(
                 "The OpenID Connect request cannot be retrieved."
             );
@@ -40,7 +42,8 @@ public sealed partial class OidcServerController
 
         if (result.Succeeded && result.Principal != null)
         {
-            var subjectValue = result.Principal.GetClaim(OpenIddictConstants.Claims.Subject)
+            var subjectValue =
+                result.Principal.GetClaim(OpenIddictConstants.Claims.Subject)
                 ?? result.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
             if (!Guid.TryParse(subjectValue, out var subjectId))
@@ -51,11 +54,13 @@ public sealed partial class OidcServerController
                 );
             }
 
-            var isAdmin = string.Equals(
-                result.Principal.FindFirst("admin")?.Value,
-                "true",
-                StringComparison.OrdinalIgnoreCase
-            );
+            if (!AccountPrincipalTypes.TryReadSessionPrincipal(result.Principal, out var isAdmin))
+            {
+                return ForbidOidcError(
+                    OpenIddictConstants.Errors.InvalidGrant,
+                    "The token is no longer valid."
+                );
+            }
 
             var principalCheck = await _mediator.Send(
                 new ValidateOidcTokenPrincipalQuery(subjectId, isAdmin, request.ClientId),
@@ -163,11 +168,20 @@ public sealed partial class OidcServerController
     {
         var claims = new List<Claim>();
 
-        var userId = sourcePrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        var userId =
+            sourcePrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? sourcePrincipal.FindFirst("sub")?.Value;
-        var username = sourcePrincipal.FindFirst(ClaimTypes.Name)?.Value
+        var username =
+            sourcePrincipal.FindFirst(ClaimTypes.Name)?.Value
             ?? sourcePrincipal.FindFirst("username")?.Value;
-        var isAdmin = sourcePrincipal.FindFirst("admin")?.Value;
+        if (!AccountPrincipalTypes.TryReadSessionPrincipal(sourcePrincipal, out var isAdmin))
+        {
+            return null;
+        }
+
+        var principalFamily = isAdmin
+            ? AccountPrincipalTypes.User
+            : AccountPrincipalTypes.CustomerAccount;
         var tenantId = sourcePrincipal.FindFirst("tenantId")?.Value;
 
         if (userId != null)
@@ -178,8 +192,8 @@ public sealed partial class OidcServerController
             claims.Add(new Claim(OpenIddictConstants.Claims.PreferredUsername, username));
         }
 
-        if (isAdmin != null)
-            claims.Add(new Claim("admin", isAdmin));
+        claims.Add(new Claim(AccountPrincipalTypes.ClaimName, principalFamily));
+        claims.Add(new Claim("admin", isAdmin ? "true" : "false"));
         if (tenantId != null)
             claims.Add(new Claim("tenantId", tenantId));
 
@@ -191,7 +205,7 @@ public sealed partial class OidcServerController
         }
 
         var profileResult = await _mediator.Send(
-            new GetOidcProfileClaimsQuery(userGuid, isAdmin == "true", requestedScopes),
+            new GetOidcProfileClaimsQuery(userGuid, isAdmin, requestedScopes),
             HttpContext.RequestAborted
         );
 
@@ -230,8 +244,7 @@ public sealed partial class OidcServerController
 
         if (requestedScopes.Contains(OpenIddictConstants.Scopes.Roles))
         {
-            var role = isAdmin == "true" ? "admin" : "user";
-            claims.Add(new Claim(OpenIddictConstants.Claims.Role, role));
+            claims.Add(new Claim(OpenIddictConstants.Claims.Role, principalFamily));
         }
 
         foreach (var claim in claims)
@@ -253,7 +266,7 @@ public sealed partial class OidcServerController
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,
                     ],
-                    "admin" or "tenantId" =>
+                    AccountPrincipalTypes.ClaimName or "admin" or "tenantId" =>
                     [
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,

@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -22,7 +22,7 @@ namespace Identity.Application.Commands.Auth;
 /// </remarks>
 internal sealed class PasswordlessSessionIssuer
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -36,7 +36,7 @@ internal sealed class PasswordlessSessionIssuer
 
     /// <summary>Creates a new issuer bound to the calling handler's dependencies.</summary>
     public PasswordlessSessionIssuer(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
@@ -86,7 +86,7 @@ internal sealed class PasswordlessSessionIssuer
         if (_sessionIssuerService is not null)
         {
             var issued = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
+                new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: preloadedAdminWithRoles,
                     StaySignedIn: staySignedIn,
@@ -153,7 +153,7 @@ internal sealed class PasswordlessSessionIssuer
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
+                UserId = admin.Id,
                 TenantId = admin.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
@@ -187,7 +187,7 @@ internal sealed class PasswordlessSessionIssuer
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
             adminWithRoles
         );
 

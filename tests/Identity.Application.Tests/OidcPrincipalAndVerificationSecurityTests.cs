@@ -21,7 +21,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class OidcPrincipalAndVerificationSecurityTests
 {
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
@@ -40,7 +40,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
     public async Task ValidateOidcTokenPrincipal_ShouldFail_WhenAdminLockedInactiveDeletedOrTenantSuspended()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "admin1",
@@ -217,7 +217,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
     public async Task GetOidcIdentity_ShouldRejectLockedOutOrSuspendedTenantPrincipal()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "admin-bridge",
@@ -228,7 +228,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
+            UserId = admin.Id,
             Token = "rt",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };

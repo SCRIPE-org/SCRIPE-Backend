@@ -28,7 +28,7 @@ namespace API.UnitTests.Auth;
 /// </summary>
 public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 {
-    private static AdminAuthController CreateAdminController(
+    private static UserAuthController CreateAdminController(
         ISender sender,
         bool centralFederationEnabled
     ) =>
@@ -123,7 +123,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Post;
-        context.Request.Path = "/api/v1/auth/admin/logout";
+        context.Request.Path = "/api/v1/auth/user/logout";
         context.Request.ContentType = "application/json";
         context.Request.Body = new MemoryStream(
             Encoding.UTF8.GetBytes($$$"""{"logoutScope":"{{{logoutScope}}}"}""")
@@ -218,11 +218,11 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/admin/refresh", false, false)]
+    [InlineData("/api/v1/auth/user/refresh", false, false)]
     [InlineData("/api/v1/auth/customer-account/refresh", false, false)]
     [InlineData("/api/v1/auth/sso/handoff", false, true)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", false, true)]
-    [InlineData("/api/v1/auth/admin/login", true, true)]
+    [InlineData("/api/v1/auth/user/login", true, true)]
     public async Task CookieAuthMiddleware_PreservesOidcSession_OnRefreshAndFederatedHandoff_WhileClearingOnLogin(
         string requestPath,
         bool expectOidcDeleted,

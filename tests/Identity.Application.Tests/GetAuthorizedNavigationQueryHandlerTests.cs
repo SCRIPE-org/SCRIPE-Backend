@@ -14,7 +14,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItemRepository =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -37,7 +37,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
             .Returns(new List<Guid>());
         _pinRepository
             .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AdminWorkspacePin>());
+            .Returns(new List<UserWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

@@ -7,7 +7,7 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters non-deleted <see cref="AdminRole"/> entities excluding a specific role.
 /// </summary>
-public sealed class AdminRoleExcludingRoleSpec : Specification<AdminRole>
+public sealed class AdminRoleExcludingRoleSpec : Specification<UserRole>
 {
     private readonly Guid _excludedRoleId;
 
@@ -21,6 +21,6 @@ public sealed class AdminRoleExcludingRoleSpec : Specification<AdminRole>
     /// Builds the predicate expression matching non-deleted admin role assignments excluding the specified role.
     /// </summary>
     /// <returns>An expression matching <see cref="AdminRole"/> entities other than the excluded role.</returns>
-    public override Expression<Func<AdminRole, bool>> ToExpression() =>
+    public override Expression<Func<UserRole, bool>> ToExpression() =>
         ar => !ar.IsDeleted && ar.RoleId != _excludedRoleId;
 }

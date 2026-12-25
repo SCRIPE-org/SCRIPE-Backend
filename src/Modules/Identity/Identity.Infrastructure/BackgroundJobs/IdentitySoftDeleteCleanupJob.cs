@@ -72,7 +72,7 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
 
         // Unlock soft-deleted commercial admins only: clear IsProtected, IsLastSuperAdminInTenant
         var adminsUnlocked = await Context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
             .Where(a => !a.TenantId.HasValue || !internalIds.Contains(a.TenantId.Value))
             .Where(a => a.IsProtected || a.IsLastSuperAdminInTenant)
@@ -152,7 +152,7 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
     protected override List<Type>? GetCustomCleanupOrder() =>
         [
             // 1. Junction tables (no dependents, safe to delete first)
-            typeof(AdminRole), // Junction: Admin ↔ Role
+            typeof(UserRole), // Junction: Admin ↔ Role
             typeof(RolePermission), // Junction: Role ↔ Permission
             typeof(TenantPermission), // Junction: Tenant ↔ Permission
             typeof(RoleMenuItem), // Junction: Role ↔ MenuItem
@@ -162,7 +162,7 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
             typeof(OtpCode), // FK → Admin/User
             typeof(WebhookSubscription), // FK → Tenant
             // 3. Main entities
-            typeof(Admin), // FK → Tenant
+            typeof(global::Identity.Domain.Entities.User), // FK → Tenant
             typeof(CustomerAccount), // FK → Tenant
             typeof(Role), // FK → Tenant
             // Tenant is NOT listed here — PostCleanupAsync handles it

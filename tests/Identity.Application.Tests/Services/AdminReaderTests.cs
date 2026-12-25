@@ -12,19 +12,19 @@ namespace Identity.Application.Tests.Services;
 
 public sealed class AdminReaderTests
 {
-    private readonly IAdminRepository _repository = Substitute.For<IAdminRepository>();
-    private readonly AdminReader _reader;
+    private readonly IUserRepository _repository = Substitute.For<IUserRepository>();
+    private readonly UserReader _reader;
 
     public AdminReaderTests()
     {
-        _reader = new AdminReader(_repository);
+        _reader = new UserReader(_repository);
     }
 
     [Fact]
     public async Task GetByIdAsync_MatchingTenant_ReturnsSummary()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -47,7 +47,7 @@ public sealed class AdminReaderTests
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((Admin?)null);
+        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
 
         var result = await _reader.GetByIdAsync(tenantId, adminId, CancellationToken.None);
 
@@ -61,7 +61,7 @@ public sealed class AdminReaderTests
         var callerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var foreignAdmin = new Admin
+        var foreignAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = foreignTenantId,
@@ -69,7 +69,7 @@ public sealed class AdminReaderTests
             Email = "foreign@example.com",
         };
         _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(foreignAdmin);
-        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((Admin?)null);
+        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
             callerTenantId,
@@ -98,7 +98,7 @@ public sealed class AdminReaderTests
         // tenantId, so it is never resolvable through this tenant-scoped reader.
         var callerTenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        var systemAdmin = new Admin
+        var systemAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -207,7 +207,7 @@ public sealed class AdminReaderTests
         var protectedOwner = CreateAdmin(tenantId, "owner", isProtected: true);
         var foreignBranchAAdmin = CreateAdmin(otherTenantId, "foreign");
 
-        context.Admins.AddRange(
+        context.Users.AddRange(
             magicOnlyAdmin,
             zeroGrantOperator,
             siteOnlyOperator,
@@ -218,59 +218,59 @@ public sealed class AdminReaderTests
             foreignBranchAAdmin
         );
 
-        context.AdminRoles.AddRange(
-            new AdminRole
+        context.UserRoles.AddRange(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = magicOnlyAdmin.Id,
+                UserId = magicOnlyAdmin.Id,
                 RoleId = magicRoleNoPerms.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = zeroGrantOperator.Id,
+                UserId = zeroGrantOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = siteOnlyOperator.Id,
+                UserId = siteOnlyOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = branchAOperator.Id,
+                UserId = branchAOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = revokedBranchOperator.Id,
+                UserId = revokedBranchOperator.Id,
                 RoleId = branchOperatorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = directorWithOverride.Id,
+                UserId = directorWithOverride.Id,
                 RoleId = overrideDirectorRole.Id,
                 TenantId = tenantId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = foreignBranchAAdmin.Id,
+                UserId = foreignBranchAAdmin.Id,
                 RoleId = overrideDirectorRole.Id,
                 TenantId = otherTenantId,
                 IsActive = true,
@@ -282,10 +282,10 @@ public sealed class AdminReaderTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = branchAOperator.Id,
+                UserId = branchAOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-1),
             },
             // Non-branch Site grant targeting the same GUID must NOT unlock branch scope.
@@ -293,20 +293,20 @@ public sealed class AdminReaderTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = siteOnlyOperator.Id,
+                UserId = siteOnlyOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Site,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-1),
             },
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                AdminId = revokedBranchOperator.Id,
+                UserId = revokedBranchOperator.Id,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchA,
-                GrantedByAdminId = protectedOwner.Id,
+                GrantedByUserId = protectedOwner.Id,
                 GrantedAt = DateTime.UtcNow.AddDays(-2),
                 IsRevoked = true,
             }
@@ -314,7 +314,7 @@ public sealed class AdminReaderTests
 
         await context.SaveChangesAsync();
 
-        var reader = new AdminReader(_repository, context);
+        var reader = new UserReader(_repository, context);
 
         var tenantWide = await reader.GetAdminsWithPermissionAsync(
             tenantId,
@@ -363,7 +363,7 @@ public sealed class AdminReaderTests
             .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
     }
 
-    private static Admin CreateAdmin(Guid tenantId, string suffix, bool isProtected = false) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid tenantId, string suffix, bool isProtected = false) =>
         new()
         {
             Id = Guid.NewGuid(),

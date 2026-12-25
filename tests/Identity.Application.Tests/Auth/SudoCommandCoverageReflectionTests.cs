@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
@@ -32,12 +32,12 @@ public sealed class SudoCommandCoverageReflectionTests
 {
     [Theory]
     [InlineData(typeof(RevokeSessionCommand))]
-    [InlineData(typeof(ChangeAdminPasswordCommand))]
-    [InlineData(typeof(ResetAdminPasswordCommand))]
-    [InlineData(typeof(ResetAdminMfaCommand))]
+    [InlineData(typeof(ChangeUserPasswordCommand))]
+    [InlineData(typeof(ResetUserPasswordCommand))]
+    [InlineData(typeof(ResetUserMfaCommand))]
     [InlineData(typeof(Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand))]
-    [InlineData(typeof(AssignRoleToAdminCommand))]
-    [InlineData(typeof(SyncAdminRolesCommand))]
+    [InlineData(typeof(AssignRoleToUserCommand))]
+    [InlineData(typeof(SyncUserRolesCommand))]
     [InlineData(typeof(AssignPermissionsToRoleCommand))]
     [InlineData(typeof(UpdateAccountDossierCommand))]
     [InlineData(typeof(TransferProtectionCommand))]
@@ -140,10 +140,10 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public async Task AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
     {
-        new ResetAdminPasswordCommand("enc-admin", "Suspected compromise")
+        new ResetUserPasswordCommand("enc-admin", "Suspected compromise")
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new ResetAdminMfaCommand("enc-admin", "Lost authenticator")
+        new ResetUserMfaCommand("enc-admin", "Lost authenticator")
             .EnforceStrictStepUp.Should()
             .BeTrue();
         new Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand(
@@ -152,10 +152,10 @@ public sealed class SudoCommandCoverageReflectionTests
         )
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new AssignRoleToAdminCommand("enc-admin", "enc-role", null)
+        new AssignRoleToUserCommand("enc-admin", "enc-role", null)
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
+        new SyncUserRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
             .EnforceStrictStepUp.Should()
             .BeTrue();
         var assignPermsCmd = new AssignPermissionsToRoleCommand(
@@ -251,15 +251,15 @@ public sealed class SudoCommandCoverageReflectionTests
         var evaluator = new SovereignAccountSecurityEvaluator(repo);
 
         repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminSecurityProfile?)null);
+            .Returns((UserSecurityProfile?)null);
         (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
         (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeTrue();
 
         repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = "[\"10.24.0.0/16\"]",
                 }
             );
@@ -275,9 +275,9 @@ public sealed class SudoCommandCoverageReflectionTests
 
         repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = adminId,
                     AllowedCidrsJson = "[\"127.0.0.1/32\"]",
                 }
             );

@@ -274,7 +274,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 
         if (_cacheService is not null && (toAdd.Count > 0 || toRemove.Count > 0))
         {
-            await Persistence.Repositories.AdminRepository.EvictTenantEntitlementsAsync(
+            await Persistence.Repositories.UserRepository.EvictTenantEntitlementsAsync(
                 _cacheService,
                 tenantId,
                 ct

@@ -120,7 +120,7 @@ public sealed class AuthHostSecurityHardeningTests
 
         var revokeContext = new DefaultHttpContext();
         revokeContext.Request.Method = HttpMethods.Post;
-        revokeContext.Request.Path = "/api/v1/auth/admin/sessions/revoke-all";
+        revokeContext.Request.Path = "/api/v1/auth/user/sessions/revoke-all";
         revokeContext.Response.Body = new MemoryStream();
 
         await revokeMiddleware.InvokeAsync(revokeContext);
@@ -130,7 +130,7 @@ public sealed class AuthHostSecurityHardeningTests
         // 1b. /logout clears refresh, OIDC, and sudo cookies on 200 OK
         var logoutContext = new DefaultHttpContext();
         logoutContext.Request.Method = HttpMethods.Post;
-        logoutContext.Request.Path = "/api/v1/auth/admin/logout";
+        logoutContext.Request.Path = "/api/v1/auth/user/logout";
         logoutContext.Response.Body = new MemoryStream();
 
         await revokeMiddleware.InvokeAsync(logoutContext);
@@ -156,7 +156,7 @@ public sealed class AuthHostSecurityHardeningTests
 
         var loginContext = new DefaultHttpContext();
         loginContext.Request.Method = HttpMethods.Post;
-        loginContext.Request.Path = "/api/v1/auth/admin/login";
+        loginContext.Request.Path = "/api/v1/auth/user/login";
         loginContext.Response.Body = new MemoryStream();
 
         await loginMiddleware.InvokeAsync(loginContext);
@@ -169,7 +169,7 @@ public sealed class AuthHostSecurityHardeningTests
         // 3. /refresh preserves active scripe_sudo_token cookie across silent token rotation
         var refreshContext = new DefaultHttpContext();
         refreshContext.Request.Method = HttpMethods.Post;
-        refreshContext.Request.Path = "/api/v1/auth/admin/refresh";
+        refreshContext.Request.Path = "/api/v1/auth/user/refresh";
         refreshContext.Response.Body = new MemoryStream();
 
         await loginMiddleware.InvokeAsync(refreshContext);
@@ -333,7 +333,7 @@ public sealed class AuthHostSecurityHardeningTests
             mediator,
             editionProvider,
             idEncryption,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IAdminSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),

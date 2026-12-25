@@ -506,7 +506,7 @@ public sealed class HrmsOperationalScopeNegativeTests
         var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
         var branchReader = Substitute.For<IBranchReader>();
         var deptReader = Substitute.For<IDepartmentReader>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var customerAccountReader = Substitute.For<ICustomerAccountReader>();
         var jobDefRepo = Substitute.For<IJobDefinitionRepository>();
         var jobGradeRepo = Substitute.For<IJobGradeRepository>();

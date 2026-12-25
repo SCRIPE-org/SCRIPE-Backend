@@ -22,7 +22,7 @@ internal static class TenantUserLookupQueryHelper
     )
     {
         var fuzzyPool = await dbContext
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .Where(a => a.TenantId != null && a.TenantId == tenantId && !a.IsDeleted && a.IsActive)
             .OrderBy(a => a.FirstName)
             .ThenBy(a => a.LastName)
@@ -35,7 +35,7 @@ internal static class TenantUserLookupQueryHelper
                 a.Username,
                 a.Email,
                 PrimaryRole = a
-                    .AdminRoles.Where(ar => !ar.IsDeleted)
+                    .UserRoles.Where(ar => !ar.IsDeleted)
                     .Select(ar => ar.Role.NameEn)
                     .FirstOrDefault(),
             })

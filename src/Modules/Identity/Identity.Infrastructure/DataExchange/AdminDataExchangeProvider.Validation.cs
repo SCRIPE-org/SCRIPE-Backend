@@ -12,7 +12,7 @@ public sealed partial class AdminDataExchangeProvider
     public ValueTask<int> GetCurrentUsageCountAsync(
         Guid tenantId,
         CancellationToken ct = default
-    ) => new(db.Admins.AsNoTracking().CountAsync(a => !a.IsDeleted && a.TenantId == tenantId, ct));
+    ) => new(db.Users.AsNoTracking().CountAsync(a => !a.IsDeleted && a.TenantId == tenantId, ct));
 
     /// <inheritdoc />
     public ValueTask<IReadOnlyList<DataExchangeRowValidationError>> ValidateRowAsync(

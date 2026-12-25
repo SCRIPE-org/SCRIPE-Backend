@@ -30,7 +30,7 @@ public sealed class SettingsAuditLogSnapshotTests
     [Fact]
     public void BuildSanitizedEntitySnapshot_ExcludesAuditRedactedAndSecretProperties()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -487,7 +487,7 @@ public sealed class SettingsAuditLogSnapshotTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            ChangedByAdminId = adminId,
+            ChangedByUserId = adminId,
             ChangeType = "publish",
             PreviousValueJson = structuredPrevious,
             NewValueJson = "{}",
@@ -511,7 +511,7 @@ public sealed class SettingsAuditLogSnapshotTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = "publish",
                     PreviousValueJson = "{\"primaryColor\":\"#223344\"}",
                     VersionNumber = 2,

@@ -26,7 +26,7 @@ public sealed class AccountPlanCapabilityTests
         SetupTenantAdmin(adminId, tenantId);
 
         _featureChecker
-            .GetLimitAsync(tenantId, "Identity.Admins.MaxPerTenant", Arg.Any<CancellationToken>())
+            .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(0);
         _featureChecker
             .GetLimitAsync(
@@ -75,7 +75,7 @@ public sealed class AccountPlanCapabilityTests
                     or "Identity.MaxPasskeysPerAdmin"
         );
 
-        var adminsQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.Admins.MaxPerTenant");
+        var adminsQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.Users.MaxPerTenant");
         Assert.Equal(0, adminsQuota.Limit);
         Assert.False(adminsQuota.IsUnlimited);
         Assert.Equal("edition", adminsQuota.Source);
@@ -300,7 +300,7 @@ public sealed class AccountPlanCapabilityTests
 
         var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "admins.view",
+            "users.view",
             "crm.leads.view",
             "finance.receivables.view",
             "tenant_plans.view",
@@ -322,7 +322,7 @@ public sealed class AccountPlanCapabilityTests
             PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ScopeCatalog:
             [
-                Option("admins.view", "Admin Management"),
+                Option("users.view", "User Management"),
                 Option("crm.leads.view", "CRM"),
                 Option("finance.receivables.view", "Finance"),
                 Option("tenant_plans.view", "Entitlements"),
@@ -343,7 +343,7 @@ public sealed class AccountPlanCapabilityTests
             CancellationToken.None
         );
 
-        Assert.Contains("admins.view", filtered.EffectivePermissions);
+        Assert.Contains("users.view", filtered.EffectivePermissions);
         Assert.Contains("crm.leads.view", filtered.EffectivePermissions);
         Assert.Contains("finance.receivables.view", filtered.EffectivePermissions);
         Assert.Contains("tenant_plans.view", filtered.EffectivePermissions);
@@ -369,7 +369,7 @@ public sealed class AccountPlanCapabilityTests
     {
         _ctx.CurrentUser.Id.Returns(adminId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantId,

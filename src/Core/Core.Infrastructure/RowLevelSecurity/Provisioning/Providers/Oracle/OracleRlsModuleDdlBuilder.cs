@@ -238,25 +238,48 @@ internal static class OracleRlsModuleDdlBuilder
             """;
     }
 
+    private static string FormatVpdObjectName(string tableLit) =>
+        string.Equals(tableLit, tableLit.ToUpperInvariant(), StringComparison.Ordinal)
+            ? tableLit
+            : $"\"{tableLit}\"";
+
+    private static string BuildDynamicPolicyDropCursor(
+        string schemaLit,
+        string tableLit,
+        string vpdObjectName
+    ) =>
+        $"""
+                FOR rec IN (
+                    SELECT POLICY_NAME
+                    FROM ALL_POLICIES
+                    WHERE OBJECT_OWNER = UPPER('{schemaLit}')
+                      AND OBJECT_NAME = '{tableLit}'
+                      AND POLICY_NAME LIKE 'RLS\_P%' ESCAPE '\'
+                ) LOOP
+                    BEGIN
+                        DBMS_RLS.DROP_POLICY('{schemaLit}', '{vpdObjectName}', rec.POLICY_NAME);
+                    EXCEPTION
+                        WHEN e_no_policy THEN NULL;
+                    END;
+                END LOOP;
+            """;
+
     private static string BuildDropPoliciesBlock(
         string schemaLit,
         string tableLit,
         IReadOnlyList<string> policyNames
     )
     {
-        var drops = string.Join(
-            Environment.NewLine,
-            policyNames.Select(p =>
-                $"    BEGIN DBMS_RLS.DROP_POLICY('{schemaLit}', '{tableLit}', '{p}'); EXCEPTION WHEN e_no_policy THEN NULL; END;"
-            )
-        );
+        _ = policyNames;
+        var vpdObjectName = FormatVpdObjectName(tableLit);
+        var dynamicDrops = BuildDynamicPolicyDropCursor(schemaLit, tableLit, vpdObjectName);
 
         return $"""
             DECLARE
                 e_no_policy EXCEPTION;
                 PRAGMA EXCEPTION_INIT(e_no_policy, -28102);
             BEGIN
-            {drops}
+            {dynamicDrops}
             END;
             """;
     }
@@ -273,6 +296,7 @@ internal static class OracleRlsModuleDdlBuilder
         )> policies
     )
     {
+        _ = dropPolicies;
         foreach (var (polName, fnName, _, _) in policies)
         {
             if (polName.Length > 30)
@@ -290,28 +314,25 @@ internal static class OracleRlsModuleDdlBuilder
             }
         }
 
-        var drops = string.Join(
-            Environment.NewLine,
-            dropPolicies.Select(p =>
-                $"    BEGIN DBMS_RLS.DROP_POLICY('{schemaLit}', '{tableLit}', '{p}'); EXCEPTION WHEN e_no_policy THEN NULL; END;"
-            )
-        );
+        var vpdObjectName = FormatVpdObjectName(tableLit);
+        var dynamicDrops = BuildDynamicPolicyDropCursor(schemaLit, tableLit, vpdObjectName);
 
         var adds = string.Join(
             Environment.NewLine + Environment.NewLine,
-            policies.Select(p => $"""
-                    DBMS_RLS.ADD_POLICY(
-                        object_schema   => '{schemaLit}',
-                        object_name     => '{tableLit}',
-                        policy_name     => '{p.PolicyName}',
-                        function_schema => USER,
-                        policy_function => '{p.FunctionName}',
-                        statement_types => '{p.StatementTypes}',
-                        policy_type     => DBMS_RLS.CONTEXT_SENSITIVE,
-                        update_check    => {(p.UpdateCheck ? "TRUE" : "FALSE")},
-                        enable          => TRUE
-                    );
-                """
+            policies.Select(p =>
+                $"""
+                        DBMS_RLS.ADD_POLICY(
+                            object_schema   => '{schemaLit}',
+                            object_name     => '{vpdObjectName}',
+                            policy_name     => '{p.PolicyName}',
+                            function_schema => USER,
+                            policy_function => '{p.FunctionName}',
+                            statement_types => '{p.StatementTypes}',
+                            policy_type     => DBMS_RLS.CONTEXT_SENSITIVE,
+                            update_check    => {(p.UpdateCheck ? "TRUE" : "FALSE")},
+                            enable          => TRUE
+                        );
+                    """
             )
         );
 
@@ -321,12 +342,12 @@ internal static class OracleRlsModuleDdlBuilder
                 PRAGMA EXCEPTION_INIT(e_no_policy, -28102);
                 v_exists NUMBER;
             BEGIN
-                SELECT COUNT(*) INTO v_exists FROM ALL_TABLES WHERE OWNER = UPPER('{schemaLit}') AND TABLE_NAME = UPPER('{tableLit}');
+                SELECT COUNT(*) INTO v_exists FROM ALL_TABLES WHERE OWNER = UPPER('{schemaLit}') AND TABLE_NAME = '{tableLit}';
                 IF v_exists = 0 THEN
                     RAISE_APPLICATION_ERROR(-20404, 'SCRIPE RLS ERROR: Target Oracle table {schemaLit}.{tableLit} does not exist in ALL_TABLES (verify schema owner/casing and apply migrations first).');
                 END IF;
 
-            {drops}
+            {dynamicDrops}
 
             {adds}
             END;

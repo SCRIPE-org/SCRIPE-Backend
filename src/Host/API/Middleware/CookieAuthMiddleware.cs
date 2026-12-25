@@ -108,17 +108,30 @@ public partial class CookieAuthMiddleware
 
         if (shouldClearCookie && !shouldInterceptResponse)
         {
-            await _next(context);
-            if (context.Response.StatusCode is >= 200 and < 400)
+            var logoutOriginalBody = context.Response.Body;
+            using var logoutBuffer = new MemoryStream();
+            context.Response.Body = logoutBuffer;
+            try
             {
-                var clearOidc =
-                    context.Items.TryGetValue(
-                        API.Security.AuthLogoutScopeHelper.ClearOidcSessionItemKey,
-                        out var decided
-                    ) && decided is bool decidedBool
-                        ? decidedBool
-                        : preResolvedClearOidc;
-                ClearRefreshTokenCookie(context, clearOidc);
+                await _next(context);
+                if (context.Response.StatusCode is >= 200 and < 400)
+                {
+                    var clearOidc =
+                        context.Items.TryGetValue(
+                            API.Security.AuthLogoutScopeHelper.ClearOidcSessionItemKey,
+                            out var decided
+                        ) && decided is bool decidedBool
+                            ? decidedBool
+                            : preResolvedClearOidc;
+                    ClearRefreshTokenCookie(context, clearOidc);
+                }
+
+                logoutBuffer.Position = 0;
+                await logoutBuffer.CopyToAsync(logoutOriginalBody);
+            }
+            finally
+            {
+                context.Response.Body = logoutOriginalBody;
             }
             return;
         }
@@ -168,13 +181,30 @@ public partial class CookieAuthMiddleware
                 }
             }
 
+            var evictDirectRefreshCookie =
+                !relayAuthenticated
+                && string.Equals(suffix, "/refresh", StringComparison.OrdinalIgnoreCase)
+                && (
+                    context.Response.StatusCode == StatusCodes.Status401Unauthorized
+                    || (
+                        context.Response.StatusCode == StatusCodes.Status403Forbidden
+                        && await ResponseContainsErrorCodeAsync(
+                            memoryStream,
+                            "CROSS_PORTAL_PRINCIPAL_MISMATCH"
+                        )
+                    )
+                );
+
+            if (
+                (shouldClearCookie && context.Response.StatusCode is >= 200 and < 400)
+                || evictDirectRefreshCookie
+            )
+            {
+                ClearRefreshTokenCookie(context, clearOidcAfter || evictDirectRefreshCookie);
+            }
+
             memoryStream.Position = 0;
             await memoryStream.CopyToAsync(originalBodyStream);
-
-            if (shouldClearCookie && context.Response.StatusCode is >= 200 and < 400)
-            {
-                ClearRefreshTokenCookie(context, clearOidcAfter);
-            }
         }
         finally
         {
@@ -238,11 +268,23 @@ public partial class CookieAuthMiddleware
         AdminChangePasswordPathRegex().IsMatch(path);
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?admins/[^/]+/change-password$",
+        @"^/api/(?:v\d+/)?users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex AdminChangePasswordPathRegex();
+
+    private static async Task<bool> ResponseContainsErrorCodeAsync(
+        MemoryStream stream,
+        string errorCode
+    )
+    {
+        stream.Position = 0;
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        var body = await reader.ReadToEndAsync();
+        stream.Position = 0;
+        return body.Contains(errorCode, StringComparison.Ordinal);
+    }
 
     private void ClearRefreshTokenCookie(HttpContext context, bool clearOidcSession)
     {

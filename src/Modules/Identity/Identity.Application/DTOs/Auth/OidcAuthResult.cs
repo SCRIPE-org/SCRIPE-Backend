@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Core.Application.Authorization;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -10,7 +11,7 @@ public sealed record OidcAuthResult(
     bool NoLinkedAccount = false,
     IReadOnlyList<OidcWorkspaceDto>? AvailableWorkspaces = null,
     string? Token = null,
-    string? Type = null, // "admin" or "customer_account"
+    string? Type = null, // user or customer_account
     string? AccessToken = null,
     string? RefreshToken = null,
     DateTime? ExpiresAt = null,
@@ -51,7 +52,7 @@ public sealed record OidcAuthResult(
         session.Requires2FA
             ? new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "admin",
+                Type: AccountPrincipalTypes.User,
                 ProviderName: providerName,
                 Email: email,
                 Requires2FA: true,
@@ -60,7 +61,7 @@ public sealed record OidcAuthResult(
             )
             : new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "admin",
+                Type: AccountPrincipalTypes.User,
                 AccessToken: session.AccessToken,
                 RefreshToken: session.RefreshToken,
                 ExpiresAt: session.ExpiresAt,

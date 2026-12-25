@@ -13,7 +13,7 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
@@ -31,7 +31,7 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,

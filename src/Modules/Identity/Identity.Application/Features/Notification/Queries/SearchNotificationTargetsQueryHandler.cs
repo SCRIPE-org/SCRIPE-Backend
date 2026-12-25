@@ -15,7 +15,7 @@ public sealed class SearchNotificationTargetsQueryHandler
         Result<IReadOnlyList<NotificationTargetResult>>
     >
 {
-    private readonly IAdminRepository _adminRepo;
+    private readonly IUserRepository _adminRepo;
     private readonly IRoleRepository _roleRepo;
     private readonly IIdEncryptionService _idEncryption;
 
@@ -23,7 +23,7 @@ public sealed class SearchNotificationTargetsQueryHandler
     /// Initializes a new instance of <see cref="SearchNotificationTargetsQueryHandler"/>.
     /// </summary>
     public SearchNotificationTargetsQueryHandler(
-        IAdminRepository adminRepo,
+        IUserRepository adminRepo,
         IRoleRepository roleRepo,
         IIdEncryptionService idEncryption
     )

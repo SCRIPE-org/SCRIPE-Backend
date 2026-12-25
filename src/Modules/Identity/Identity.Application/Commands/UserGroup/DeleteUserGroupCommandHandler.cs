@@ -25,7 +25,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IRoleRepository? _roleRepository;
 
@@ -39,7 +39,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         IIdEncryptionService idEncryption,
         ITenantQuotaService quotaService,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
         IRoleRepository? roleRepository = null
     )
@@ -90,7 +90,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
             && !AccountScopePolicyHelper.HasPermissionForTenant(
                 _currentUser,
-                "admins.delete",
+                "users.delete",
                 group.TenantId
             )
         )
@@ -104,7 +104,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        var affectedAdminIds = details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList()
+        var affectedAdminIds = details?.UserGroupMemberships.Select(m => m.UserId).Distinct().ToList()
             ?? [];
 
         if (
@@ -123,7 +123,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             );
 
             var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                details.AdminUserGroups,
+                details.UserGroupMemberships,
                 callerMinPriority,
                 _adminRepository,
                 _l,

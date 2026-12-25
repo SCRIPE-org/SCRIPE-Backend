@@ -117,10 +117,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var platformAdmin = CreateAdmin(null, "platform-admin");
         var deletedChildAdmin = CreateAdmin(childTenant, "deleted-admin");
         deletedChildAdmin.IsDeleted = true;
-        context.Admins.AddRange(childAdmin, siblingAdmin, platformAdmin, deletedChildAdmin);
+        context.Users.AddRange(childAdmin, siblingAdmin, platformAdmin, deletedChildAdmin);
         await context.SaveChangesAsync();
 
-        var repository = new AdminRepository(
+        var repository = new UserRepository(
             context,
             Substitute.For<Core.Application.Abstractions.ICurrentUser>()
         );
@@ -165,10 +165,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var admin = CreateAdmin(tenantId, "MixedCase.Admin");
         admin.FirstName = "MixedCase Given";
         admin.Email = "Mixed.Case@Example.Test";
-        context.Admins.Add(admin);
+        context.Users.Add(admin);
         await context.SaveChangesAsync();
 
-        var repository = new AdminRepository(
+        var repository = new UserRepository(
             context,
             Substitute.For<Core.Application.Abstractions.ICurrentUser>()
         );
@@ -211,11 +211,11 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var admin = CreateAdmin(tenantId, "admin-member");
         admin.Email = "member@xn--bcher-kva.test";
         context.CustomerAccounts.Add(user);
-        context.Admins.Add(admin);
+        context.Users.Add(admin);
         await context.SaveChangesAsync();
 
         var customerAccountRepository = new CustomerAccountRepository(context);
-        var adminRepository = new AdminRepository(
+        var adminRepository = new UserRepository(
             context,
             Substitute.For<Core.Application.Abstractions.ICurrentUser>()
         );
@@ -251,7 +251,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             FirstName = username,
         };
 
-    private static Admin CreateAdmin(Guid? tenantId, string username) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid? tenantId, string username) =>
         new()
         {
             Id = Guid.NewGuid(),

@@ -142,11 +142,11 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
 
         // Consolidated in controllers onto a sibling permission (e.g. admins.view / roles.create / tenants.update)
         ["features.resolve"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.view_details"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_activate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_deactivate"] =
+        ["users.view_details"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_activate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_deactivate"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_delete"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_delete"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["roles.clone"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["tenants.manage_quotas"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,

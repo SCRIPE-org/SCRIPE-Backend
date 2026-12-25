@@ -333,7 +333,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "P1",
                 TokenPrefix = "scr_pat_1",
@@ -343,7 +343,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 TenantId = tenantId,
                 Name = "P2",
                 TokenPrefix = "scr_pat_2",
@@ -403,7 +403,7 @@ public sealed class AccountFeatureQuotaTests
 
     private void SetupContextMocks(
         Guid adminId,
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         IReadOnlyList<AdminIdentityProviderLinkReadModel> idps
     )
     {
@@ -421,7 +421,7 @@ public sealed class AccountFeatureQuotaTests
             .Returns(idps);
     }
 
-    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, Admin admin)
+    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, global::Identity.Domain.Entities.User admin)
     {
         var crmPerm = new Permission
         {
@@ -479,11 +479,11 @@ public sealed class AccountFeatureQuotaTests
                 },
             ],
         };
-        admin.AdminRoles =
+        admin.UserRoles =
         [
-            new AdminRole
+            new UserRole
             {
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = roleId,
                 TenantId = tenantId,
                 IsActive = true,
@@ -556,7 +556,7 @@ public sealed class AccountFeatureQuotaTests
             _quotaCounter
         );
 
-    private static Admin CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
         new()
         {
             Id = id,

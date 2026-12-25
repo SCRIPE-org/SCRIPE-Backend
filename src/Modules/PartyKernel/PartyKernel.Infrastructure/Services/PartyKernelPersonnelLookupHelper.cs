@@ -48,7 +48,7 @@ internal static class PartyKernelPersonnelLookupHelper
             p.LastName,
             p.PartyNavigation.IsActive,
             p.PartyNavigation.LinkedCustomerAccountId,
-            p.PartyNavigation.LinkedAdminId
+            p.PartyNavigation.LinkedUserId
         ));
 
     internal static async Task<IReadOnlyDictionary<Guid, string>> LoadEmailsByPartyIdsAsync(

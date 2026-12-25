@@ -116,7 +116,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 {
                     Id = Guid.NewGuid(),
                     TenantId = null,
-                    ChangedByAdminId = adminId,
+                    ChangedByUserId = adminId,
                     ChangeType = $"system_reset-{type.ToString().ToLowerInvariant()}",
                     PreviousValueJson = previousSystemDrafts,
                     NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
@@ -190,7 +190,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = $"reset-{type.ToString().ToLower()}",
                 PreviousValueJson = previousTenantDrafts,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(

@@ -184,7 +184,7 @@ public sealed class ToggleWorkspacePinCommandHandler
 
         // Pin — get next sort order and create the pin (scoped to tenant context)
         var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
-        var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
+        var newPin = UserWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
 
         try
         {

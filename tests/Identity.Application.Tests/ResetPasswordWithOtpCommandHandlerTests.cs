@@ -57,7 +57,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
             passwordValidator,
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             _customerAccountRepository,
             _refreshTokenRepository,
             _unitOfWork,

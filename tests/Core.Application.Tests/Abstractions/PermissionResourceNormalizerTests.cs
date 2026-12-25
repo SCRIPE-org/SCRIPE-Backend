@@ -9,8 +9,8 @@ namespace Core.Application.Tests.Abstractions;
 public sealed class PermissionResourceNormalizerTests
 {
     [Theory]
-    [InlineData("admins.view", "admins")]
-    [InlineData("admins.assign_roles", "admins")]
+    [InlineData("users.view", "users")]
+    [InlineData("users.assign_roles", "users")]
     [InlineData("roles.clone", "roles")]
     [InlineData("crm.opportunities.view", "crm.opportunities")]
     [InlineData("crm.opportunities.export", "crm.opportunities")]
@@ -29,7 +29,7 @@ public sealed class PermissionResourceNormalizerTests
     }
 
     [Theory]
-    [InlineData("admins", "admins")]
+    [InlineData("users", "users")]
     [InlineData("crm.opportunities", "crm.opportunities")]
     [InlineData("crm.future_entity", "crm.future_entity")]
     [InlineData("finance.payments", "finance.payments")]

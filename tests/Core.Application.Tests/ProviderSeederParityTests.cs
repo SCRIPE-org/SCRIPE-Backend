@@ -288,7 +288,7 @@ public sealed class ProviderSeederParityTests
         var map = features.ToDictionary(f => f.Feature.Name, f => f.Value);
 
         // Horizontal foundations + CRM remain fully active
-        map["Identity.Admins.Enabled"].Should().Be("true");
+        map["Identity.Users.Enabled"].Should().Be("true");
         map["OrganizationCore.Enabled"].Should().Be("true");
         map["PartyKernel.Enabled"].Should().Be("true");
         map["Hrms.Enabled"].Should().Be("true");

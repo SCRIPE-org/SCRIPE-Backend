@@ -50,7 +50,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
@@ -127,7 +127,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
@@ -157,7 +157,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
             RevokedAt = DateTime.UtcNow.AddSeconds(-5),
@@ -189,21 +189,21 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
         var replacement = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "replacement-token-hash",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
         var rotatedToken = new RefreshToken
         {
             Id = token.Id,
-            AdminId = adminId,
+            UserId = adminId,
             Token = token.Token,
             ExpiresAt = token.ExpiresAt,
             RevokedAt = DateTime.UtcNow,
@@ -244,7 +244,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
@@ -274,7 +274,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "expired-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddDays(-1),
         };
@@ -304,7 +304,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             Token = "old-logout-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-10),

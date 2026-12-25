@@ -65,7 +65,7 @@ public sealed class AdminSecurityServiceTests
         var perm2 = CreatePermission(Guid.NewGuid(), "venue", "view");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, perm1, perm2);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -79,9 +79,9 @@ public sealed class AdminSecurityServiceTests
                 Code = "TEST",
                 TenantPermissions = [], // Tenant capability pool is empty (no active entitlements)
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -106,7 +106,7 @@ public sealed class AdminSecurityServiceTests
         var perm1 = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, perm1);
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -120,9 +120,9 @@ public sealed class AdminSecurityServiceTests
                 Code = "TEST",
                 TenantPermissions = null!, // Navigation property not loaded
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -155,7 +155,7 @@ public sealed class AdminSecurityServiceTests
             unentitledPerm
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -179,9 +179,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -213,7 +213,7 @@ public sealed class AdminSecurityServiceTests
             inactivePerm
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -253,9 +253,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -281,7 +281,7 @@ public sealed class AdminSecurityServiceTests
         var perm2 = CreatePermission(Guid.NewGuid(), "system", "configure");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), Guid.Empty, perm1, perm2);
 
-        var platformAdmin = new Admin
+        var platformAdmin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
@@ -291,9 +291,9 @@ public sealed class AdminSecurityServiceTests
             IsActive = true,
             IsDeleted = false,
             Tenant = null,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = null,
@@ -339,7 +339,7 @@ public sealed class AdminSecurityServiceTests
         highRole.Code = "ROLE_HIGH";
         highRole.Priority = 0;
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "priority_admin",
@@ -347,9 +347,9 @@ public sealed class AdminSecurityServiceTests
             IsActive = true,
             IsDeleted = false,
             Tenant = tenantHighPriority,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantLowPriority.Id,
@@ -360,7 +360,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantHighPriority.Id,
@@ -401,7 +401,7 @@ public sealed class AdminSecurityServiceTests
             .RolePermissions.First(rp => rp.PermissionId == hrView.Id)
             .RestrictedFieldsJson = """["salary"]""";
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "multi_role_admin",
@@ -444,9 +444,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -455,7 +455,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -519,7 +519,7 @@ public sealed class AdminSecurityServiceTests
         unentitledRp.ScopeOverride = "all_tenants";
         unentitledRp.RestrictedFieldsJson = """["bankAccount"]""";
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "restricted_group_admin",
@@ -562,9 +562,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -573,7 +573,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -582,7 +582,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -591,7 +591,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -604,7 +604,7 @@ public sealed class AdminSecurityServiceTests
             GroupRestrictions =
             [
                 ("crm.opportunities.export", """["discountPercent"]"""),
-                ("admins", """["salary","ssn"]"""),
+                ("users", """["salary","ssn"]"""),
             ],
         };
 
@@ -614,7 +614,7 @@ public sealed class AdminSecurityServiceTests
             .RestrictedFields["crm.opportunities"]
             .Should()
             .BeEquivalentTo(["margin", "cost", "discountPercent"]);
-        result.RestrictedFields["admins"].Should().BeEquivalentTo(["salary", "ssn"]);
+        result.RestrictedFields["users"].Should().BeEquivalentTo(["salary", "ssn"]);
         result.RestrictedFields.Should().NotContainKey("finance.payments");
         result.PermissionScopes.Should().NotContainKey("finance.payments.view");
         result.Roles.Should().NotContain(inactiveUnrestrictedRole.Code);
@@ -648,7 +648,7 @@ public sealed class AdminSecurityServiceTests
             reportsUpdate
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "view_self_admin",
@@ -700,9 +700,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -711,7 +711,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -750,7 +750,7 @@ public sealed class AdminSecurityServiceTests
         managerRole.RolePermissions.First(rp => rp.PermissionId == dealsView.Id).ScopeOverride =
             "hierarchy";
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "multi_scope_admin",
@@ -784,9 +784,9 @@ public sealed class AdminSecurityServiceTests
                     },
                 ],
             },
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
@@ -795,7 +795,7 @@ public sealed class AdminSecurityServiceTests
                     IsActive = true,
                     IsDeleted = false,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,

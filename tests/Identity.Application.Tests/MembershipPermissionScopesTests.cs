@@ -30,8 +30,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "support.agent",
@@ -103,11 +103,11 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "SUPPORT_OWN",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();
@@ -152,8 +152,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "multi.role.admin",
@@ -228,11 +228,11 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.AdminRoles.Add(
-            new AdminRole
+        db.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = firstRoleId,
                 IsActive = true,
             }
@@ -248,11 +248,11 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.AdminUserGroups.Add(
-            new AdminUserGroup
+        db.UserGroupMemberships.Add(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = groupId,
             }
         );
@@ -268,11 +268,11 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();
@@ -312,8 +312,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "scoped.admin",
@@ -399,18 +399,18 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.AdminRoles.AddRange(
-            new AdminRole
+        db.UserRoles.AddRange(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = ownRoleId,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = otherRoleId,
                 IsActive = true,
             }
@@ -419,11 +419,11 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();
@@ -460,8 +460,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "group.member",
@@ -588,29 +588,29 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.AdminRoles.AddRange(
-            new AdminRole
+        db.UserRoles.AddRange(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = roleRepId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = roleMgrId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
                 IsActive = true,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 RoleId = inactiveRoleId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
@@ -637,17 +637,17 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = false,
             }
         );
-        db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+        db.UserGroupMemberships.AddRange(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = activeGroupId,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = inactiveGroupId,
             }
         );
@@ -679,11 +679,11 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();
@@ -728,8 +728,8 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 Username = "cross.group",
@@ -792,11 +792,11 @@ public sealed class MembershipPermissionScopesTests
                 IsActive = true,
             }
         );
-        db.AdminUserGroups.Add(
-            new AdminUserGroup
+        db.UserGroupMemberships.Add(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroupId,
             }
         );
@@ -821,11 +821,11 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByAdminId = adminId,
+                GrantedByUserId = adminId,
             }
         );
         await db.SaveChangesAsync();

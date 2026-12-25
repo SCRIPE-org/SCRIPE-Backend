@@ -41,7 +41,7 @@ public class DeviceRegistrationRepository
         CancellationToken ct = default
     ) =>
         await AsNoTracking()
-            .Where(d => d.AdminId == adminId && !d.IsRevoked)
+            .Where(d => d.UserId == adminId && !d.IsRevoked)
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 

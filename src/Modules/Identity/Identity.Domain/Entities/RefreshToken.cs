@@ -12,7 +12,7 @@ public class RefreshToken : AuditableEntity<Guid>
     public Guid? CustomerAccountId { get; set; }
 
     /// <summary>Identifier of the administrator that owns this token, if admin-scoped.</summary>
-    public Guid? AdminId { get; set; }
+    public Guid? UserId { get; set; }
 
     /// <summary>Denormalized tenant identifier (mirrors owning Admin/CustomerAccount TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
@@ -22,7 +22,7 @@ public class RefreshToken : AuditableEntity<Guid>
     /// Points to the admin who initiated the impersonation.
     /// Used by StopImpersonation to restore the original admin.
     /// </summary>
-    public Guid? ImpersonatorAdminId { get; set; }
+    public Guid? ImpersonatorUserId { get; set; }
 
     /// <summary>Opaque cryptographic refresh token string (or hash).</summary>
     [Required]
@@ -94,5 +94,5 @@ public class RefreshToken : AuditableEntity<Guid>
     public virtual CustomerAccount? CustomerAccount { get; set; }
 
     /// <summary>Navigation property to the owning administrator, if any.</summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 }

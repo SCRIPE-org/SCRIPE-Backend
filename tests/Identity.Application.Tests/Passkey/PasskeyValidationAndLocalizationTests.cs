@@ -33,8 +33,8 @@ public sealed class PasskeyValidationAndLocalizationTests
     [Fact]
     public void AdminPasskeyAndDtos_ShouldEnforce200CharDeviceNameMaxLength()
     {
-        typeof(AdminPasskey)
-            .GetProperty(nameof(AdminPasskey.DeviceName))!
+        typeof(UserPasskey)
+            .GetProperty(nameof(UserPasskey.DeviceName))!
             .GetCustomAttribute<MaxLengthAttribute>()!
             .Length.Should()
             .Be(200);
@@ -126,7 +126,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var regBegin = new BeginPasskeyRegistrationHandler(
             currentUser,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IAdminPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -160,7 +160,7 @@ public sealed class PasskeyValidationAndLocalizationTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("bad-tenant").Returns((Guid?)null);
         var authBegin = new BeginPasskeyAuthenticationHandler(
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IAdminPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -224,7 +224,7 @@ public sealed class PasskeyValidationAndLocalizationTests
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IAdminPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),

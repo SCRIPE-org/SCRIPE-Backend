@@ -35,7 +35,7 @@ public partial class ExternalLoginRepository
     {
         using var _ = BeginPreAuth(nameof(GetByProviderAsync));
         return await AsNoTracking()
-            .Include(e => e.Admin)
+            .Include(e => e.User)
             .Include(e => e.CustomerAccount)
             .Where(new ExternalLoginByProviderSpec(providerName, providerKey))
             .FirstOrDefaultAsync(ct);

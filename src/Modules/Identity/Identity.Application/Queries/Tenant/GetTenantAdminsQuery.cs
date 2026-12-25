@@ -1,5 +1,5 @@
 using Core.Application.Common;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -9,4 +9,4 @@ public sealed record GetTenantAdminsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null
-) : IQuery<Result<PagedResult<AdminListResponse>>>;
+) : IQuery<Result<PagedResult<UserListResponse>>>;

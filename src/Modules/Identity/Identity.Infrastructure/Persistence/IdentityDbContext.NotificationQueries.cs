@@ -15,9 +15,9 @@ public abstract partial class IdentityDbContext
     )
     {
         return await (
-            from assignment in AdminRoles.IgnoreQueryFilters().AsNoTracking()
-            join admin in Admins.IgnoreQueryFilters().AsNoTracking()
-                on assignment.AdminId equals admin.Id
+            from assignment in UserRoles.IgnoreQueryFilters().AsNoTracking()
+            join admin in Users.IgnoreQueryFilters().AsNoTracking()
+                on assignment.UserId equals admin.Id
             join role in Roles.IgnoreQueryFilters().AsNoTracking()
                 on assignment.RoleId equals role.Id
             where
@@ -40,7 +40,7 @@ public abstract partial class IdentityDbContext
         Guid? tenantId,
         CancellationToken ct = default
     ) =>
-        Admins
+        Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(
@@ -54,7 +54,7 @@ public abstract partial class IdentityDbContext
         CancellationToken ct = default
     )
     {
-        return await Admins
+        return await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.TenantId == tenantId && !a.IsDeleted)
@@ -65,7 +65,7 @@ public abstract partial class IdentityDbContext
     /// <inheritdoc />
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
-        return await Admins
+        return await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => !a.IsDeleted)
@@ -81,7 +81,7 @@ public abstract partial class IdentityDbContext
     {
         // The dispatch contract carries an untyped ID. A missing address or a deleted
         // principal must never redirect a message to the other account family.
-        var addresses = await Admins
+        var addresses = await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == recipientId)

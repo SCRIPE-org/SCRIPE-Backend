@@ -18,7 +18,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IWorkManagementUnitOfWork _unitOfWork =
         Substitute.For<IWorkManagementUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -205,7 +205,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _adminReader
             .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
 
         var result = await _handler.Handle(Command(assignedToId: adminId), CancellationToken.None);
 

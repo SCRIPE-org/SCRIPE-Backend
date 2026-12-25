@@ -13,7 +13,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
 {
     // ── Single-admin OTP verification (tenant-scoped path + single-workspace discovery) ──
     private async Task<Result<TokenResponse>> VerifySingleAdminAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )
@@ -108,7 +108,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
 
     // ── Token issuance (shared with magic link via PasswordlessSessionIssuer) ─────
     private async Task<Result<TokenResponse>> IssueTokenAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User admin,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )

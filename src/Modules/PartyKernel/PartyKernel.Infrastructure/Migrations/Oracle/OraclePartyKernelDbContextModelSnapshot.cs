@@ -433,13 +433,13 @@ namespace PartyKernel.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
 
-                    b.Property<Guid?>("LinkedAdminId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("LINKED_ADMIN_ID");
-
                     b.Property<Guid?>("LinkedCustomerAccountId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("LINKED_CUSTOMER_ACCOUNT_ID");
+
+                    b.Property<Guid?>("LinkedUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("LINKED_USER_ID");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")

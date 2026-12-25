@@ -11,7 +11,7 @@ public interface IAdminWorkspacePinRepository
     /// Returns all active (<c>!IsDeleted</c>) pinned workspace entries for an admin in a
     /// specific tenant context, ordered by SortOrder ascending.
     /// </summary>
-    Task<IReadOnlyList<Identity.Domain.Entities.AdminWorkspacePin>> GetByAdminIdAsync(
+    Task<IReadOnlyList<Identity.Domain.Entities.UserWorkspacePin>> GetByAdminIdAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -21,7 +21,7 @@ public interface IAdminWorkspacePinRepository
     /// Returns the active (<c>!IsDeleted</c>) pin record for a specific
     /// admin+tenant+workspace combination, or null if not actively pinned.
     /// </summary>
-    Task<Identity.Domain.Entities.AdminWorkspacePin?> GetAsync(
+    Task<Identity.Domain.Entities.UserWorkspacePin?> GetAsync(
         Guid adminId,
         Guid? tenantId,
         Guid workspaceId,
@@ -32,7 +32,7 @@ public interface IAdminWorkspacePinRepository
     /// Returns the tracked pin record (including soft-deleted rows) for a specific
     /// admin+tenant+workspace combination, or null if no row exists.
     /// </summary>
-    Task<Identity.Domain.Entities.AdminWorkspacePin?> GetIncludingDeletedAsync(
+    Task<Identity.Domain.Entities.UserWorkspacePin?> GetIncludingDeletedAsync(
         Guid adminId,
         Guid? tenantId,
         Guid workspaceId,
@@ -55,10 +55,10 @@ public interface IAdminWorkspacePinRepository
     );
 
     /// <summary>Persists a new pin.</summary>
-    Task AddAsync(Identity.Domain.Entities.AdminWorkspacePin pin, CancellationToken ct = default);
+    Task AddAsync(Identity.Domain.Entities.UserWorkspacePin pin, CancellationToken ct = default);
 
     /// <summary>Marks a pin for removal (soft-deleted by <c>BaseDbContext</c> on save).</summary>
-    void Remove(Identity.Domain.Entities.AdminWorkspacePin pin);
+    void Remove(Identity.Domain.Entities.UserWorkspacePin pin);
 
     /// <summary>
     /// Returns the next available SortOrder computed from active (<c>!IsDeleted</c>) pins only

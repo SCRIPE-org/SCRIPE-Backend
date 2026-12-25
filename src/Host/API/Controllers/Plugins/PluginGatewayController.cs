@@ -31,7 +31,7 @@ public class PluginGatewayController(ISender mediator) : ControllerBase
     [HttpPut("{installationId}/{**path}")]
     [HttpPatch("{installationId}/{**path}")]
     [HttpDelete("{installationId}/{**path}")]
-    [UserOnly]
+    [CustomerAccountOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

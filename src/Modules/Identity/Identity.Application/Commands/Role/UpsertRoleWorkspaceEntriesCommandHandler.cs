@@ -21,7 +21,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
     : IRequestHandler<UpsertRoleWorkspaceEntriesCommand, Result<List<RoleWorkspaceEntryPolicyDto>>>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleWorkspaceEntryPolicyRepository _rolePolicyRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -37,7 +37,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
     /// </summary>
     public UpsertRoleWorkspaceEntriesCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleWorkspaceEntryPolicyRepository rolePolicyRepository,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,

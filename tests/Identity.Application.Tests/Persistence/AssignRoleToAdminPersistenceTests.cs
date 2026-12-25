@@ -4,7 +4,7 @@ using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.DataExchange;
@@ -59,8 +59,8 @@ public sealed class AssignRoleToAdminPersistenceTests
                     Code = "AHLY",
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -93,7 +93,7 @@ public sealed class AssignRoleToAdminPersistenceTests
             )
         )
         {
-            var adminRepo = new AdminRepository(db, currentUser);
+            var adminRepo = new UserRepository(db, currentUser);
             var roleRepo = new RoleRepository(db);
             var tenantRepo = new TenantRepository(db);
             var unitOfWork = new IdentityUnitOfWork(db);
@@ -105,7 +105,7 @@ public sealed class AssignRoleToAdminPersistenceTests
 
             var dataScope = Substitute.For<IDataScopeService>();
             dataScope
-                .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+                .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
 
             var auditService = Substitute.For<IRoleAuditService>();
@@ -114,7 +114,7 @@ public sealed class AssignRoleToAdminPersistenceTests
             localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
             localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()}.notFound");
 
-            var handler = new AssignRoleToAdminCommandHandler(
+            var handler = new AssignRoleToUserCommandHandler(
                 adminRepo,
                 roleRepo,
                 tenantRepo,
@@ -129,7 +129,7 @@ public sealed class AssignRoleToAdminPersistenceTests
 
             var expiresAt = DateTime.UtcNow.AddDays(7);
             var result = await handler.Handle(
-                new AssignRoleToAdminCommand(
+                new AssignRoleToUserCommand(
                     "enc-admin",
                     "enc-role",
                     "enc-tenant",
@@ -149,8 +149,8 @@ public sealed class AssignRoleToAdminPersistenceTests
             currentUser
         );
         var persisted = await verifyDb
-            .AdminRoles.AsNoTracking()
-            .SingleAsync(ar => ar.AdminId == adminId && ar.RoleId == roleId);
+            .UserRoles.AsNoTracking()
+            .SingleAsync(ar => ar.UserId == adminId && ar.RoleId == roleId);
         persisted.Id.Should().NotBe(Guid.Empty);
         persisted.TenantId.Should().Be(tenantId);
         persisted.InheritToChildren.Should().BeTrue();
@@ -198,8 +198,8 @@ public sealed class AssignRoleToAdminPersistenceTests
                     Code = "AHLY",
                 }
             );
-            seedDb.Admins.AddRange(
-                new Admin
+            seedDb.Users.AddRange(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = actorId,
                     TenantId = tenantId,
@@ -209,7 +209,7 @@ public sealed class AssignRoleToAdminPersistenceTests
                     IsActive = true,
                     IsSuperAdmin = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -259,7 +259,7 @@ public sealed class AssignRoleToAdminPersistenceTests
             var provider = new AdminDataExchangeProvider(
                 db,
                 new RoleRepository(db),
-                new AdminRepository(db, currentUser),
+                new UserRepository(db, currentUser),
                 currentUser,
                 Substitute.For<IPasswordHasher>(),
                 Substitute.For<IEmailSender>(),
@@ -310,15 +310,15 @@ public sealed class AssignRoleToAdminPersistenceTests
         );
         (
             await verifyDb
-                .AdminRoles.AsNoTracking()
-                .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == roleId)
+                .UserRoles.AsNoTracking()
+                .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == roleId)
         )
             .Should()
             .BeTrue();
         (
             await verifyDb
-                .AdminUserGroups.AsNoTracking()
-                .AnyAsync(aug => aug.AdminId == adminId && aug.UserGroupId == groupId)
+                .UserGroupMemberships.AsNoTracking()
+                .AnyAsync(aug => aug.UserId == adminId && aug.UserGroupId == groupId)
         )
             .Should()
             .BeTrue();

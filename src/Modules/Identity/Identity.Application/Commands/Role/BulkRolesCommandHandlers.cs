@@ -19,7 +19,7 @@ public sealed class BulkDeleteRolesCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     ITenantGuardianService? guardianService = null,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IDataScopeService? dataScopeService = null,
     IAdminPermissionCache? permissionCache = null,
     IRoleAuditService? roleAuditService = null,

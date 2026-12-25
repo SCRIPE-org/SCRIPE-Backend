@@ -83,7 +83,7 @@ public sealed class WorkspaceEntryResolutionTests
             pipelines.Id,
             isEnforced: false
         );
-        var personalPref = AdminWorkspaceEntryPreference.Create(
+        var personalPref = UserWorkspaceEntryPreference.Create(
             adminId,
             tenantId.ToString("D"),
             CrmWs.Id,
@@ -138,7 +138,7 @@ public sealed class WorkspaceEntryResolutionTests
         r2.IsEnforced.Should().BeFalse();
 
         // Tier 3 beats Tier 4 when no Tier 2 personal preference matches current context
-        var otherTenantPref = AdminWorkspaceEntryPreference.Create(
+        var otherTenantPref = UserWorkspaceEntryPreference.Create(
             adminId,
             Guid.NewGuid().ToString("D"),
             CrmWs.Id,
@@ -329,7 +329,7 @@ public sealed class WorkspaceEntryResolutionTests
         drillRes.RoleCandidates.Should().ContainSingle(c => c.Outcome == "SkippedImmune");
 
         // With personal preference, Tenant Super Admin uses Tier 2 PersonalOverride
-        var personalPref = AdminWorkspaceEntryPreference.Create(
+        var personalPref = UserWorkspaceEntryPreference.Create(
             adminId,
             childTenantId.ToString("D"),
             CrmWs.Id,
@@ -391,7 +391,7 @@ public sealed class WorkspaceEntryResolutionTests
             isEnforced: true
         );
         // Personal preference targets crmDeals (initially unauthorized)
-        var personalPref = AdminWorkspaceEntryPreference.Create(
+        var personalPref = UserWorkspaceEntryPreference.Create(
             adminId,
             tenantId.ToString("D"),
             CrmWs.Id,
@@ -515,9 +515,9 @@ public sealed class WorkspaceEntryResolutionTests
         autoRes.SourceReason.Should().Be("SingleWorkspaceAutoLaunch");
 
         // Explicit menu:<slug> on login beats RoleWorkspaceEntryPolicy
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
-            AdminId = adminId,
+            UserId = adminId,
             StartupPreferencesJson = StartupPreferencesHelper.ApplyAndSerialize(
                 null,
                 tenantId.ToString("D"),
@@ -568,9 +568,9 @@ public sealed class WorkspaceEntryResolutionTests
             order: 3
         );
 
-        var platformPref = AdminWorkspaceEntryPreference.Create(
+        var platformPref = UserWorkspaceEntryPreference.Create(
             adminId,
-            AdminWorkspaceEntryPreference.PlatformContextKey,
+            UserWorkspaceEntryPreference.PlatformContextKey,
             AdminWs.Id,
             platTenants.Id
         );
@@ -653,7 +653,7 @@ public sealed class WorkspaceEntryResolutionTests
         Guid? effectiveTenantId,
         string[] permissions,
         RoleWorkspaceEntryPolicy[]? rolePolicies = null,
-        AdminWorkspaceEntryPreference[]? adminPrefs = null,
+        UserWorkspaceEntryPreference[]? adminPrefs = null,
         bool isSuperAdmin = false,
         Guid? claimTenantId = null
     )

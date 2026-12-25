@@ -122,8 +122,8 @@ public sealed class AdminRoleGraphTenantIsolationTests
                 IsActive = true,
             }
         );
-        db.Admins.Add(
-            new Admin
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
             {
                 Id = adminId,
                 TenantId = homeTenantId,
@@ -203,37 +203,37 @@ public sealed class AdminRoleGraphTenantIsolationTests
                 RestrictedFieldsJson = """["margin"]""",
             }
         );
-        db.AdminUserGroups.AddRange(
-            new AdminUserGroup
+        db.UserGroupMemberships.AddRange(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = homeGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = globalGroup.Id,
             },
-            new AdminUserGroup
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 UserGroupId = foreignGroup.Id,
             }
         );
         await db.SaveChangesAsync();
 
-        var repository = new AdminRepository(db, Substitute.For<ICurrentUser>());
+        var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var loaded = await repository.GetWithRolesAsync(adminId);
 
         loaded.Should().NotBeNull();
         loaded!
-            .AdminRoles.Select(ar => ar.Role.Code)
+            .UserRoles.Select(ar => ar.Role.Code)
             .Should()
             .BeEquivalentTo(["HOME_REP", "GLOBAL_SUPPORT"]);
-        loaded.AdminRoles.Select(ar => ar.Role.Code).Should().NotContain("FOREIGN_MANAGER");
+        loaded.UserRoles.Select(ar => ar.Role.Code).Should().NotContain("FOREIGN_MANAGER");
 
         loaded
             .GroupRestrictions.Select(gr => gr.PermissionCode)

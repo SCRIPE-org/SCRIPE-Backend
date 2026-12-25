@@ -1141,7 +1141,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var sessionStore = new TrainingSessionStore(ctx);
         var attendanceStore = new SessionAttendanceStore(ctx);
         var notificationService = Substitute.For<INotificationService>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         adminReader
             .GetAdminsWithPermissionAsync(
                 _tenantId,
@@ -1150,7 +1150,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@hilal.local", "en"),
+                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@hilal.local", "en"),
             ]);
 
         var lifecycleNotifications = new SessionLifecycleNotificationService(

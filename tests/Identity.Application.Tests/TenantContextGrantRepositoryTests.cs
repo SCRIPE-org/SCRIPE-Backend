@@ -13,7 +13,7 @@ public sealed class TenantContextGrantRepositoryTests
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         await using var context = IdentityTestDbContextFactory.Create(tenantId: null);
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Email = "platform-admin@example.test",
@@ -29,13 +29,13 @@ public sealed class TenantContextGrantRepositoryTests
             Name = "Grant target",
             Code = "GRANT-TARGET",
         };
-        context.Admins.Add(admin);
+        context.Users.Add(admin);
         context.Tenants.Add(tenant);
         var grant = new OperationalScopeGrant
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            Admin = admin,
+            UserId = adminId,
+            User = admin,
             TenantId = tenantId,
             Tenant = tenant,
             TargetKind = OperationalScopeTargetKind.TenantContext,

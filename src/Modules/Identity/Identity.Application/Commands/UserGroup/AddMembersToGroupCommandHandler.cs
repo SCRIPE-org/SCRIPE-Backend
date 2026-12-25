@@ -21,7 +21,7 @@ public sealed class AddMembersToGroupCommandHandler
     : IRequestHandler<AddMembersToGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
@@ -33,7 +33,7 @@ public sealed class AddMembersToGroupCommandHandler
     /// </summary>
     public AddMembersToGroupCommandHandler(
         IUserGroupRepository repo,
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,

@@ -29,7 +29,7 @@ public partial class IdentityDevDataSeeder
         var specEmails = specs.Select(s => s.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existingAdmins = await context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 a.TenantId == scripeTenantId
                 && (
@@ -41,7 +41,7 @@ public partial class IdentityDevDataSeeder
             .ToListAsync(ct);
 
         var adminIds = new List<Guid>(specs.Count);
-        var adminsBySpec = new Dictionary<Guid, Admin>();
+        var adminsBySpec = new Dictionary<Guid, global::Identity.Domain.Entities.User>();
         var adminChanges = 0;
 
         foreach (var spec in specs)
@@ -54,7 +54,7 @@ public partial class IdentityDevDataSeeder
 
             if (admin is null)
             {
-                admin = new Admin
+                admin = new global::Identity.Domain.Entities.User
                 {
                     Id = spec.AdminId,
                     Username = spec.Username,
@@ -75,7 +75,7 @@ public partial class IdentityDevDataSeeder
                     ActiveBranchName = "Cairo HQ & Showcase Hub",
                     CreatedAt = utcNow.AddMonths(-6),
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(admin, ct);
                 adminChanges++;
             }
             else if (ApplyScripeStaffDefaults(admin, spec, hashedPassword))
@@ -134,7 +134,7 @@ public partial class IdentityDevDataSeeder
     }
 
     private static bool ApplyScripeStaffDefaults(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         ScripeInternalStaffAccountSpec spec,
         string hashedPassword
     )
@@ -208,7 +208,7 @@ public partial class IdentityDevDataSeeder
         IdentityDbContext context,
         Guid scripeTenantId,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, Admin> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
         IReadOnlyDictionary<string, Role> rolesByCode,
         IReadOnlyList<Guid> trackedAdminIds,
         HashSet<Guid> managedRoleIds,
@@ -217,8 +217,8 @@ public partial class IdentityDevDataSeeder
     )
     {
         var existingLinks = await context
-            .AdminRoles.IgnoreQueryFilters()
-            .Where(ar => trackedAdminIds.Contains(ar.AdminId) && ar.TenantId == scripeTenantId)
+            .UserRoles.IgnoreQueryFilters()
+            .Where(ar => trackedAdminIds.Contains(ar.UserId) && ar.TenantId == scripeTenantId)
             .ToListAsync(ct);
 
         var changes = 0;
@@ -230,14 +230,14 @@ public partial class IdentityDevDataSeeder
                 .Select(c => rolesByCode[c].Id)
                 .ToHashSet();
 
-            var adminLinks = existingLinks.Where(l => l.AdminId == adminId).ToList();
+            var adminLinks = existingLinks.Where(l => l.UserId == adminId).ToList();
             foreach (
                 var stale in adminLinks.Where(l =>
                     managedRoleIds.Contains(l.RoleId) && !desiredRoleIds.Contains(l.RoleId)
                 )
             )
             {
-                context.AdminRoles.Remove(stale);
+                context.UserRoles.Remove(stale);
                 changes++;
             }
 
@@ -246,11 +246,11 @@ public partial class IdentityDevDataSeeder
                 var match = adminLinks.FirstOrDefault(l => l.RoleId == roleId);
                 if (match is null)
                 {
-                    await context.AdminRoles.AddAsync(
-                        new AdminRole
+                    await context.UserRoles.AddAsync(
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId,
+                            UserId = adminId,
                             RoleId = roleId,
                             TenantId = scripeTenantId,
                             IsDeleted = false,

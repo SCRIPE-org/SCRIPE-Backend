@@ -171,7 +171,7 @@ public sealed class ScopedTenantDetailQueryHandlerTests
             );
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-child").Returns(ChildTenantId);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var roles = Substitute.For<IRoleRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view_details").Returns(true);
@@ -236,7 +236,7 @@ public sealed class ScopedTenantDetailQueryHandlerTests
 
         var handler = new GetTenantStatsQueryHandler(
             tenants,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             encryption,
             dataScope,

@@ -52,11 +52,11 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     [Fact]
     public async Task ExternalAdminSessionService_ShouldRejectUnactivatedAdmin_AndDeactivatedTenant()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
 
-        var unactivatedAdmin = new Admin
+        var unactivatedAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "unactivated",
@@ -89,7 +89,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         res1.IsSuccess.Should().BeFalse();
 
-        var deactivatedTenantAdmin = new Admin
+        var deactivatedTenantAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "admin",
@@ -124,7 +124,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     {
         var oidcClient = Substitute.For<IOidcClientService>();
         var externalLogins = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
@@ -144,7 +144,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             .Returns(
                 new List<ExternalLogin>
                 {
-                    new() { Id = Guid.NewGuid(), AdminId = adminId },
+                    new() { Id = Guid.NewGuid(), UserId = adminId },
                 }
             );
 
@@ -249,7 +249,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     public async Task AuthenticateExternalSaml_ShouldEnforceRoleIsolation_AndPassTenantIdToUserJwt()
     {
         var extLogins = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwt = Substitute.For<IJwtService>();
@@ -337,7 +337,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             .Returns(
                 new List<ExternalLogin>
                 {
-                    new() { Id = Guid.NewGuid(), AdminId = Guid.NewGuid() },
+                    new() { Id = Guid.NewGuid(), UserId = Guid.NewGuid() },
                 }
             );
         var blocked = await handler.Handle(
@@ -362,14 +362,14 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var code = totp.ComputeTotp();
 
         var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "admin",
             IsTwoFactorEnabled = true,
             TwoFactorSecret = setup.Secret,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var handler = new RegenerateBackupCodesCommandHandler(
@@ -409,15 +409,15 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             CeremonyType = "authentication",
             ExpiresAt = DateTime.UtcNow.AddMinutes(5),
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = adminId,
             CredentialId = "Y3JlZC0x",
             PublicKey = "cHViLTE=",
             UserHandle = adminId.ToByteArray(),
         };
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "passkey.admin",
@@ -427,14 +427,14 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             IsTwoFactorEnabled = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
         adminRepo
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = tenantId,
@@ -586,7 +586,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var handler = new RegisterTenantSelfServiceCommandHandler(
             Substitute.For<ITenantRepository>(),
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),
@@ -716,7 +716,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var userRepo = Substitute.For<ICustomerAccountRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
 
         userRepo
@@ -890,7 +890,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
 
         var refreshHandler = new RefreshTokenCommandHandler(
             rtRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             userRepo,
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -904,7 +904,12 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
 
         var refreshRes = await refreshHandler.Handle(
-            new RefreshTokenCommand("rt-user", null, null),
+            new RefreshTokenCommand(
+                "rt-user",
+                null,
+                null,
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
         refreshRes.IsSuccess.Should().BeFalse();
@@ -949,7 +954,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         // ActivateAccountCommandHandler nullifies unsafe ProfileImageUrl (javascript:, SVG data URI, external URL)
         var rawToken = "setup-tok";
         var tokHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "adm",
@@ -959,7 +964,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             AccountSetupTokenHash = tokHash,
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(1),
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetBySetupTokenHashAsync(tokHash, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .TryConsumeSetupTokenAsync(
@@ -1089,7 +1094,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             pwVal,
             resetPolicySvc,
             Substitute.For<IPasswordHistoryRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             resetUnitOfWork,

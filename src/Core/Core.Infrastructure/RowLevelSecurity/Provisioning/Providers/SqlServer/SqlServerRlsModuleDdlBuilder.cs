@@ -19,22 +19,7 @@ internal static class SqlServerRlsModuleDdlBuilder
         var policyName = $"RlsPolicy_{safeModule}";
         var qPolicy = $"[rls].[{policyName}]";
 
-        statements.Add(
-            new RlsDdlStatement(
-                Category: "SecurityPolicy",
-                TargetObject: qPolicy,
-                Description: $"Drop existing SQL Server security policy {qPolicy} before rebuilding predicates",
-                Sql: $"""
-                IF EXISTS (
-                    SELECT 1
-                    FROM sys.security_policies
-                    WHERE name = N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(policyName)}'
-                      AND schema_id = SCHEMA_ID(N'rls')
-                )
-                    DROP SECURITY POLICY {qPolicy};
-                """
-            )
-        );
+        statements.Add(BuildDropPolicyAndBoundTvfsStatement(tables, policyName, qPolicy));
 
         if (mode == RlsEnforcementMode.Off)
         {
@@ -62,6 +47,128 @@ internal static class SqlServerRlsModuleDdlBuilder
         }
 
         return statements;
+    }
+
+    private static RlsDdlStatement BuildDropPolicyAndBoundTvfsStatement(
+        IReadOnlyList<ResolvedRlsTableSpec> tables,
+        string policyName,
+        string qPolicy
+    )
+    {
+        var currentTvfs = new List<string>();
+        var moduleSchemas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var table in tables)
+        {
+            var safeSchema = RlsDdlIdentifierHelper.ValidateIdentifier(
+                table.Schema,
+                nameof(table.Schema)
+            );
+            var safeTable = RlsDdlIdentifierHelper.ValidateIdentifier(
+                table.TableName,
+                nameof(table.TableName)
+            );
+            moduleSchemas.Add(safeSchema);
+            var hash8 = RlsDdlIdentifierHelper.ComputeDeterministicHash8(
+                $"{safeSchema}.{safeTable}"
+            );
+            currentTvfs.Add($"N'fn_rls_r_{hash8}'");
+            currentTvfs.Add($"N'fn_rls_i_{hash8}'");
+            currentTvfs.Add($"N'fn_rls_w_{hash8}'");
+        }
+
+        var predicates = new List<string>
+        {
+            "EXISTS (SELECT 1 FROM @boundTvfs AS b WHERE b.tvf_name = o.name)",
+        };
+        if (currentTvfs.Count > 0)
+        {
+            predicates.Add(
+                $"o.name IN ({string.Join(", ", currentTvfs.Distinct(StringComparer.Ordinal))})"
+            );
+        }
+
+        if (moduleSchemas.Count > 0)
+        {
+            var schemaLiterals = string.Join(
+                ", ",
+                moduleSchemas
+                    .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+                    .Select(s => $"N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(s)}'")
+            );
+            predicates.Add(
+                $"""
+                EXISTS (
+                        SELECT 1
+                        FROM sys.sql_expression_dependencies AS d
+                        WHERE d.referencing_id = o.object_id
+                          AND d.is_schema_bound_reference = 1
+                          AND (
+                              d.referenced_schema_name IN ({schemaLiterals})
+                              OR OBJECT_SCHEMA_NAME(d.referenced_id) IN ({schemaLiterals})
+                          )
+                    )
+                """
+            );
+        }
+
+        var predicateSql = string.Join(
+            Environment.NewLine + "                          OR ",
+            predicates
+        );
+        var escapedPolicy = RlsDdlIdentifierHelper.EscapeSqlLiteral(policyName);
+        var escapedQualifiedPolicy = RlsDdlIdentifierHelper.EscapeSqlLiteral(qPolicy);
+
+        // Capture TVFs referenced by qPolicy BEFORE dropping it (handles renamed non-child tables
+        // whose old_hash8 TVFs have no sys.sql_expression_dependencies rows to module tables), then
+        // drop captured + schema-bound + current-hash TVFs atomically via STRING_AGG.
+        return new RlsDdlStatement(
+            Category: "SecurityPolicy",
+            TargetObject: qPolicy,
+            Description: $"Drop SQL Server security policy {qPolicy} and all bound/orphaned [rls].[fn_rls_*] SCHEMABINDING inline TVFs",
+            Sql: $"""
+            DECLARE @boundTvfs TABLE (tvf_name sysname PRIMARY KEY);
+            IF EXISTS (
+                SELECT 1
+                FROM sys.security_policies
+                WHERE name = N'{escapedPolicy}'
+                  AND schema_id = SCHEMA_ID(N'rls')
+            )
+            BEGIN
+                INSERT INTO @boundTvfs (tvf_name)
+                SELECT DISTINCT COALESCE(OBJECT_NAME(d.referenced_id), d.referenced_entity_name)
+                FROM sys.sql_expression_dependencies AS d
+                WHERE d.referencing_id = OBJECT_ID(N'{escapedQualifiedPolicy}')
+                  AND COALESCE(d.referenced_schema_name, OBJECT_SCHEMA_NAME(d.referenced_id)) = N'rls'
+                  AND COALESCE(OBJECT_NAME(d.referenced_id), d.referenced_entity_name) LIKE N'fn\_rls\_%' ESCAPE N'\';
+                DROP SECURITY POLICY {qPolicy};
+            END;
+            IF SCHEMA_ID(N'rls') IS NOT NULL
+            BEGIN
+                DECLARE @dropTvfs nvarchar(max);
+                SELECT @dropTvfs = STRING_AGG(
+                    CAST(
+                        N'DROP FUNCTION '
+                        + QUOTENAME(OBJECT_SCHEMA_NAME(o.object_id))
+                        + N'.'
+                        + QUOTENAME(o.name)
+                        + N';'
+                        AS nvarchar(max)
+                    ),
+                    CHAR(10)
+                )
+                FROM sys.objects AS o
+                WHERE o.schema_id = SCHEMA_ID(N'rls')
+                  AND o.type = N'IF'
+                  AND o.name LIKE N'fn\_rls\_%' ESCAPE N'\'
+                  AND (
+                      {predicateSql}
+                  );
+                IF @dropTvfs IS NOT NULL AND LEN(@dropTvfs) > 0
+                    EXEC sys.sp_executesql @dropTvfs;
+            END;
+            """
+        );
     }
 
     private static void AppendTableStatements(

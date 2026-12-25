@@ -2316,7 +2316,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
         var notificationService = Substitute.For<INotificationService>();
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         adminReader
             .GetAdminsWithPermissionAsync(
                 tenantId,
@@ -2325,7 +2325,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(adminUserId, tenantId, "opsadmin", "ops@academy.test", "en"),
+                new UserSummary(adminUserId, tenantId, "opsadmin", "ops@academy.test", "en"),
             ]);
 
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -2925,6 +2925,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, ActiveHost.AdminId.ToString()),
+                new("principal_type", isAdmin ? "user" : "customer_account"),
                 new("admin", isAdmin ? "true" : "false"),
             };
             if (includeTenant)

@@ -55,7 +55,7 @@ public static partial class TenantMaps
             SuspensionReason = entity.SuspensionReason,
             CreatedAt = entity.CreatedAt,
             ChildCount = entity.ChildTenants?.Count ?? 0,
-            AdminCount = entity.AdminRoles?.Count ?? 0,
+            AdminCount = entity.UserRoles?.Count ?? 0,
             EditionName = entity.EditionName,
             EditionEndDate = entity.EditionEndDate,
             PrimaryDomain = entity.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,

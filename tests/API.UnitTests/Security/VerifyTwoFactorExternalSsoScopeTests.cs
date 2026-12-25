@@ -15,7 +15,7 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -92,7 +92,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             ? await pendingTickets.IssueAsync(admin.Id, ticketSource, staySignedIn: true)
             : null;
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -119,7 +119,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
             .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(

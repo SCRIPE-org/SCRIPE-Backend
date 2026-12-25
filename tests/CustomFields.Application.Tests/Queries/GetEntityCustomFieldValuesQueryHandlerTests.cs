@@ -1030,7 +1030,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // must not reach party.person -- the read-around this whole slice closes ran the
         // other way, and over-applying would be just as wrong.
         _currentUser.RestrictedFields.Returns(
-            new Dictionary<string, List<string>> { ["admins"] = new() { "salary" } }
+            new Dictionary<string, List<string>> { ["users"] = new() { "salary" } }
         );
 
         var result = await _handler.Handle(

@@ -73,7 +73,7 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
 
     public SudoService CreateSudoWithSession(
         Guid adminId,
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         string jti,
         IDistributedCache? sharedCache = null
     )
@@ -82,7 +82,7 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
             ?? new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             );
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);

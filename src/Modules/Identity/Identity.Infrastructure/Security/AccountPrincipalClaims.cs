@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Core.Application.Authorization;
 
 namespace Identity.Infrastructure.Security;
 
@@ -8,27 +9,6 @@ namespace Identity.Infrastructure.Security;
 /// </summary>
 internal static class AccountPrincipalClaims
 {
-    internal const string ClaimName = "principal_type";
-    internal const string Admin = "admin";
-    internal const string CustomerAccount = "customer_account";
-
-    internal static bool TryRead(ClaimsPrincipal? principal, out bool isAdmin)
-    {
-        isAdmin = false;
-        if (
-            principal is null
-            || principal.FindAll(ClaimName).ToArray() is not [var family]
-            || principal.FindAll("admin").ToArray() is not [var flag]
-        )
-        {
-            return false;
-        }
-
-        isAdmin = family.Value == Admin;
-        return isAdmin
-            ? flag.Value == "true"
-            : family.Value == CustomerAccount
-                && flag.Value == "false"
-                && !principal.HasClaim(c => c.Type == "imp");
-    }
+    internal static bool TryRead(ClaimsPrincipal? principal, out bool isAdmin) =>
+        AccountPrincipalTypes.TryReadSessionPrincipal(principal, out isAdmin);
 }

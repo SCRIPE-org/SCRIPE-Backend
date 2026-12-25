@@ -11,14 +11,14 @@ namespace Identity.Application.Queries.Dashboard;
 public sealed class GetExpiringRolesQueryHandler
     : IRequestHandler<GetExpiringRolesQuery, Result<IReadOnlyList<ExpiringRoleAlert>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;
 
     /// <summary>
     /// Creates a handler that reads tenant-scoped role expiration alerts.
     /// </summary>
     public GetExpiringRolesQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IDataScopeService dataScopeService
     )
     {

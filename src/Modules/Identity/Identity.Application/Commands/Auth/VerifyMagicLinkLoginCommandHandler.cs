@@ -9,7 +9,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using AdminEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -20,7 +20,7 @@ namespace Identity.Application.Commands.Auth;
 /// Security invariants:
 ///   - Token compared via SHA256 hash (SHA256 is preimage-resistant).
 ///   - Single-use: the hash is cleared on ALL admin records by ONE atomic conditional UPDATE
-///     (<see cref="IAdminRepository.TryConsumeMagicLinkTokenAsync"/>); of N concurrent redemptions
+///     (<see cref="IUserRepository.TryConsumeMagicLinkTokenAsync"/>); of N concurrent redemptions
 ///     exactly one wins, the rest get the generic invalid-link error (anti-replay).
 ///   - Expired tokens rejected regardless of hash match.
 ///   - Token-state failures return the same generic error (enumeration-safe).
@@ -45,7 +45,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class VerifyMagicLinkLoginCommandHandler
     : IRequestHandler<VerifyMagicLinkLoginCommand, Result<TokenResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IAuditService? _auditService;
@@ -55,7 +55,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
     /// Initializes a new instance of the <see cref="VerifyMagicLinkLoginCommandHandler"/> class.
     /// </summary>
     public VerifyMagicLinkLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,

@@ -11,7 +11,7 @@ public interface IAccountSetupService
     /// Evaluates rate limits and cooldowns, generates a fresh setup token, and dispatches an activation email.
     /// </summary>
     Task<AccountSetupResendResult> ResendSetupEmailAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         CancellationToken ct = default
     );
 }

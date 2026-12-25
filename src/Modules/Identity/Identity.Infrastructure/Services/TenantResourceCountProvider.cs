@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class TenantResourceCountProvider : ITenantResourceCountProvider
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IUserGroupRepository _userGroupRepository;
@@ -18,7 +18,7 @@ public sealed class TenantResourceCountProvider : ITenantResourceCountProvider
     /// Initializes a new instance of <see cref="TenantResourceCountProvider"/>.
     /// </summary>
     public TenantResourceCountProvider(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         IUserGroupRepository userGroupRepository

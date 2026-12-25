@@ -294,12 +294,12 @@ public sealed class UserGroupBulkAuthorizationTests
         {
             Id = GroupId,
             TenantId = TenantId,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
-                new Identity.Domain.Entities.AdminUserGroup
+                new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = GroupId,
                 },
             ],
@@ -435,32 +435,32 @@ public sealed class UserGroupBulkAuthorizationTests
         {
             Id = GroupId,
             TenantId = TenantId,
-            AdminUserGroups =
+            UserGroupMemberships =
             [
-                new Identity.Domain.Entities.AdminUserGroup
+                new Identity.Domain.Entities.UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = memberId,
+                    UserId = memberId,
                     UserGroupId = GroupId,
                 },
             ],
         };
         repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = callerId,
                     TenantId = TenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new Identity.Domain.Entities.AdminRole
+                        new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerId,
+                            UserId = callerId,
                             IsActive = true,
                             ExpiresAt = DateTime.UtcNow.AddMinutes(-10),
                             Role = new Identity.Domain.Entities.Role
@@ -475,16 +475,16 @@ public sealed class UserGroupBulkAuthorizationTests
         adminRepo
             .GetWithRolesAsync(memberId, Arg.Any<CancellationToken>())
             .Returns(
-                new Identity.Domain.Entities.Admin
+                new Identity.Domain.Entities.User
                 {
                     Id = memberId,
                     TenantId = TenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new Identity.Domain.Entities.AdminRole
+                        new Identity.Domain.Entities.UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = memberId,
+                            UserId = memberId,
                             IsActive = true,
                             Role = new Identity.Domain.Entities.Role
                             {
@@ -501,7 +501,7 @@ public sealed class UserGroupBulkAuthorizationTests
         user.TenantId.Returns(TenantId);
         user.IsSystemProtectedAdmin.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantId).Returns(true);
-        user.HasPermissionForTenant("admins.delete", TenantId).Returns(true);
+        user.HasPermissionForTenant("users.delete", TenantId).Returns(true);
 
         var handler = new BulkDeleteUserGroupsCommandHandler(
             repository,

@@ -45,7 +45,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminDeletion");
         var admin = await _db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
@@ -98,7 +98,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminTransfer");
         var admin = await _db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
@@ -153,13 +153,13 @@ public partial class TenantGuardianService : ITenantGuardianService
             "TenantGuardianService.ValidateAdminRoleRemoval"
         );
         var adminInfo = await _db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new
             {
                 a.IsLastSuperAdminInTenant,
-                HasOtherSuperAdminRole = a.AdminRoles.Any(ar =>
+                HasOtherSuperAdminRole = a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.RoleId != roleId
                     && ar.Role != null
@@ -205,7 +205,7 @@ public partial class TenantGuardianService : ITenantGuardianService
             "TenantGuardianService.ValidateAdminDeactivation"
         );
         var admin = await _db
-            .Admins.AsNoTracking()
+            .Users.AsNoTracking()
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 

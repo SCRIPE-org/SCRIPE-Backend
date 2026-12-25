@@ -156,7 +156,7 @@ public partial class IdentityDevDataSeeder
             }
 
             var existingAdmin = await context
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a =>
                         a.Id == persona.AdminId
@@ -168,7 +168,7 @@ public partial class IdentityDevDataSeeder
             Guid adminId;
             if (existingAdmin == null)
             {
-                var admin = new Admin
+                var admin = new global::Identity.Domain.Entities.User
                 {
                     Id = persona.AdminId,
                     Username = persona.Username,
@@ -186,7 +186,7 @@ public partial class IdentityDevDataSeeder
                     LastLoginAt = DateTime.UtcNow.AddHours(-12),
                     CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(admin, ct);
                 await context.SaveChangesAsync(ct);
                 adminId = admin.Id;
                 logger.LogInformation(
@@ -208,15 +208,15 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == role.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == role.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = adminId,
                         RoleId = role.Id,
                         TenantId = tenantId,
                         InheritToChildren = false,

@@ -20,7 +20,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class SendAccountDossierVerificationCommandHandler
     : IRequestHandler<SendAccountDossierVerificationCommand, Result<OtpSendResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly ILocalizer _l;
@@ -32,7 +32,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
     /// Initializes a new instance of the <see cref="SendAccountDossierVerificationCommandHandler"/> class.
     /// </summary>
     public SendAccountDossierVerificationCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IOtpService otpService,
         IEmailSender emailSender,
         ILocalizer localizer,

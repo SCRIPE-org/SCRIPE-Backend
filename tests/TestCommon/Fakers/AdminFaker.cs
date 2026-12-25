@@ -7,7 +7,7 @@ namespace TestCommon.Fakers;
 /// Bogus-based faker for generating random Admin entities.
 /// Usage: new AdminFaker().Generate() or new AdminFaker().Generate(10)
 /// </summary>
-public sealed class AdminFaker : Faker<Admin>
+public sealed class AdminFaker : Faker<global::Identity.Domain.Entities.User>
 {
     public AdminFaker()
     {

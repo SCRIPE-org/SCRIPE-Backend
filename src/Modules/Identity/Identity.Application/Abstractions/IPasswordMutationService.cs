@@ -31,7 +31,7 @@ public interface IPasswordMutationService
     /// sessions as configured, marks the revocation cache, audits, and notifies on password change.
     /// </summary>
     Task<Result<PasswordMutationOutcome>> MutateAdminPasswordAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User admin,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default

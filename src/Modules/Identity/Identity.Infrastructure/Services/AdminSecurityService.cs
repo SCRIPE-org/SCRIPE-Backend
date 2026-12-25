@@ -13,14 +13,14 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class AdminSecurityService : IAdminSecurityService
 {
     /// <inheritdoc />
-    public TokenGenerationModel ExtractTokenData(Admin admin)
+    public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User admin)
     {
         var now = DateTime.UtcNow;
 
         // Defensive active/non-deleted/unexpired filter matching GetWithRolesAsync projection so both
         // DB-loaded projections and synthetic in-memory Admin graphs honor identical security invariants.
         var activeRoles = admin
-            .AdminRoles.Where(ar =>
+            .UserRoles.Where(ar =>
                 ar.IsActive
                 && !ar.IsDeleted
                 && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)

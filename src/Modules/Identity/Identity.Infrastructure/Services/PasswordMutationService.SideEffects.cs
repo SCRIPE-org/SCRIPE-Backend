@@ -28,7 +28,7 @@ public sealed partial class PasswordMutationService
         CancellationToken ct = default
     )
     {
-        if (principalType == PasswordPrincipalType.Admin)
+        if (principalType == PasswordPrincipalType.User)
         {
             _auditHubSubscriptions.RequestAdminRevocation(principalId);
             if (_sudoService is not null)

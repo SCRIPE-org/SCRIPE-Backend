@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
     : IRequestHandler<UpdateAccountDossierCommand, Result<AccountDossierDto>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _adminRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
@@ -41,7 +41,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
     /// Initializes a new instance of <see cref="UpdateAccountDossierCommandHandler"/> class.
     /// </summary>
     public UpdateAccountDossierCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository adminRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
@@ -238,7 +238,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
         if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)
         {
             var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                "identity.admin",
+                "identity.user",
                 admin.Id,
                 admin.TenantId,
                 request.CustomFields,

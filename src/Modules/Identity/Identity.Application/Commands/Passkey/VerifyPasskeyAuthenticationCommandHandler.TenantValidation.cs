@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<Error?> ValidateTenantRecordAsync(
-        Identity.Domain.Entities.Admin loaded,
+        Identity.Domain.Entities.User loaded,
         string fallbackUsername,
         CancellationToken ct
     )

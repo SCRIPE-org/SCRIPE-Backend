@@ -286,13 +286,13 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         env.EnvironmentName.Returns(Environments.Production);
 
         var context = new DefaultHttpContext();
-        context.Request.Path = "/api/v1/admins";
+        context.Request.Path = "/api/v1/users";
         context.Response.Body = new MemoryStream();
         context.SetEndpoint(
             new Endpoint(
                 requestDelegate: null,
                 metadata: new EndpointMetadataCollection(
-                    new PermissionRequiredAttribute("admins.view")
+                    new PermissionRequiredAttribute("users.view")
                 ),
                 displayName: "Admins.List"
             )
@@ -303,7 +303,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["admins"] = ["twoFactorSecret"],
+                ["users"] = ["twoFactorSecret"],
             }
         );
 
@@ -418,7 +418,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             restrictedFieldsJson: "[\"estimatedValue\"]"
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(crossTenantCreator);
@@ -560,7 +560,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             extraGroupRestrictions: [("parties", "[\"nationalId\"]")]
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
@@ -661,28 +661,28 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             IsActive = true,
             IsDeleted = false,
         };
-        creator.AdminRoles.Add(
-            new AdminRole
+        creator.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = superAdminRole.Id,
                 TenantId = tenantId,
-                Admin = creator,
+                User = creator,
                 Role = superAdminRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
                 IsDeleted = false,
             }
         );
-        creator.AdminRoles.Add(
-            new AdminRole
+        creator.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = systemSuperAdminRole.Id,
                 TenantId = tenantId,
-                Admin = creator,
+                User = creator,
                 Role = systemSuperAdminRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
@@ -690,7 +690,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
@@ -748,6 +748,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     new ClaimsIdentity(
                         [
                             new Claim(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
+                            new Claim("principal_type", "user"),
                             new Claim("admin", "true"),
                             new Claim("tenantId", tenantId.ToString()),
                             new Claim("auth_method", "api_key"),
@@ -1222,7 +1223,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         return httpCtx;
     }
 
-    private static Admin BuildCreatorAdminGraph(
+    private static global::Identity.Domain.Entities.User BuildCreatorAdminGraph(
         Guid creatorId,
         Guid tenantId,
         bool isActive,
@@ -1298,7 +1299,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = creatorId,
             Username = "crm.rep",
@@ -1313,14 +1314,14 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             GroupRestrictions = extraGroupRestrictions ?? [],
         };
 
-        admin.AdminRoles.Add(
-            new AdminRole
+        admin.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = creatorId,
+                UserId = creatorId,
                 RoleId = role.Id,
                 TenantId = isProtectedSuperAdmin ? null : tenantId,
-                Admin = admin,
+                User = admin,
                 Role = role,
                 Tenant = isProtectedSuperAdmin ? null : tenant,
                 IsActive = true,
@@ -1354,6 +1355,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                new("principal_type", "user"),
                 new("admin", "true"),
             };
             if (rolesInClaims is not null)

@@ -106,7 +106,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         var handler = new DeleteTenantCommandHandler(
             tenantRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             _enc,
@@ -371,7 +371,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         tenantRepo
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
@@ -526,7 +526,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IUnitOfWork>();
 
         var handler = new SubscriptionSuspendedEventHandler(
@@ -563,7 +563,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IUnitOfWork>();
 
         var handler = new SubscriptionCanceledEventHandler(
@@ -601,7 +601,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new SubscriptionExpiredEventHandler(
@@ -755,8 +755,8 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         var scripeAdminId = Guid.NewGuid();
         var customerAdminId = Guid.NewGuid();
-        db.Admins.AddRange(
-            new Admin
+        db.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
                 Id = scripeAdminId,
                 TenantId = scripeTenant.Id,
@@ -768,7 +768,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
                 Id = customerAdminId,
                 TenantId = customerTenantId,
@@ -811,20 +811,20 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             }
         );
 
-        db.AdminRoles.AddRange(
-            new AdminRole
+        db.UserRoles.AddRange(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeAdminId,
                 RoleId = scripeRoleId,
                 TenantId = scripeTenant.Id,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerAdminId,
                 RoleId = customerRoleId,
                 TenantId = customerTenantId,
                 IsDeleted = true,
@@ -939,7 +939,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeAdminId,
                 Token = "tok-scripe",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
                 IsDeleted = true,
@@ -948,7 +948,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerAdminId,
                 Token = "tok-cust",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
                 IsDeleted = true,
@@ -960,7 +960,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new OtpCode
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeAdminId,
                 Code = "111111",
                 Email = "seif@scripe.org",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(5),
@@ -970,7 +970,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new OtpCode
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerAdminId,
                 Code = "222222",
                 Email = "cust@expired.com",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(5),
@@ -998,7 +998,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .Should()
             .BeTrue();
         var persistedAdmin = await db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .SingleAsync(a => a.Id == scripeAdminId);
         persistedAdmin.IsProtected.Should().BeTrue();
         persistedAdmin.IsLastSuperAdminInTenant.Should().BeTrue();
@@ -1010,7 +1010,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         persistedRole.IsTenantSuperAdmin.Should().BeTrue();
         persistedRole.IsPermissionLocked.Should().BeTrue();
 
-        (await db.AdminRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
+        (await db.UserRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
             .Should()
             .Be(1);
         (
@@ -1040,10 +1040,10 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .Be(1);
-        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId))
+        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.UserId == scripeAdminId))
             .Should()
             .Be(1);
-        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.AdminId == scripeAdminId))
+        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.UserId == scripeAdminId))
             .Should()
             .Be(1);
 
@@ -1051,7 +1051,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == customerTenantId))
             .Should()
             .BeFalse();
-        (await db.Admins.IgnoreQueryFilters().AnyAsync(a => a.Id == customerAdminId))
+        (await db.Users.IgnoreQueryFilters().AnyAsync(a => a.Id == customerAdminId))
             .Should()
             .BeFalse();
         (await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.Id == customerRoleId))
@@ -1074,10 +1074,10 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         (await db.CustomerAccounts.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId))
             .Should()
             .BeFalse();
-        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.AdminId == customerAdminId))
+        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.UserId == customerAdminId))
             .Should()
             .BeFalse();
-        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.AdminId == customerAdminId))
+        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.UserId == customerAdminId))
             .Should()
             .BeFalse();
     }
@@ -1166,6 +1166,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_DELETE");
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_UPDATE");
+        sqlServer.Should().Contain("ON [identity].Users");
         sqlServer.Should().Contain("ON [identity].Tenants");
         sqlServer.Should().Contain("Kind = N'Internal'");
 
@@ -1175,6 +1176,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         postgres.Should().Contain("tr_guardian_tenant_delete ON \"identity\".tenants");
         postgres.Should().Contain("tr_guardian_tenant_update ON \"identity\".tenants");
+        postgres.Should().Contain("BEFORE DELETE ON \"identity\".users");
         postgres.Should().Contain("OLD.kind = 'Internal'");
         postgres.Should().Contain("NEW.is_deleted");
         postgres.Should().Contain("NEW.is_active");
@@ -1186,7 +1188,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             GuardianTriggerSeeder.GetOracleTriggerStatements("IDENTITY")
         );
         oracle.Should().Contain("\"IDENTITY\".\"TR_GUARDIAN_ADMIN_DELETE\"");
-        oracle.Should().Contain("\"IDENTITY\".\"ADMINS\"");
+        oracle.Should().Contain("\"IDENTITY\".\"USERS\"");
         oracle.Should().Contain("\"IS_PROTECTED\"");
         oracle.Should().Contain("\"IS_LAST_SUPER_ADMIN_IN_TENANT\"");
         oracle.Should().Contain("\"IDENTITY\".\"ROLES\"");

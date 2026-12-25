@@ -26,7 +26,7 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
     )
     {
         var admin = await _dbContext
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new
@@ -47,9 +47,9 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
             return null;
 
         var pref = await _dbContext
-            .AdminPreferences.IgnoreQueryFilters()
+            .UserPreferences.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.AdminId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
             .Select(p => new { p.OperatingTimezone, p.LanguageCode })
             .FirstOrDefaultAsync(ct);
 

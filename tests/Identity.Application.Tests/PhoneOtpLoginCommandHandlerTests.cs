@@ -17,7 +17,7 @@ namespace Identity.Application.Tests;
 
 public sealed class PhoneOtpLoginCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IOtpService _otpService = Substitute.For<IOtpService>();
@@ -98,7 +98,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     public async Task RequestOtp_ShouldReturnUniformAntiEnumerationResponse_ForValidAndThrottledAndUnknown()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "coach",
@@ -179,7 +179,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     public async Task VerifyOtp_ShouldReturnRequires2FAWithPendingTicket_WhenAdminHasTwoFactorEnabled()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "mfa-phone",
@@ -231,7 +231,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     [Fact]
     public async Task VerifyOtp_ShouldRejectLockedAccount_BeforeVerifyingOtp()
     {
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "locked-otp",
@@ -242,7 +242,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         };
         _adminRepository
             .FindByIdentifierAcrossTenantsAsync("locked@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
 
         var result = await _verifyHandler.Handle(
             new VerifyPhoneOtpLoginCommand(
@@ -280,7 +280,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         badTenant.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
         // Single-use replay: first call consumes OTP, second call gets IsValid = false from IOtpService.
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "single-use",
@@ -290,7 +290,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         };
         _adminRepository
             .FindByIdentifierAcrossTenantsAsync("single@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
         _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData());
         _jwtService
@@ -344,7 +344,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var adminA = new Admin
+        var adminA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "shared",
@@ -359,7 +359,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminB = new Admin
+        var adminB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "shared",
@@ -377,7 +377,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
 
         _adminRepository
             .FindByIdentifierAcrossTenantsAsync("shared@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<Admin> { adminA, adminB });
+            .Returns(new List<global::Identity.Domain.Entities.User> { adminA, adminB });
         _otpService
             .PeekOtpAsync(
                 "shared@example.test",

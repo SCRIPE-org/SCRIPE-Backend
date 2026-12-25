@@ -12,7 +12,7 @@ public sealed class TenantContextGrantVerifierTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = null,
@@ -20,7 +20,7 @@ public sealed class TenantContextGrantVerifierTests
             IsProtected = true,
             IsSuperAdmin = true,
         };
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
         grants
@@ -50,7 +50,7 @@ public sealed class TenantContextGrantVerifierTests
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = tenantMarker is null ? null : tenantId,
@@ -58,7 +58,7 @@ public sealed class TenantContextGrantVerifierTests
             IsProtected = isProtected,
             IsSuperAdmin = isSuperAdmin,
         };
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
         var verifier = new TenantContextGrantVerifier(admins, grants);
@@ -75,7 +75,7 @@ public sealed class TenantContextGrantVerifierTests
     public async Task HasActiveGrantAsync_RejectsMissingAdminAndEmptyIdentifiers()
     {
         var adminId = Guid.NewGuid();
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
         var verifier = new TenantContextGrantVerifier(admins, grants);
 

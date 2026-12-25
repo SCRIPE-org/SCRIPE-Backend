@@ -19,8 +19,8 @@ public sealed class SessionDeviceInfoValidationTests
     {
         var deviceInfo = new string('x', length);
 
-        new AdminLoginCommandValidator()
-            .Validate(new AdminLoginCommand("admin", "Password!123", null, deviceInfo, null))
+        new UserLoginCommandValidator()
+            .Validate(new UserLoginCommand("admin", "Password!123", null, deviceInfo, null))
             .IsValid.Should()
             .BeTrue();
         new CustomerAccountLoginCommandValidator()

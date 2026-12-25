@@ -19,7 +19,7 @@ public sealed class ExternalAccountLinkingTests
     private readonly IIdentityProviderRepository _idpRepo =
         Substitute.For<IIdentityProviderRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
         Substitute.For<ICustomerAccountRepository>();
 
@@ -34,7 +34,7 @@ public sealed class ExternalAccountLinkingTests
         var idpTenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "admin",
@@ -54,14 +54,14 @@ public sealed class ExternalAccountLinkingTests
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
         _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
-        var handler = new LinkAdminExternalAccountCommandHandler(
+        var handler = new LinkUserExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
             _adminRepo
         );
 
-        var command = new LinkAdminExternalAccountCommand(
+        var command = new LinkUserExternalAccountCommand(
             adminId,
             idpId,
             "Corporate Okta",
@@ -87,7 +87,7 @@ public sealed class ExternalAccountLinkingTests
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var admin = new Admin
+        var admin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             Username = "admin",
@@ -110,14 +110,14 @@ public sealed class ExternalAccountLinkingTests
             .GetByProviderAsync("Club Okta", "okta-sub-123", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
 
-        var handler = new LinkAdminExternalAccountCommandHandler(
+        var handler = new LinkUserExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
             _adminRepo
         );
 
-        var command = new LinkAdminExternalAccountCommand(
+        var command = new LinkUserExternalAccountCommand(
             adminId,
             idpId,
             "Club Okta",
@@ -162,14 +162,14 @@ public sealed class ExternalAccountLinkingTests
             .GetByProviderAsync("Google", "google-sub-456", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
 
-        var handler = new LinkAdminExternalAccountCommandHandler(
+        var handler = new LinkUserExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
             _adminRepo
         );
 
-        var command = new LinkAdminExternalAccountCommand(
+        var command = new LinkUserExternalAccountCommand(
             adminId,
             idpId,
             "Google",

@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ActivateAccountCommandHandler
 {
     private async Task ApplyProfileImageAsync(
-        Domain.Entities.Admin admin,
+        Domain.Entities.User admin,
         string? requestedProfileImageUrl,
         CancellationToken ct
     )

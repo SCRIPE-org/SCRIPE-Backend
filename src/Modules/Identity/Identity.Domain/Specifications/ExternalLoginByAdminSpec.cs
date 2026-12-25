@@ -22,5 +22,5 @@ public sealed class ExternalLoginByAdminSpec : Specification<ExternalLogin>
     /// </summary>
     /// <returns>An expression matching <see cref="ExternalLogin"/> entities by admin ID.</returns>
     public override Expression<Func<ExternalLogin, bool>> ToExpression() =>
-        e => e.AdminId == _adminId;
+        e => e.UserId == _adminId;
 }

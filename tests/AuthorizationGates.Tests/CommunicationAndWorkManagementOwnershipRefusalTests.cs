@@ -330,7 +330,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     }
 
     // AssignedToId is deliberately null: it is orthogonal to the ownership guard under test, and
-    // leaving it null skips the IAdminReader/ICustomerAccountReader resolution branch entirely, so the two
+    // leaving it null skips the IUserReader/ICustomerAccountReader resolution branch entirely, so the two
     // reader substitutes below never need to be armed.
     private static UpdateWorkItemCommand UpdateCommand(Guid id) =>
         new(
@@ -354,7 +354,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         var repository = Substitute.For<IWorkItemRepository>();
         var idEncryption = new FakeIdEncryptionService();
         var unitOfWork = Substitute.For<IWorkManagementUnitOfWork>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var adminReader = Substitute.For<IUserReader>();
         var customerAccountReader = Substitute.For<ICustomerAccountReader>();
         var currentUser = Substitute.For<ICurrentUser>();
 

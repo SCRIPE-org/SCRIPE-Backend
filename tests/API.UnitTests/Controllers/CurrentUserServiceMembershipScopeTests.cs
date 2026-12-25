@@ -59,6 +59,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("hierarchy_path", $"/{_homeTenantId}/"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -129,6 +130,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("hierarchy_path", $"/{_homeTenantId}/"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -199,6 +201,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"
@@ -288,6 +291,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"
@@ -494,6 +498,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"

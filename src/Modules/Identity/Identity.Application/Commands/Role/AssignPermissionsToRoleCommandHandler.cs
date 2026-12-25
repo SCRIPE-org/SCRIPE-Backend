@@ -32,7 +32,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly LandingTargetValidator? _landingTargetValidator;
     private readonly ILogger<AssignPermissionsToRoleCommandHandler>? _logger;
     private readonly IAuditService? _auditService;
@@ -56,7 +56,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         ICacheService cacheService,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         LandingTargetValidator? landingTargetValidator = null,
         ILogger<AssignPermissionsToRoleCommandHandler>? logger = null,
         IAuditService? auditService = null,

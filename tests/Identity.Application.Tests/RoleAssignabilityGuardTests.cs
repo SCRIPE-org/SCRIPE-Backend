@@ -29,24 +29,24 @@ public sealed class RoleAssignabilityGuardTests
             Priority = 40,
             RolePermissions = [new RolePermission { Permission = permission }],
         };
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     IsActive = true,
                     ExpiresAt = DateTime.UtcNow.AddMinutes(-1),
                     Role = expiredRole,
                 },
-                new AdminRole { IsActive = true, Role = activeRole },
+                new UserRole { IsActive = true, Role = activeRole },
             ],
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
         currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -92,19 +92,19 @@ public sealed class RoleAssignabilityGuardTests
             RolePermissions = [new RolePermission { Permission = permission }],
         };
 
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole { IsActive = true, Role = inactiveHighRole },
-                new AdminRole { IsActive = true, Role = activeLowRoleWithDeletedPerm },
+                new UserRole { IsActive = true, Role = inactiveHighRole },
+                new UserRole { IsActive = true, Role = activeLowRoleWithDeletedPerm },
             ],
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
         currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -143,15 +143,15 @@ public sealed class RoleAssignabilityGuardTests
             RolePermissions = [new RolePermission { Permission = permission }],
         };
 
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new AdminRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
         currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -191,13 +191,13 @@ public sealed class RoleAssignabilityGuardTests
                 new RolePermission { Permission = deletePerm },
             ],
         };
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = homeTenant,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     TenantId = homeTenant,
                     IsActive = true,
@@ -235,7 +235,7 @@ public sealed class RoleAssignabilityGuardTests
         currentUser.Roles.Returns(["TENANT_OP"]);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
 
         var roles = Substitute.For<IRoleRepository>();
@@ -292,7 +292,7 @@ public sealed class RoleAssignabilityGuardTests
         currentUser.Roles.Returns(["SUPER_ADMIN", "SYSTEM_SUPER_ADMIN", "PLATFORM_SUPER_ADMIN"]);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(requestedRole.Id, Arg.Any<CancellationToken>())
@@ -341,10 +341,10 @@ public sealed class RoleAssignabilityGuardTests
             IsActive = true,
             RolePermissions = [new RolePermission { Permission = deletePerm }],
         };
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new AdminRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -354,7 +354,7 @@ public sealed class RoleAssignabilityGuardTests
         currentUser.IsPersonalAccessToken.Returns(true);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -391,13 +391,13 @@ public sealed class RoleAssignabilityGuardTests
             IsActive = true,
             RolePermissions = [new RolePermission { Permission = permission }],
         };
-        var caller = new Admin
+        var caller = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            AdminRoles = [new AdminRole { IsActive = true, Role = callerRole }],
+            UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
-        var admins = Substitute.For<IAdminRepository>();
+        var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles

@@ -92,7 +92,7 @@ public sealed partial class OtpService : IOtpService
         {
             Id = Guid.NewGuid(),
             CustomerAccountId = customerAccountId,
-            AdminId = adminId,
+            UserId = adminId,
             Email = email,
             Code = string.Empty,
             Purpose = (int)purpose,

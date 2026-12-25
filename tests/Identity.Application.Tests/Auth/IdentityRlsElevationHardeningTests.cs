@@ -37,11 +37,11 @@ public sealed class IdentityRlsElevationHardeningTests
         var callerTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdForAccountSetupAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = targetTenantId,
@@ -96,13 +96,13 @@ public sealed class IdentityRlsElevationHardeningTests
         var callerTenantId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
 
-        var targetAdmin = new Admin
+        var targetAdmin = new global::Identity.Domain.Entities.User
         {
             Id = adminId,
             TenantId = childTenantId,
             Email = "child@tenant.example",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetByIdForAccountSetupAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(targetAdmin);
@@ -173,11 +173,11 @@ public sealed class IdentityRlsElevationHardeningTests
             options,
             new DatabaseOptions { Provider = "InMemory" }
         );
-        db.AdminSecurityProfiles.Add(
-            new AdminSecurityProfile
+        db.UserSecurityProfiles.Add(
+            new UserSecurityProfile
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = adminId,
                 AllowedCidrsJson = "[\"198.51.100.0/24\"]",
             }
         );

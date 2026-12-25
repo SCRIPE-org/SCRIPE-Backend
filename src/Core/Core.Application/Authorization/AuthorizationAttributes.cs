@@ -5,7 +5,7 @@ namespace Core.Application.Authorization;
 /// <summary>
 /// Attribute to require a specific permission for an endpoint.
 /// Permissions are dynamic - admins create them and assign to roles.
-/// Format: "resource.action" (e.g., "admins.create", "contracts.approve")
+/// Format: "resource.action" (e.g., "users.create", "contracts.approve")
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
 public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationRequirement
@@ -55,13 +55,15 @@ public sealed class CustomerAccountOnlyAttribute : AuthorizeAttribute
 }
 
 /// <summary>
-/// Require user (client) authentication only
+/// Require a Tier-2 plugin-scoped installation token restricted to <c>/plugin-api</c> routes.
+/// Replaces the retired <c>[UserOnly]</c> policy so customer or operational human principals can
+/// never satisfy plugin-runtime endpoints.
 /// </summary>
-public class UserOnlyAttribute : AuthorizeAttribute
+public sealed class PluginTokenOnlyAttribute : AuthorizeAttribute
 {
-    public UserOnlyAttribute()
+    public PluginTokenOnlyAttribute()
     {
-        Policy = "UserOnly";
+        Policy = "PluginTokenOnly";
     }
 }
 

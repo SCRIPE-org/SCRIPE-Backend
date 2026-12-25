@@ -15,7 +15,7 @@ public static partial class AdminPasskeyMaps
     /// Maps an <see cref="AdminPasskeyMapModel"/> to <see cref="AdminPasskeyMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial AdminPasskeyMapDto ToDto(this AdminPasskeyMapModel model);
+    public static partial UserPasskeyMapDto ToDto(this AdminPasskeyMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -30,7 +30,7 @@ public static partial class AdminPasskeyMaps
     /// <summary>
     /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="AdminPasskeyMapModel"/>.
     /// </summary>
-    public static AdminPasskeyMapModel ToModel(this AdminPasskey entity, SecureIdMapper ids)
+    public static AdminPasskeyMapModel ToModel(this UserPasskey entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -42,7 +42,7 @@ public static partial class AdminPasskeyMaps
     /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="AdminPasskeyMapModel"/> using <see cref="IIdEncryptionService"/>.
     /// </summary>
     public static AdminPasskeyMapModel ToModel(
-        this AdminPasskey entity,
+        this UserPasskey entity,
         IIdEncryptionService idEncryptionService
     )
     {
@@ -52,7 +52,7 @@ public static partial class AdminPasskeyMaps
         return ToModel(entity, idEncryptionService.Encrypt(entity.Id));
     }
 
-    private static AdminPasskeyMapModel ToModel(AdminPasskey entity, string encryptedId) =>
+    private static AdminPasskeyMapModel ToModel(UserPasskey entity, string encryptedId) =>
         new()
         {
             Id = encryptedId,
@@ -72,18 +72,18 @@ public static partial class AdminPasskeyMaps
     /// <summary>
     /// Maps an <see cref="AdminPasskey"/> entity into a <see cref="PasskeyListResponse"/> via compile-time <see cref="ToDto"/>.
     /// </summary>
-    public static PasskeyListResponse ToResponse(this AdminPasskey entity, SecureIdMapper ids) =>
+    public static PasskeyListResponse ToResponse(this UserPasskey entity, SecureIdMapper ids) =>
         ProjectToResponse(entity.ToModel(ids).ToDto());
 
     /// <summary>
     /// Maps an <see cref="AdminPasskey"/> entity into a <see cref="PasskeyListResponse"/> via compile-time <see cref="ToDto"/>.
     /// </summary>
     public static PasskeyListResponse ToResponse(
-        this AdminPasskey entity,
+        this UserPasskey entity,
         IIdEncryptionService idEncryptionService
     ) => ProjectToResponse(entity.ToModel(idEncryptionService).ToDto());
 
-    private static PasskeyListResponse ProjectToResponse(AdminPasskeyMapDto dto) =>
+    private static PasskeyListResponse ProjectToResponse(UserPasskeyMapDto dto) =>
         new(
             Id: dto.Id,
             DeviceName: dto.DeviceName,

@@ -24,7 +24,7 @@ internal static partial class AccountScopePolicyHelper
     );
 
     internal static async Task<CallerCapabilityContext> ResolveCallerCapabilitiesAsync(
-        Admin? admin,
+        global::Identity.Domain.Entities.User? admin,
         ICurrentUser currentUser,
         IPermissionRepository? permissionRepository,
         ITenantPermissionRepository? tenantPermissionRepository,
@@ -77,7 +77,7 @@ internal static partial class AccountScopePolicyHelper
         {
             var now = DateTime.UtcNow;
             var activeRolePermissions = admin
-                .AdminRoles.Where(ar =>
+                .UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
                     && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)

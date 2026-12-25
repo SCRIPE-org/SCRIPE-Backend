@@ -1,5 +1,5 @@
 using AstraFlow.Mapper;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 
 namespace Identity.Application.Mapping;
@@ -13,7 +13,7 @@ public static partial class AdminRoleMaps
     /// Maps an <see cref="AdminRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial AdminRoleMapDto ToDto(this AdminRoleMapModel model);
+    public static partial UserRoleMapDto ToDto(this AdminRoleMapModel model);
 
     /// <summary>
     /// Identity converter for nullable <see cref="DateTime"/>.
@@ -23,7 +23,7 @@ public static partial class AdminRoleMaps
     /// <summary>
     /// Converts a domain <see cref="AdminRole"/> entity into a flat <see cref="AdminRoleMapModel"/>.
     /// </summary>
-    public static AdminRoleMapModel ToModel(this AdminRole entity, SecureIdMapper ids)
+    public static AdminRoleMapModel ToModel(this UserRole entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -47,10 +47,10 @@ public static partial class AdminRoleMaps
     /// <summary>
     /// Maps a domain <see cref="AdminRole"/> entity to <see cref="AdminRoleResponse"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static AdminRoleResponse ToResponse(this AdminRole entity, SecureIdMapper ids)
+    public static UserRoleResponse ToResponse(this UserRole entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new AdminRoleResponse(
+        return new UserRoleResponse(
             dto.RoleId,
             dto.RoleNameEn,
             dto.RoleNameAr,

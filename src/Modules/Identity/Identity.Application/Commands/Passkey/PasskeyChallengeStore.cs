@@ -48,7 +48,7 @@ internal static class PasskeyChallengeStore
             Id = challengeId,
             Challenge = b64Url,
             ChallengeToken = challengeToken,
-            AdminId = adminId,
+            UserId = adminId,
             CeremonyType = ceremonyType,
             ExpiresAt = expiresAt,
             IsUsed = false,

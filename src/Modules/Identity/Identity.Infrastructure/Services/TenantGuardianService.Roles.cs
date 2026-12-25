@@ -125,12 +125,12 @@ public partial class TenantGuardianService
         _logger.LogDebug("Recalculating IsLastSuperAdminInTenant for tenant {TenantId}", tenantId);
 
         var superAdmins = await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(new AdminByTenantSpec(tenantId))
-            .Where(new ActiveAndNotDeletedSpec<Admin>())
+            .Where(new ActiveAndNotDeletedSpec<global::Identity.Domain.Entities.User>())
             .Where(new AdminWithSuperAdminRoleSpec())
             .Where(a =>
-                a.AdminRoles.Any(ar =>
+                a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.Role != null
                     && !ar.Role.IsDeleted
@@ -146,7 +146,7 @@ public partial class TenantGuardianService
 
         var superAdminIds = superAdmins.Select(s => s.Id).ToList();
         await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .Where(new AdminByTenantSpec(tenantId))
             .Where(a => !a.IsDeleted && !superAdminIds.Contains(a.Id))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);

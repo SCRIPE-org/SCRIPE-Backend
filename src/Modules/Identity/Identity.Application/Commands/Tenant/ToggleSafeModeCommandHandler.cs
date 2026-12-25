@@ -108,7 +108,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
                 PreviousValueJson = previousSafeModeSnapshot,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildSafeModeSnapshot(

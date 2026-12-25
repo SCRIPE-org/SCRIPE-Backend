@@ -21,7 +21,7 @@ public sealed class QrLoginHandlersTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IQrLoginSessionRepository _sessionRepository =
         Substitute.For<IQrLoginSessionRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -183,7 +183,7 @@ public sealed class QrLoginHandlersTests
             .GetBySessionTokenAsync("qr-tenant-token", Arg.Any<CancellationToken>())
             .Returns(session);
 
-        var approver = new Admin
+        var approver = new global::Identity.Domain.Entities.User
         {
             Id = approverId,
             Username = "mfa-tenant-admin",
@@ -246,7 +246,7 @@ public sealed class QrLoginHandlersTests
             .GetBySessionTokenAsync("cross-tenant-token", Arg.Any<CancellationToken>())
             .Returns(session);
 
-        var approver = new Admin
+        var approver = new global::Identity.Domain.Entities.User
         {
             Id = approverId,
             Username = "approver",
@@ -289,7 +289,7 @@ public sealed class QrLoginHandlersTests
             .GetBySessionTokenAsync("locked-qr", Arg.Any<CancellationToken>())
             .Returns(session);
 
-        var approver = new Admin
+        var approver = new global::Identity.Domain.Entities.User
         {
             Id = approverId,
             Username = "locked-approver",
@@ -328,13 +328,13 @@ public sealed class QrLoginHandlersTests
             Id = sessionId,
             SessionToken = "approved-token",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = approverId,
+            ApprovedByUserId = approverId,
             TenantId = tenantId,
             InitiatorIp = "10.0.0.1",
             InitiatorUserAgent = "Chrome",
             ExpiresAt = DateTime.UtcNow.AddMinutes(4),
         };
-        var approver = new Admin
+        var approver = new global::Identity.Domain.Entities.User
         {
             Id = approverId,
             Username = "mfa-approver",
@@ -405,7 +405,7 @@ public sealed class QrLoginHandlersTests
             Id = sessionId,
             SessionToken = "expired-approved",
             Status = QrSessionStatus.Approved,
-            ApprovedByAdminId = Guid.NewGuid(),
+            ApprovedByUserId = Guid.NewGuid(),
             ExpiresAt = DateTime.UtcNow.AddSeconds(-5),
         };
 
@@ -456,7 +456,7 @@ public sealed class QrLoginHandlersTests
         _adminRepository
             .GetByIdIgnoreFiltersAsync(rejecterId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = rejecterId,
                     TenantId = Guid.NewGuid(),

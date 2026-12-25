@@ -70,7 +70,7 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         // Owner check: an admin/user may only revoke their own device unless they are a
         // system protected admin managing devices on another admin's behalf.
         var isOwner =
-            (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
+            (device.UserId.HasValue && device.UserId == _currentUser.Id)
             || (device.CustomerAccountId.HasValue && device.CustomerAccountId == _currentUser.Id);
         if (!isOwner && !_currentUser.IsSystemProtectedAdmin)
         {
@@ -84,7 +84,7 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
 
         await _publisher.Publish(
             new DomainEventNotification<DeviceRevokedEvent>(
-                new DeviceRevokedEvent(device.Id, device.AdminId, device.CustomerAccountId)
+                new DeviceRevokedEvent(device.Id, device.UserId, device.CustomerAccountId)
             ),
             ct
         );

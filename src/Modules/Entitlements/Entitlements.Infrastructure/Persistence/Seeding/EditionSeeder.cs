@@ -994,7 +994,7 @@ public static class EditionSeeder
         (
             new Dictionary<string, (string En, string Ar)>
             {
-                ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+                ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
                 ["OrganizationCore.Branches.MaxPerTenant"] = (
                     "Unlimited Branches",
                     "فروع بلا حدود"
@@ -1003,7 +1003,7 @@ public static class EditionSeeder
             },
             new Dictionary<string, int>
             {
-                ["Identity.Admins.MaxPerTenant"] = 1,
+                ["Identity.Users.MaxPerTenant"] = 1,
                 ["OrganizationCore.Branches.MaxPerTenant"] = 2,
                 ["CRM.MaxLeads"] = 3,
             }
@@ -1101,10 +1101,10 @@ public static class EditionSeeder
         var values = new Dictionary<string, string>
         {
             // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "2",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "2",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
@@ -1315,7 +1315,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 2 Users", "حتى 2 مستخدمين"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 5 Customer Accounts",
                 "حتى 5 حسابات عملاء"
@@ -1326,7 +1326,7 @@ public static class EditionSeeder
         // Curated highlights for the Free plan card (what customers see first)
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1345,10 +1345,10 @@ public static class EditionSeeder
         var values = new Dictionary<string, string>
         {
             // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "25",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "25",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
@@ -1560,7 +1560,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
@@ -1571,7 +1571,7 @@ public static class EditionSeeder
         // Curated highlights for the Standard plan card
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1590,7 +1590,7 @@ public static class EditionSeeder
         var values = GetEnterpriseFeatureOverrides();
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+            ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Unlimited Customer Accounts",
                 "حسابات عملاء بلا حدود"
@@ -1601,7 +1601,7 @@ public static class EditionSeeder
         // Curated highlights for the Enterprise plan card
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1615,10 +1615,10 @@ public static class EditionSeeder
         return new Dictionary<string, string>
         {
             // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "-1",
-            ["Identity.Admins.Transfer.Enabled"] = "true",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "-1",
+            ["Identity.Users.Transfer.Enabled"] = "true",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "-1",
@@ -1840,10 +1840,10 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "2",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "2",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
             ["Identity.CustomerAccounts.Unlock.Enabled"] = "false",
@@ -2030,10 +2030,10 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "25",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "25",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
             ["Identity.CustomerAccounts.Unlock.Enabled"] = "true",
@@ -2219,7 +2219,7 @@ public static class EditionSeeder
     private static Dictionary<string, (string En, string Ar)> GetStandardDisplayLabels() =>
         new()
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
@@ -2231,7 +2231,7 @@ public static class EditionSeeder
     private static Dictionary<string, int> GetStandardHighlights() =>
         new()
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };

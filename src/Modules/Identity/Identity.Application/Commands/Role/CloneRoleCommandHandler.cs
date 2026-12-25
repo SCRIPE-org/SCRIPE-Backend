@@ -19,7 +19,7 @@ public sealed partial class CloneRoleCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _adminRepository;
     private readonly ITenantQuotaService? _quotaService;
     private readonly IDataScopeService? _dataScopeService;
     private readonly LandingTargetValidator? _landingTargetValidator;
@@ -33,7 +33,7 @@ public sealed partial class CloneRoleCommandHandler
         IRoleRepository roleRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? adminRepository = null,
         ITenantQuotaService? quotaService = null,
         IDataScopeService? dataScopeService = null,
         LandingTargetValidator? landingTargetValidator = null,

@@ -154,7 +154,7 @@ public sealed class SamlControllersTests
                     new SamlAuthResult(
                         AccessToken: "secret-jwt",
                         RefreshToken: "secret-refresh",
-                        Type: "admin",
+                        Type: "user",
                         SubscriptionStatus: "Active",
                         GracePhase: null,
                         EditionName: "Pro"
@@ -224,7 +224,7 @@ public sealed class SamlControllersTests
                     new SamlAuthResult(
                         string.Empty,
                         string.Empty,
-                        "admin",
+                        "user",
                         null,
                         null,
                         null,
@@ -312,7 +312,7 @@ public sealed class SamlControllersTests
                     new SamlAuthResult(
                         AccessToken: string.Empty,
                         RefreshToken: string.Empty,
-                        Type: "admin",
+                        Type: "user",
                         SubscriptionStatus: null,
                         GracePhase: null,
                         EditionName: null,
@@ -425,6 +425,7 @@ public sealed class SamlControllersTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim(ClaimTypes.Name, "alice"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],

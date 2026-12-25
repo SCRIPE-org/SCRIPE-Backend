@@ -19,7 +19,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer,
-    IAdminRepository? adminRepository = null,
+    IUserRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
     IDataScopeService? dataScopeService = null,
     IRoleRepository? roleRepository = null
@@ -39,7 +39,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         if (
             request.CascadeAdmins
             && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant("admins.update", currentUser.TenantId)
+            && !currentUser.HasPermissionForTenant("users.update", currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
@@ -111,8 +111,8 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
-            foreach (var member in grp.AdminUserGroups)
-                affectedAdminIds.Add(member.AdminId);
+            foreach (var member in grp.UserGroupMemberships)
+                affectedAdminIds.Add(member.UserId);
 
             if (
                 request.CascadeAdmins
@@ -120,7 +120,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                    grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,

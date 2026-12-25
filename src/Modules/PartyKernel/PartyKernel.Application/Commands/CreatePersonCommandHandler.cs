@@ -21,7 +21,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _localizer;
-    private readonly IAdminReader? _adminReader;
+    private readonly IUserReader? _adminReader;
     private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly IQuotaCounterService? _quotaCounterService;
 
@@ -34,7 +34,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         ILocalizer localizer,
-        IAdminReader? adminReader = null,
+        IUserReader? adminReader = null,
         ICustomerAccountReader? customerAccountReader = null,
         IQuotaCounterService? quotaCounterService = null
     )
@@ -116,7 +116,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             DisplayName = string.IsNullOrWhiteSpace(request.DisplayName)
                 ? request.FullName
                 : request.DisplayName,
-            LinkedAdminId = request.LinkedAdminId,
+            LinkedUserId = request.LinkedAdminId,
             LinkedCustomerAccountId = request.LinkedCustomerAccountId,
         };
         var person = new PartyPerson

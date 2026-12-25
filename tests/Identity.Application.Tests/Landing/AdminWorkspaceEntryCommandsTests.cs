@@ -479,8 +479,8 @@ public sealed class AdminWorkspaceEntryCommandsTests
                     Code = "AHLY",
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = adminId,
                     TenantId = TenantA,
@@ -637,7 +637,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 CancellationToken.None
             );
             created.IsSuccess.Should().BeTrue();
-            created.Value.ContextKey.Should().Be(AdminWorkspaceEntryPreference.PlatformContextKey);
+            created.Value.ContextKey.Should().Be(UserWorkspaceEntryPreference.PlatformContextKey);
         }
 
         // 2. Save in TenantA context independently
@@ -681,7 +681,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             conflict.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         }
 
-        // 3. Soft-delete platform preference, then reactivate in place under UX_ADMIN_WS_ENTRY_PREF
+        // 3. Soft-delete platform preference, then reactivate in place under UX_USER_WS_ENTRY_PREF
         await using (
             var db = new SqlServerIdentityDbContext(
                 options,
@@ -750,8 +750,8 @@ public sealed class AdminWorkspaceEntryCommandsTests
             reactivated.Value.MenuItemSlug.Should().Be("crm-deals");
 
             var allPlatformAndTenant = await db
-                .AdminWorkspaceEntryPreferences.IgnoreQueryFilters()
-                .Where(p => p.AdminId == adminId)
+                .UserWorkspaceEntryPreferences.IgnoreQueryFilters()
+                .Where(p => p.UserId == adminId)
                 .ToListAsync();
             allPlatformAndTenant.Should().HaveCount(2);
             allPlatformAndTenant.Should().OnlyContain(p => !p.IsDeleted);
