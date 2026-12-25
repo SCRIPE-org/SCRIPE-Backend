@@ -212,18 +212,40 @@ public sealed class ExecuteAttendanceCsvImportCommandHandler(
             var artifact = await orchestrator.DownloadArtifactAsync(exec.JobId, "rejected", ct);
             if (artifact.IsSuccess)
             {
-                await using var stream = artifact.Value.Content;
-                await foreach (
-                    var row in streamEngine.ReadRowsAsync(stream, artifact.Value.FileName, null, ct)
-                )
+                await using var rawStream = artifact.Value.Content;
+                Stream streamToRead = rawStream;
+                MemoryStream? buffered = null;
+                try
                 {
-                    row.Cells.TryGetValue("_RowNumber", out var rowNum);
-                    row.Cells.TryGetValue("_ErrorMessage", out var msg);
-                    var displayRow = !string.IsNullOrWhiteSpace(rowNum)
-                        ? rowNum
-                        : row.RowNumber.ToString();
-                    if (!string.IsNullOrWhiteSpace(msg))
-                        errors.Add($"Row {displayRow}: {msg}");
+                    if (!rawStream.CanSeek)
+                    {
+                        buffered = new MemoryStream();
+                        await rawStream.CopyToAsync(buffered, ct);
+                        buffered.Position = 0;
+                        streamToRead = buffered;
+                    }
+                    await foreach (
+                        var row in streamEngine.ReadRowsAsync(
+                            streamToRead,
+                            artifact.Value.FileName,
+                            null,
+                            ct
+                        )
+                    )
+                    {
+                        row.Cells.TryGetValue("_RowNumber", out var rowNum);
+                        row.Cells.TryGetValue("_ErrorMessage", out var msg);
+                        var displayRow = !string.IsNullOrWhiteSpace(rowNum)
+                            ? rowNum
+                            : row.RowNumber.ToString();
+                        if (!string.IsNullOrWhiteSpace(msg))
+                            errors.Add($"Row {displayRow}: {msg}");
+                    }
+                }
+                finally
+                {
+                    if (buffered is not null)
+                        await buffered.DisposeAsync();
                 }
             }
         }
