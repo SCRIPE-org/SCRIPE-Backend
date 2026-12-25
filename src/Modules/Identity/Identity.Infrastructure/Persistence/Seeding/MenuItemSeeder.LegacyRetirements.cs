@@ -45,7 +45,7 @@ public static partial class MenuItemSeeder
             .FirstOrDefaultAsync(
                 m =>
                     m.WorkspaceId == partyWorkspace.Id
-                    && m.Slug.ToLower() == "contacts"
+                    && m.Slug.ToLower() == "contacts-directory"
                     && !m.IsDeleted,
                 ct
             );

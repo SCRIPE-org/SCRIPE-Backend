@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-using Core.Application.DataExchange;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.DataExchange;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.DataExchange;
 
@@ -52,7 +52,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                 IsNullable: false,
                 MaxLength: 300,
                 IsNaturalKey: true,
-                LookupEntityKey: "party.person,party.organization",
+                LookupEntityKey: "contacts.person,contacts.organization",
                 SampleValueEn: "Omar Hassan El-Sayed",
                 Aliases: ["party", "party_name", "person_name", "organization_name", "parent_ref"]
             ),
@@ -564,7 +564,8 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                     );
                     continue;
                 }
-                normalizedValue = PartyDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
+                normalizedValue =
+                    PartyDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
                     ?? string.Empty;
             }
 
@@ -597,7 +598,8 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                     ? StringComparison.OrdinalIgnoreCase
                     : StringComparison.Ordinal;
 
-            var existing = existingByKey
+            var existing =
+                existingByKey
                 ?? existingContacts.FirstOrDefault(c =>
                     c.ContactId == targetContactId.Value
                     && c.Type == cpType

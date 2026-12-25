@@ -61,7 +61,7 @@ public sealed class ContactsMenuProvider : IModuleMenuProvider
                         Resource: "contacts"
                     ),
                     new(
-                        Slug: "contacts",
+                        Slug: "contacts-directory",
                         NameEn: "Directory",
                         NameAr: "دليل جهات الاتصال",
                         Route: "/contacts/directory",
