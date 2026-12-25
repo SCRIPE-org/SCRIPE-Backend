@@ -1,16 +1,16 @@
-using API.Controllers;
+using API.Controllers.Contacts;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Localization;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
 using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;
@@ -43,7 +43,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await people
             .DidNotReceive()
-            .GetByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            .GetByContactIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -66,20 +66,20 @@ public sealed class PartyProfileAuthorizationRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await people.Received(1).GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>());
+        await people.Received(1).GetByContactIdAsync(partyId, Arg.Any<CancellationToken>());
     }
 
-    private static IPartyRepository PartyRepositoryFor(Guid partyId, Guid tenantId)
+    private static IContactRepository PartyRepositoryFor(Guid partyId, Guid tenantId)
     {
-        var parties = Substitute.For<IPartyRepository>();
+        var parties = Substitute.For<IContactRepository>();
         parties
             .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new Party
+                new Contact
                 {
                     Id = partyId,
                     TenantId = tenantId,
-                    Type = PartyType.Person,
+                    Type = ContactType.Person,
                     DisplayName = "Test person",
                 }
             );
@@ -88,7 +88,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
 
     private static GetPartyProfileByIdQueryHandler CreateHandler(
         ICurrentUser caller,
-        IPartyRepository parties,
+        IContactRepository parties,
         IPartyPersonRepository people
     )
     {
@@ -110,32 +110,33 @@ public sealed class PartyProfileAuthorizationRefusalTests
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(PartiesController),
-        "PartiesController.Create dispatches to typed person-profiles.create / organization-profiles.create permission and returns Forbid when missing"
+        typeof(ContactsController),
+        "Untyped ContactsController.Create is retired (ADR-P03-08); CreatePerson and CreateOrganization declaratively require both contacts.create and subtype create permissions"
     )]
-    public async Task PartiesController_Create_ShouldForbid_WhenTypedPartyCreatePermissionIsMissing()
+    public void ContactsController_ShouldRetireUntypedCreate_AndRequireTypedCreatePermissions()
     {
-        var sender = Substitute.For<ISender>();
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .ForTenant(Guid.NewGuid())
-            .WithPermissions("contacts.create");
-        var controller = new PartiesController(sender, new FakeIdEncryptionService(), caller)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-        };
+        typeof(ContactsController).GetMethod("Create").Should().BeNull();
 
-        var personForbid = await controller.Create(
-            new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Jane Doe" },
-            CancellationToken.None
-        );
-        var orgForbid = await controller.Create(
-            new CreatePartyRequest { Type = PartyType.Organization, DisplayName = "Acme Corp" },
-            CancellationToken.None
-        );
+        var personPerms = typeof(ContactsController)
+            .GetMethod(nameof(ContactsController.CreatePerson))!
+            .GetCustomAttributes(
+                typeof(Core.Application.Authorization.PermissionRequiredAttribute),
+                true
+            )
+            .Cast<Core.Application.Authorization.PermissionRequiredAttribute>()
+            .Select(a => a.Permission)
+            .ToArray();
+        personPerms.Should().Contain("contacts.create").And.Contain("person-profiles.create");
 
-        personForbid.Should().BeOfType<ForbidResult>();
-        orgForbid.Should().BeOfType<ForbidResult>();
-        sender.ReceivedCalls().Should().BeEmpty();
+        var orgPerms = typeof(ContactsController)
+            .GetMethod(nameof(ContactsController.CreateOrganization))!
+            .GetCustomAttributes(
+                typeof(Core.Application.Authorization.PermissionRequiredAttribute),
+                true
+            )
+            .Cast<Core.Application.Authorization.PermissionRequiredAttribute>()
+            .Select(a => a.Permission)
+            .ToArray();
+        orgPerms.Should().Contain("contacts.create").And.Contain("organization-profiles.create");
     }
 }

@@ -1,16 +1,16 @@
 using System.Text.Json;
-using API.Controllers;
+using API.Controllers.Contacts;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
-using Contacts.Domain.Enums;
 
 namespace API.UnitTests.Contacts;
 
@@ -140,7 +140,6 @@ public sealed class PartyApiIdBoundaryTests
     }
 
     [Theory]
-    [InlineData("party")]
     [InlineData("person")]
     [InlineData("organization")]
     [InlineData("person-profile")]
@@ -149,9 +148,6 @@ public sealed class PartyApiIdBoundaryTests
     {
         var sender = Substitute.For<ISender>();
         var id = Guid.NewGuid();
-        sender
-            .Send(Arg.Any<CreateContactCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(id));
         sender
             .Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(id));
@@ -181,10 +177,9 @@ public sealed class PartyApiIdBoundaryTests
 
     private Task<IActionResult> Invoke(ISender sender, string action, string token)
     {
-        var currentUser = Substitute.For<ICurrentUser>();
-        var party = new ContactsController(sender, _ids, currentUser);
-        var people = new PartyPeopleController(sender, _ids);
-        var organizations = new PartyOrganizationsController(sender, _ids);
+        var party = new ContactsController(sender, _ids);
+        var people = new PersonProfilesController(sender, _ids);
+        var organizations = new OrganizationProfilesController(sender, _ids);
         var partyToken = _ids.Encrypt(Guid.NewGuid());
         return action switch
         {
@@ -219,18 +214,13 @@ public sealed class PartyApiIdBoundaryTests
     private Task<IActionResult> Create(ISender sender, string kind) =>
         kind switch
         {
-            "party" => CreateLegacyParty(sender),
-            "person" => new ContactsController(
-                sender,
-                _ids,
-                Substitute.For<ICurrentUser>()
-            ).CreatePerson(new CreatePersonRequest { FullName = "Name" }),
-            "organization" => new ContactsController(
-                sender,
-                _ids,
-                Substitute.For<ICurrentUser>()
-            ).CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }),
-            "person-profile" => new PartyPeopleController(sender, _ids).Create(
+            "person" => new ContactsController(sender, _ids).CreatePerson(
+                new CreatePersonRequest { FullName = "Name" }
+            ),
+            "organization" => new ContactsController(sender, _ids).CreateOrganization(
+                new CreateOrganizationRequest { LegalName = "Name" }
+            ),
+            "person-profile" => new PersonProfilesController(sender, _ids).Create(
                 new CreatePartyPersonRequest
                 {
                     ContactId = _ids.Encrypt(Guid.NewGuid()),
@@ -238,7 +228,7 @@ public sealed class PartyApiIdBoundaryTests
                     LastName = "Name",
                 }
             ),
-            "organization-profile" => new PartyOrganizationsController(sender, _ids).Create(
+            "organization-profile" => new OrganizationProfilesController(sender, _ids).Create(
                 new CreatePartyOrganizationRequest
                 {
                     ContactId = _ids.Encrypt(Guid.NewGuid()),
@@ -247,20 +237,4 @@ public sealed class PartyApiIdBoundaryTests
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
-
-    private Task<IActionResult> CreateLegacyParty(ISender sender)
-    {
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("person-profiles.create").Returns(true);
-        var controller = new ContactsController(sender, _ids, currentUser)
-        {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext(),
-            },
-        };
-        return controller.Create(
-            new CreateContactRequest { Type = ContactType.Person, DisplayName = "Name" }
-        );
-    }
 }

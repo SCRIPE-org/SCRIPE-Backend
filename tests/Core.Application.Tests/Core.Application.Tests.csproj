@@ -37,8 +37,8 @@
     <ProjectReference Include="..\..\src\Modules\Hrms\Hrms.Infrastructure\Hrms.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\OrganizationCore\OrganizationCore.Application\OrganizationCore.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\Modules\PartyKernel\Contacts.Application\Contacts.Application.csproj" />
-    <ProjectReference Include="..\..\src\Modules\PartyKernel\Contacts.Infrastructure\Contacts.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Contacts\Contacts.Application\Contacts.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Contacts\Contacts.Infrastructure\Contacts.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\CustomFields\CustomFields.Application\CustomFields.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\CustomFields\CustomFields.Infrastructure\CustomFields.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\WorkManagement\WorkManagement.Application\WorkManagement.Application.csproj" />

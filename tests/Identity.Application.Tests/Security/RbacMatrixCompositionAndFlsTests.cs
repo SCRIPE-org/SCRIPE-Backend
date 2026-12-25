@@ -91,7 +91,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "[\"estimatedAmount\",\"directCreateRationale\",\"closeNotes\",\"approvalEvidenceRef\"]"
             ),
             new("users", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
-            new("contacts", "[\"linkedAdminId\",\"linkedCustomerAccountId\"]"),
+            new("contacts", "[\"linkedUserId\",\"linkedCustomerAccountId\"]"),
             new("finance.payments", "[\"externalReference\",\"reason\"]"),
             new("employment-records", "[\"startDate\",\"endDate\",\"employmentType\"]"),
         };

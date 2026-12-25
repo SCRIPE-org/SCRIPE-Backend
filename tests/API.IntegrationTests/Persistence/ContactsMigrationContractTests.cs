@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
+using AstraFlow.Assertions;
 using Contacts.Infrastructure.Persistence;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.RowLevelSecurity;
-using AstraFlow.Assertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -33,7 +33,9 @@ public sealed class ContactsMigrationContractTests
             dir = dir.Parent;
         }
 
-        throw new DirectoryNotFoundException("Could not locate repository root containing src/Modules/Contacts.");
+        throw new DirectoryNotFoundException(
+            "Could not locate repository root containing src/Modules/Contacts."
+        );
     }
 
     private static string ReadMigration(string module, string provider, string fileName)
@@ -59,16 +61,20 @@ public sealed class ContactsMigrationContractTests
             Provider = provider.ToString(),
             ConnectionString = provider switch
             {
-                DatabaseProvider.PostgreSql => "Host=localhost;Database=contacts_contract_test;Username=u;Password=p",
-                DatabaseProvider.SqlServer => "Server=localhost;Database=contacts_contract_test;Trusted_Connection=True;",
+                DatabaseProvider.PostgreSql =>
+                    "Host=localhost;Database=contacts_contract_test;Username=u;Password=p",
+                DatabaseProvider.SqlServer =>
+                    "Server=localhost;Database=contacts_contract_test;Trusted_Connection=True;",
                 DatabaseProvider.Oracle => "Data Source=localhost/XEPDB1;User Id=u;Password=p;",
                 _ => throw new ArgumentOutOfRangeException(nameof(provider)),
             },
         };
 
-    private static (IModel Model, IMigrationsAssembly Migrations, bool HasPendingModelChanges) InspectProvider(
-        DatabaseProvider provider
-    )
+    private static (
+        IModel Model,
+        IMigrationsAssembly Migrations,
+        bool HasPendingModelChanges
+    ) InspectProvider(DatabaseProvider provider)
     {
         DbContext ctx = provider switch
         {
@@ -119,11 +125,17 @@ public sealed class ContactsMigrationContractTests
         var expectedSchema = provider == DatabaseProvider.Oracle ? "CONTACTS" : "contacts";
         var entityTypes = model
             .GetEntityTypes()
-            .Where(e => !e.IsOwned() || e.GetTableName() != e.FindOwnership()?.PrincipalEntityType.GetTableName())
+            .Where(e =>
+                !e.IsOwned()
+                || e.GetTableName() != e.FindOwnership()?.PrincipalEntityType.GetTableName()
+            )
             .ToList();
 
         entityTypes.Select(e => e.GetTableName()).Distinct().Should().HaveCount(15);
-        entityTypes.All(e => e.GetSchema() == expectedSchema).Should().BeTrue($"all 15 tables on {provider} must reside in schema {expectedSchema}");
+        entityTypes
+            .All(e => e.GetSchema() == expectedSchema)
+            .Should()
+            .BeTrue($"all 15 tables on {provider} must reside in schema {expectedSchema}");
 
         var storeTables = entityTypes
             .Select(e => StoreObjectIdentifier.Table(e.GetTableName()!, e.GetSchema()))
@@ -138,7 +150,8 @@ public sealed class ContactsMigrationContractTests
 
         var tableNames = storeTables.Select(t => t.Name).ToList();
         tableNames.Should().NotContain("PartyLookupSearchTerms");
-        tableNames.Any(n => n.Contains("party", StringComparison.OrdinalIgnoreCase))
+        tableNames
+            .Any(n => n.Contains("party", StringComparison.OrdinalIgnoreCase))
             .Should()
             .BeFalse($"no physical table on {provider} may retain a 'party' token");
     }
@@ -151,8 +164,14 @@ public sealed class ContactsMigrationContractTests
 
         var specs = registry.AllSpecs.Where(s => s.ModuleName == "Contacts").ToList();
         specs.Should().HaveCount(15);
-        specs.Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.StrictTenant).Should().Be(4);
-        specs.Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.HybridStrict).Should().Be(8);
+        specs
+            .Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.StrictTenant)
+            .Should()
+            .Be(4);
+        specs
+            .Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.HybridStrict)
+            .Should()
+            .Be(8);
     }
 
     [Fact]
@@ -173,12 +192,21 @@ public sealed class ContactsMigrationContractTests
         sql.Should().Contain("IX_contact_lookup_search_terms_tenant_id_contact_type_profile_~");
 
         // Every raw Sql($"""...""") / Sql($$"""...""") / Sql("""...""") payload must terminate with a semicolon.
-        var matches = Regex.Matches(sql, @"migrationBuilder\.Sql\(\s*(?:\${1,2})?""""""([\s\S]*?)""""""", RegexOptions.Multiline);
-        matches.Count.Should().BeGreaterThan(0, "expected raw SQL blocks in PostgreSQL rename migration");
+        var matches = Regex.Matches(
+            sql,
+            @"migrationBuilder\.Sql\(\s*(?:\${1,2})?""""""([\s\S]*?)""""""",
+            RegexOptions.Multiline
+        );
+        matches
+            .Count.Should()
+            .BeGreaterThan(0, "expected raw SQL blocks in PostgreSQL rename migration");
         foreach (Match m in matches)
         {
             var body = m.Groups[1].Value.Trim();
-            body.Should().EndWith(";", "PostgreSQL Sql() statement must terminate with ';'");
+            Assert.True(
+                body.EndsWith(";", StringComparison.Ordinal),
+                "PostgreSQL Sql() statement must terminate with ';'"
+            );
         }
     }
 
@@ -207,11 +235,7 @@ public sealed class ContactsMigrationContractTests
     [Fact]
     public void Oracle_InitialContacts_Fails_Closed_On_Unremapped_Upgrade_And_NonEmpty_Down()
     {
-        var sql = ReadMigration(
-            "Contacts",
-            "Oracle",
-            "20261226000110_InitialContacts.cs"
-        );
+        var sql = ReadMigration("Contacts", "Oracle", "20261226000110_InitialContacts.cs");
 
         sql.Should().Contain("-20201");
         sql.Should().Contain("-20202");
@@ -222,8 +246,18 @@ public sealed class ContactsMigrationContractTests
     }
 
     [Theory]
-    [InlineData("Entitlements", "SqlServer", "20261226000305_PreserveContactsEntitlements.cs", "quota_reservation_leases")]
-    [InlineData("Entitlements", "Oracle", "20261226000310_PreserveContactsEntitlements.cs", "quota_reservation_leases")]
+    [InlineData(
+        "Entitlements",
+        "SqlServer",
+        "20261226000305_PreserveContactsEntitlements.cs",
+        "quota_reservation_leases"
+    )]
+    [InlineData(
+        "Entitlements",
+        "Oracle",
+        "20261226000310_PreserveContactsEntitlements.cs",
+        "quota_reservation_leases"
+    )]
     public void Entitlements_Companion_Preserves_Lowercase_Lease_Table_Name(
         string module,
         string provider,

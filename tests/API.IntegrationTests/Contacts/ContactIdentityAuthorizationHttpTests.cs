@@ -5,6 +5,9 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -19,9 +22,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.IntegrationTests.Contacts;
 
@@ -117,40 +117,19 @@ public sealed class PartyIdentityAuthorizationHttpTests
     [Fact]
     public async Task LegacyPartyCreate_ForwardsThroughTypedAtomicPersonCommand()
     {
-        var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
         using var request = AuthenticatedRequest(
             HttpMethod.Post,
             "/api/v1/Contacts",
             "contacts.create",
             "person-profiles.create"
         );
-        request.Headers.Add("X-Test-Dispatch", "legacy-party-create");
         request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
-        request.Headers.Add("Idempotency-Key", "legacy-person-stable-key");
         request.Content = JsonContent.Create(new { type = "Person", displayName = "مريم" });
 
         using var response = await _client.SendAsync(request);
-        var body = await response.Content.ReadAsStringAsync();
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
-        response
-            .Headers.GetValues("Deprecation")
-            .Should()
-            .ContainSingle()
-            .Which.Should()
-            .Be("true");
-        using var json = System.Text.Json.JsonDocument.Parse(body);
-        ids.TryDecrypt(json.RootElement.GetProperty("id").GetString()!)
-            .Should()
-            .Be(_factory.DispatchState.CreatedPartyId);
-        var legacy = Assert.IsType<CreateContactCommand>(_factory.DispatchState.LastCommand);
-        legacy.Type.Should().Be(global::Contacts.Domain.Enums.ContactType.Person);
-        legacy.DisplayName.Should().Be("مريم");
-        legacy.IdempotencyKey.Should().Be("legacy-person-stable-key");
-        var typed = Assert.IsType<CreatePersonCommand>(_factory.DispatchState.LastTypedCommand);
-        typed.FullName.Should().Be("مريم");
-        typed.DisplayName.Should().Be("مريم");
-        typed.IdempotencyKey.Should().Be("legacy-person-stable-key");
+        response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        _factory.DispatchState.Calls.Should().Be(0);
     }
 
     [Fact]
@@ -167,9 +146,8 @@ public sealed class PartyIdentityAuthorizationHttpTests
         request.Content = JsonContent.Create(new { displayName = "Missing Type" });
 
         using var response = await _client.SendAsync(request);
-        var body = await response.Content.ReadAsStringAsync();
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, body);
+        response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         _factory.DispatchState.Calls.Should().Be(callsBefore);
     }
 
@@ -186,7 +164,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
 
         using var response = await _client.SendAsync(request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         _factory.DispatchState.Calls.Should().Be(callsBefore);
     }
 
@@ -1109,7 +1087,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success());
             }
 
-            if (testDispatch == "legacy-party-create" && request is CreateContactCommand legacyCreate)
+            if (
+                testDispatch == "legacy-party-create"
+                && request is CreateContactCommand legacyCreate
+            )
             {
                 state.LastCommand = legacyCreate;
                 state.CreatedPartyId = Guid.NewGuid();

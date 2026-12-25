@@ -96,12 +96,19 @@ public sealed partial class GetAccountPlanQueryHandler
             "branches.view"
         ),
         new(
-            "PartyKernel.MasterDirectory",
+            "Contacts.MasterDirectory",
             "Contacts",
-            "Shared Customer, Partner & Contact Party Registry",
-            "Master Party Directory",
+            "Shared Customer, Partner & Contact Directory",
+            "Master Contacts Directory",
             ["Contacts.Enabled"],
-            ["contacts", "person-profiles", "organization-profiles", "contact-roles", "contact-relationships", "contact-points"],
+            [
+                "contacts",
+                "person-profiles",
+                "organization-profiles",
+                "contact-roles",
+                "contact-relationships",
+                "contact-points",
+            ],
             "SCRIPE Enterprise Core",
             "contacts.view"
         ),

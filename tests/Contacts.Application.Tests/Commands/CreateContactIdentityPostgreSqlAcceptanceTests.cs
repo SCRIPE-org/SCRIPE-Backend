@@ -1,16 +1,16 @@
 using System.Data.Common;
-using Core.Application.Abstractions;
-using Core.Application.Localization;
-using Core.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
 using Contacts.Infrastructure.Persistence.Repositories;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -230,11 +230,7 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         return featureChecker;
     }
@@ -346,8 +342,11 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         private static void ThrowForPersonInsert(DbCommand command)
         {
             if (
-                command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
-                || command.CommandText.Contains("PersonProfiles", StringComparison.OrdinalIgnoreCase)
+                command.CommandText.Contains("person_profiles", StringComparison.OrdinalIgnoreCase)
+                || command.CommandText.Contains(
+                    "PersonProfiles",
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 throw new InvalidOperationException(

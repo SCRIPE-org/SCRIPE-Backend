@@ -178,7 +178,7 @@ public sealed class CrmProvidersHardeningTests
             .UpdateContactsBatchAsync(
                 Arg.Is<IReadOnlyList<BatchContactUpdateRequestItem>>(l =>
                     l.Count == 1
-                    && l[0].PartyId == existingPartyId
+                    && l[0].ContactId == existingPartyId
                     && l[0].LegalNameAr == "النادي الأهلي"
                 ),
                 Arg.Any<CancellationToken>()
@@ -226,7 +226,9 @@ public sealed class CrmProvidersHardeningTests
         );
 
         // Only active un-converted leads count toward CRM.MaxLeads
-        (await provider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
+        (await provider.GetCurrentUsageCountAsync(tenantId))
+            .Should()
+            .Be(1);
 
         // Conflicting Status=Disqualified + QualificationDecision=Qualified rejected
         var conflictCtx = CreateContext(
@@ -687,21 +689,23 @@ public sealed class CrmProvidersHardeningTests
             )
             .Returns(_ =>
             {
-                IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> map =
-                    new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>
-                    {
-                        [targetConPartyId] =
-                        [
-                            new(
-                                Guid.NewGuid(),
-                                targetConPartyId,
-                                "Email",
-                                "vip@beyond2000.test",
-                                true,
-                                true
-                            ),
-                        ],
-                    };
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> map = new Dictionary<
+                    Guid,
+                    IReadOnlyList<CrmContactPointDto>
+                >
+                {
+                    [targetConPartyId] =
+                    [
+                        new(
+                            Guid.NewGuid(),
+                            targetConPartyId,
+                            "Email",
+                            "vip@beyond2000.test",
+                            true,
+                            true
+                        ),
+                    ],
+                };
                 return Task.FromResult(map);
             });
 

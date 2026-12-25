@@ -3,6 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Infrastructure.Database;
@@ -20,10 +24,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
 using Xunit.Abstractions;
 
 namespace API.IntegrationTests.Contacts;
@@ -141,7 +141,9 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 1,
                 await db
                     .PersonProfiles.IgnoreQueryFilters()
-                    .CountAsync(person => person.TenantId == tenantId && person.ContactId == contactId)
+                    .CountAsync(person =>
+                        person.TenantId == tenantId && person.ContactId == contactId
+                    )
             );
             Assert.Equal(
                 1,
@@ -334,8 +336,10 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 var bodies = await Task.WhenAll(
                     responses.Select(response => response.Content.ReadAsStringAsync())
                 );
-                Assert.All(responses.Zip(bodies), pair =>
-                    Assert.True(pair.First.StatusCode == HttpStatusCode.Created, pair.Second)
+                Assert.All(
+                    responses.Zip(bodies),
+                    pair =>
+                        Assert.True(pair.First.StatusCode == HttpStatusCode.Created, pair.Second)
                 );
                 var ids = bodies
                     .Select(body =>
@@ -431,8 +435,9 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     responses.Select(response => response.Content.ReadAsStringAsync())
                 );
                 Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
-                var quotaResponse = Assert.Single(responses, response =>
-                    response.StatusCode == HttpStatusCode.UnprocessableEntity
+                var quotaResponse = Assert.Single(
+                    responses,
+                    response => response.StatusCode == HttpStatusCode.UnprocessableEntity
                 );
                 var quotaBody = bodies[Array.IndexOf(responses, quotaResponse)];
                 using var quotaJson = System.Text.Json.JsonDocument.Parse(quotaBody);
@@ -503,7 +508,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 // snake_case mapping. It deliberately uses a test-only trigger to fail after
                 // the Contact root insert has been issued by EF's ordered SaveChanges batch.
                 const string schema = "contacts";
-                const string table = "party_people";
+                const string table = "person_profiles";
                 const string fullNameColumn = "full_name";
                 qualifiedTable = $"{QuoteIdentifier(schema)}.{QuoteIdentifier(table)}";
                 qualifiedFunction = $"{QuoteIdentifier(schema)}.{QuoteIdentifier(functionName)}";
@@ -552,8 +557,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
 
             using (var verificationScope = _factory.Services.CreateScope())
             {
-                var db =
-                    verificationScope.ServiceProvider.GetRequiredService<ContactsDbContext>();
+                var db = verificationScope.ServiceProvider.GetRequiredService<ContactsDbContext>();
                 Assert.Empty(
                     await db
                         .Contacts.IgnoreQueryFilters()
@@ -750,7 +754,9 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 1,
                 await db
                     .PersonProfiles.IgnoreQueryFilters()
-                    .CountAsync(person => person.TenantId == tenantId && person.ContactId == contactId)
+                    .CountAsync(person =>
+                        person.TenantId == tenantId && person.ContactId == contactId
+                    )
             );
             Assert.Empty(
                 await db
@@ -771,7 +777,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 await db
                     .OrganizationProfiles.IgnoreQueryFilters()
                     .CountAsync(organization =>
-                        organization.TenantId == tenantId && organization.ContactId == organizationId
+                        organization.TenantId == tenantId
+                        && organization.ContactId == organizationId
                     )
             );
             Assert.Empty(
@@ -1512,20 +1519,20 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 await using var planCommand = connection.CreateCommand();
                 planCommand.CommandText = """
                     EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
-                    SELECT party_id, field_key, COUNT(*) AS overlap
-                    FROM partykernel."ContactLookupSearchTerms"
+                    SELECT contact_id, field_key, COUNT(*) AS overlap
+                    FROM contacts.contact_lookup_search_terms
                     WHERE tenant_id = @tenant_id
-                      AND party_type = @party_type
+                      AND contact_type = @contact_type
                       AND profile_version = @profile_version
                       AND field_key IN ('display', 'full')
                       AND term = ANY(@terms)
-                    GROUP BY party_id, field_key
-                    ORDER BY overlap DESC, party_id, field_key
+                    GROUP BY contact_id, field_key
+                    ORDER BY overlap DESC, contact_id, field_key
                     LIMIT 501
                     """;
                 planCommand.Parameters.Add(new Npgsql.NpgsqlParameter<Guid>("tenant_id", tenantId));
                 planCommand.Parameters.Add(
-                    new Npgsql.NpgsqlParameter<int>("party_type", (int)ContactType.Person)
+                    new Npgsql.NpgsqlParameter<int>("contact_type", (int)ContactType.Person)
                 );
                 planCommand.Parameters.Add(
                     new Npgsql.NpgsqlParameter<int>(
@@ -1547,14 +1554,17 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                         planLines.Add(planReader.GetString(0));
                 }
 
-                Assert.Contains(planLines, line =>
-                    line.Contains("actual time=", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(
+                    planLines,
+                    line => line.Contains("actual time=", StringComparison.OrdinalIgnoreCase)
                 );
-                Assert.Contains(planLines, line =>
-                    line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(
+                    planLines,
+                    line => line.Contains("Buffers:", StringComparison.OrdinalIgnoreCase)
                 );
-                Assert.Contains(planLines, line =>
-                    line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase)
+                Assert.Contains(
+                    planLines,
+                    line => line.Contains("Execution Time:", StringComparison.OrdinalIgnoreCase)
                 );
                 _output.WriteLine(string.Join(Environment.NewLine, planLines));
             }
@@ -1910,10 +1920,12 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 services.RemoveAll<DbContextOptions<PostgreSqlContactsDbContext>>();
                 services.AddDbContext<PostgreSqlContactsDbContext>(options =>
                     options
-                        .UseNpgsql(_connectionString, provider =>
-                            provider.MigrationsAssembly(
-                                typeof(PostgreSqlContactsDbContext).Assembly.GetName().Name
-                            )
+                        .UseNpgsql(
+                            _connectionString,
+                            provider =>
+                                provider.MigrationsAssembly(
+                                    typeof(PostgreSqlContactsDbContext).Assembly.GetName().Name
+                                )
                         )
                         .LogTo(Console.Error.WriteLine, Microsoft.Extensions.Logging.LogLevel.Error)
                         .EnableDetailedErrors()

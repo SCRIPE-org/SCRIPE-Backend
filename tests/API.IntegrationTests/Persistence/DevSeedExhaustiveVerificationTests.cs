@@ -1,5 +1,6 @@
 using System.Net.Http;
 using AstraFlow.Assertions;
+using Contacts.Infrastructure.Persistence;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
@@ -9,7 +10,6 @@ using Identity.Domain.Enums;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence;
 using Venue.Domain.Entities;
 using Venue.Infrastructure.Persistence;
 using Xunit;
@@ -175,19 +175,19 @@ public class DevSeedExhaustiveVerificationTests
         {
             // 1. Persons: at least 300 per tenant
             var personCount = await partyCtx
-                .PartyPeople.IgnoreQueryFilters()
+                .PersonProfiles.IgnoreQueryFilters()
                 .CountAsync(p => p.TenantId == tenantId);
             personCount.Should().BeGreaterThanOrEqualTo(300);
 
             // 2. Organizations: at least 50 per tenant
             var orgCount = await partyCtx
-                .PartyOrganizations.IgnoreQueryFilters()
+                .OrganizationProfiles.IgnoreQueryFilters()
                 .CountAsync(o => o.TenantId == tenantId);
             orgCount.Should().BeGreaterThanOrEqualTo(50);
 
             // 3. Guardian Relationships: at least 80 per tenant
             var guardianCount = await partyCtx
-                .PartyRelationships.IgnoreQueryFilters()
+                .ContactRelationships.IgnoreQueryFilters()
                 .CountAsync(r =>
                     r.TenantId == tenantId
                     && r.RelationshipType
@@ -201,9 +201,9 @@ public class DevSeedExhaustiveVerificationTests
                 .CountAsync(c => c.TenantId == tenantId);
             contactPointCount.Should().BeGreaterThan(500);
 
-            // 5. Party Roles
+            // 5. Contact Roles
             var roleCount = await partyCtx
-                .PartyRoles.IgnoreQueryFilters()
+                .ContactRoles.IgnoreQueryFilters()
                 .CountAsync(r => r.TenantId == tenantId);
             roleCount.Should().BeGreaterThan(300);
         }
@@ -269,7 +269,7 @@ public class DevSeedExhaustiveVerificationTests
 
         // 5. Crucial Cross-Module Connection: Reservations refer to REAL Party records in PartyKernel
         var allPartyIds = (
-            await partyCtx.Parties.IgnoreQueryFilters().Select(p => p.Id).ToListAsync()
+            await partyCtx.Contacts.IgnoreQueryFilters().Select(p => p.Id).ToListAsync()
         ).ToHashSet();
 
         allPartyIds.Should().NotBeEmpty();
@@ -365,7 +365,7 @@ public class DevSeedExhaustiveVerificationTests
         scripeSite!.TenantId.Should().Be(scripeId);
 
         var scripeParties = await partyCtx
-            .Parties.IgnoreQueryFilters()
+            .Contacts.IgnoreQueryFilters()
             .Where(p => p.TenantId == scripeId && !p.IsDeleted)
             .Select(p => p.Id)
             .ToListAsync();

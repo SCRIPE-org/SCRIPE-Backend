@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Contacts.Application;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
@@ -7,7 +8,6 @@ using Hrms.Application;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
-using Contacts.Application;
 
 namespace CustomFields.Application.Tests.EventHandlers;
 
@@ -73,7 +73,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var person = new Contacts.Domain.Entities.PartyPerson
+        var person = new Contacts.Domain.Entities.PersonProfile
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -150,7 +150,7 @@ public class EntityDeletedEventPublisherTests
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
             ),
             ["contacts.person"] = Raise(
-                new Contacts.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }
+                new Contacts.Domain.Entities.PersonProfile { Id = Guid.NewGuid() }
             ),
             ["organization.team"] = Raise(
                 new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }
@@ -182,7 +182,7 @@ public class EntityDeletedEventPublisherTests
         return SoleEventOf(s);
     }
 
-    private static EntityDeletedEvent Raise(Contacts.Domain.Entities.PartyPerson p)
+    private static EntityDeletedEvent Raise(Contacts.Domain.Entities.PersonProfile p)
     {
         p.RaiseDeletedEvent();
         return SoleEventOf(p);
@@ -250,7 +250,7 @@ public class EntityDeletedEventPublisherTests
             typeof(Identity.Domain.Entities.CustomerAccount),
             typeof(Identity.Domain.Entities.User),
             typeof(Hrms.Domain.Entities.StaffMember),
-            typeof(Contacts.Domain.Entities.PartyPerson),
+            typeof(Contacts.Domain.Entities.PersonProfile),
             typeof(OrganizationCore.Domain.Entities.Team),
             typeof(OrganizationCore.Domain.Entities.Branch),
         };

@@ -252,22 +252,26 @@ public sealed class SecurityHardeningContractTests
             .Should()
             .NotBeNull();
 
-        typeof(PartiesController)
+        typeof(global::API.Controllers.Contacts.ContactsController)
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("parties");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.BackfillSearchIndex))!
+            .Be("contacts");
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.BackfillSearchIndex)
+            )!
             .GetCustomAttribute<AdminOnlyAttribute>()
             .Should()
             .NotBeNull();
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreateOrganization))!
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.CreateOrganization)
+            )!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
             .Be("organization-profiles");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreatePerson))!
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(nameof(global::API.Controllers.Contacts.ContactsController.CreatePerson))!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
             .Be("person-profiles");

@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ClosedXML.Excel;
+using Contacts.Infrastructure.DataExchange;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -50,8 +52,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Contacts.Infrastructure.DataExchange;
-using Contacts.Infrastructure.Persistence;
 
 namespace DataTransfer.Application.Tests;
 
@@ -621,8 +621,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
-        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
+        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
+        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -767,8 +767,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
-        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
+        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
+        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -789,11 +789,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             ]
         );
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(3);
 
         // A. Over combined pool limit: 2 Organizations + 2 People = 4 > ceiling 3
@@ -1295,8 +1291,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 visibilityPolicy,
                 emptyFls
             );
-            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(innerLeadProvider, () =>
-                cancelRegistry.RequestCancel(targetJobId)
+            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(
+                innerLeadProvider,
+                () => cancelRegistry.RequestCancel(targetJobId)
             );
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,

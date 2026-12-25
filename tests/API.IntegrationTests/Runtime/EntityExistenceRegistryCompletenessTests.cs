@@ -5,6 +5,9 @@ using Communication.Infrastructure.Providers;
 using Compliance.Application;
 using Compliance.Application.Services;
 using Compliance.Infrastructure.Providers;
+using Contacts.Application;
+using Contacts.Application.Services;
+using Contacts.Infrastructure.Providers;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -31,9 +34,6 @@ using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
 using OrganizationCore.Application.Services;
 using OrganizationCore.Infrastructure.Providers;
-using Contacts.Application;
-using Contacts.Application.Services;
-using Contacts.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
 using Plugins.Infrastructure.Providers;
@@ -144,8 +144,8 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IEntityLookupProvider> AllLookupProviders() =>
         [
             new HrmsStaffLookupProvider(null!, null!),
-            new PersonProfileLookupProvider(null!, null!),
-            new OrganizationProfileLookupProvider(null!, null!),
+            new PartyPersonLookupProvider(null!, null!),
+            new PartyOrganizationLookupProvider(null!, null!),
             new IdentityCustomerAccountLookupProvider(null!, null!),
             new IdentityAdminLookupProvider(null!, null!),
             new OrganizationTeamLookupProvider(null!, null!),

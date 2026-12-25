@@ -1,5 +1,5 @@
 using System.Reflection;
-using API.Controllers;
+using API.Controllers.Contacts;
 using Core.Application.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,25 +13,24 @@ public sealed class PartyControllerContractTests
         var action = typeof(ContactsController).GetMethod(nameof(ContactsController.CreatePerson))!;
 
         Assert.Equal("people", action.GetCustomAttribute<HttpPostAttribute>()?.Template);
-        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
-            x.Permission == "contacts.create"
+        Assert.Contains(
+            action.GetCustomAttributes<PermissionRequiredAttribute>(),
+            x => x.Permission == "contacts.create"
         );
-        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
-            x.Permission == "person-profiles.create"
+        Assert.Contains(
+            action.GetCustomAttributes<PermissionRequiredAttribute>(),
+            x => x.Permission == "person-profiles.create"
         );
-        Assert.DoesNotContain(action.GetParameters(), parameter =>
-            parameter.GetCustomAttribute<FromHeaderAttribute>() is not null
+        Assert.DoesNotContain(
+            action.GetParameters(),
+            parameter => parameter.GetCustomAttribute<FromHeaderAttribute>() is not null
         );
     }
 
     [Fact]
-    public void LegacyRootCreate_RouteRemainsAvailableForConsumerCutover()
+    public void LegacyRootCreate_ActionIsRetired()
     {
-        var action = typeof(ContactsController).GetMethod(nameof(ContactsController.Create))!;
-
-        Assert.Null(action.GetCustomAttribute<HttpPostAttribute>()?.Template);
-        Assert.Contains(action.GetCustomAttributes<PermissionRequiredAttribute>(), x =>
-            x.Permission == "contacts.create"
-        );
+        var action = typeof(ContactsController).GetMethod("Create");
+        Assert.Null(action);
     }
 }

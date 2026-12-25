@@ -1,5 +1,12 @@
 ﻿using System.Data;
 using System.Data.Common;
+using Contacts.Application.Abstractions;
+using Contacts.Application.Commands;
+using Contacts.Application.Queries;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,13 +15,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Commands;
-using Contacts.Application.Queries;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -139,7 +139,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var persistedPerson = await verify
             .PersonProfiles.AsNoTracking()
             .SingleAsync(x => x.Id == personId);
-        var persistedParty = await verify.Contacts.AsNoTracking().SingleAsync(x => x.Id == contactId);
+        var persistedParty = await verify
+            .Contacts.AsNoTracking()
+            .SingleAsync(x => x.Id == contactId);
         Assert.Equal("مريم أحمد", persistedPerson.FullName);
         Assert.Equal("مريم", persistedPerson.GivenName);
         Assert.Equal("أحمد", persistedPerson.FamilyName);
@@ -180,11 +182,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         var handler = new CreateOrganizationCommandHandler(
@@ -236,11 +234,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         async Task<Guid> CreateAsync()
@@ -277,7 +271,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         );
         Assert.Equal(
             1,
-            await verification.OrganizationProfiles.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+            await verification
+                .OrganizationProfiles.IgnoreQueryFilters()
+                .CountAsync(x => !x.IsDeleted)
         );
         Assert.Equal(
             1,
@@ -304,11 +300,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         var saveBarrier = new CoordinatedSaves();
 
@@ -351,7 +343,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         );
         Assert.Equal(
             1,
-            await verification.OrganizationProfiles.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted)
+            await verification
+                .OrganizationProfiles.IgnoreQueryFilters()
+                .CountAsync(x => !x.IsDeleted)
         );
         Assert.Equal(
             1,
@@ -377,11 +371,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         var handler = new CreatePersonCommandHandler(
             new ContactRepository(context),
@@ -765,11 +755,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         async Task<Guid> CreateAsync()
@@ -821,11 +807,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         async Task<Guid> CreateAsync(string key)
@@ -869,11 +851,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
 
         async Task<Result<Guid>> CreateAsync(string fullName)
@@ -989,11 +967,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(1);
         var unitOfWork = new ContactsUnitOfWork(context);
         var handler = new CreatePersonCommandHandler(
@@ -1022,13 +996,18 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.True(replay.IsSuccess);
         Assert.Equal(created.Value, replay.Value);
         Assert.Equal(1, await context.Contacts.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
-        Assert.Equal(1, (await context.ContactTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            (await context.ContactTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
     }
 
     [Theory]
     [InlineData(ContactType.Person)]
     [InlineData(ContactType.Organization)]
-    public async Task SoftDeletedParty_HidesActiveSubtypeFromIdListAndProfileLookups(ContactType type)
+    public async Task SoftDeletedParty_HidesActiveSubtypeFromIdListAndProfileLookups(
+        ContactType type
+    )
     {
         var tenantId = Guid.NewGuid();
         await using var database = new PartyKernelSqliteTestDatabase();
@@ -1133,11 +1112,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
         features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         var saveBarrier = new CoordinatedSaves();
 
@@ -1225,7 +1200,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         );
 
         Assert.False(await store.TryReserveAsync(tenantId, 1));
-        Assert.Equal(1, (await context.ContactTenantUsages.IgnoreQueryFilters().SingleAsync()).Used);
+        Assert.Equal(
+            1,
+            (await context.ContactTenantUsages.IgnoreQueryFilters().SingleAsync()).Used
+        );
         Assert.Equal(1, await context.Contacts.IgnoreQueryFilters().CountAsync(x => !x.IsDeleted));
     }
 
@@ -1328,7 +1306,10 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new PartyTenantUsageStore(context, currentUser, unitOfWork),
                 currentUser
             );
-            return await handler.Handle(new DeleteContactCommand(contactId), CancellationToken.None);
+            return await handler.Handle(
+                new DeleteContactCommand(contactId),
+                CancellationToken.None
+            );
         }
 
         var firstDelete = await DeleteAsync();
@@ -1430,11 +1411,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         currentUser.TenantId.Returns(tenantId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(-1);
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
@@ -1783,7 +1760,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             if (
                 command.CommandText.Contains(
-                    "party_organizations",
+                    "organization_profiles",
                     StringComparison.OrdinalIgnoreCase
                 )
                 || command.CommandText.Contains(
@@ -1844,8 +1821,11 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         private static void ThrowForPersonInsert(DbCommand command)
         {
             if (
-                command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
-                || command.CommandText.Contains("PersonProfiles", StringComparison.OrdinalIgnoreCase)
+                command.CommandText.Contains("person_profiles", StringComparison.OrdinalIgnoreCase)
+                || command.CommandText.Contains(
+                    "PersonProfiles",
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
             {
                 throw new InvalidOperationException("Injected Person profile insert failure.");

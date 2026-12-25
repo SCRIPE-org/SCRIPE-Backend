@@ -1,16 +1,16 @@
 ﻿using System.Text.Json;
-using API.Controllers;
+using API.Controllers.Contacts;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
-using Contacts.Domain.Enums;
 
 namespace API.UnitTests.Contacts;
 
@@ -299,8 +299,8 @@ public sealed class PartyChildIdBoundaryTests
     ) =>
         (resource, action) switch
         {
-            ("role", "read") => new PartyRolesController(sender, _ids).GetById(id),
-            ("role", "create") => new PartyRolesController(sender, _ids).Create(
+            ("role", "read") => new ContactRolesController(sender, _ids).GetById(id),
+            ("role", "create") => new ContactRolesController(sender, _ids).Create(
                 new CreatePartyRoleRequest
                 {
                     ContactId = first,
@@ -308,7 +308,7 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("role", "update") => new PartyRolesController(sender, _ids).Update(
+            ("role", "update") => new ContactRolesController(sender, _ids).Update(
                 id,
                 new UpdatePartyRoleRequest
                 {
@@ -317,9 +317,11 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("role", "delete") => new PartyRolesController(sender, _ids).Delete(id),
-            ("relationship", "read") => new PartyRelationshipsController(sender, _ids).GetById(id),
-            ("relationship", "create") => new PartyRelationshipsController(sender, _ids).Create(
+            ("role", "delete") => new ContactRolesController(sender, _ids).Delete(id),
+            ("relationship", "read") => new ContactRelationshipsController(sender, _ids).GetById(
+                id
+            ),
+            ("relationship", "create") => new ContactRelationshipsController(sender, _ids).Create(
                 new CreatePartyRelationshipRequest
                 {
                     SourceContactId = first,
@@ -328,7 +330,7 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("relationship", "update") => new PartyRelationshipsController(sender, _ids).Update(
+            ("relationship", "update") => new ContactRelationshipsController(sender, _ids).Update(
                 id,
                 new UpdatePartyRelationshipRequest
                 {
@@ -338,7 +340,9 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("relationship", "delete") => new PartyRelationshipsController(sender, _ids).Delete(id),
+            ("relationship", "delete") => new ContactRelationshipsController(sender, _ids).Delete(
+                id
+            ),
             ("merge", "read") => new MergeCandidatesController(sender, _ids).GetById(id),
             ("merge", "create") => new MergeCandidatesController(sender, _ids).Create(
                 new CreateMergeCandidateRequest

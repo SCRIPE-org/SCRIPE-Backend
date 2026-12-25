@@ -1,4 +1,8 @@
 using ClosedXML.Excel;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.DataExchange;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
@@ -24,10 +28,6 @@ using Identity.Infrastructure.DataExchange;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.DataExchange;
-using Contacts.Infrastructure.Persistence;
 
 namespace DataTransfer.Application.Tests;
 
@@ -603,7 +603,7 @@ public sealed class CrossModuleProviderNormalizationTests
         var tenantId = Guid.NewGuid();
         using var partyDb = CreatePartyDb(tenantId);
 
-        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
         var personCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -650,13 +650,13 @@ public sealed class CrossModuleProviderNormalizationTests
         personExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         personExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedPerson = await partyDb.Set<PartyPerson>().SingleAsync();
+        var savedPerson = await partyDb.Set<PersonProfile>().SingleAsync();
         savedPerson.DateOfBirth.Should().Be(new DateTime(2005, 3, 15, 0, 0, 0, DateTimeKind.Utc));
         savedPerson.IsMinor.Should().BeTrue();
 
         var personContacts = await partyDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId == savedPerson.PartyId)
+            .Where(c => c.ContactId == savedPerson.ContactId)
             .ToListAsync();
         personContacts
             .Should()
@@ -666,7 +666,7 @@ public sealed class CrossModuleProviderNormalizationTests
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
 
         // PartyOrganization
-        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
+        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
         var orgCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -689,7 +689,7 @@ public sealed class CrossModuleProviderNormalizationTests
 
         var orgContacts = await partyDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId != savedPerson.PartyId)
+            .Where(c => c.ContactId != savedPerson.ContactId)
             .ToListAsync();
         orgContacts
             .Should()
@@ -699,7 +699,7 @@ public sealed class CrossModuleProviderNormalizationTests
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
 
         // PartyContactPoint: adding a new primary Email contact demotes the existing primary Email on the same PartyId
-        var cpProvider = new ContactPointDataExchangeProvider(partyDb);
+        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
         var cpCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
@@ -719,7 +719,7 @@ public sealed class CrossModuleProviderNormalizationTests
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.PartyId,
+                ["PartyRef"] = savedPerson.ContactId,
             }
         );
         var badBoolCp = new DataExchangeRowPayload(
@@ -735,7 +735,7 @@ public sealed class CrossModuleProviderNormalizationTests
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.PartyId,
+                ["PartyRef"] = savedPerson.ContactId,
             }
         );
 
@@ -750,7 +750,7 @@ public sealed class CrossModuleProviderNormalizationTests
 
         var emailPointsAfter = await partyDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId == savedPerson.PartyId && c.Type == ContactPointType.Email)
+            .Where(c => c.ContactId == savedPerson.ContactId && c.Type == ContactPointType.Email)
             .ToListAsync();
         emailPointsAfter.Should().HaveCount(2);
         emailPointsAfter.Single(c => c.Value == "youssef@club.test").IsPrimary.Should().BeFalse();
@@ -939,7 +939,9 @@ public sealed class CrossModuleProviderNormalizationTests
         adminExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         adminExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedAdmin = await identityDb.Set<global::Identity.Domain.Entities.User>().SingleAsync();
+        var savedAdmin = await identityDb
+            .Set<global::Identity.Domain.Entities.User>()
+            .SingleAsync();
         savedAdmin.Email.Should().Be("ops.admin@club.test");
         savedAdmin.PhoneNumber.Should().Be("+201007778899");
         savedAdmin.IsAvailableForOperations.Should().BeFalse();
@@ -955,14 +957,14 @@ public sealed class CrossModuleProviderNormalizationTests
         using var identityDb = CreateIdentityDb(tenantId);
 
         // Seed parent Party so party.contact-point import has a valid PartyId
-        var seededParty = new Party
+        var seededParty = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Type = PartyType.Person,
+            Type = ContactType.Person,
             DisplayName = "Custom Field Contact Owner",
         };
-        partyDb.Set<Party>().Add(seededParty);
+        partyDb.Set<Contact>().Add(seededParty);
         await partyDb.SaveChangesAsync();
 
         var leadProvider = new CrmLeadDataExchangeProvider(
@@ -971,7 +973,7 @@ public sealed class CrossModuleProviderNormalizationTests
             new CrmRecordVisibilityPolicy(crmDb),
             CreateEmptyFls()
         );
-        var cpProvider = new ContactPointDataExchangeProvider(partyDb);
+        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");

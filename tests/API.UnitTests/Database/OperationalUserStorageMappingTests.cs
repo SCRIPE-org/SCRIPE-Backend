@@ -1,3 +1,5 @@
+using Contacts.Domain.Entities;
+using Contacts.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -6,8 +8,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using Contacts.Domain.Entities;
-using Contacts.Infrastructure.Persistence;
 using OperationalUser = Identity.Domain.Entities.User;
 
 namespace API.UnitTests.Database;
@@ -41,7 +41,7 @@ public sealed class OperationalUserStorageMappingTests
         AssertColumn(identity, typeof(ExternalLogin), nameof(ExternalLogin.UserId), userId);
         AssertColumn(identity, typeof(OtpCode), nameof(OtpCode.UserId), userId);
         AssertColumn(identity, typeof(RefreshToken), nameof(RefreshToken.UserId), userId);
-        AssertColumn(partyKernel, typeof(Party), nameof(Party.LinkedUserId), linkedUserId);
+        AssertColumn(partyKernel, typeof(Contact), nameof(Contact.LinkedUserId), linkedUserId);
     }
 
     [Theory]

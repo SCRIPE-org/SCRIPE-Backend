@@ -8,6 +8,11 @@ using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using AstraFlow.Assertions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
@@ -22,11 +27,6 @@ using Hrms.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
-using Contacts.Infrastructure.Services;
 
 namespace API.UnitTests.Personnel;
 
@@ -149,41 +149,41 @@ public sealed class PersonnelDirectoryIntegrationTests
         var foreignPartyId = Guid.NewGuid();
         var foreignPersonId = Guid.NewGuid();
 
-        db.Parties.AddRange(
-            new Party
+        db.Contacts.AddRange(
+            new Contact
             {
                 Id = partyAId,
                 TenantId = tenantA,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Nadia Mansour",
                 IsActive = true,
                 LinkedCustomerAccountId = userId,
             },
-            new Party
+            new Contact
             {
                 Id = foreignPartyId,
                 TenantId = tenantB,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Foreign Person",
                 IsActive = true,
                 LinkedCustomerAccountId = userId,
             }
         );
-        db.PartyPeople.AddRange(
-            new PartyPerson
+        db.PersonProfiles.AddRange(
+            new PersonProfile
             {
                 Id = personAId,
                 TenantId = tenantA,
-                PartyId = partyAId,
+                ContactId = partyAId,
                 FirstName = "Nadia",
                 LastName = "Mansour",
                 FullName = "Nadia Mansour",
             },
-            new PartyPerson
+            new PersonProfile
             {
                 Id = foreignPersonId,
                 TenantId = tenantB,
-                PartyId = foreignPartyId,
+                ContactId = foreignPartyId,
                 FirstName = "Foreign",
                 LastName = "Person",
                 FullName = "Foreign Person",
@@ -194,7 +194,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
-                PartyId = partyAId,
+                ContactId = partyAId,
                 Type = ContactPointType.Email,
                 Value = "nadia@party.test",
                 IsPrimary = true,
@@ -239,7 +239,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         byPerson.IsSuccess.Should().BeTrue();
         byPerson.Value.Source.Should().Be(PersonnelSource.Contacts);
         byPerson.Value.Email.Should().Be("nadia@party.test");
-        byPerson.Value.PartyId.Should().Be(partyAId);
+        byPerson.Value.ContactId.Should().Be(partyAId);
 
         var byParty = await withBranchReader.GetByIdAsync(tenantA, partyAId);
         byParty.IsSuccess.Should().BeTrue();
@@ -320,23 +320,23 @@ public sealed class PersonnelDirectoryIntegrationTests
         await hrmsDb.SaveChangesAsync();
 
         await using var partyDb = CreatePartyDb(hrmsUser);
-        partyDb.Parties.Add(
-            new Party
+        partyDb.Contacts.Add(
+            new Contact
             {
                 Id = partyId,
                 TenantId = tenantId,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Party Coach",
                 IsActive = true,
                 LinkedCustomerAccountId = userId,
             }
         );
-        partyDb.PartyPeople.Add(
-            new PartyPerson
+        partyDb.PersonProfiles.Add(
+            new PersonProfile
             {
                 Id = personnelId,
                 TenantId = tenantId,
-                PartyId = partyId,
+                ContactId = partyId,
                 FirstName = "Party",
                 LastName = "Coach",
                 FullName = "Party Coach",
@@ -347,7 +347,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                PartyId = partyId,
+                ContactId = partyId,
                 Type = ContactPointType.Email,
                 Value = "party.coach@scripe.test",
                 IsPrimary = true,

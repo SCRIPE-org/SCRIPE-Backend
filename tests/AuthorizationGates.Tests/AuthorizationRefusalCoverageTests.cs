@@ -878,7 +878,7 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Venue.Application.Queries.VenueAttentionQueryHandler)] =
             "HasPermission checks scope and filters attention signals for the caller.",
 
-        [typeof(Contacts.Application.Queries.GetPartiesQueryHandler)] =
+        [typeof(Contacts.Application.Queries.GetContactsQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
 
         [typeof(Hrms.Application.Queries.GetExpiringContractsQueryHandler)] =

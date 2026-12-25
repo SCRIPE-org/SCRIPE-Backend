@@ -1,98 +1,26 @@
-using API.Controllers;
+using API.Controllers.Contacts;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Domain.Enums;
 
 namespace API.UnitTests.Contacts;
 
 public sealed class PartyLinkedIdTransportTests
 {
     [Fact]
-    public async Task Create_decrypts_linked_reference_tokens_before_dispatch()
-    {
-        var sender = Substitute.For<ISender>();
-        var ids = Substitute.For<IIdEncryptionService>();
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("person-profiles.create").Returns(true);
-        var adminId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-        ids.TryDecrypt("admin-token").Returns(adminId);
-        var contactId = Guid.NewGuid();
-        ids.TryDecrypt("party-token").Returns(contactId);
-        ids.TryDecrypt("user-token").Returns(userId);
-        sender
-            .Send(Arg.Any<CreateContactCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Core.Application.Common.Result.Success(Guid.NewGuid()));
-
-        var ambient = new Core.Application.Idempotency.IdempotencyContext();
-        ambient.SetIdempotencyKey("stable-create-key");
-        using var _ = Core.Application.Idempotency.IdempotencyContext.BeginAmbientScope(ambient);
-
-        var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Create(
-            new CreateContactRequest
-            {
-                Type = ContactType.Person,
-                DisplayName = "Mina",
-                LinkedUserId = "admin-token",
-                LinkedCustomerAccountId = "user-token",
-            }
-        );
-
-        Assert.IsType<CreatedAtActionResult>(result);
-        await sender
-            .Received(1)
-            .Send(
-                Arg.Is<CreateContactCommand>(command =>
-                    command.LinkedUserId == adminId
-                    && command.LinkedCustomerAccountId == userId
-                    && command.IdempotencyKey == "stable-create-key"
-                ),
-                Arg.Any<CancellationToken>()
-            );
-    }
-
-    [Fact]
-    public async Task Create_rejects_raw_linked_guid_before_dispatch()
-    {
-        var sender = Substitute.For<ISender>();
-        var ids = Substitute.For<IIdEncryptionService>();
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("person-profiles.create").Returns(true);
-        var rawGuid = Guid.NewGuid().ToString();
-        ids.TryDecrypt(rawGuid).Returns((Guid?)null);
-
-        var controller = CreateController(sender, ids, currentUser);
-        var result = await controller.Create(
-            new CreateContactRequest
-            {
-                Type = ContactType.Person,
-                DisplayName = "Mina",
-                LinkedUserId = rawGuid,
-            }
-        );
-
-        Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
-        await sender
-            .DidNotReceive()
-            .Send(Arg.Any<CreateContactCommand>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Update_rejects_raw_linked_guid_before_dispatch()
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var currentUser = Substitute.For<ICurrentUser>();
         var rawGuid = Guid.NewGuid().ToString();
         ids.TryDecrypt(rawGuid).Returns((Guid?)null);
 
-        var controller = CreateController(sender, ids, currentUser);
+        var controller = CreateController(sender, ids);
         var result = await controller.Update(
             "party-token",
             new UpdateContactRequest
@@ -114,23 +42,22 @@ public sealed class PartyLinkedIdTransportTests
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var currentUser = Substitute.For<ICurrentUser>();
-        var adminId = Guid.NewGuid();
-        ids.TryDecrypt("admin-token").Returns(adminId);
+        var userId = Guid.NewGuid();
+        ids.TryDecrypt("user-token").Returns(userId);
         var contactId = Guid.NewGuid();
-        ids.TryDecrypt("party-token").Returns(contactId);
+        ids.TryDecrypt("contact-token").Returns(contactId);
         sender
             .Send(Arg.Any<UpdateContactCommand>(), Arg.Any<CancellationToken>())
             .Returns(Core.Application.Common.Result.Success());
 
-        var controller = CreateController(sender, ids, currentUser);
+        var controller = CreateController(sender, ids);
         var result = await controller.Update(
-            "party-token",
+            "contact-token",
             new UpdateContactRequest
             {
                 Type = ContactType.Organization,
                 DisplayName = "Mina Sports",
-                LinkedUserId = "admin-token",
+                LinkedUserId = "user-token",
             }
         );
 
@@ -140,7 +67,7 @@ public sealed class PartyLinkedIdTransportTests
             .Send(
                 Arg.Is<UpdateContactCommand>(command =>
                     command.Id == contactId
-                    && command.LinkedUserId == adminId
+                    && command.LinkedUserId == userId
                     && command.LinkedCustomerAccountId == null
                 ),
                 Arg.Any<CancellationToken>()
@@ -148,69 +75,49 @@ public sealed class PartyLinkedIdTransportTests
     }
 
     [Fact]
-    public async Task LegacyCreate_requires_the_matching_typed_create_permission()
+    public async Task Update_returns_exact_principal_error_messages_for_invalid_linked_ids()
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("person-profiles.create").Returns(false);
+        var contactId = Guid.NewGuid();
+        ids.TryDecrypt("contact-token").Returns(contactId);
+        ids.TryDecrypt("bad-user").Returns((Guid?)null);
+        ids.TryDecrypt("bad-customer").Returns((Guid?)null);
 
-        var result = await CreateController(sender, ids, currentUser)
-            .Create(new CreateContactRequest { Type = ContactType.Person, DisplayName = "Mina" });
+        var controller = CreateController(sender, ids);
 
-        Assert.IsType<ForbidResult>(result);
-        Assert.Empty(sender.ReceivedCalls());
-    }
-
-    [Fact]
-    public async Task LegacyCreate_rejects_missing_type_instead_of_defaulting_to_person()
-    {
-        var sender = Substitute.For<ISender>();
-        var currentUser = Substitute.For<ICurrentUser>();
-
-        var result = await CreateController(
-                sender,
-                Substitute.For<IIdEncryptionService>(),
-                currentUser
+        var badUser = Assert.IsType<ObjectResult>(
+            await controller.Update(
+                "contact-token",
+                new UpdateContactRequest
+                {
+                    Type = ContactType.Person,
+                    DisplayName = "Mina",
+                    LinkedUserId = "bad-user",
+                }
             )
-            .Create(new CreateContactRequest { DisplayName = "Mina" });
+        );
+        Assert.Equal(404, badUser.StatusCode);
+        Assert.Contains("Linked User ID is invalid.", badUser.Value!.ToString());
 
-        var error = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(422, error.StatusCode);
-        await sender
-            .DidNotReceive()
-            .Send(Arg.Any<CreateContactCommand>(), Arg.Any<CancellationToken>());
-        currentUser.DidNotReceive().HasPermission(Arg.Any<string>());
-    }
-
-    [Fact]
-    public async Task LegacyCreate_rejects_unsupported_type_without_dispatch()
-    {
-        var sender = Substitute.For<ISender>();
-        var currentUser = Substitute.For<ICurrentUser>();
-
-        var result = await CreateController(
-                sender,
-                Substitute.For<IIdEncryptionService>(),
-                currentUser
+        var badCustomer = Assert.IsType<ObjectResult>(
+            await controller.Update(
+                "contact-token",
+                new UpdateContactRequest
+                {
+                    Type = ContactType.Person,
+                    DisplayName = "Mina",
+                    LinkedCustomerAccountId = "bad-customer",
+                }
             )
-            .Create(new CreateContactRequest { Type = (ContactType)42, DisplayName = "Mina" });
-
-        var error = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(422, error.StatusCode);
-        await sender
-            .DidNotReceive()
-            .Send(Arg.Any<CreateContactCommand>(), Arg.Any<CancellationToken>());
-        currentUser.DidNotReceive().HasPermission(Arg.Any<string>());
+        );
+        Assert.Equal(404, badCustomer.StatusCode);
+        Assert.Contains("Linked Customer Account ID is invalid.", badCustomer.Value!.ToString());
     }
 
-    private static ContactsController CreateController(
-        ISender sender,
-        IIdEncryptionService ids,
-        ICurrentUser currentUser
-    )
+    private static ContactsController CreateController(ISender sender, IIdEncryptionService ids)
     {
-        return new ContactsController(sender, ids, currentUser)
+        return new ContactsController(sender, ids)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
