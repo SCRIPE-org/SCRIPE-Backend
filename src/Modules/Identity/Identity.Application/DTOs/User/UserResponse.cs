@@ -16,7 +16,7 @@ namespace Identity.Application.DTOs.User;
 /// <param name="ModifiedAt">UTC timestamp when the account was last modified.</param>
 /// <param name="Notes">Optional administrative notes.</param>
 /// <param name="Roles">Roles currently assigned to the administrator.</param>
-/// <param name="Permissions">Flattened list of all effective permission codes (e.g., "admins.create", "reports.print"). This is the union of all permissions from all active roles assigned to this admin.</param>
+/// <param name="Permissions">Flattened list of all effective permission codes (e.g., "users.create", "reports.print"). This is the union of all permissions from all active roles assigned to this admin.</param>
 /// <param name="TenantId">Encrypted tenant identifier, or null for platform administrators.</param>
 /// <param name="TenantName">Display name of the administrator's tenant.</param>
 /// <param name="IsSuperAdmin">True if the administrator holds platform-wide super-admin privileges.</param>

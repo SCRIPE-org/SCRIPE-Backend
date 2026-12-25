@@ -3,8 +3,8 @@ using API.Helpers;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Commands.User;
-using global::Identity.Application.DTOs.User;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.User;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -191,12 +191,7 @@ public sealed partial class UsersController
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivateAll([FromBody] BulkUsersFilterRequest filter)
     {
-        var command = new BulkUpdateUsersStatusCommand(
-            null,
-            false,
-            filter.Search,
-            filter.IsActive
-        );
+        var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
         return this.ToIdempotentOkResult(result);
     }
@@ -214,27 +209,6 @@ public sealed partial class UsersController
             request.Search,
             request.IsActive
         );
-        var result = await _mediator.Send(command);
-
-        return this.ToIdempotentOkResult(result);
-    }
-
-    /// <summary>
-    /// Impersonate an admin.
-    /// DEPRECATED: Use POST /api/v1/auth/admin/impersonate/{id} instead.
-    /// That endpoint is under the auth prefix where CookieAuthMiddleware sets httpOnly cookies.
-    /// </summary>
-    [HttpPost("{id}/impersonate")]
-    [PermissionRequired("users.impersonate")]
-    [Obsolete("Use UserAuthController.Impersonate which supports cookie-based auth")]
-    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> Impersonate(
-        string id,
-        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null
-    )
-    {
-        var command = new ImpersonateUserCommand(id, sudoToken);
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);
