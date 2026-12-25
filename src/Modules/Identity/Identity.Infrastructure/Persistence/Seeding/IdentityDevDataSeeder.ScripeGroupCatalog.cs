@@ -107,7 +107,7 @@ public partial class IdentityDevDataSeeder
             ["employment-records"] = "[\"startDate\",\"endDate\",\"employmentType\"]",
             ["finance.payments"] =
                 "[\"amount\",\"allocatedAmount\",\"unallocatedAmount\",\"externalReference\"]",
-            ["parties"] = "[\"linkedAdminId\",\"linkedUserId\"]",
+            ["parties"] = "[\"linkedAdminId\",\"linkedCustomerAccountId\"]",
             ["admins"] = "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]",
         };
 }
