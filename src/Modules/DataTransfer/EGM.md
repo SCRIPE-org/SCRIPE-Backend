@@ -17,7 +17,7 @@ Sovereign interactive bulk data exchange, branded reporting, and synchronous tra
   - `TransactionalDocumentOrchestrator : IDocumentGenerationService` has zero dependency on `IReportDatasetProvider` or `IEntityDataExchangeProvider` and persists zero background jobs/blobs.
   - `ReportOrchestrator` never injects `IDocumentGenerationService` and executes `IReportDatasetProvider.BuildDatasetAsync` strictly under normal tenant DB-RLS (elevating only for `"datatransfer"` job ledger writes).
   - `AsyncLocal<bool>` re-entrancy guards prevent recursive orchestration across all pipelines.
-- **Provider-Driven Cross-Module Exchange**: Discovers target entities and report datasets solely through Core contracts (`IEntityDataExchangeProvider`, `IReportDatasetProvider`, `IEntityLookupProvider`, `ICustomFieldBatchDataExchangeBridge`) with zero peer `<ProjectReference>`.
+- **Provider-Driven Cross-Module Exchange**: Discovers target entities (including `contacts.person`, `contacts.organization`, and `contacts.contact_point`) and report datasets solely through Core contracts (`IEntityDataExchangeProvider`, `IReportDatasetProvider`, `IEntityLookupProvider`, `ICustomFieldBatchDataExchangeBridge`) with zero peer `<ProjectReference>`.
 - **Export, Branding & Cancellation Safety**: Exports enforce FLS filtering and formula-injection guards; `DocumentBrandContextResolver` retrieves logos internally (zero arbitrary external HTTP calls) with WCAG >= 4.5:1 contrast and non-leaking white-label monogram fallback; running import/export/report jobs stream progress heartbeats and honor cooperative/DB cancellation.
 
 ## Global Side Effects

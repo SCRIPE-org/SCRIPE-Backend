@@ -1,24 +1,28 @@
-# PartyKernel.Application
+# Contacts.Application
+
+> **Scope:** `SCRIPE-Backend/src/Modules/Contacts/Contacts.Application/` · **Classification:** `Peanut (Component)`
 
 ## Overview
-AstraFlow CQRS commands, queries, lookup/audit reader ports, FluentValidation validators, compile-time mappings, and cross-module entity lookup providers for PartyKernel (`net10.0`).
+AstraFlow CQRS commands, queries, lookup/audit reader ports, FluentValidation validators, compile-time mappings, and cross-module entity lookup providers for `Contacts` (`net10.0`).
 
 ## Interface
-- **DI Registration (`./DependencyInjection.cs`)**: `AddPartyKernelApplication` — registers `IEntityExistenceChecker` (`PartyKernelEntityExistenceChecker`) and `IEntityLookupProvider` (`PartyPersonLookupProvider`, `PartyOrganizationLookupProvider`)
-- **Abstractions (`./Abstractions/`)**: `IPartyKernelUnitOfWork`, `IPartyTenantUsageStore`, `IPartyContactLookupReader`, `IPartyEntityLookupReader`, `IPartyIdentityAuditReader`
-- **Commands (`./Commands/`)**: Create/Update/Delete commands, handlers, and validators for `Party`, `PartyPerson`, `PartyOrganization`, `PartyRole`, `ContactPoint`, `PartyRelationship`, `MergeCandidate`, composite `CreatePersonCommand` / `CreateOrganizationCommandHandler`, and `BackfillPartyLookupSearchTermsCommand`
-- **Queries (`./Queries/`)**: List/GetById queries for all 7 party entities plus `GetPartyProfileByIdQueryHandler`, `GetPartyContactLookupQuery` / `GetPartyContactLookupQueryHandler`, and `GetPartyIdentityAuditQueryHandler`
-- **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: Request/response DTOs and AstraFlow compile-time `*Maps.cs` (`PartyMaps`, `PartyPersonMaps`, `PartyOrganizationMaps`, `PartyRoleMaps`, `ContactPointMaps`, `PartyRelationshipMaps`, `MergeCandidateMaps`)
+- **DI Registration (`./DependencyInjection.cs`)**: `AddContactsApplication` — registers `IEntityTypeCatalog` (`ContactsEntityTypeCatalog`), `IEntityExistenceChecker` (`ContactsEntityExistenceChecker`), and `IEntityLookupProvider` (`PartyPersonLookupProvider`, `PartyOrganizationLookupProvider`).
+- **Abstractions (`./Abstractions/`)**: `IContactsUnitOfWork`, `IPartyTenantUsageStore`, `IPartyContactLookupReader`, `IPartyEntityLookupReader`, `IPartyIdentityAuditReader`.
+- **Commands (`./Commands/`)**: Create/Update/Delete commands, handlers, and validators across `Contact`, `PersonProfile`, `OrganizationProfile`, `ContactRole`, `ContactPoint`, `ContactRelationship`, `ContactMergeCandidate`, composite `CreatePersonCommand` / `CreateOrganizationCommand`, and `BackfillPartyLookupSearchTermsCommand`.
+- **Queries (`./Queries/`)**: List/GetById queries for all 7 contact entities plus `GetPartyProfileByIdQueryHandler`, `GetPartyContactLookupQuery`, and `GetPartyIdentityAuditQueryHandler`.
+- **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: Request/response DTOs and AstraFlow compile-time `*Maps.cs` rules.
 
 ## Invariants
-- **Auto-Discovered Mappers Only**: `IObjectMappingRule` classes in `PartyKernel.Application` are auto-discovered by `AddAstraFlowMapper` via assembly scanning; manual registration in `DependencyInjection.cs` triggers `AFD301` duplicate-pair startup failure.
-- **Cross-Module Entity Registry Integration**: `PartyKernelEntityExistenceChecker` answers existence checks for all 7 party entity keys declared in `CoreEntityTypeCatalog`; person and organization pickers resolve via `PartyPersonLookupProvider` and `PartyOrganizationLookupProvider`.
-- **Zero Peer Dependencies**: `PartyKernel.Application.csproj` references only `PartyKernel.Domain.csproj` and `Core.Application.csproj`.
+- **Auto-Discovered Mappers Only**: `IObjectMappingRule` classes in `Contacts.Application` are auto-discovered by `AddAstraFlowMapper` via assembly scanning; manual registration triggers `AFD301`.
+- **Unified Hyphenated FLS Resource Keys (R-01)**: All `IBlanketRestrictedWrite` commands declare one of the 7 exact hyphenated keys (`contacts`, `person-profiles`, `organization-profiles`, `contact-roles`, `contact-relationships`, `contact-points`, `merge-candidates`), matching controller `[Resource(...)]` and `ContactsPermissionProvider`.
+- **Pre-Cutover Receipt Replay (`N2-02-V11`)**: `CreatePersonCommand`, `CreateOrganizationCommand`, and `CreateContactPointCommand` persist canonical P03 `RequestHash` on new writes and match either canonical or exact pre-cutover property-name hashes (`LegacyPreCutoverRequestHash`) in constant time via `MatchesReceiptHash` without weakening `409 Conflict` detection on semantic diffs.
+- **Cross-Module Entity Registry Integration**: `ContactsEntityExistenceChecker` and `ContactsEntityTypeCatalog` cover all 7 `contacts.*` entity keys; person and organization pickers resolve via `PartyPersonLookupProvider` and `PartyOrganizationLookupProvider`.
+- **Zero Peer Dependencies**: `Contacts.Application.csproj` references only `Contacts.Domain.csproj` and `Core.Application.csproj`.
 
 ## Side Effects
-- Persists party master data, relationships, contact points, and search term backfills through `IPartyKernelUnitOfWork` and updates quota usage via `IPartyTenantUsageStore`.
+- Persists contact master data, relationships, contact points, and search term backfills through `IContactsUnitOfWork` and updates quota usage via `IPartyTenantUsageStore` / `IQuotaCounterService` (`QuotaResourceTypes.Contact`).
 
 ## Verification
 - Run: `scripe build backend`
 - Run: `scripe arch-check --target backend`
-- Run: `dotnet test SCRIPE-Backend/tests/PartyKernel.Application.Tests/PartyKernel.Application.Tests.csproj`
+- Run: `dotnet test SCRIPE-Backend/tests/Contacts.Application.Tests/Contacts.Application.Tests.csproj -c Release`

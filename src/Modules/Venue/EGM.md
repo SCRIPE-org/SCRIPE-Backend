@@ -17,7 +17,7 @@ Sovereign physical venue operations, facility resource profiling, availability/b
 ## Global Invariants
 - **Non-Negative Capacity Ledger & Concurrency**: `VenueDbContext.ApplyCapacityBucketInvariant` enforces `CK_ResourceCapacityBuckets_ConsumedQuantity_NonNegative` (`ConsumedQuantity >= 0`) across all 3 providers; `RowVersion` is DB-owned on SQL Server and application-generated on PostgreSQL/Oracle (`UpdateRowVersions()`).
 - **Facility & Venue Operational Scope**: Operational mutations/queries enforce branch/facility/venue scope via `FacilityOperationalScopeGuard`, `VenueOperationalScopeGuard`, and `VenueOperationalScopeOwnershipVerifier` (`IOperationalScopeTargetOwnershipVerifier`).
-- **Zero Peer `<ProjectReference>`**: Venue integrates with SportsCore, Identity, Finance, and PartyKernel strictly via Core contracts (`IVenueSportsContract`, `IFacilityResourceProfileReader`, `ISchedulableResourceReader`, `IOperationalScopeTargetOwnershipVerifier`).
+- **Zero Peer `<ProjectReference>`**: Venue integrates with SportsCore, Identity, Finance, and Contacts strictly via Core contracts (`IVenueSportsContract`, `IContactReader`, `IFacilityResourceProfileReader`, `ISchedulableResourceReader`, `IOperationalScopeTargetOwnershipVerifier`; token-authenticated guest reads touch `contacts.contacts` under `PreAuthLookup`).
 
 ## Global Side Effects
 - Persists to `"venue"` schema tables and transactional outbox across SQL Server, PostgreSQL, and Oracle; registers `/api/v1/venue-profiles`; expires stale holds (`BookingHoldExpiryJob`), reconciles quotas (`BookingQuotaReconciliationJob`), purges booking idempotency records (`VenueBookingIdempotencyReceiptPurger`), and runs `VenueSoftDeleteCleanupJob`.

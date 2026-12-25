@@ -16,7 +16,7 @@ Sovereign sports academy operations module (`net10.0`) covering seasons, program
 - **Pre-Auth Public Lookup Surface**: Public athlete QR pass views (`AcademyAthletesController`) read `academy.Athletes` under scoped `RlsElevationReason.PreAuthLookup`.
 
 ## Global Invariants
-- **Zero Peer `<ProjectReference>`**: Academy integrates with SportsCore, CatalogPricing, Finance, HRMS, PartyKernel, and Identity solely through Core contracts (`ISportsCoreContract`, `ICatalogPricingContract?`, `IFinanceContract?`, `ICommercialCapabilityResolver?`, `IPersonnelDirectoryReader`, `IOperationalScopeAccessResolver`, `INotificationService`).
+- **Zero Peer `<ProjectReference>`**: Academy integrates with SportsCore, CatalogPricing, Finance, HRMS, Contacts, and Identity solely through Core contracts (`ISportsCoreContract`, `IContactsContract`, `ICatalogPricingContract?`, `IFinanceContract?`, `ICommercialCapabilityResolver?`, `IPersonnelDirectoryReader`, `IOperationalScopeAccessResolver`, `INotificationService`).
 - **Youth Safeguarding & Branch/Assignment Isolation**: Minor PII is stripped fail-closed by `YouthSafeguardingPolicy` and `AcademyYouthSafeguardingFieldEvaluator`; operational reads/writes enforce tenant scope, branch scope (`IOperationalScopeAccessResolver`), and coach assignment scope (`AcademyAssignmentScopeGuard`).
 - **Finance SSoT & Safe Exports**: Enrollments support `CommercialSettlementMode` (`FreeNonCommercial`, `NativeFinance`, `ExternalSettlement`), explicit external settlement confirmation, and optional native Finance reconciliation (`IFinanceContract?` with `"academy-enrollment:{Id:N}"`); CSV exports use `IIdEncryptionService`, `IRestrictedFieldsResolver`, and `CsvFormulaGuard`.
 

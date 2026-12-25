@@ -17,7 +17,7 @@ AstraFlow CQRS commands, queries, workflow transition engine, record-visibility/
 - **Zero Peer Dependencies**: References only `CRM.Domain` and `Core.Application`.
 
 ## Side Effects
-- Persists CRM aggregates and domain idempotency receipts via `ICRMUnitOfWork` / `ICrmIdempotencyStore` and delegates party/task mutations through Core CRM seams (`ICrmPartyWriteFacade`, `ICrmFollowUpTaskService`).
+- Persists CRM aggregates and domain idempotency receipts via `ICRMUnitOfWork` / `ICrmIdempotencyStore` and delegates contact-directory/task mutations through Core CRM seams (`ICrmContactDirectoryWriteFacade`, `ICrmFollowUpTaskService`).
 
 ## Verification
 - Run: `scripe build backend`
