@@ -37,6 +37,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -69,6 +70,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -112,6 +114,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
                 new[]
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -193,6 +196,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim(ClaimTypes.Name, "superadmin"),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
             // No tenantId claim
         };
@@ -242,6 +246,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim(ClaimTypes.Name, "platform_admin"),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -273,6 +278,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -315,6 +321,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -359,6 +366,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -433,6 +441,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -470,6 +479,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
                 new[]
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -506,6 +516,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));

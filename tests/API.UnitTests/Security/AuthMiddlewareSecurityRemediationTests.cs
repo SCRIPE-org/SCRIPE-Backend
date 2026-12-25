@@ -748,6 +748,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     new ClaimsIdentity(
                         [
                             new Claim(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
+                            new Claim("principal_type", "user"),
                             new Claim("admin", "true"),
                             new Claim("tenantId", tenantId.ToString()),
                             new Claim("auth_method", "api_key"),
@@ -1354,6 +1355,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                new("principal_type", "user"),
                 new("admin", "true"),
             };
             if (rolesInClaims is not null)

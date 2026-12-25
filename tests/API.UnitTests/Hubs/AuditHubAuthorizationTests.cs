@@ -282,6 +282,7 @@ public sealed class AuditHubAuthorizationTests
             new System.Security.Claims.ClaimsIdentity(
                 new[]
                 {
+                    new System.Security.Claims.Claim("principal_type", "user"),
                     new System.Security.Claims.Claim("admin", "true"),
                     new System.Security.Claims.Claim("tenantId", TenantA.ToString()),
                 },

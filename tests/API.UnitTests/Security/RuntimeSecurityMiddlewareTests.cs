@@ -157,6 +157,7 @@ public sealed class RuntimeSecurityMiddlewareTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"

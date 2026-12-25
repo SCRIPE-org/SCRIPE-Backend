@@ -194,6 +194,7 @@ public sealed class OidcCentralCallbackAndSamlConfigTests
                 Result.Success(
                     new OidcAuthResult(
                         RequiresWorkspaceSelection: true,
+                        Type: "user",
                         Token: "ws-tok",
                         ReturnOrigin: "https://portal.club.com",
                         ReturnPath: "/events"
@@ -215,6 +216,7 @@ public sealed class OidcCentralCallbackAndSamlConfigTests
                 Result.Success(
                     new OidcAuthResult(
                         RequiresWorkspaceSelection: false,
+                        Type: "user",
                         AccessToken: "jwt-1",
                         RefreshToken: "ref-1",
                         ReturnOrigin: "https://portal.club.com",

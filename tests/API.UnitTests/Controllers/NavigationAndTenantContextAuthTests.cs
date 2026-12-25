@@ -261,6 +261,7 @@ public sealed class NavigationAndTenantContextAuthTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"
@@ -368,6 +369,7 @@ public sealed class NavigationAndTenantContextAuthTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 ],
                 "Bearer"

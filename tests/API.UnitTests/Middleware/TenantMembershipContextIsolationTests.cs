@@ -286,6 +286,7 @@ public sealed class TenantMembershipContextIsolationTests
     {
         var claims = new List<Claim>
         {
+            new("principal_type", "user"),
             new("admin", "true"),
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new("tenantId", homeTenantId.ToString()),

@@ -159,6 +159,7 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
             var principal = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
+                        new("principal_type", "user"),
                         new("admin", "true"),
                         new(ClaimTypes.NameIdentifier, adminId.ToString()),
                         new("tenantId", scripeTenant.Id.ToString()),
@@ -222,7 +223,9 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
             .BeFalse();
 
         // SOD-07: IT_SEC cannot impersonate, create/delete tenants, export audit, or write CRM/Finance
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "security.view")).Should().BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "security.view"))
+            .Should()
+            .BeTrue();
         (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "users.impersonate"))
             .Should()
             .BeFalse();
@@ -239,7 +242,9 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
             .BeFalse();
 
         // AUDITOR: read-only assurance (+ profile.update self-service), zero operational mutations/exports/impersonation
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.view")).Should().BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.view"))
+            .Should()
+            .BeTrue();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "profile.update")).Should().BeTrue();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.export")).Should().BeFalse();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "users.create")).Should().BeFalse();

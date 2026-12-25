@@ -71,6 +71,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim(ClaimTypes.Name, "admin1"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],
@@ -137,7 +138,11 @@ public sealed class OidcServerAndUserVerificationSecurityTests
 
         var sessionPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, userId.ToString())],
+                [
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "customer_account"),
+                    new Claim("admin", "false"),
+                ],
                 "OidcSession"
             )
         );

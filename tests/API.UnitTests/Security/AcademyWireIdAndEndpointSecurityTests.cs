@@ -2925,6 +2925,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, ActiveHost.AdminId.ToString()),
+                new("principal_type", isAdmin ? "user" : "customer_account"),
                 new("admin", isAdmin ? "true" : "false"),
             };
             if (includeTenant)

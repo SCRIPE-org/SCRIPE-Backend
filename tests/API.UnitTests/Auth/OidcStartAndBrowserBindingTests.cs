@@ -96,10 +96,12 @@ public sealed class OidcStartAndBrowserBindingTests
             : await controller.GetCustomerAccountProviders(tenantId, "inherit");
 
         Assert.IsType<OkObjectResult>(response);
-        await mediator.Received(1).Send(
-            new GetEnabledIdentityProvidersQuery(tenantId, adminFlow, "inherit"),
-            Arg.Any<CancellationToken>()
-        );
+        await mediator
+            .Received(1)
+            .Send(
+                new GetEnabledIdentityProvidersQuery(tenantId, adminFlow, "inherit"),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -465,7 +467,7 @@ public sealed class OidcStartAndBrowserBindingTests
                     new SamlAuthResult(
                         "jwt",
                         "rt",
-                        "admin",
+                        "user",
                         null,
                         null,
                         null,

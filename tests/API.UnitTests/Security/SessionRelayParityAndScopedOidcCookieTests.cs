@@ -277,7 +277,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             "nonce-qr-approved-0002"
         );
         var jwt = Substitute.For<Identity.Application.Abstractions.IJwtService>();
-        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("admin");
+        jwt.GetRelayResponsePrincipalType("qr-jwt").Returns("user");
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(Identity.Application.Abstractions.IJwtService)).Returns(jwt);
         validCtx.RequestServices = services;
@@ -291,7 +291,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             .Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader]
             .ToString()
             .Should()
-            .Be("admin");
+            .Be("user");
         validCtx
             .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
             .ToString()
@@ -362,7 +362,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     [InlineData("/api/v1/auth/user/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
     [InlineData("/api/v1/auth/user/stop-impersonation", "nonce-relay-route-0009", true)]
     [InlineData("/api/v1/auth/signup/complete-session", "nonce-relay-route-0010", true)]
-    [InlineData("/api/v1/auth/user/2fa/verify", "nonce-relay-route-0011", true, "admin")]
+    [InlineData("/api/v1/auth/user/2fa/verify", "nonce-relay-route-0011", true, "user")]
     [InlineData(
         "/api/v1/auth/customer-account/2fa/verify",
         "nonce-relay-route-0012",
@@ -373,7 +373,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         string path,
         string nonce,
         bool staySignedIn,
-        string expectedFamily = "admin"
+        string expectedFamily = "user"
     )
     {
         var env = Substitute.For<IWebHostEnvironment>();

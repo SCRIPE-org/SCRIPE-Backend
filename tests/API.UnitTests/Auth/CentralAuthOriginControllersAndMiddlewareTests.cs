@@ -117,7 +117,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
 
         capturedRefreshes.Should().HaveCount(2);
         capturedRefreshes[0].RequestOrigin.Should().Be(AuthOrigin);
-        capturedRefreshes[0].ExpectedPrincipalType.Should().Be("admin");
+        capturedRefreshes[0].ExpectedPrincipalType.Should().Be("user");
         capturedRefreshes[1].RequestOrigin.Should().Be("https://ahly.admin.scripe.org");
         capturedRefreshes[1].ExpectedPrincipalType.Should().Be("customer_account");
     }
@@ -146,8 +146,9 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             .BeFalse();
 
         var corsOptions = new CorsOptions();
-        corsOptions.AddPolicy("AuthPolicy", b =>
-            b.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
+        corsOptions.AddPolicy(
+            "AuthPolicy",
+            b => b.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
         );
 
         var verifiedEvaluator = Substitute.For<IVerifiedOriginEvaluator>();
@@ -318,7 +319,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             .Returns(
                 new OidcAuthResult(
                     RequiresWorkspaceSelection: false,
-                    Type: "admin",
+                    Type: "user",
                     AccessToken: "at",
                     RefreshToken: "rt",
                     ExpiresAt: DateTime.UtcNow.AddMinutes(15),

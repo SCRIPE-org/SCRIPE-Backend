@@ -59,6 +59,7 @@ public sealed class EnterpriseSecurityAccessTests
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
             new Claim("hierarchy_path", $"/{_homeTenantId}/"),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -88,6 +89,7 @@ public sealed class EnterpriseSecurityAccessTests
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
             new Claim("hierarchy_path", $"/{_homeTenantId}/"),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -116,6 +118,7 @@ public sealed class EnterpriseSecurityAccessTests
         {
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -161,6 +164,7 @@ public sealed class EnterpriseSecurityAccessTests
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim(ClaimTypes.Name, "superadmin"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -188,6 +192,7 @@ public sealed class EnterpriseSecurityAccessTests
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim(ClaimTypes.Name, "any_name"),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -222,6 +227,7 @@ public sealed class EnterpriseSecurityAccessTests
                 new[]
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -264,6 +270,7 @@ public sealed class EnterpriseSecurityAccessTests
                 {
                     new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                 },
                 "Bearer"
@@ -437,7 +444,9 @@ public sealed class EnterpriseSecurityAccessTests
                         "scripe_iat_ms",
                         new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()
                     ),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
+                    new Claim(JwtRegisteredClaimNames.Jti, "jti-revoked-test"),
                 },
                 JwtBearerDefaults.AuthenticationScheme
             )
@@ -491,7 +500,9 @@ public sealed class EnterpriseSecurityAccessTests
                 "scripe_iat_ms",
                 new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()
             ),
+            new("principal_type", "user"),
             new("admin", "true"),
+            new(JwtRegisteredClaimNames.Jti, "jti-helper-test"),
         };
         if (impersonatorAdminId.HasValue)
         {
