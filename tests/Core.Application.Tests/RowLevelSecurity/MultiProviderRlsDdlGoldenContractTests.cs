@@ -1197,6 +1197,17 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             StringComparison.Ordinal
         );
         Assert.Contains("ALTER TABLE %I.%I OWNER TO %I", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains("d.deptype IN ('a', 'i')", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "d.refclassid = 'pg_catalog.pg_class'::regclass",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "ORDER BY CASE WHEN c.relkind = 'S' THEN 1 ELSE 0 END, c.relname",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain(
             "GRANT USAGE ON SCHEMA public TO",
             pgGrantsSql,

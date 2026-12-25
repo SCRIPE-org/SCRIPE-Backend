@@ -125,6 +125,20 @@ internal static class PostgresRlsDevRoleBuilder
                             INNER JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                             WHERE n.nspname = v_schema
                               AND c.relkind IN ('r', 'p', 'S')
+                              -- Skip sequences bound to a table column (SERIAL 'a' / IDENTITY 'i');
+                              -- PostgreSQL raises 0A000 on ALTER SEQUENCE OWNER TO and transfers them with their table.
+                              AND NOT (
+                                  c.relkind = 'S'
+                                  AND EXISTS (
+                                      SELECT 1
+                                      FROM pg_catalog.pg_depend d
+                                      WHERE d.classid = 'pg_catalog.pg_class'::regclass
+                                        AND d.refclassid = 'pg_catalog.pg_class'::regclass
+                                        AND d.objid = c.oid
+                                        AND d.deptype IN ('a', 'i')
+                                  )
+                              )
+                            ORDER BY CASE WHEN c.relkind = 'S' THEN 1 ELSE 0 END, c.relname
                         LOOP
                             IF v_obj.relkind = 'S' THEN
                                 EXECUTE pg_catalog.format('ALTER SEQUENCE %I.%I OWNER TO %I', v_schema, v_obj.relname, '{safeMigratorLit}');
