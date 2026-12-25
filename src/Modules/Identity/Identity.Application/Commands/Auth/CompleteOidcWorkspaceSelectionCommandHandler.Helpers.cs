@@ -1,5 +1,6 @@
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
@@ -83,7 +84,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             : Result.Success<string?>(normalizedOrigin);
     }
 
-    private async Task<IssuedHandoffHandle?> TryCreateHandoffAsync(
+    private async Task<Result<IssuedHandoffHandle?>> TryCreateHandoffAsync(
         AdminEntity chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
@@ -102,17 +103,20 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             || string.IsNullOrWhiteSpace(validatedReturnOrigin)
         )
         {
-            return null;
+            return Result.Success<IssuedHandoffHandle?>(null);
         }
 
         if (!AccountPrincipalTypes.IsValidFamily(baseResult.Type))
         {
-            throw new InvalidOperationException(
-                "Refusing to issue SSO handoff ticket with invalid principal type."
+            return Result.Failure<IssuedHandoffHandle?>(
+                Error.Unauthorized(
+                    ErrorCodes.SessionRevoked,
+                    "Refusing to issue SSO handoff ticket with invalid principal type."
+                )
             );
         }
 
-        return await _handoffStore.CreateAsync(
+        var handle = await _handoffStore.CreateAsync(
             new ExternalAuthHandoffTicket
             {
                 State = ExternalAuthTokenHash.NewToken(),
@@ -142,6 +146,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             },
             ct
         );
+        return Result.Success<IssuedHandoffHandle?>(handle);
     }
 
     private async Task<Result<OidcAuthResult>> FinalizeWorkspaceSelectionResultAsync(
@@ -189,7 +194,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        var issuedHandoff = await TryCreateHandoffAsync(
+        var issuedHandoffResult = await TryCreateHandoffAsync(
             chosen,
             loginData,
             baseResult,
@@ -198,6 +203,12 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             sanitizedPath,
             ct
         );
+        if (issuedHandoffResult.IsFailure)
+        {
+            return Result.Failure<OidcAuthResult>(issuedHandoffResult.Error);
+        }
+
+        var issuedHandoff = issuedHandoffResult.Value;
 
         return Result.Success(
             baseResult with
