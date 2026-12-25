@@ -510,6 +510,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         var outstandingText = cur is not null
             ? $"{cur} {(primary?.TotalOutstanding ?? 0m):N2}"
             : "—";
+        var overdueText = cur is not null ? $"{cur} {(primary?.TotalOverdue ?? 0m):N2}" : "—";
         var cards = new List<ReportKpiCard>
         {
             new(
@@ -542,10 +543,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 hideTotals
             ),
             new(
-                isAr ? $"المتأخرات ({cur})" : $"Overdue ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalOverdue ?? 0m):N2}",
+                isAr ? $"المتأخرات{curLabel}" : $"Overdue{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : overdueText,
                 isAr
                     ? $"{primary?.OverdueCount ?? 0} متأخر"
                     : $"{primary?.OverdueCount ?? 0} overdue",
