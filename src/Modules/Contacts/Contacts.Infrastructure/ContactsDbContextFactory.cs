@@ -1,24 +1,23 @@
+using Contacts.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Infrastructure;
 
 /// <summary>
 /// Base Design-time factory for Contacts Module DbContexts.
 /// </summary>
-public abstract class BaseContactsDbContextFactory<TContext>
-    : IDesignTimeDbContextFactory<TContext>
+public abstract class BaseContactsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-            ?? "Development";
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
         var isLocalOrDev =
             !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
             && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
@@ -72,9 +71,8 @@ public abstract class BaseContactsDbContextFactory<TContext>
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString(
-                "DefaultConnection"
-            ) ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetMigrationConnectionString("Contacts");
@@ -149,7 +147,7 @@ public abstract class BaseContactsDbContextFactory<TContext>
 /// <summary>
 /// Represents the SqlServerPartyKernelDbContextFactory type.
 /// </summary>
-public class SqlServerPartyKernelDbContextFactory
+public class SqlServerContactsDbContextFactory
     : BaseContactsDbContextFactory<SqlServerContactsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
@@ -159,8 +157,9 @@ public class SqlServerPartyKernelDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-            o.MigrationsAssembly(typeof(SqlServerContactsDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerContactsDbContext).Assembly.GetName().Name)
         );
     }
 }
@@ -168,8 +167,7 @@ public class SqlServerPartyKernelDbContextFactory
 /// <summary>
 /// Represents the OraclePartyKernelDbContextFactory type.
 /// </summary>
-public class OraclePartyKernelDbContextFactory
-    : BaseContactsDbContextFactory<OracleContactsDbContext>
+public class OracleContactsDbContextFactory : BaseContactsDbContextFactory<OracleContactsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
@@ -178,18 +176,21 @@ public class OraclePartyKernelDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleContactsDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleContactsDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlPartyKernelDbContextFactory type.
 /// </summary>
-public class PostgreSqlPartyKernelDbContextFactory
+public class PostgreSqlContactsDbContextFactory
     : BaseContactsDbContextFactory<PostgreSqlContactsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
@@ -199,8 +200,9 @@ public class PostgreSqlPartyKernelDbContextFactory
         string connectionString
     )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlContactsDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(PostgreSqlContactsDbContext).Assembly.GetName().Name)
         );
     }
 }

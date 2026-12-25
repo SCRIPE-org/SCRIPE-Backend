@@ -205,7 +205,7 @@ public sealed class SecurityHardeningContractTests
             new Endpoint(
                 null,
                 new EndpointMetadataCollection(
-                    new ResourceAttribute("parties"),
+                    new ResourceAttribute("contacts"),
                     new ResourceAttribute("organization-profiles"),
                     new PermissionRequiredAttribute("contacts.create"),
                     new PermissionRequiredAttribute("organization-profiles.create")
@@ -221,7 +221,7 @@ public sealed class SecurityHardeningContractTests
         EndpointResourceResolver
             .ResolveAll(multiPermissionWithMethodResource)
             .Should()
-            .BeEquivalentTo(["organization-profiles", "parties"]);
+            .BeEquivalentTo(["organization-profiles", "contacts"]);
     }
 
     [Fact]

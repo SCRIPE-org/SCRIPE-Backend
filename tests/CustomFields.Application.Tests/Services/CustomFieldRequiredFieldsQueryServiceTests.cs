@@ -101,7 +101,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
     [Fact]
     public async Task GetRequiredFieldKeysAsync_ShouldMatchTheResourceCaseInsensitively()
     {
-        _entityTypes.GetAll().Returns(new[] { PartyPerson("Party-People") });
+        _entityTypes.GetAll().Returns(new[] { PartyPerson("Person-Profiles") });
         _repository
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Field("salary", required: true) });

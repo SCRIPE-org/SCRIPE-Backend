@@ -277,18 +277,18 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
             {
                 "Venue",
                 ["Venue", "OrganizationCore"],
-                "Venue module is active but PartyKernel is not"
+                "Venue module is active but Contacts is not"
             },
             {
                 "Venue",
                 ["Venue", "Contacts"],
                 "Venue module is active but OrganizationCore is not"
             },
-            { "CRM", ["CRM"], "CRM module is active but PartyKernel is not" },
+            { "CRM", ["CRM"], "CRM module is active but Contacts is not" },
             {
                 "Academy",
                 ["Academy", "SportsCore", "OrganizationCore"],
-                "Academy module is active but PartyKernel is not"
+                "Academy module is active but Contacts is not"
             },
             {
                 "Academy",

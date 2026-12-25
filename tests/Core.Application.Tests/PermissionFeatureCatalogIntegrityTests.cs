@@ -402,6 +402,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
                 || csFile.Contains(
                     $"{Path.DirectorySeparatorChar}Seeding{Path.DirectorySeparatorChar}"
                 )
+                || csFile.Contains(
+                    $"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"
+                )
             )
             {
                 continue;

@@ -1,8 +1,8 @@
+using Contacts.Domain.Entities;
+using Contacts.Infrastructure.Persistence.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Contacts.Domain.Entities;
-using Contacts.Infrastructure.Persistence.Entities;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -36,9 +36,9 @@ public abstract class ContactsDbContext : BaseDbContext
     // public DbSet<{Entity}> {Entities} => Set<{Entity}>();
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<ContactTenantUsage> ContactTenantUsages => Set<ContactTenantUsage>();
-    public DbSet<PersonProfileCreateReceipt> PartyPersonCreateReceipts =>
+    public DbSet<PersonProfileCreateReceipt> PersonProfileCreateReceipts =>
         Set<PersonProfileCreateReceipt>();
-    public DbSet<OrganizationProfileCreateReceipt> PartyOrganizationCreateReceipts =>
+    public DbSet<OrganizationProfileCreateReceipt> OrganizationProfileCreateReceipts =>
         Set<OrganizationProfileCreateReceipt>();
     public DbSet<ContactPointCreateReceipt> ContactPointCreateReceipts =>
         Set<ContactPointCreateReceipt>();
@@ -47,8 +47,9 @@ public abstract class ContactsDbContext : BaseDbContext
     public DbSet<ContactRole> ContactRoles => Set<ContactRole>();
     public DbSet<ContactPoint> ContactPoints => Set<ContactPoint>();
     public DbSet<ContactRelationship> ContactRelationships => Set<ContactRelationship>();
-    public DbSet<ContactMergeCandidate> ContactMergeCandidates => Set<ContactMergeCandidate>();
-    public DbSet<ContactLookupSearchTerm> ContactLookupSearchTerms => Set<ContactLookupSearchTerm>();
+    public DbSet<ContactMergeCandidate> MergeCandidates => Set<ContactMergeCandidate>();
+    public DbSet<ContactLookupSearchTerm> ContactLookupSearchTerms =>
+        Set<ContactLookupSearchTerm>();
 
     /// <summary>
     /// Index one bounded batch of existing active typed Contacts without changing their canonical
@@ -436,7 +437,10 @@ public abstract class ContactsDbContext : BaseDbContext
                 || party.IsDeleted
                 || !party.IsActive
                 || party.Type
-                    is not (Domain.Enums.ContactType.Person or Domain.Enums.ContactType.Organization)
+                    is not (
+                        Domain.Enums.ContactType.Person
+                        or Domain.Enums.ContactType.Organization
+                    )
             )
                 continue;
 

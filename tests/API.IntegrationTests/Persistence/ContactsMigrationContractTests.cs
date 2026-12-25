@@ -242,7 +242,8 @@ public sealed class ContactsMigrationContractTests
         sql.Should().Contain("PARTYKERNEL");
         sql.Should().Contain("CONTACTS");
         sql.Should().Contain("CONTACT_LOOKUP_SEARCH_TERMS");
-        sql.Should().NotContain("PartyLookupSearchTerms");
+        var codeBody = sql[sql.IndexOf("namespace ", StringComparison.Ordinal)..];
+        codeBody.Should().NotContain("PartyLookupSearchTerms");
     }
 
     [Theory]

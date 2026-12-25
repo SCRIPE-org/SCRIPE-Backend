@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Contacts.Infrastructure.Migrations.PostgreSql;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 
 namespace Contacts.Application.Tests.Persistence;
 
@@ -17,8 +17,8 @@ public sealed class CustomerAccountLinkMigrationTests
         };
         var operations = reverse ? migration.DownOperations : migration.UpOperations;
         var rename = Assert.IsType<RenameColumnOperation>(Assert.Single(operations));
-        Assert.Equal("contacts", rename.Schema);
-        Assert.Equal("contacts", rename.Table);
+        Assert.Equal("partykernel", rename.Schema);
+        Assert.Equal("parties", rename.Table);
         Assert.Equal(from, rename.Name);
         Assert.Equal(to, rename.NewName);
     }

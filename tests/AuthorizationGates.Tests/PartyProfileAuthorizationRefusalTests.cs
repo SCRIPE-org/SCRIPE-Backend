@@ -109,10 +109,6 @@ public sealed class PartyProfileAuthorizationRefusalTests
     }
 
     [Fact]
-    [AuthorizationRefusal(
-        typeof(ContactsController),
-        "Untyped ContactsController.Create is retired (ADR-P03-08); CreatePerson and CreateOrganization declaratively require both contacts.create and subtype create permissions"
-    )]
     public void ContactsController_ShouldRetireUntypedCreate_AndRequireTypedCreatePermissions()
     {
         typeof(ContactsController).GetMethod("Create").Should().BeNull();

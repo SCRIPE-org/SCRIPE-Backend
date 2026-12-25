@@ -703,7 +703,7 @@ public sealed class CrossModuleProviderNormalizationTests
         var cpCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["PartyRef", "Type", "Value", "IsPrimary"]
+            ["ContactRef", "Type", "Value", "IsPrimary"]
         );
 
         var newPrimaryRow = new DataExchangeRowPayload(
@@ -712,14 +712,14 @@ public sealed class CrossModuleProviderNormalizationTests
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = "Youssef Tarek",
+                ["ContactRef"] = "Youssef Tarek",
                 ["Type"] = "email",
                 ["Value"] = "Youssef Alt <Alt.Youssef@Club.Test>",
                 ["IsPrimary"] = "نعم",
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.ContactId,
+                ["ContactRef"] = savedPerson.ContactId,
             }
         );
         var badBoolCp = new DataExchangeRowPayload(
@@ -728,14 +728,14 @@ public sealed class CrossModuleProviderNormalizationTests
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = "Youssef Tarek",
+                ["ContactRef"] = "Youssef Tarek",
                 ["Type"] = "Phone",
                 ["Value"] = "01099988877",
                 ["IsPrimary"] = "sometimes",
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.ContactId,
+                ["ContactRef"] = savedPerson.ContactId,
             }
         );
 
@@ -1030,7 +1030,7 @@ public sealed class CrossModuleProviderNormalizationTests
         await RoundTripCustomFieldAsync(
             orchestrator,
             entityKey: "contacts.contact-point",
-            headers: ["PartyRef", "Type", "Value", "IsPrimary", "cf:Tier"],
+            headers: ["ContactRef", "Type", "Value", "IsPrimary", "cf:Tier"],
             row:
             [
                 "Custom Field Contact Owner",

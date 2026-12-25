@@ -148,7 +148,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             Assert.Equal(
                 1,
                 await db
-                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .PersonProfileCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(receipt => receipt.TenantId == tenantId)
             );
         }
@@ -372,7 +372,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 Assert.Equal(
                     1,
                     await db
-                        .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                        .PersonProfileCreateReceipts.IgnoreQueryFilters()
                         .CountAsync(receipt => receipt.TenantId == tenantId)
                 );
                 Assert.Equal(
@@ -461,7 +461,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 );
                 Assert.Single(
                     await db
-                        .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                        .PersonProfileCreateReceipts.IgnoreQueryFilters()
                         .Where(receipt => receipt.TenantId == tenantId)
                         .ToListAsync()
                 );
@@ -572,7 +572,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 );
                 Assert.Empty(
                     await db
-                        .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                        .PersonProfileCreateReceipts.IgnoreQueryFilters()
                         .Where(receipt => receipt.TenantId == tenantId)
                         .ToListAsync()
                 );
@@ -792,7 +792,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             Assert.Equal(
                 1,
                 await db
-                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .PersonProfileCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(receipt => receipt.TenantId == tenantId)
             );
         }
@@ -2034,11 +2034,11 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 .Where(item => item.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             await db
-                .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                .PersonProfileCreateReceipts.IgnoreQueryFilters()
                 .Where(item => item.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             await db
-                .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+                .OrganizationProfileCreateReceipts.IgnoreQueryFilters()
                 .Where(item => item.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             await db
@@ -2062,7 +2062,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 .Where(item => item.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             await db
-                .ContactMergeCandidates.IgnoreQueryFilters()
+                .MergeCandidates.IgnoreQueryFilters()
                 .Where(item => item.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             await db

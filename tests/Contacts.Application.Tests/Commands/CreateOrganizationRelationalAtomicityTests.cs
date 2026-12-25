@@ -216,7 +216,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(
             0,
             await verificationContext
-                .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+                .OrganizationProfileCreateReceipts.IgnoreQueryFilters()
                 .CountAsync()
         );
         Assert.Equal(
@@ -277,7 +277,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         );
         Assert.Equal(
             1,
-            await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync()
+            await verification.OrganizationProfileCreateReceipts.IgnoreQueryFilters().CountAsync()
         );
         Assert.Equal(
             1,
@@ -349,7 +349,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         );
         Assert.Equal(
             1,
-            await verification.PartyOrganizationCreateReceipts.IgnoreQueryFilters().CountAsync()
+            await verification.OrganizationProfileCreateReceipts.IgnoreQueryFilters().CountAsync()
         );
         Assert.Equal(
             1,
@@ -396,7 +396,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(0, await verificationContext.PersonProfiles.IgnoreQueryFilters().CountAsync());
         Assert.Equal(
             0,
-            await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+            await verificationContext.PersonProfileCreateReceipts.IgnoreQueryFilters().CountAsync()
         );
         Assert.Equal(
             0,
@@ -790,7 +790,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(1, await verificationContext.PersonProfiles.IgnoreQueryFilters().CountAsync());
         Assert.Equal(
             1,
-            await verificationContext.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+            await verificationContext.PersonProfileCreateReceipts.IgnoreQueryFilters().CountAsync()
         );
         Assert.Equal(
             1,
@@ -1165,7 +1165,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(1, await verification.PersonProfiles.IgnoreQueryFilters().CountAsync());
         Assert.Equal(
             1,
-            await verification.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync()
+            await verification.PersonProfileCreateReceipts.IgnoreQueryFilters().CountAsync()
         );
         Assert.Equal(
             1,
@@ -1366,7 +1366,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         await using (var firstWrite = database.CreateContext(tenantId))
         {
-            firstWrite.PartyPersonCreateReceipts.Add(
+            firstWrite.PersonProfileCreateReceipts.Add(
                 new PersonProfileCreateReceipt
                 {
                     TenantId = tenantId,
@@ -1380,7 +1380,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         await using (var duplicateWrite = database.CreateContext(tenantId))
         {
-            duplicateWrite.PartyPersonCreateReceipts.Add(
+            duplicateWrite.PersonProfileCreateReceipts.Add(
                 new PersonProfileCreateReceipt
                 {
                     TenantId = tenantId,
@@ -1393,7 +1393,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         }
 
         await using var verify = database.CreateContext(tenantId);
-        Assert.Equal(1, await verify.PartyPersonCreateReceipts.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(1, await verify.PersonProfileCreateReceipts.IgnoreQueryFilters().CountAsync());
         Assert.Equal(2, await verify.Contacts.IgnoreQueryFilters().CountAsync());
     }
 

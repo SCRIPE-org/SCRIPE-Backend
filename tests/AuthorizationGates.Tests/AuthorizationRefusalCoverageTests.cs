@@ -535,7 +535,7 @@ public sealed class AuthorizationRefusalCoverageTests
 
         // PartyKernel backfill search terms platform operator refusal.
         [typeof(Contacts.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
-            "tests/Contacts.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
+            "tests/Contacts.Application.Tests/Commands/BackfillContactLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
 
         // CRM PBAC denials. These point either to a dedicated refusal test or to a direct
         // no-permission handler assertion in the shared CRM hardening suite.

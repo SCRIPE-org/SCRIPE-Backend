@@ -328,7 +328,7 @@ public static class FeatureGatePolicyRegistry
         "SetUserActiveCommand",
         // Maintenance & Search Index Backfills
         "BackfillBranchSearchNamesCommand",
-        "BackfillContactLookupSearchTermsCommand",
+        "BackfillPartyLookupSearchTermsCommand",
         // Subscription Billing lifecycle
         "SelfServiceSubscribeCommand",
         "RenewSubscriptionCommand",

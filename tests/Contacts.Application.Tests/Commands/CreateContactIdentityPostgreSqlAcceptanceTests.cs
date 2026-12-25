@@ -83,13 +83,13 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             Assert.Equal(
                 1,
                 await context
-                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .PersonProfileCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(x => x.TenantId == tenantId)
             );
             Assert.Equal(
                 1,
                 await context
-                    .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+                    .OrganizationProfileCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(x => x.TenantId == tenantId)
             );
         }
@@ -149,7 +149,7 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             Assert.Equal(
                 0,
                 await verification
-                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .PersonProfileCreateReceipts.IgnoreQueryFilters()
                     .CountAsync(x => x.TenantId == tenantId)
             );
             var usage = await verification
@@ -269,11 +269,11 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         await using var context = CreateContext(connectionString, tenantId);
         await using var transaction = await context.Database.BeginTransactionAsync();
         await context
-            .PartyPersonCreateReceipts.IgnoreQueryFilters()
+            .PersonProfileCreateReceipts.IgnoreQueryFilters()
             .Where(x => x.TenantId == tenantId)
             .ExecuteDeleteAsync();
         await context
-            .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+            .OrganizationProfileCreateReceipts.IgnoreQueryFilters()
             .Where(x => x.TenantId == tenantId)
             .ExecuteDeleteAsync();
         await context

@@ -1,11 +1,11 @@
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Infrastructure.Persistence.Seeding;
 
@@ -1133,7 +1133,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
     {
         var existingCandidateIds = (
             await context
-                .ContactMergeCandidates.IgnoreQueryFilters()
+                .MergeCandidates.IgnoreQueryFilters()
                 .Select(m => m.DuplicateContactId)
                 .ToListAsync(ct)
         ).ToHashSet();
@@ -1450,7 +1450,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 Reason = dup.Reason,
                 CreatedAt = DateTime.UtcNow.AddDays(-3),
             };
-            await context.ContactMergeCandidates.AddAsync(candidate, ct);
+            await context.MergeCandidates.AddAsync(candidate, ct);
         }
 
         await context.SaveChangesAsync(ct);
