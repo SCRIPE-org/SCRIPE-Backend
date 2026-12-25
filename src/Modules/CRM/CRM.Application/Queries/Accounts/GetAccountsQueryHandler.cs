@@ -26,7 +26,7 @@ public sealed class GetAccountsQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetAccountsQueryHandler(
@@ -36,7 +36,7 @@ public sealed class GetAccountsQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -178,7 +178,7 @@ public sealed class GetAccountsQueryHandler
         {
             try
             {
-                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                matchedPartyIds = await _partyReadService.SearchContactIdsAsync(
                     request.Search.Trim(),
                     "Organization",
                     includeDisplayName: includeDisplayNameInSearch,
@@ -212,7 +212,7 @@ public sealed class GetAccountsQueryHandler
 
         IReadOnlyList<CrmAccountPartyRef> items;
         int totalCount;
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>? preResolvedSummaries = null;
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>? preResolvedSummaries = null;
         IReadOnlyDictionary<Guid, int>? preComputedContactCounts = null;
         IReadOnlyDictionary<Guid, int>? preComputedOppCounts = null;
 
@@ -260,8 +260,8 @@ public sealed class GetAccountsQueryHandler
                 );
         }
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries = preResolvedSummaries
-            ?? new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> partySummaries = preResolvedSummaries
+            ?? new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         if (preResolvedSummaries == null)
         {
             var partyIds = items

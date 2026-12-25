@@ -56,10 +56,10 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
     private const string OutOfRangeValueTypeJson = """
         {
-          "entityTypeKey": "party.person",
+          "entityTypeKey": "contacts.person",
           "key": "bogus_field",
           "labelEn": "Bogus",
           "valueType": 999,
@@ -254,10 +254,10 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
     {
         private static readonly EntityTypeItem PartyPerson = new(
             EntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

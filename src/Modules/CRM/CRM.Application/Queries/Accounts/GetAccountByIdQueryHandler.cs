@@ -25,7 +25,7 @@ public sealed class GetAccountByIdQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetAccountByIdQueryHandler(
@@ -35,7 +35,7 @@ public sealed class GetAccountByIdQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFieldsResolver
     )
     {
@@ -126,10 +126,10 @@ public sealed class GetAccountByIdQueryHandler
         }
 
         // 1. Resolve PartyKernel Organization details
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        CrmContactMaskedSummaryDto? partySummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
+            partySummary = await _partyReadService.GetContactSummaryAsync(account.PartyId, ct);
         }
         catch
         {
@@ -189,10 +189,10 @@ public sealed class GetAccountByIdQueryHandler
             .Distinct()
             .ToList();
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> personSummaries =
-            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> contactPointsByParty =
-            new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> personSummaries =
+            new Dictionary<Guid, CrmContactMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> contactPointsByParty =
+            new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         try
         {
             if (personPartyIds.Count > 0)

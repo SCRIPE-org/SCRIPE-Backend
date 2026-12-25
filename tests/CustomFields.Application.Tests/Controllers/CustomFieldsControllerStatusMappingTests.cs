@@ -61,7 +61,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             .Returns(Result.Failure<string>(ForbiddenError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,
@@ -180,7 +180,7 @@ public sealed class CustomFieldsControllerStatusMappingTests
             .Returns(Result.Failure<string>(ValidationError()));
 
         var request = new CreateCustomFieldRequest(
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,

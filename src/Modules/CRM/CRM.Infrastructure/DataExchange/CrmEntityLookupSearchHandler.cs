@@ -16,7 +16,7 @@ internal static partial class CrmEntityLookupSearchHandler
 {
     public static async Task<PagedResult<EntityLookupRow>> SearchAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,

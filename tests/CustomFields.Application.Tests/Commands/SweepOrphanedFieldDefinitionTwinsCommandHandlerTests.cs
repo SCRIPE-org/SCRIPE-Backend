@@ -63,7 +63,7 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "shirt_size",
             LabelEn = "Shirt Size",
             Status = FieldDefinitionStatus.Published,

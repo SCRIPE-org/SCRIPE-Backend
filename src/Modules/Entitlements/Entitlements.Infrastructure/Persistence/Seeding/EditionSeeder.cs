@@ -690,9 +690,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "2";
         values["OrganizationCore.Teams.MaxPerTenant"] = "2";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "50";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "50";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "false";
         values["CatalogPricing.Enabled"] = "true";
@@ -706,7 +706,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
         values["CRM.DataImport"] = "false";
-        values["PartyKernel.DataImport"] = "false";
+        values["Contacts.DataImport"] = "false";
         values["Identity.BulkProvisioning"] = "false";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "false";
@@ -750,9 +750,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "3";
         values["OrganizationCore.Departments.MaxPerTenant"] = "10";
         values["OrganizationCore.Teams.MaxPerTenant"] = "10";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "500";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -766,7 +766,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -819,9 +819,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
         values["OrganizationCore.Departments.MaxPerTenant"] = "25";
         values["OrganizationCore.Teams.MaxPerTenant"] = "25";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "2500";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "2500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -835,7 +835,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -883,9 +883,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "-1";
         values["OrganizationCore.Teams.MaxPerTenant"] = "-1";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "-1";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "-1";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -899,7 +899,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -1186,7 +1186,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "0",
             ["OrganizationCore.Departments.MaxPerTenant"] = "0",
             ["OrganizationCore.Teams.MaxPerTenant"] = "0",
-            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["Contacts.Contacts.MaxPerTenant"] = "0",
             ["CustomFields.Fields.MaxPerTenant"] = "0",
             ["WorkManagement.Tasks.MaxPerTenant"] = "0",
             ["Analytics.Dashboards.MaxPerTenant"] = "0",
@@ -1279,8 +1279,8 @@ public static class EditionSeeder
             ["Hrms.Enabled"] = "false",
             ["OrganizationCore.Access"] = "false",
             ["OrganizationCore.Enabled"] = "false",
-            ["PartyKernel.Access"] = "false",
-            ["PartyKernel.Enabled"] = "false",
+            ["Contacts.Access"] = "false",
+            ["Contacts.Enabled"] = "false",
             ["CustomFields.Access"] = "false",
             ["CustomFields.Enabled"] = "false",
             ["WorkManagement.Access"] = "false",
@@ -1305,7 +1305,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Free tier) ──
-            ["PartyKernel.DataImport"] = "false",
+            ["Contacts.DataImport"] = "false",
             ["Identity.BulkProvisioning"] = "false",
             ["DataTransfer.Access"] = "false",
             ["DataTransfer.Import"] = "false",
@@ -1430,7 +1430,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "5",
             ["OrganizationCore.Departments.MaxPerTenant"] = "10",
             ["OrganizationCore.Teams.MaxPerTenant"] = "20",
-            ["PartyKernel.Parties.MaxPerTenant"] = "500",
+            ["Contacts.Contacts.MaxPerTenant"] = "500",
             ["CustomFields.Fields.MaxPerTenant"] = "10",
             ["WorkManagement.Tasks.MaxPerTenant"] = "200",
             ["Analytics.Dashboards.MaxPerTenant"] = "5",
@@ -1524,8 +1524,8 @@ public static class EditionSeeder
             ["Hrms.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["CustomFields.Access"] = "true",
             ["CustomFields.Enabled"] = "true",
             ["WorkManagement.Access"] = "true",
@@ -1550,7 +1550,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Standard tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",
@@ -1753,15 +1753,15 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["Analytics.Access"] = "true",
             ["Analytics.Enabled"] = "true",
             ["Hrms.Staff.MaxPerTenant"] = "-1",
             ["OrganizationCore.Branches.MaxPerTenant"] = "-1",
             ["OrganizationCore.Departments.MaxPerTenant"] = "-1",
             ["OrganizationCore.Teams.MaxPerTenant"] = "-1",
-            ["PartyKernel.Parties.MaxPerTenant"] = "-1",
+            ["Contacts.Contacts.MaxPerTenant"] = "-1",
             ["CustomFields.Fields.MaxPerTenant"] = "-1",
             ["WorkManagement.Tasks.MaxPerTenant"] = "-1",
             ["Analytics.Dashboards.MaxPerTenant"] = "-1",
@@ -1826,7 +1826,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "-1",
 
             // ── Data Exchange Studio (Enterprise tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",
@@ -1947,8 +1947,8 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "false",
             ["OrganizationCore.Access"] = "false",
             ["OrganizationCore.Enabled"] = "false",
-            ["PartyKernel.Access"] = "false",
-            ["PartyKernel.Enabled"] = "false",
+            ["Contacts.Access"] = "false",
+            ["Contacts.Enabled"] = "false",
             ["Analytics.Access"] = "false",
             ["Analytics.Enabled"] = "false",
             ["Integrations.ApiKeys.MaxPerTenant"] = "0",
@@ -1957,7 +1957,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "0",
             ["OrganizationCore.Departments.MaxPerTenant"] = "0",
             ["OrganizationCore.Teams.MaxPerTenant"] = "0",
-            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["Contacts.Contacts.MaxPerTenant"] = "0",
             ["CustomFields.Fields.MaxPerTenant"] = "0",
             ["WorkManagement.Tasks.MaxPerTenant"] = "0",
             ["Analytics.Dashboards.MaxPerTenant"] = "0",
@@ -2016,7 +2016,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Free tier) ──
-            ["PartyKernel.DataImport"] = "false",
+            ["Contacts.DataImport"] = "false",
             ["Identity.BulkProvisioning"] = "false",
             ["DataTransfer.Access"] = "false",
             ["DataTransfer.Import"] = "false",
@@ -2137,8 +2137,8 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["Analytics.Access"] = "true",
             ["Analytics.Enabled"] = "true",
             ["Integrations.ApiKeys.MaxPerTenant"] = "5",
@@ -2147,7 +2147,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "3",
             ["OrganizationCore.Departments.MaxPerTenant"] = "10",
             ["OrganizationCore.Teams.MaxPerTenant"] = "10",
-            ["PartyKernel.Parties.MaxPerTenant"] = "100",
+            ["Contacts.Contacts.MaxPerTenant"] = "100",
             ["CustomFields.Fields.MaxPerTenant"] = "5",
             ["WorkManagement.Tasks.MaxPerTenant"] = "100",
             ["Analytics.Dashboards.MaxPerTenant"] = "5",
@@ -2206,7 +2206,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Standard tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",

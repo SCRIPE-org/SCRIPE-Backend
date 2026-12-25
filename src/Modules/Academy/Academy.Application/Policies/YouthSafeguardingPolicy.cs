@@ -183,7 +183,7 @@ public static class YouthSafeguardingPolicy
 
             if (
                 context.User.RestrictedFields.TryGetValue(
-                    "party-people",
+                    "person-profiles",
                     out var peopleRestrictions
                 )
                 && peopleRestrictions != null

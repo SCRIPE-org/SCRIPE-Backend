@@ -24,7 +24,7 @@ public sealed class GetContactsQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetContactsQueryHandler(
@@ -33,7 +33,7 @@ public sealed class GetContactsQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -169,7 +169,7 @@ public sealed class GetContactsQueryHandler
         {
             try
             {
-                matchedPartyIds = await _partyReadService.SearchPartyIdsAsync(
+                matchedPartyIds = await _partyReadService.SearchContactIdsAsync(
                     request.Search.Trim(),
                     "Person",
                     includeDisplayName: true,
@@ -256,10 +256,10 @@ public sealed class GetContactsQueryHandler
             }
         }
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries =
-            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> contactPointsByParty =
-            new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> partySummaries =
+            new Dictionary<Guid, CrmContactMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> contactPointsByParty =
+            new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         try
         {
             partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
@@ -286,7 +286,7 @@ public sealed class GetContactsQueryHandler
         foreach (var contact in items)
         {
             partySummaries.TryGetValue(contact.PersonPartyId, out var personSummary);
-            CrmPartyMaskedSummaryDto? accountSummary = null;
+            CrmContactMaskedSummaryDto? accountSummary = null;
             if (
                 contact.PrimaryAccountId.HasValue
                 && accountsById.TryGetValue(contact.PrimaryAccountId.Value, out var acc)

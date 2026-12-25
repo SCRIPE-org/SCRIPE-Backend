@@ -8,12 +8,12 @@ namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for CRM Commercial Accounts (<c>crm.account</c>).
-/// Uses <see cref="ICrmPartyWriteFacade.EnsurePartiesBatchAsync"/> in chunk scope to avoid N+1 Party creation.
+/// Uses <see cref="ICrmContactDirectoryWriteFacade.EnsureContactsBatchAsync"/> in chunk scope to avoid N+1 Party creation.
 /// </summary>
 public sealed class CrmAccountDataExchangeProvider(
     CRMDbContext db,
-    ICrmPartyReadService partyReadService,
-    ICrmPartyWriteFacade? partyWriteFacade = null,
+    ICrmContactDirectoryReadService partyReadService,
+    ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null

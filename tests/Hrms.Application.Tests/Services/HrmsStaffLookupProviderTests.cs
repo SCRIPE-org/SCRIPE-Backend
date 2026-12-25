@@ -438,7 +438,7 @@ public class HrmsStaffLookupProviderTests
     public async Task It_declines_a_key_it_does_not_handle_without_querying()
     {
         var page = await Provider()
-            .SearchAsync(new EntityLookupRequest("party.person", null, 1, 20), Scope, default);
+            .SearchAsync(new EntityLookupRequest("contacts.person", null, 1, 20), Scope, default);
 
         page.Items.Should().BeEmpty();
         await _staff
@@ -542,7 +542,7 @@ public class HrmsStaffLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), Scope, default);
+        var item = await Provider().ResolveAsync("contacts.person", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
         await _staff

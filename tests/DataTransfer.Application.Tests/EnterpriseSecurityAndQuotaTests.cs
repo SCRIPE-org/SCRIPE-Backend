@@ -50,8 +50,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PartyKernel.Infrastructure.DataExchange;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.DataExchange;
+using Contacts.Infrastructure.Persistence;
 
 namespace DataTransfer.Application.Tests;
 
@@ -584,7 +584,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
                     ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
                     ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
-                    ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+                    ["Contacts.Contacts.MaxPerTenant"] = QuotaResourceTypes.Contact,
                     ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
                     ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
                 }
@@ -615,14 +615,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             currentUser,
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -633,8 +633,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
         userDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CustomerAccount);
         leadDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmLead);
         oppDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmOpportunity);
-        personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Party);
-        orgDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Party);
+        personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
+        orgDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
 
         // Shared resource pool invariant across Party siblings
         personDesc.QuotaResourceType.Should().Be(orgDesc.QuotaResourceType);
@@ -663,11 +663,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // 1. Initial provisioning creates row with Max=5, Used=2, Reserved=0
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 5,
             currentUsed: 2
         );
-        var initial = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+        var initial = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Contact);
         initial.Should().NotBeNull();
         initial!.Max.Should().Be(5);
         initial.Used.Should().Be(2);
@@ -676,11 +676,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // 2. Re-provisioning updates ceiling (Max=8) while preserving non-zero existing Used=2
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 8,
             currentUsed: 99
         );
-        var updated = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+        var updated = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Contact);
         updated.Should().NotBeNull();
         updated!.Max.Should().Be(8);
         updated.Used.Should().Be(2);
@@ -710,7 +710,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         leadCounter!.Max.Should().Be(12);
         leadCounter.Used.Should().Be(3);
 
-        var rowCount = await quotaHarness.CountCountersAsync(tenantId, QuotaResourceTypes.Party);
+        var rowCount = await quotaHarness.CountCountersAsync(tenantId, QuotaResourceTypes.Contact);
         rowCount.Should().Be(1);
 
         // 4. Verify real QuotaCounterRepository.EnsureCounterAsync creates row idempotently against EF EntitlementsDbContext
@@ -760,15 +760,15 @@ public sealed class EnterpriseSecurityAndQuotaTests
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 3,
             currentUsed: 0
         );
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -778,10 +778,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
             quotaCounter: quotaHarness.Service,
             registeredEntityTypes:
             [
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party.persons"),
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "party.persons"),
                 new EntityTypeItem(
-                    "party.organization",
-                    "PartyKernel",
+                    "contacts.organization",
+                    "Contacts",
                     "Organization",
                     "منظمة",
                     "party.organizations"
@@ -791,7 +791,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         featureChecker
             .GetLimitAsync(
                 tenantId,
-                "PartyKernel.Parties.MaxPerTenant",
+                "Contacts.Contacts.MaxPerTenant",
                 Arg.Any<CancellationToken>()
             )
             .Returns(3);
@@ -813,7 +813,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         )
         {
             var inspectOver = await orchestrator.InspectUploadAsync(
-                "party.organization",
+                "contacts.organization",
                 overLimitWb,
                 "party-over.xlsx",
                 multiSheet: true
@@ -828,7 +828,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectOver.Value.UploadId,
                     Format: "xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -851,7 +851,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     UploadId: inspectOver.Value.UploadId,
                     Format: "xlsx",
                     OriginalFileName: "party-over.xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -866,7 +866,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
             var counterAfterBlocked = await quotaHarness.ReadCounterAsync(
                 tenantId,
-                QuotaResourceTypes.Party
+                QuotaResourceTypes.Contact
             );
             counterAfterBlocked!.Used.Should().Be(0);
             counterAfterBlocked.Reserved.Should().Be(0);
@@ -888,7 +888,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         )
         {
             var inspectWithin = await orchestrator.InspectUploadAsync(
-                "party.organization",
+                "contacts.organization",
                 withinLimitWb,
                 "party-within.xlsx",
                 multiSheet: true
@@ -903,7 +903,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectWithin.Value.UploadId,
                     Format: "xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -923,7 +923,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     UploadId: inspectWithin.Value.UploadId,
                     Format: "xlsx",
                     OriginalFileName: "party-within.xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -938,12 +938,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
             var counterAfterCommit = await quotaHarness.ReadCounterAsync(
                 tenantId,
-                QuotaResourceTypes.Party
+                QuotaResourceTypes.Contact
             );
             counterAfterCommit!.Used.Should().Be(3);
             counterAfterCommit.Reserved.Should().Be(0);
 
-            var leases = await quotaHarness.ReadLeasesAsync(tenantId, QuotaResourceTypes.Party);
+            var leases = await quotaHarness.ReadLeasesAsync(tenantId, QuotaResourceTypes.Contact);
             leases.Should().ContainSingle(l => l.Status == "Reconciled" && l.ReservedCount == 3);
         }
     }
@@ -984,7 +984,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             pipelineRepo,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             currentUser,
             visibilityPolicy,
@@ -1186,7 +1186,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>(),
+                Substitute.For<ICrmContactDirectoryReadService>(),
                 null,
                 currentUser,
                 visibilityPolicy,
@@ -1301,7 +1301,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>(),
+                Substitute.For<ICrmContactDirectoryReadService>(),
                 null,
                 currentUser,
                 visibilityPolicy,
@@ -1923,12 +1923,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser
         );
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(
+    private static PostgreSqlContactsDbContext CreatePartyDb(
         Guid tenantId,
         ICurrentUser currentUser
     ) =>
         new(
-            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+            new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                 .Options,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },

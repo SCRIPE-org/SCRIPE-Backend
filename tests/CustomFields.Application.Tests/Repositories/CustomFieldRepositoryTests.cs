@@ -25,7 +25,7 @@ public class CustomFieldRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             ValueType = CustomFieldValueType.Text,
@@ -36,7 +36,7 @@ public class CustomFieldRepositoryTests
         repo.Delete(field);
         await context.SaveChangesAsync();
 
-        (await repo.KeyExistsAsync("party.person", "shirt_size")).Should().BeTrue();
+        (await repo.KeyExistsAsync("contacts.person", "shirt_size")).Should().BeTrue();
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class CustomFieldRepositoryTests
         await using var context = CustomFieldsTestDbContextFactory.Create(TenantId);
         var repo = new CustomFieldRepository(context);
 
-        (await repo.KeyExistsAsync("party.person", "no_such_key")).Should().BeFalse();
+        (await repo.KeyExistsAsync("contacts.person", "no_such_key")).Should().BeFalse();
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class CustomFieldRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             ValueType = CustomFieldValueType.Text,
@@ -65,9 +65,9 @@ public class CustomFieldRepositoryTests
         await repo.AddAsync(field);
         await context.SaveChangesAsync();
 
-        (await repo.KeyExistsAsync("party.person", "shirt_size", excludeId: field.Id))
+        (await repo.KeyExistsAsync("contacts.person", "shirt_size", excludeId: field.Id))
             .Should()
             .BeFalse();
-        (await repo.KeyExistsAsync("party.person", "shirt_size")).Should().BeTrue();
+        (await repo.KeyExistsAsync("contacts.person", "shirt_size")).Should().BeTrue();
     }
 }

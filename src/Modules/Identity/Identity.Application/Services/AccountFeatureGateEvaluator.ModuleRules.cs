@@ -82,9 +82,9 @@ internal static partial class AccountFeatureGateEvaluator
             ["OrganizationCore.Enabled"]
         ),
         new(
-            ["PartyKernel"],
-            ["party", "parties.", "contact-points.", "merge-candidates."],
-            ["PartyKernel.Enabled"]
+            ["Contacts"],
+            ["contacts", "contacts.", "person-profiles.", "organization-profiles.", "contact-roles.", "contact-relationships.", "contact-points.", "merge-candidates."],
+            ["Contacts.Enabled"]
         ),
         new(["WorkManagement"], ["work-items.", "workmanagement."], ["WorkManagement.Enabled"]),
         new(["Media", "Media Management"], ["media.", "medias."], ["Media.Enabled"]),

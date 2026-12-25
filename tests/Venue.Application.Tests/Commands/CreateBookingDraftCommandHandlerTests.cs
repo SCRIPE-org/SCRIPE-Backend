@@ -18,7 +18,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
         Substitute.For<ISchedulableResourceRepository>();
     private readonly IBookingStatusHistoryRepository _historyRepository =
         Substitute.For<IBookingStatusHistoryRepository>();
-    private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
+    private readonly IContactReader _partyReader = Substitute.For<IContactReader>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -56,7 +56,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
         _partyReader
             .GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                Result.Success(new PartySummary(_customerPartyId, _tenantId, "Jane Customer"))
+                Result.Success(new ContactSummary(_customerPartyId, _tenantId, "Jane Customer"))
             );
 
         _reservationRepository
@@ -268,10 +268,10 @@ public sealed class CreateBookingDraftCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-payer-id").Returns(payerPartyId);
         _partyReader
             .GetByIdAsync(_tenantId, bookerPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(bookerPartyId, _tenantId, "Guardian")));
+            .Returns(Result.Success(new ContactSummary(bookerPartyId, _tenantId, "Guardian")));
         _partyReader
             .GetByIdAsync(_tenantId, payerPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(payerPartyId, _tenantId, "Payer Co")));
+            .Returns(Result.Success(new ContactSummary(payerPartyId, _tenantId, "Payer Co")));
 
         Entity? captured = null;
         await _reservationRepository.AddAsync(
@@ -340,7 +340,7 @@ public sealed class CreateBookingDraftCommandHandlerTests
         var notFound = Error.NotFound(ErrorCodes.NotFound, "Party not found.");
         _partyReader
             .GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PartySummary>(notFound));
+            .Returns(Result.Failure<ContactSummary>(notFound));
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 

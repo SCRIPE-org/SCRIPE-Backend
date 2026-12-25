@@ -43,7 +43,7 @@ public sealed class GetCustomFieldsQueryHandlerTests
         {
             new(
                 "id1",
-                "party.person",
+                "contacts.person",
                 "k1",
                 "L1",
                 null,
@@ -56,7 +56,7 @@ public sealed class GetCustomFieldsQueryHandlerTests
             ),
             new(
                 "id2",
-                "party.person",
+                "contacts.person",
                 "k2",
                 "L2",
                 null,

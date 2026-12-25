@@ -205,7 +205,7 @@ public sealed class DataExchangeCustomFieldHydrationTests
             athleteRepo,
             Substitute.For<IAcademyUnitOfWork>(),
             Substitute.For<IAthleteNumberGenerator>(),
-            Substitute.For<IPartyKernelContract>(),
+            Substitute.For<IContactsContract>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IFeatureChecker>(),
             CreateUser(tenantId),

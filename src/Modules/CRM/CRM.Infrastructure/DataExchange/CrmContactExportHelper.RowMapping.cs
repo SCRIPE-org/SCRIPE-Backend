@@ -10,7 +10,7 @@ internal static partial class CrmContactExportHelper
 {
     private static bool MatchesInMemoryFallbackSearch(
         CrmContactPartyRef contact,
-        CrmPartyMaskedSummaryDto? summary,
+        CrmContactMaskedSummaryDto? summary,
         string? email,
         string? phone,
         string? accountName,
@@ -66,7 +66,7 @@ internal static partial class CrmContactExportHelper
 
     private static Dictionary<string, string?> BuildExportRow(
         CrmContactPartyRef x,
-        CrmPartyMaskedSummaryDto? summary,
+        CrmContactMaskedSummaryDto? summary,
         string? email,
         string? phone,
         string? accountName,

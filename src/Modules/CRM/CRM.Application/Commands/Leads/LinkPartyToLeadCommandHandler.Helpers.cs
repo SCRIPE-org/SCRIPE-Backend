@@ -32,7 +32,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
             var decryptedOrg = _idEncryption.TryDecrypt(request.OrganizationPartyId);
             if (decryptedOrg.HasValue && decryptedOrg.Value != Guid.Empty)
             {
-                var summary = await _partyReadService.GetPartySummaryAsync(decryptedOrg.Value, ct);
+                var summary = await _partyReadService.GetContactSummaryAsync(decryptedOrg.Value, ct);
                 if (summary == null)
                 {
                     return (
@@ -53,7 +53,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
             var decryptedPerson = _idEncryption.TryDecrypt(request.PersonPartyId);
             if (decryptedPerson.HasValue && decryptedPerson.Value != Guid.Empty)
             {
-                var summary = await _partyReadService.GetPartySummaryAsync(
+                var summary = await _partyReadService.GetContactSummaryAsync(
                     decryptedPerson.Value,
                     ct
                 );
@@ -90,7 +90,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
 
             if (!organizationPartyId.HasValue && !string.IsNullOrWhiteSpace(orgName))
             {
-                organizationPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
+                organizationPartyId = await _partyWriteFacade.EnsureOrganizationContactAsync(
                     orgName,
                     null,
                     ct
@@ -99,7 +99,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
 
             if (!personPartyId.HasValue && !string.IsNullOrWhiteSpace(personName))
             {
-                personPartyId = await _partyWriteFacade.EnsurePersonPartyAsync(
+                personPartyId = await _partyWriteFacade.EnsurePersonContactAsync(
                     personName,
                     null,
                     ct

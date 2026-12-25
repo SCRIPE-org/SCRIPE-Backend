@@ -48,10 +48,10 @@ internal static partial class CrmAccountImportPreValidator
 
     private static async Task<(
         Dictionary<Guid, CrmAccountPartyRef> PreExistingByPartyId,
-        List<BatchPartyEnsureRequestItem> BatchItems
+        List<BatchContactEnsureRequestItem> BatchItems
     )> ResolveAccountPartyBatchItemsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,
@@ -68,9 +68,9 @@ internal static partial class CrmAccountImportPreValidator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        CrmPartyBatchMatchResult? partyLookup =
+        CrmContactBatchMatchResult? partyLookup =
             candidateOrgNames.Count > 0
-                ? await partyReadService.ResolvePartyIdsBatchAsync(
+                ? await partyReadService.ResolveContactIdsBatchAsync(
                     "Organization",
                     candidateOrgNames,
                     Array.Empty<string>(),
@@ -96,7 +96,7 @@ internal static partial class CrmAccountImportPreValidator
             }
         }
 
-        var batchItems = new List<BatchPartyEnsureRequestItem>(rows.Count);
+        var batchItems = new List<BatchContactEnsureRequestItem>(rows.Count);
         foreach (var row in rows)
         {
             if (
@@ -165,7 +165,7 @@ internal static partial class CrmAccountImportPreValidator
             if (!string.IsNullOrWhiteSpace(valid.OrgNameEn))
             {
                 batchItems.Add(
-                    new BatchPartyEnsureRequestItem(
+                    new BatchContactEnsureRequestItem(
                         row.RowNumber,
                         "Organization",
                         valid.OrgNameEn,

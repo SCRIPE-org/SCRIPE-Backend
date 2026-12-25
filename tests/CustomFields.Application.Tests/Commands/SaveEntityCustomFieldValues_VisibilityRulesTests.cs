@@ -107,22 +107,22 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         );
 
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
                 new EntityTypeItem(
-                    "party.person",
-                    "PartyKernel",
+                    "contacts.person",
+                    "Contacts",
                     "Party Person",
                     "الشخص",
-                    "party-people"
+                    "person-profiles"
                 )
             );
-        _currentUser.HasPermission("party-people.update").Returns(true);
+        _currentUser.HasPermission("person-profiles.update").Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _currentUser.EffectiveTenantId.Returns(TenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(OwnerId);
         _existence
-            .ExistsAsync("party.person", OwnerId, TenantId, Arg.Any<CancellationToken>())
+            .ExistsAsync("contacts.person", OwnerId, TenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         // Both fields have a Published FieldVersion twin. Rules hang off FieldVersion, so a twin is a
@@ -177,20 +177,20 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
     }
 
     private static SaveEntityCustomFieldValuesCommand Command(Dictionary<string, object?> values) =>
-        new("party.person", "encrypted-owner-id", values);
+        new("contacts.person", "encrypted-owner-id", values);
 
     /// <summary>"status" (the operand) and "reason" (the rule's target), both optional Text.</summary>
     private void SetUpFields(bool reasonRequired = false)
     {
         _definitions
-            .GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(
                 new List<Entity>
                 {
                     new()
                     {
                         Id = StatusFieldId,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = "status",
                         LabelEn = "Status",
                         ValueType = CustomFieldValueType.Text,
@@ -202,7 +202,7 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
                     new()
                     {
                         Id = ReasonFieldId,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = "reason",
                         LabelEn = "Termination Reason",
                         ValueType = CustomFieldValueType.Text,
@@ -235,7 +235,7 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
             ValueText = reason,
         };
         _values
-            .GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+            .GetByOwnerAsync("contacts.person", OwnerId, Arg.Any<CancellationToken>())
             .Returns(new List<ValueEntity> { statusRow, reasonRow });
         return (statusRow, reasonRow);
     }
@@ -503,7 +503,7 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         RuleReasonVisibleWhenStatusEquals("terminated");
         _currentUser.RestrictedFields.Returns(
-            new Dictionary<string, List<string>> { ["party-people"] = new() { "reason" } }
+            new Dictionary<string, List<string>> { ["person-profiles"] = new() { "reason" } }
         );
 
         var result = await _handler.Handle(

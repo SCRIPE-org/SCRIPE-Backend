@@ -9,7 +9,7 @@ using Identity.Domain.Enums;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Venue.Domain.Entities;
 using Venue.Infrastructure.Persistence;
 using Xunit;
@@ -36,9 +36,9 @@ public class DevSeedExhaustiveVerificationTests
         return new PostgreSqlIdentityDbContext(optionsBuilder.Options, dbOptions);
     }
 
-    private PartyKernelDbContext CreatePartyKernelContext()
+    private ContactsDbContext CreatePartyKernelContext()
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>();
+        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlContactsDbContext>();
         optionsBuilder.UseNpgsql(ConnectionString);
         var dbOptions = new DatabaseOptions
         {
@@ -46,7 +46,7 @@ public class DevSeedExhaustiveVerificationTests
             ConnectionString = ConnectionString,
             Schema = "party",
         };
-        return new PostgreSqlPartyKernelDbContext(optionsBuilder.Options, dbOptions);
+        return new PostgreSqlContactsDbContext(optionsBuilder.Options, dbOptions);
     }
 
     private VenueDbContext CreateVenueContext()
@@ -191,7 +191,7 @@ public class DevSeedExhaustiveVerificationTests
                 .CountAsync(r =>
                     r.TenantId == tenantId
                     && r.RelationshipType
-                        == global::PartyKernel.Domain.Enums.PartyRelationshipType.Guardian
+                        == global::Contacts.Domain.Enums.PartyRelationshipType.Guardian
                 );
             guardianCount.Should().BeGreaterThanOrEqualTo(80);
 

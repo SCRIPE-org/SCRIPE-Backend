@@ -38,7 +38,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public DualWriteIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -589,7 +589,7 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     }
 
     /// <summary>
-    /// The caller the create/save tests run as. Grants exactly <c>party-people.update</c>,
+    /// The caller the create/save tests run as. Grants exactly <c>person-profiles.update</c>,
     /// the one permission SaveEntityCustomFieldValuesCommandHandler checks.
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
@@ -598,12 +598,12 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             .Authenticated()
             .WithUsername("dual-write-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     /// <summary>
     /// The elevated caller the backfill and reconciliation tests run as.
     /// BackfillEntityFieldValuesCommandHandler and ReconcileEntityFieldValuesQueryHandler both
-    /// refuse a non-Super-Admin outright. Note it holds no <c>party-people.update</c>: those
+    /// refuse a non-Super-Admin outright. Note it holds no <c>person-profiles.update</c>: those
     /// tests never call Save, so granting it would be authority the scenario does not use.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
@@ -721,15 +721,15 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 
     /// <summary>Registers exactly the one entity type these tests need -- same shape
     /// as SaveEntityCustomFieldValuesCommandHandlerTests' own
-    /// "party.person"/"party-people" EntityTypeItem fixture.</summary>
+    /// "contacts.person"/"person-profiles" EntityTypeItem fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
         private static readonly EntityTypeItem PartyPerson = new(
             EntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

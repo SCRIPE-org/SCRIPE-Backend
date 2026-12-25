@@ -36,7 +36,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         Substitute.For<ICatalogPricingUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IPartyReader _parties = Substitute.For<IPartyReader>();
+    private readonly IContactReader _parties = Substitute.For<IContactReader>();
     private readonly ISchedulableResourceReader _resources =
         Substitute.For<ISchedulableResourceReader>();
     private readonly IFacilityResourceProfileReader _profiles =
@@ -118,7 +118,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             .Returns(true);
         _parties
             .GetByIdAsync(_tenantId, _partyId, Arg.Any<CancellationToken>())
-            .Returns(new PartySummary(_partyId, _tenantId, "Customer"));
+            .Returns(new ContactSummary(_partyId, _tenantId, "Customer"));
         _agreements
             .GetByPartyAndOfferingAsync(_partyId, _offeringId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerAgreementRate>());

@@ -108,7 +108,7 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             LabelAr = "مقاس القميص",

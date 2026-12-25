@@ -18,8 +18,8 @@ using DataTransfer.Infrastructure.Persistence;
 using DataTransfer.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using PartyKernel.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Services;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Services;
 
 namespace DataTransfer.Application.Tests;
 
@@ -27,7 +27,7 @@ namespace DataTransfer.Application.Tests;
 /// Unmocked end-to-end integration tests for the 5-entity CRM Data Exchange pipeline
 /// (<c>crm.account</c>, <c>crm.contact</c>, <c>crm.lead</c>, <c>crm.opportunity</c>, <c>crm.activity</c>)
 /// through real <see cref="DataExchangeOrchestrator"/>, <see cref="EntityLookupRegistry"/>,
-/// <see cref="CrmEntityLookupProvider"/>, real <see cref="CRMDbContext"/>, and real <see cref="PartyKernelDbContext"/>.
+/// <see cref="CrmEntityLookupProvider"/>, real <see cref="CRMDbContext"/>, and real <see cref="ContactsDbContext"/>.
 /// </summary>
 public sealed class CrmMultiSheetEndToEndTests
 {
@@ -126,7 +126,7 @@ public sealed class CrmMultiSheetEndToEndTests
         execute.Value.RejectedRows.Should().Be(6);
         execute.Value.HasRejectedWorkbook.Should().BeTrue();
 
-        // 3. Assert persisted cross-entity FK links in CRMDbContext & PartyKernelDbContext
+        // 3. Assert persisted cross-entity FK links in CRMDbContext & ContactsDbContext
         var acc1 = await harness
             .CrmDb.AccountPartyRefs.AsNoTracking()
             .SingleAsync(a => a.CommercialTierCode == "Gold");
@@ -361,7 +361,7 @@ public sealed class CrmMultiSheetEndToEndTests
         crmDb.ContactPartyRefs.AddRange(contact1, contact2);
         await crmDb.SaveChangesAsync();
 
-        var summariesMap = new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+        var summariesMap = new Dictionary<Guid, CrmContactMaskedSummaryDto>
         {
             [accPartyId] = new(
                 accPartyId,
@@ -373,7 +373,7 @@ public sealed class CrmMultiSheetEndToEndTests
             [contactParty1] = new(contactParty1, "Fahad Al-Dosari", "فهد الدوسري", "Person", true),
             [contactParty2] = new(contactParty2, "fahad@club.sa", "سارة علي", "Person", true),
         };
-        var contactsMap = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+        var contactsMap = new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>
         {
             [contactParty1] =
             [
@@ -385,52 +385,52 @@ public sealed class CrmMultiSheetEndToEndTests
             ],
         };
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(accPartyId, Arg.Any<CancellationToken>())
             .Returns(summariesMap[accPartyId]);
         partyRead
-            .GetPartySummaryAsync(contactParty1, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(contactParty1, Arg.Any<CancellationToken>())
             .Returns(summariesMap[contactParty1]);
         partyRead
-            .GetPartyContactPointsAsync(contactParty1, Arg.Any<CancellationToken>())
+            .GetContactPointsAsync(contactParty1, Arg.Any<CancellationToken>())
             .Returns(contactsMap[contactParty1]);
         // Deliberately give newer contact2 a LegalNameEn matching contact1's Email to confirm exact Email wins over name match
         partyRead
-            .GetPartySummaryAsync(contactParty2, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(contactParty2, Arg.Any<CancellationToken>())
             .Returns(summariesMap[contactParty2]);
         partyRead
-            .GetPartyContactPointsAsync(contactParty2, Arg.Any<CancellationToken>())
+            .GetContactPointsAsync(contactParty2, Arg.Any<CancellationToken>())
             .Returns(contactsMap[contactParty2]);
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(ci =>
             {
                 var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
-                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> res = ids.Where(
+                IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> res = ids.Where(
                         summariesMap.ContainsKey
                     )
                     .ToDictionary(id => id, id => summariesMap[id]);
                 return Task.FromResult(res);
             });
         partyRead
-            .GetPartyContactPointsBatchAsync(
+            .GetContactPointsBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(ci =>
             {
                 var ids = ci.ArgAt<IReadOnlyCollection<Guid>>(0);
-                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> res =
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> res =
                     ids.ToDictionary(
                         id => id,
                         id =>
                             contactsMap.TryGetValue(id, out var pts)
                                 ? pts
-                                : (IReadOnlyList<CrmPartyContactPointDto>)[]
+                                : (IReadOnlyList<CrmContactPointDto>)[]
                     );
                 return Task.FromResult(res);
             });
@@ -549,7 +549,7 @@ public sealed class CrmMultiSheetEndToEndTests
         DataExchangeOrchestrator Orchestrator,
         PostgreSqlDataTransferDbContext DataTransferDb,
         PostgreSqlCRMDbContext CrmDb,
-        PostgreSqlPartyKernelDbContext PartyDb,
+        PostgreSqlContactsDbContext PartyDb,
         IEntityLookupRegistry LookupRegistry,
         INotificationService NotificationService,
         ICurrentUser CurrentUser
@@ -574,16 +574,16 @@ public sealed class CrmMultiSheetEndToEndTests
             dbOpts,
             currentUser
         );
-        var partyDb = new PostgreSqlPartyKernelDbContext(
-            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+        var partyDb = new PostgreSqlContactsDbContext(
+            new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
                 .UseInMemoryDatabase($"party-{Guid.NewGuid():N}")
                 .Options,
             dbOpts,
             currentUser
         );
 
-        var partyRead = new CrmPartyReadService(partyDb, currentUser);
-        var partyWrite = new CrmPartyWriteFacade(partyDb, currentUser);
+        var partyRead = new CrmContactDirectoryReadService(partyDb, currentUser);
+        var partyWrite = new CrmContactDirectoryWriteFacade(partyDb, currentUser);
         var pipelineRepo = new CrmPipelineRepository(crmDb);
         var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
 

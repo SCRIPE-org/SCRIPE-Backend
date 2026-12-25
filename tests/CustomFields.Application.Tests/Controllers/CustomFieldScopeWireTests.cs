@@ -173,7 +173,7 @@ public sealed class CustomFieldScopeWireTests
 
     private static CreateCustomFieldRequest CreateRequest() =>
         new(
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,
@@ -187,7 +187,7 @@ public sealed class CustomFieldScopeWireTests
 
     private static string CreateJson(string scope) => $$"""
         {
-          "entityTypeKey": "party.person",
+          "entityTypeKey": "contacts.person",
           "key": "shirt_size",
           "labelEn": "Shirt size",
           "valueType": 0,

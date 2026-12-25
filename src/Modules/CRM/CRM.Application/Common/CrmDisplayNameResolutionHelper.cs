@@ -17,7 +17,7 @@ public static class CrmDisplayNameResolutionHelper
     > ResolveForOpportunitiesAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmOpportunity> opportunities,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountRepository,
         ICrmOpportunityRepository? opportunityRepository,
         ICrmTenantUserLookupReader? userLookupReader,
@@ -104,7 +104,7 @@ public static class CrmDisplayNameResolutionHelper
                 partyName = partySummary.LegalNameEn;
                 if (
                     string.Equals(
-                        partySummary.PartyKind,
+                        partySummary.ContactKind,
                         "Organization",
                         StringComparison.OrdinalIgnoreCase
                     )
@@ -112,7 +112,7 @@ public static class CrmDisplayNameResolutionHelper
                     accountName = partySummary.LegalNameEn;
                 else if (
                     string.Equals(
-                        partySummary.PartyKind,
+                        partySummary.ContactKind,
                         "Person",
                         StringComparison.OrdinalIgnoreCase
                     )
@@ -168,7 +168,7 @@ public static class CrmDisplayNameResolutionHelper
     public static Task<IReadOnlyDictionary<Guid, CrmRecordDisplayNames>> ResolveForLeadsAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmLead> leads,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountRepository,
         ICrmTenantUserLookupReader? userLookupReader,
         ICrmTenantTeamLookupReader? teamLookupReader,
@@ -185,28 +185,28 @@ public static class CrmDisplayNameResolutionHelper
         );
 
     public static async Task<
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>
     > BatchResolvePartiesAsync(
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken ct
     )
     {
         if (partyReadService == null || partyIds.Count == 0)
-            return new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+            return new Dictionary<Guid, CrmContactMaskedSummaryDto>();
 
         var distinct = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinct.Count == 0)
-            return new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+            return new Dictionary<Guid, CrmContactMaskedSummaryDto>();
 
-        var batch = await partyReadService.GetPartySummariesAsync(distinct, ct);
+        var batch = await partyReadService.GetContactSummariesAsync(distinct, ct);
         if (batch is { Count: > 0 })
             return batch;
 
-        var dict = new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        var dict = new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         foreach (var id in distinct)
         {
-            var item = await partyReadService.GetPartySummaryAsync(id, ct);
+            var item = await partyReadService.GetContactSummaryAsync(id, ct);
             if (item != null)
                 dict[id] = item;
         }
@@ -251,27 +251,27 @@ public static class CrmDisplayNameResolutionHelper
     }
 
     public static async Task<
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>>
     > BatchResolveContactPointsAsync(
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         IReadOnlyCollection<Guid> partyIds,
         CancellationToken ct
     )
     {
         if (partyReadService == null || partyIds.Count == 0)
-            return new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+            return new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
 
         var distinct = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinct.Count == 0)
-            return new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+            return new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
 
-        var batch = await partyReadService.GetPartyContactPointsBatchAsync(distinct, ct);
+        var batch = await partyReadService.GetContactPointsBatchAsync(distinct, ct);
         if (batch is { Count: > 0 })
             return batch;
 
-        var dict = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        var dict = new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         foreach (var id in distinct)
-            dict[id] = await partyReadService.GetPartyContactPointsAsync(id, ct);
+            dict[id] = await partyReadService.GetContactPointsAsync(id, ct);
         return dict;
     }
 

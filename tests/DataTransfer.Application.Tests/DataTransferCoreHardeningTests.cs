@@ -800,7 +800,7 @@ public sealed class DataTransferCoreHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                EntityKey = "party.organization",
+                EntityKey = "contacts.organization",
                 ExternalKey = "ORG-EXT-1",
                 InternalEntityId = existingOrgId,
             }
@@ -808,7 +808,7 @@ public sealed class DataTransferCoreHardeningTests
         await dtDb.SaveChangesAsync();
 
         var personProvider = new StubEntityProvider(
-            entityKey: "party.person",
+            entityKey: "contacts.person",
             displayNameEn: "People",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
@@ -827,7 +827,7 @@ public sealed class DataTransferCoreHardeningTests
         );
 
         var orgProvider = new StubEntityProvider(
-            entityKey: "party.organization",
+            entityKey: "contacts.organization",
             displayNameEn: "Organizations",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
@@ -847,12 +847,12 @@ public sealed class DataTransferCoreHardeningTests
 
         var capturedPayloads = new List<DataExchangeRowPayload>();
         var contactPointProvider = new StubEntityProvider(
-            entityKey: "party.contact-point",
+            entityKey: "contacts.contact-point",
             displayNameEn: "Contact Points",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
             requiredImportPerm: "party.import",
-            parentKeys: ["party.person", "party.organization"],
+            parentKeys: ["contacts.person", "contacts.organization"],
             columns:
             [
                 new DataExchangeColumnDescriptor(
@@ -900,14 +900,14 @@ public sealed class DataTransferCoreHardeningTests
 
         lookupRegistry
             .ResolveByNaturalKeysBatchAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<IReadOnlyList<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Result.Success(personHits));
         lookupRegistry
             .ResolveByNaturalKeysBatchAsync(
-                "party.organization",
+                "contacts.organization",
                 Arg.Any<IReadOnlyList<string>>(),
                 Arg.Any<CancellationToken>()
             )
@@ -919,7 +919,7 @@ public sealed class DataTransferCoreHardeningTests
             dtDb,
             [personProvider, orgProvider, contactPointProvider],
             lookupRegistry: lookupRegistry,
-            registeredEntityKeys: ["party.person", "party.organization"]
+            registeredEntityKeys: ["contacts.person", "contacts.organization"]
         );
 
         // Two rows share PartyRef="Ahmed Zizo" with distinct Type+Value -> composite natural key must allow BOTH;
@@ -934,7 +934,7 @@ public sealed class DataTransferCoreHardeningTests
 
         using var csvStream = new MemoryStream(Encoding.UTF8.GetBytes(csvText));
         var inspected = await orchestrator.InspectUploadAsync(
-            "party.contact-point",
+            "contacts.contact-point",
             csvStream,
             "contacts.csv",
             multiSheet: false
@@ -953,7 +953,7 @@ public sealed class DataTransferCoreHardeningTests
                 UploadId: inspected.Value.UploadId,
                 Format: "csv",
                 OriginalFileName: "contacts.csv",
-                EntityKey: "party.contact-point",
+                EntityKey: "contacts.contact-point",
                 IsMultiSheet: false,
                 Mode: DataExchangeImportMode.Upsert,
                 OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,

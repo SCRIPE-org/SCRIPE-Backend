@@ -31,7 +31,7 @@ public sealed class FinanceCommandHandlersTests
     private readonly IFinanceUnitOfWork _unitOfWork = Substitute.For<IFinanceUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IPartyReader _parties = Substitute.For<IPartyReader>();
+    private readonly IContactReader _parties = Substitute.For<IContactReader>();
     private readonly IPriceSnapshotFinanceReader _priceSnapshots =
         Substitute.For<IPriceSnapshotFinanceReader>();
     private readonly IFacilityResourceProfileReader _profiles =
@@ -52,10 +52,10 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("invoice").Returns(Guid.NewGuid());
         _parties
             .GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_customerId, _tenantId, "Customer")));
+            .Returns(Result.Success(new ContactSummary(_customerId, _tenantId, "Customer")));
         _parties
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_payerId, _tenantId, "Payer")));
+            .Returns(Result.Success(new ContactSummary(_payerId, _tenantId, "Payer")));
         _invoices
             .InvoiceNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
@@ -240,7 +240,7 @@ public sealed class FinanceCommandHandlersTests
     {
         _parties
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<PartySummary>(Error.NotFound(ErrorCodes.NotFound, "missing")));
+            .Returns(Result.Failure<ContactSummary>(Error.NotFound(ErrorCodes.NotFound, "missing")));
 
         var result = await CreateInvoiceHandler()
             .Handle(

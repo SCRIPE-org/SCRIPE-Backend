@@ -29,7 +29,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         Substitute.For<ISchedulableResourceRepository>();
     private readonly IBookingStatusHistoryRepository _historyRepo =
         Substitute.For<IBookingStatusHistoryRepository>();
-    private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
+    private readonly IContactReader _partyReader = Substitute.For<IContactReader>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _uow = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -83,7 +83,7 @@ public sealed class BookingSlotPolicyLifecycleTests
 
         _partyReader
             .GetByIdAsync(_tenantId, _partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_partyId, _tenantId, "Ahmed Customer")));
+            .Returns(Result.Success(new ContactSummary(_partyId, _tenantId, "Ahmed Customer")));
 
         _features
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

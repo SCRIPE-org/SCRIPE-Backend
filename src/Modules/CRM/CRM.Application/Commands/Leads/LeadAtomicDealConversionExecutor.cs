@@ -21,7 +21,7 @@ internal static class LeadAtomicDealConversionExecutor
         IIdEncryptionService idEncryption,
         ICrmOpportunityRepository? opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
-        ICrmPartyWriteFacade? partyWriteFacade,
+        ICrmContactDirectoryWriteFacade? partyWriteFacade,
         ICrmAccountPartyRefRepository? accountPartyRefRepository,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
         CancellationToken ct
@@ -163,7 +163,7 @@ internal static class LeadAtomicDealConversionExecutor
 
     private static async Task ProvisionMissingPartiesAsync(
         CrmLead lead,
-        ICrmPartyWriteFacade? partyWriteFacade,
+        ICrmContactDirectoryWriteFacade? partyWriteFacade,
         CancellationToken ct
     )
     {
@@ -183,10 +183,10 @@ internal static class LeadAtomicDealConversionExecutor
             : lead.SubmissionContactName?.Trim();
 
         Guid? provisionedOrg = !string.IsNullOrWhiteSpace(orgName)
-            ? await partyWriteFacade.EnsureOrganizationPartyAsync(orgName, null, ct)
+            ? await partyWriteFacade.EnsureOrganizationContactAsync(orgName, null, ct)
             : null;
         Guid? provisionedPerson = !string.IsNullOrWhiteSpace(personName)
-            ? await partyWriteFacade.EnsurePersonPartyAsync(personName, null, ct)
+            ? await partyWriteFacade.EnsurePersonContactAsync(personName, null, ct)
             : null;
 
         var targetPartyForContacts = provisionedOrg ?? provisionedPerson;

@@ -46,7 +46,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         LoadModuleAssembly("Marketplace.Application");
         LoadModuleAssembly("Media.Application");
         LoadModuleAssembly("OrganizationCore.Application");
-        LoadModuleAssembly("PartyKernel.Application");
+        LoadModuleAssembly("Contacts.Application");
         LoadModuleAssembly("Plugins.Application");
         LoadModuleAssembly("Venue.Application");
         LoadModuleAssembly("WorkManagement.Application");

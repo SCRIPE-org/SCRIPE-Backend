@@ -83,11 +83,11 @@ public static class DependencyInjection
 
         // Safe fallback for CRM Party and Follow-up seam in isolated unit testing
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
-            Core.Application.Abstractions.Crm.ICrmPartyReadService,
+            Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService,
             FallbackCrmPartyService
         >(services);
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
-            Core.Application.Abstractions.Crm.ICrmPartyWriteFacade,
+            Core.Application.Abstractions.Crm.ICrmContactDirectoryWriteFacade,
             FallbackCrmPartyService
         >(services);
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<

@@ -49,10 +49,10 @@ internal static partial class CrmAccountImportPreValidator
         Dictionary<Guid, CrmAccountPartyRef> PreExistingByPartyId,
         Dictionary<int, PreValidatedAccountRow> PreValidated,
         HashSet<int> FailedRows,
-        List<BatchPartyEnsureRequestItem> BatchItems
+        List<BatchContactEnsureRequestItem> BatchItems
     )> PrepareChunkAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,

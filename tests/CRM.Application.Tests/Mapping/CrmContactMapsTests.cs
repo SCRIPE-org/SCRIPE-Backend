@@ -136,7 +136,7 @@ public class CrmContactMapsTests
             RowVersion = new byte[] { 5, 6, 7, 8 },
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
+        var personSummary = new CrmContactMaskedSummaryDto(
             personPartyId,
             "Ali Maaloul",
             "علي معلول",
@@ -144,7 +144,7 @@ public class CrmContactMapsTests
             true
         );
 
-        var accountSummary = new CrmPartyMaskedSummaryDto(
+        var accountSummary = new CrmContactMaskedSummaryDto(
             accountId,
             "Al-Ahly SC",
             "النادي الأهلي",
@@ -190,7 +190,7 @@ public class CrmContactMapsTests
             JobTitleSnapshot = "Liaison Officer",
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
+        var personSummary = new CrmContactMaskedSummaryDto(
             personPartyId,
             "Percy Tau",
             null,
@@ -229,7 +229,7 @@ public class CrmContactMapsTests
             JobTitleSnapshot = "Commercial Representative",
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
+        var personSummary = new CrmContactMaskedSummaryDto(
             personPartyId,
             "Emam Ashour",
             null,

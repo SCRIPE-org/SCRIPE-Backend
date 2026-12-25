@@ -64,10 +64,10 @@ internal sealed class FakeIdEncryptionService : IIdEncryptionService
 internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
 {
     /// <summary>Owned by PartyKernel, guarded by the <c>party-people</c> resource.</summary>
-    public const string PartyPersonKey = "party.person";
+    public const string PartyPersonKey = "contacts.person";
 
     /// <summary>The permission resource guarding <see cref="PartyPersonKey"/>.</summary>
-    public const string PartyPersonResource = "party-people";
+    public const string PartyPersonResource = "person-profiles";
 
     /// <summary>Owned by Communication, guarded by the <c>message-templates</c> resource.</summary>
     public const string MessageTemplateKey = "communication.message-template";
@@ -77,7 +77,7 @@ internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
 
     private static readonly EntityTypeItem PartyPerson = new(
         PartyPersonKey,
-        "PartyKernel",
+        "Contacts",
         "Party Person",
         "الشخص",
         PartyPersonResource

@@ -114,10 +114,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     public async Task Handle_ShouldValidateOwnerEntityTypeKey_AgainstRegistry()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _entityTypes.IsRegistered("party.person").Returns(false);
+        _entityTypes.IsRegistered("contacts.person").Returns(false);
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 
@@ -129,10 +129,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldAllowRegisteredOwnerEntityTypeKey_WhenTheIdExists()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityExistence
             .ExistsAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<Guid>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
@@ -142,7 +142,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 
@@ -153,10 +153,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenOwnerEntityTypeKeyIsRegistered_ButIdDoesNotExist()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityExistence
             .ExistsAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<Guid>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
@@ -166,7 +166,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _l["workManagement.ownerEntityNotFound", Arg.Any<object>()].Returns("not found");
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 

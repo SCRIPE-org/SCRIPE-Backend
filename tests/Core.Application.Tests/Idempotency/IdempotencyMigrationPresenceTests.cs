@@ -19,7 +19,7 @@ using Media.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence;
@@ -59,7 +59,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         services.AddModuleReceiptContext<MarketplaceDbContext>("Marketplace");
         services.AddModuleReceiptContext<MediaDbContext>("Media");
         services.AddModuleReceiptContext<OrganizationCoreDbContext>("OrganizationCore");
-        services.AddModuleReceiptContext<PartyKernelDbContext>("PartyKernel");
+        services.AddModuleReceiptContext<ContactsDbContext>("Contacts");
         services.AddModuleReceiptContext<PluginsDbContext>("Plugins");
         services.AddModuleReceiptContext<VenueDbContext>("Venue");
         services.AddModuleReceiptContext<WorkManagementDbContext>("WorkManagement");

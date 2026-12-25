@@ -28,7 +28,7 @@ public sealed partial class CreateBookingDraftCommandHandler
     private readonly IReservationRepository _reservationRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
     private readonly IBookingStatusHistoryRepository _historyRepository;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _partyReader;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -57,7 +57,7 @@ public sealed partial class CreateBookingDraftCommandHandler
         IReservationRepository reservationRepository,
         ISchedulableResourceRepository resourceRepository,
         IBookingStatusHistoryRepository historyRepository,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,

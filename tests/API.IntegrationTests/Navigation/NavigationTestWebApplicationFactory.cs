@@ -19,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Venue.Infrastructure.Persistence;
@@ -139,10 +139,10 @@ public sealed class NavigationTestWebApplicationFactory
                 typeof(SqlServerMediaDbContext),
                 typeof(OracleMediaDbContext),
                 typeof(PostgreSqlMediaDbContext),
-                typeof(PartyKernelDbContext),
-                typeof(SqlServerPartyKernelDbContext),
-                typeof(OraclePartyKernelDbContext),
-                typeof(PostgreSqlPartyKernelDbContext),
+                typeof(ContactsDbContext),
+                typeof(SqlServerContactsDbContext),
+                typeof(OracleContactsDbContext),
+                typeof(PostgreSqlContactsDbContext),
                 typeof(AnalyticsDbContext),
                 typeof(SqlServerAnalyticsDbContext),
                 typeof(OracleAnalyticsDbContext),
@@ -222,7 +222,7 @@ public sealed class NavigationTestWebApplicationFactory
                 "Communication",
                 "Integrations",
                 "Media",
-                "PartyKernel",
+                "Contacts",
                 "Analytics",
                 "Venue",
                 "CatalogPricing",
@@ -283,10 +283,10 @@ public sealed class NavigationTestWebApplicationFactory
                 "Integrations"
             );
             RegisterModule<MediaDbContext, PostgreSqlMediaDbContext>(services, connStr, "Media");
-            RegisterModule<PartyKernelDbContext, PostgreSqlPartyKernelDbContext>(
+            RegisterModule<ContactsDbContext, PostgreSqlContactsDbContext>(
                 services,
                 connStr,
-                "PartyKernel"
+                "Contacts"
             );
             RegisterModule<AnalyticsDbContext, PostgreSqlAnalyticsDbContext>(
                 services,

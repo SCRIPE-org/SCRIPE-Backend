@@ -22,7 +22,7 @@ public sealed partial class CreateAccountCommandHandler
 
         if (!string.IsNullOrWhiteSpace(request.OrganizationNameEn) && _partyWriteFacade != null)
         {
-            var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
+            var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationContactAsync(
                 request.OrganizationNameEn.Trim(),
                 request.OrganizationNameAr?.Trim(),
                 ct
@@ -142,17 +142,17 @@ public sealed partial class CreateAccountCommandHandler
         return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
     }
 
-    private async Task<CrmPartyMaskedSummaryDto?> ResolvePartySummaryAsync(
+    private async Task<CrmContactMaskedSummaryDto?> ResolvePartySummaryAsync(
         Guid partyId,
         string? fallbackNameEn,
         string? fallbackNameAr,
         CancellationToken ct
     )
     {
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        CrmContactMaskedSummaryDto? partySummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct);
+            partySummary = await _partyReadService.GetContactSummaryAsync(partyId, ct);
         }
         catch
         { /* Graceful fallback */
@@ -160,7 +160,7 @@ public sealed partial class CreateAccountCommandHandler
 
         if (partySummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
         {
-            partySummary = new CrmPartyMaskedSummaryDto(
+            partySummary = new CrmContactMaskedSummaryDto(
                 partyId,
                 fallbackNameEn.Trim(),
                 fallbackNameAr?.Trim(),

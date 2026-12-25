@@ -93,7 +93,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public NewValueTypesIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -1001,7 +1001,7 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     }
 
     /// <summary>
-    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// The caller these tests run as. Grants exactly <c>person-profiles.update</c>, the one
     /// permission SaveEntityCustomFieldValuesCommandHandler checks.
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
@@ -1010,7 +1010,7 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             .Authenticated()
             .WithUsername("new-value-types-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     /// <summary>
     /// The elevated caller the reconciliation handler is constructed with.
@@ -1098,10 +1098,10 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     {
         private static readonly EntityTypeItem PartyPerson = new(
             EntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

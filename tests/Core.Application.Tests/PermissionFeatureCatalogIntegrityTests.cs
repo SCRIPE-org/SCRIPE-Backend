@@ -32,7 +32,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         typeof(Marketplace.Infrastructure.Providers.MarketplaceFeatureProvider).Assembly,
         typeof(Media.Infrastructure.Providers.MediaFeatureProvider).Assembly,
         typeof(OrganizationCore.Infrastructure.Providers.OrganizationCoreFeatureProvider).Assembly,
-        typeof(PartyKernel.Infrastructure.Providers.PartyKernelFeatureProvider).Assembly,
+        typeof(Contacts.Infrastructure.Providers.ContactsFeatureProvider).Assembly,
         typeof(Plugins.Infrastructure.Providers.PluginsFeatureProvider).Assembly,
         typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
         typeof(WorkManagement.Infrastructure.Providers.WorkManagementFeatureProvider).Assembly,
@@ -124,9 +124,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
             UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
 
         // Granular DataExchange or reserved action variants not mapped to active controller routes
-        ["parties.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-        ["parties.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-        ["parties.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["invoices.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["commissions.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["user_subscriptions.delete"] =

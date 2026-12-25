@@ -1,0 +1,233 @@
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using NSubstitute;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
+using Contacts.Infrastructure.Services;
+
+namespace Contacts.Application.Tests.Services;
+
+public class PartyKernelContractIntegrityTests
+{
+    private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
+    private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
+    private readonly IPartyRelationshipRepository _relationships =
+        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactPointRepository _contactPoints =
+        Substitute.For<IContactPointRepository>();
+    private readonly IPartyPersonCreateReceiptRepository _receipts =
+        Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
+
+    private readonly ContactsContract _sut;
+
+    public PartyKernelContractIntegrityTests()
+    {
+        _sut = new ContactsContract(
+            _parties,
+            _people,
+            _relationships,
+            _contactPoints,
+            _receipts,
+            _unitOfWork
+        );
+    }
+
+    [Fact]
+    public async Task GetOrCreatePersonParty_SearchBeforeCreate_FindsExistingPersonByPhone()
+    {
+        var tenantId = Guid.NewGuid();
+        var existingPartyId = Guid.NewGuid();
+        var phone = "+966501112233";
+
+        var matchingContact = new ContactPoint
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ContactId = existingPartyId,
+            Type = ContactPointType.Phone,
+            Value = phone,
+        };
+
+        _contactPoints
+            .GetPagedAsync(1, 20, phone, Arg.Any<CancellationToken>())
+            .Returns((new List<ContactPoint> { matchingContact }, 1));
+
+        var result = await _sut.GetOrCreatePersonContactAsync(
+            tenantId,
+            "Omar Al-Mansoor",
+            "Omar",
+            "Al-Mansoor",
+            null,
+            false,
+            phone: phone
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(existingPartyId);
+
+        // Verify no duplicate party was created
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PersonProfile>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetOrCreatePersonParty_SearchBeforeCreate_FindsExistingPersonByNameAndBirthDate()
+    {
+        var tenantId = Guid.NewGuid();
+        var existingPartyId = Guid.NewGuid();
+        var dob = new DateOnly(2014, 5, 20);
+
+        var existingPerson = new PersonProfile
+        {
+            TenantId = tenantId,
+            ContactId = existingPartyId,
+            FullName = "Tariq Aziz",
+            DateOfBirth = DateTime.SpecifyKind(dob.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc),
+        };
+
+        _contactPoints
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((new List<ContactPoint>(), 0));
+
+        _people
+            .GetPagedAsync(1, 100, "Tariq Aziz", Arg.Any<CancellationToken>())
+            .Returns((new List<PersonProfile> { existingPerson }, 1));
+
+        var result = await _sut.GetOrCreatePersonContactAsync(
+            tenantId,
+            "Tariq Aziz",
+            "Tariq",
+            "Aziz",
+            dob,
+            isMinor: true
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(existingPartyId);
+
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetOrCreatePersonParty_IdempotentRetryWithKey_ReturnsExistingPartyFromReceipt()
+    {
+        var tenantId = Guid.NewGuid();
+        var existingPartyId = Guid.NewGuid();
+        var idempotencyKey = "INTAKE-ATHLETE-2026-XYZ";
+
+        var receipt = new PersonProfileCreateReceipt
+        {
+            TenantId = tenantId,
+            KeyHash = "SOME-HASH",
+            RequestHash = "SOME-REQ-HASH",
+            ContactId = existingPartyId,
+        };
+
+        _receipts
+            .FindAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(receipt);
+
+        var result = await _sut.GetOrCreatePersonContactAsync(
+            tenantId,
+            "New Athlete",
+            "New",
+            "Athlete",
+            null,
+            false,
+            idempotencyKey: idempotencyKey
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(existingPartyId);
+
+        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureGuardianRelationship_ValidParties_CreatesAndReturnsRelationship()
+    {
+        var tenantId = Guid.NewGuid();
+        var guardianId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+
+        _parties
+            .GetByIdAsync(guardianId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = guardianId, TenantId = tenantId });
+
+        _parties
+            .GetByIdAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = childId, TenantId = tenantId });
+
+        _relationships
+            .GetPagedAsync(tenantId, 1, 100, null, guardianId, Arg.Any<CancellationToken>())
+            .Returns((new List<ContactRelationship>(), 0));
+
+        var result = await _sut.EnsureGuardianRelationshipAsync(tenantId, guardianId, childId);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.GuardianContactId.Should().Be(guardianId);
+        result.Value.ChildContactId.Should().Be(childId);
+        result.Value.RelationshipType.Should().Be("Guardian");
+
+        await _relationships
+            .Received(1)
+            .AddAsync(
+                Arg.Is<ContactRelationship>(r =>
+                    r.TenantId == tenantId
+                    && r.SourceContactId == guardianId
+                    && r.TargetContactId == childId
+                    && r.RelationshipType == PartyRelationshipType.Guardian
+                ),
+                Arg.Any<CancellationToken>()
+            );
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureGuardianRelationship_IdenticalGuardianAndChild_FailsValidation()
+    {
+        var tenantId = Guid.NewGuid();
+        var samePartyId = Guid.NewGuid();
+
+        // Attempting to link person to themselves as guardian
+        var result = await _sut.EnsureGuardianRelationshipAsync(tenantId, samePartyId, samePartyId);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("InvalidRelationship");
+        await _relationships
+            .DidNotReceive()
+            .AddAsync(Arg.Any<ContactRelationship>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureGuardianRelationship_MissingGuardian_FailsWithGuardianNotFound()
+    {
+        var tenantId = Guid.NewGuid();
+        var missingGuardianId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+
+        _parties
+            .GetByIdAsync(missingGuardianId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
+
+        var result = await _sut.EnsureGuardianRelationshipAsync(
+            tenantId,
+            missingGuardianId,
+            childId
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be("GuardianNotFound");
+    }
+}

@@ -107,7 +107,7 @@ public sealed class FieldVisibilityRuleCrudTests
         {
             Id = FieldId,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "reason",
             LabelEn = "Reason",
             ValueType = CustomFieldValueType.Text,

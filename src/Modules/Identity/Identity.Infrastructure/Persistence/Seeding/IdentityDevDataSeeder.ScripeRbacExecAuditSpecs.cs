@@ -17,8 +17,8 @@ public partial class IdentityDevDataSeeder
             crm.leads.read crm.opportunities.read
             crm.overview.read crm.pipelines.read crm.reports.export crm.reports.read
             dashboard.view departments.view facilities.view finance.payments.view
-            finance.receivables.view legal-entities.view notifications.view parties.view
-            party-organizations.view party-people.view permissions.view reservations.view
+            finance.receivables.view legal-entities.view notifications.view contacts.view
+            organization-profiles.view person-profiles.view permissions.view reservations.view
             roles.view security.view staff-members.view teams.view tenant_plans.view
             tenants.view_admins tenants.view_details tenants.view_roles
             tenants.view_subTenants user_groups.view user_subscriptions.view
@@ -59,8 +59,8 @@ public partial class IdentityDevDataSeeder
             finance.receivables.view identity_providers.view integrations.view
             legal-entities.view maintenance-blocks.view medias.view menus.view
             merge-candidates.view message-templates.view notifications.view oauth_apps.view
-            parties.view party-organizations.view party-people.view party-relationships.view
-            party-roles.view permissions.view qualifications.view recycle_bin.view
+            contacts.view organization-profiles.view person-profiles.view contact-relationships.view
+            contact-roles.view permissions.view qualifications.view recycle_bin.view
             reservations.view roles.view schedulable-resources.view security.view sites.view
             staff-assignments.view staff-availabilities.view staff-competencies.view
             staff-members.view teams.view tenant_feature_definitions.view

@@ -175,7 +175,7 @@ public sealed class OptionSetBindingTests
         {
             Id = fv.FieldDefinitionId,
             TenantId = fv.TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_color",
             LabelEn = "Shirt Color",
             ValueType = CustomFieldValueType.Select,

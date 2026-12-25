@@ -209,7 +209,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         new()
         {
             Id = id,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "dob",
             LabelEn = "Date of birth",
             ValueType = CustomFieldValueType.Date,
@@ -219,7 +219,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         new()
         {
             Id = id,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "notes",
             LabelEn = "Notes",
             ValueType = CustomFieldValueType.Text,
@@ -246,7 +246,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
             Id = id,
             TenantId = tenantId,
             CustomFieldId = customFieldId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             ValueDate = valueDate,
             ValueDateOnly = valueDateOnly,
@@ -264,7 +264,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             FieldDefinitionId = definitionId,
             FieldVersionId = versionId,

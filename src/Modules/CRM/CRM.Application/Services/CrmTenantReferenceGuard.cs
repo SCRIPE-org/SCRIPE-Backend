@@ -11,7 +11,7 @@ namespace CRM.Application.Services;
 /// </summary>
 public sealed class CrmTenantReferenceGuard : ICrmTenantReferenceGuard
 {
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly ICrmAccountPartyRefRepository _accountRepository;
     private readonly ICrmContactPartyRefRepository _contactRepository;
     private readonly ICrmLeadRepository _leadRepository;
@@ -19,7 +19,7 @@ public sealed class CrmTenantReferenceGuard : ICrmTenantReferenceGuard
     private readonly ICrmTenantTeamLookupReader _teamLookupReader;
 
     public CrmTenantReferenceGuard(
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         ICrmAccountPartyRefRepository accountRepository,
         ICrmContactPartyRefRepository contactRepository,
         ICrmLeadRepository leadRepository,

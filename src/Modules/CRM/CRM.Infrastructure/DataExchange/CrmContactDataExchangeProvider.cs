@@ -12,8 +12,8 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed class CrmContactDataExchangeProvider(
     CRMDbContext db,
-    ICrmPartyReadService partyReadService,
-    ICrmPartyWriteFacade? partyWriteFacade = null,
+    ICrmContactDirectoryReadService partyReadService,
+    ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null

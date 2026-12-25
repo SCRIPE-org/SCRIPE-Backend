@@ -42,7 +42,7 @@ public sealed class ExportSchemaQueryHandlerTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("party.person")]
+    [InlineData("contacts.person")]
     [InlineData("unregistered-and-untrusted")]
     public async Task Handle_ShouldReturnStableConflictBeforeValidationOrRepositoryAccess(
         string? entityTypeKey

@@ -202,7 +202,7 @@ public sealed class AstraFlowTestingDoublesTests
             .GetByIdAsync(reservation.ResourceId, Arg.Any<CancellationToken>())
             .Returns(resource);
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         var emailSender = Substitute.For<IEmailSender>();
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -264,7 +264,7 @@ public sealed class AstraFlowTestingDoublesTests
             .GetByIdAsync(reservationId, Arg.Any<CancellationToken>())
             .Returns((Reservation?)null);
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         var emailSender = Substitute.For<IEmailSender>();
 
         var currentUser = Substitute.For<ICurrentUser>();

@@ -117,7 +117,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Id = partiesPermId,
                 Resource = "parties",
                 Action = "view",
-                RequiredModule = "PartyKernel",
+                RequiredModule = "Contacts",
                 IsActive = true,
             }
         );
@@ -319,7 +319,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("crm.opportunities", "read", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("users", "view", "Identity", isGloballyAvailable: true),
-                Def("parties", "view", "PartyKernel", isGloballyAvailable: true)
+                Def("parties", "view", "Contacts", isGloballyAvailable: true)
             ),
         ]);
         var featureChecker = Substitute.For<IFeatureChecker>();

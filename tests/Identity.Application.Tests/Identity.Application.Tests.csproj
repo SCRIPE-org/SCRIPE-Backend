@@ -37,7 +37,7 @@
     <ProjectReference Include="..\..\src\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
     <!-- AdminReader/UserReader cross-module read adapters (F-18b). Same layering as
          Hrms.Application.Tests -> Hrms.Infrastructure and
-         PartyKernel.Application.Tests -> PartyKernel.Infrastructure. -->
+         Contacts.Application.Tests -> Contacts.Infrastructure. -->
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

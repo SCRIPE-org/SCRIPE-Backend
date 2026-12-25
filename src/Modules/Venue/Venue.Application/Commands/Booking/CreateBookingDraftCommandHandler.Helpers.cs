@@ -141,7 +141,7 @@ public sealed partial class CreateBookingDraftCommandHandler
         int Quantity
     );
 
-    /// <summary>Decrypts and validates a party id fail-closed via IPartyReader (D-25) — a foreign or missing party id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
+    /// <summary>Decrypts and validates a party id fail-closed via IContactReader (D-25) — a foreign or missing party id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
     private async Task<Result<Guid>> ResolvePartyAsync(
         Guid tenantId,
         string encryptedPartyId,
@@ -163,6 +163,6 @@ public sealed partial class CreateBookingDraftCommandHandler
             return Result.Failure<Guid>(partyResult.Error);
         }
 
-        return Result.Success(partyResult.Value.PartyId);
+        return Result.Success(partyResult.Value.ContactId);
     }
 }

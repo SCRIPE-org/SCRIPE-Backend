@@ -22,7 +22,7 @@ namespace CustomFields.Application.Tests.Services;
 public class EntityReferenceCleanupServiceTests
 {
     private const string TargetKey = "hrms.staff-member";
-    private const string OwnerKey = "party.person";
+    private const string OwnerKey = "contacts.person";
 
     private static readonly Guid TenantId = Guid.NewGuid();
 

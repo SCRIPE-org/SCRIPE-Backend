@@ -24,7 +24,7 @@ internal static class FinanceQuerySupport
         Func<Task<IReadOnlyList<T>>> fetchBoundedAsync,
         Func<T, Guid> getPayerId,
         Func<T, Guid> getId,
-        IPartyReader parties,
+        IContactReader parties,
         Guid tenantId,
         CancellationToken ct
     )
@@ -73,7 +73,7 @@ internal static class FinanceQuerySupport
         string? sortDirection,
         Func<T, Guid> getPayerId,
         Func<T, Guid> getId,
-        IPartyReader parties,
+        IContactReader parties,
         Guid tenantId,
         bool sliceToPage,
         CancellationToken ct
@@ -118,7 +118,7 @@ internal static class FinanceQuerySupport
     }
 
     public static async Task<IReadOnlyDictionary<Guid, string>> ResolvePartyDisplayNamesAsync(
-        IPartyReader parties,
+        IContactReader parties,
         Guid tenantId,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
@@ -136,7 +136,7 @@ internal static class FinanceQuerySupport
     }
 
     public static async Task<string?> ResolvePartyDisplayNameAsync(
-        IPartyReader parties,
+        IContactReader parties,
         Guid tenantId,
         Guid partyId,
         CancellationToken ct

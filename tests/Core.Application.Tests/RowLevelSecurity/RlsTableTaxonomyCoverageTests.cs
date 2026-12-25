@@ -544,7 +544,7 @@ public sealed class RlsTableTaxonomyCoverageTests
             "Marketplace.Infrastructure",
             "Media.Infrastructure",
             "OrganizationCore.Infrastructure",
-            "PartyKernel.Infrastructure",
+            "Contacts.Infrastructure",
             "Plugins.Infrastructure",
             "SportsCore.Infrastructure",
             "Venue.Infrastructure",

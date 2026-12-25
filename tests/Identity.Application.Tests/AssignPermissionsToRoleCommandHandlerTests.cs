@@ -151,7 +151,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         var permissionId = Guid.NewGuid();
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
-        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _currentUser.Permissions.Returns(new[] { "person-profiles.update" });
         _roleRepository
             .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(SomeRole(roleId));
@@ -166,13 +166,13 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
                     new Permission
                     {
                         Id = permissionId,
-                        Resource = "party-people",
+                        Resource = "person-profiles",
                         Action = "update",
                     },
                 }
             );
         _requiredFields
-            .GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+            .GetRequiredFieldKeysAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "salary" });
 
         var handler = CreateHandler();
@@ -201,7 +201,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         var permissionId = Guid.NewGuid();
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
-        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _currentUser.Permissions.Returns(new[] { "person-profiles.update" });
         _roleRepository
             .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(SomeRole(roleId));
@@ -216,7 +216,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
                     new Permission
                     {
                         Id = permissionId,
-                        Resource = "party-people",
+                        Resource = "person-profiles",
                         Action = "update",
                     },
                 }
@@ -225,7 +225,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
             .GetByRoleIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new List<RolePermission>());
         _requiredFields
-            .GetRequiredFieldKeysAsync("party-people", Arg.Any<CancellationToken>())
+            .GetRequiredFieldKeysAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
 
         var handler = CreateHandler();
@@ -248,7 +248,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
         var permissionId = Guid.NewGuid();
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("permission-token").Returns(permissionId);
-        _currentUser.Permissions.Returns(new[] { "party-people.update" });
+        _currentUser.Permissions.Returns(new[] { "person-profiles.update" });
         _roleRepository
             .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(SomeRole(roleId));
@@ -263,7 +263,7 @@ public sealed class AssignPermissionsToRoleCommandHandlerTests
                     new Permission
                     {
                         Id = permissionId,
-                        Resource = "party-people",
+                        Resource = "person-profiles",
                         Action = "update",
                     },
                 }

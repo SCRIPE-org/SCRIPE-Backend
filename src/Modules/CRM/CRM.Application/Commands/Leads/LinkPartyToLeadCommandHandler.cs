@@ -29,8 +29,8 @@ public sealed partial class LinkPartyToLeadCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmPartyWriteFacade _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryWriteFacade _partyWriteFacade;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LinkPartyToLeadCommandHandler"/> class.
@@ -46,8 +46,8 @@ public sealed partial class LinkPartyToLeadCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmPartyReadService partyReadService,
-        ICrmPartyWriteFacade partyWriteFacade
+        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryWriteFacade partyWriteFacade
     )
     {
         _leadRepository = leadRepository;

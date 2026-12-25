@@ -30,8 +30,8 @@ public partial class IdentityDevDataSeeder
                     || p.Resource == "transactions"
                     || (
                         (
-                            p.Resource == "parties"
-                            || p.Resource == "party-organizations"
+                            p.Resource == "contacts"
+                            || p.Resource == "organization-profiles"
                             || p.Resource == "contact-points"
                         )
                         && p.Action == "view"
@@ -116,7 +116,7 @@ public partial class IdentityDevDataSeeder
                 "تسوية مستحقات موردي البذور ومواد تعقيم المسابح ومستلزمات الملاعب",
                 p =>
                     p.Resource.StartsWith("finance.", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "party-organizations" && p.Action == "view")
+                    || (p.Resource == "organization-profiles" && p.Action == "view")
             ),
             (
                 "POS_CASHIER",

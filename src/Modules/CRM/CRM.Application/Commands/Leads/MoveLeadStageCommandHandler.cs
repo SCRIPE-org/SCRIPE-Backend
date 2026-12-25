@@ -34,11 +34,11 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly IWorkflowEngine _workflowEngine;
     private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
-    private readonly ICrmPartyReadService? _partyReadService;
+    private readonly ICrmContactDirectoryReadService? _partyReadService;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryWriteFacade? _partyWriteFacade;
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly ICrmSettingsRepository? _settingsRepository;
     private readonly IStaffReader? _staffReader;
@@ -58,7 +58,7 @@ public sealed partial class MoveLeadStageCommandHandler
         IWorkflowEngine? workflowEngine = null,
         ICrmOpportunityRepository? opportunityRepository = null,
         ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
-        ICrmPartyReadService? partyReadService = null,
+        ICrmContactDirectoryReadService? partyReadService = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,

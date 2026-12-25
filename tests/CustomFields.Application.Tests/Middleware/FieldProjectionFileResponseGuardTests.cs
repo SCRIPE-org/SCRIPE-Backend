@@ -45,7 +45,7 @@ public sealed class FieldProjectionFileResponseGuardTests
         context.SetEndpoint(
             new Endpoint(
                 requestDelegate: null,
-                metadata: new EndpointMetadataCollection(new ResourceAttribute("party-people")),
+                metadata: new EndpointMetadataCollection(new ResourceAttribute("person-profiles")),
                 displayName: "PartyPeople.GetById"
             )
         );
@@ -53,7 +53,7 @@ public sealed class FieldProjectionFileResponseGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.RestrictedFields.Returns(
-            new Dictionary<string, List<string>> { ["party-people"] = ["DateOfBirth", "IsMinor"] }
+            new Dictionary<string, List<string>> { ["person-profiles"] = ["DateOfBirth", "IsMinor"] }
         );
 
         var middleware = new FieldProjectionMiddleware(

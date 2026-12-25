@@ -6,11 +6,11 @@ using Core.Application.Localization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
-using PartyKernel.Application.DTOs;
-using PartyKernel.Application.Queries;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Domain.Interfaces;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
 using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;
@@ -20,7 +20,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetPartyProfileByIdQueryHandler),
-        "party-people.view scoped to the Party tenant is required before reading a Person profile"
+        "person-profiles.view scoped to the Party tenant is required before reading a Person profile"
     )]
     public async Task PersonProfile_ShouldRefuse_WhenTypedTenantPermissionIsMissing()
     {
@@ -29,7 +29,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithPermissions("parties.view", "party-organizations.view");
+            .WithPermissions("contacts.view", "organization-profiles.view");
         var parties = PartyRepositoryFor(partyId, tenantId);
         var people = Substitute.For<IPartyPersonRepository>();
         var handler = CreateHandler(caller, parties, people);
@@ -54,7 +54,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithPermissions("parties.view", "party-people.view");
+            .WithPermissions("contacts.view", "person-profiles.view");
         var parties = PartyRepositoryFor(partyId, tenantId);
         var people = Substitute.For<IPartyPersonRepository>();
         var handler = CreateHandler(caller, parties, people);
@@ -111,7 +111,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(PartiesController),
-        "PartiesController.Create dispatches to typed party-people.create / party-organizations.create permission and returns Forbid when missing"
+        "PartiesController.Create dispatches to typed person-profiles.create / organization-profiles.create permission and returns Forbid when missing"
     )]
     public async Task PartiesController_Create_ShouldForbid_WhenTypedPartyCreatePermissionIsMissing()
     {
@@ -119,7 +119,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(Guid.NewGuid())
-            .WithPermissions("parties.create");
+            .WithPermissions("contacts.create");
         var controller = new PartiesController(sender, new FakeIdEncryptionService(), caller)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },

@@ -51,8 +51,8 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                Key = "party.person",
-                OwningModule = "PartyKernel",
+                Key = "contacts.person",
+                OwningModule = "Contacts",
                 DisplayNameEn = "Person",
                 DisplayNameAr = "شخص",
                 PermissionResource = "parties",
@@ -153,7 +153,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 TenantId = null,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "athletic_profile",
                 LabelEn = "Athletic Profile",
                 LabelAr = "الملف الرياضي",
@@ -170,7 +170,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 TenantId = null,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "medical_safety",
                 LabelEn = "Medical & Safety",
                 LabelAr = "الطبية والسلامة",
@@ -399,7 +399,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "jersey_number",
-                EntityTypeKey: "party.person",
+                EntityTypeKey: "contacts.person",
                 LabelEn: "Jersey Number",
                 LabelAr: "رقم القميص",
                 Type: CustomFieldValueType.Number,
@@ -413,7 +413,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "playing_position",
-                EntityTypeKey: "party.person",
+                EntityTypeKey: "contacts.person",
                 LabelEn: "Playing Position",
                 LabelAr: "مركز اللعب",
                 Type: CustomFieldValueType.Select,
@@ -427,7 +427,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             ),
             new(
                 Key: "emergency_contact_phone",
-                EntityTypeKey: "party.person",
+                EntityTypeKey: "contacts.person",
                 LabelEn: "Emergency Contact Phone",
                 LabelAr: "هاتف الطوارئ",
                 Type: CustomFieldValueType.Phone,
@@ -722,21 +722,21 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AthleteOmarPartyId,
-            "party.person",
+            "contacts.person",
             "jersey_number",
             v => v.ValueNumber = 10
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AthleteOmarPartyId,
-            "party.person",
+            "contacts.person",
             "playing_position",
             v => v.ValueText = "Forward"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.AthleteOmarPartyId,
-            "party.person",
+            "contacts.person",
             "emergency_contact_phone",
             v => v.ValueText = "+201009876543"
         );
@@ -745,14 +745,14 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.CoachTarekPartyId,
-            "party.person",
+            "contacts.person",
             "playing_position",
             v => v.ValueText = "Midfielder"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
             DevSeedConstants.CoachTarekPartyId,
-            "party.person",
+            "contacts.person",
             "emergency_contact_phone",
             v => v.ValueText = "+201001122334"
         );
@@ -816,7 +816,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         EnsureValue(
             DevSeedConstants.ArabContractorsTenantId,
             DevSeedConstants.AcfcCoachAhmedHassanPartyId,
-            "party.person",
+            "contacts.person",
             "playing_position",
             v => v.ValueText = "Midfielder"
         );

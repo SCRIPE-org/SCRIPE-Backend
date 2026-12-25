@@ -22,7 +22,7 @@ public sealed class GetRecordedPaymentsQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentsQueryHandler(
@@ -30,7 +30,7 @@ public sealed class GetRecordedPaymentsQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer
     )
     {
@@ -176,7 +176,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentByIdQueryHandler(
@@ -184,7 +184,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer
     )
     {

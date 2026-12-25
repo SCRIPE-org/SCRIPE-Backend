@@ -26,7 +26,7 @@ public sealed partial class UpdateAccountCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
@@ -37,7 +37,7 @@ public sealed partial class UpdateAccountCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -269,10 +269,10 @@ public sealed partial class UpdateAccountCommandHandler
 
         _accountRepository.Update(account);
 
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        CrmContactMaskedSummaryDto? partySummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
+            partySummary = await _partyReadService.GetContactSummaryAsync(account.PartyId, ct);
         }
         catch
         {

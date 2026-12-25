@@ -52,14 +52,14 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
         var group2 = new FieldGroup
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 1,
         };
 
@@ -90,7 +90,7 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
 
@@ -120,14 +120,14 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
         var foreignGroup = new FieldGroup
         {
             Id = Guid.NewGuid(),
             TenantId = otherTenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
 
@@ -218,7 +218,7 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
         _idEncryption.TryDecrypt("enc-dup").Returns(group.Id);
@@ -249,14 +249,14 @@ public sealed class ReorderFieldGroupsCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             SortOrder = 0,
         };
         var orgGroup = new FieldGroup
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.organization",
+            EntityTypeKey = "contacts.organization",
             SortOrder = 0,
         };
 

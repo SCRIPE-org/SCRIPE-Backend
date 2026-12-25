@@ -15,7 +15,7 @@ internal static class CrmAccountAndContactLookupResolver
 {
     public static async Task ResolveAccountsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -45,7 +45,7 @@ internal static class CrmAccountAndContactLookupResolver
         if (q is null)
             return;
 
-        var resolvedParties = await partyReadService.ResolvePartyIdsBatchAsync(
+        var resolvedParties = await partyReadService.ResolveContactIdsBatchAsync(
             "Organization",
             cleanKeys,
             Array.Empty<string>(),
@@ -124,7 +124,7 @@ internal static class CrmAccountAndContactLookupResolver
 
     public static async Task ResolveContactsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -154,7 +154,7 @@ internal static class CrmAccountAndContactLookupResolver
         if (q is null)
             return;
 
-        var resolvedParties = await partyReadService.ResolvePartyIdsBatchAsync(
+        var resolvedParties = await partyReadService.ResolveContactIdsBatchAsync(
             "Person",
             canSearchName ? cleanKeys : Array.Empty<string>(),
             canSearchEmail ? cleanKeys : Array.Empty<string>(),

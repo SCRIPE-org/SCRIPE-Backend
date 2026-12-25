@@ -176,8 +176,8 @@ public sealed class DataExchangeFeatureTests
     }
 
     [Theory]
-    [InlineData("party.contact-point", "party.contact_point")]
-    [InlineData("party.contact_point", "party.contact-point")]
+    [InlineData("contacts.contact-point", "contacts.contact_point")]
+    [InlineData("contacts.contact_point", "contacts.contact-point")]
     public async Task NormalizeEntityKeyAlias_ResolvesHyphenatedAndUnderscoreAliasesIdentically(
         string registeredKey,
         string queriedKey

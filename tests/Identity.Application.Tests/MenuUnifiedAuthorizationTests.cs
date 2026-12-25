@@ -523,11 +523,11 @@ public sealed class MenuUnifiedAuthorizationTests
             featureFlag: "WorkManagement.Access"
         );
         var partyWs = CreateWorkspace(
-            "party-kernel",
+            "contacts",
             WorkspaceType.Module,
             WorkspaceContextScope.TenantOnly,
-            homeRoute: "/party-kernel",
-            featureFlag: "PartyKernel.Access"
+            homeRoute: "/contacts",
+            featureFlag: "Contacts.Access"
         );
 
         var hrmsItem = CreateItem(hrmsWs.Id, "hrms-overview", "/hrms", resource: "hrms-overview");
@@ -535,8 +535,8 @@ public sealed class MenuUnifiedAuthorizationTests
         var partyItem = CreateItem(
             partyWs.Id,
             "contacts-overview",
-            "/party-kernel",
-            resource: "parties"
+            "/contacts",
+            resource: "contacts"
         );
 
         _workspaces
@@ -551,7 +551,7 @@ public sealed class MenuUnifiedAuthorizationTests
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.ContextTenantId.Returns(tenantId);
-        _currentUser.Permissions.Returns(["hrms-overview.view", "work-items.view", "parties.view"]);
+        _currentUser.Permissions.Returns(["hrms-overview.view", "work-items.view", "contacts.view"]);
 
         // Enable WorkManagement.Access & PartyKernel.Access while keeping Hrms.Access disabled
         _features
@@ -562,7 +562,7 @@ public sealed class MenuUnifiedAuthorizationTests
             )
             .Returns(
                 new HashSet<string>(
-                    ["WorkManagement.Access", "PartyKernel.Access"],
+                    ["WorkManagement.Access", "Contacts.Access"],
                     StringComparer.OrdinalIgnoreCase
                 )
             );
@@ -585,9 +585,9 @@ public sealed class MenuUnifiedAuthorizationTests
         tenantRes
             .Value.RouteDescriptors.Should()
             .Contain(d =>
-                d.Route == "/party-kernel"
+                d.Route == "/contacts"
                 && d.AccessState == MenuAccessState.Authorized
-                && d.WorkspaceKey == "party-kernel"
+                && d.WorkspaceKey == "contacts"
                 && d.RequiresTenantContext
             );
         tenantRes
@@ -617,7 +617,7 @@ public sealed class MenuUnifiedAuthorizationTests
         platformRes
             .Value.RouteDescriptors.Should()
             .Contain(d =>
-                d.Route == "/party-kernel"
+                d.Route == "/contacts"
                 && d.AccessState == MenuAccessState.TenantContextRequired
                 && d.RequiresTenantContext
             );

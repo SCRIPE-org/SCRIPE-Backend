@@ -135,7 +135,7 @@ public class CrmAccountMapsTests
             RowVersion = new byte[] { 1, 2, 3, 4 },
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
+        var summary = new CrmContactMaskedSummaryDto(
             partyId,
             "Pyramids FC",
             "نادي بيراميدز",
@@ -182,7 +182,7 @@ public class CrmAccountMapsTests
             CommercialNotes = "Board agreement signed.",
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
+        var summary = new CrmContactMaskedSummaryDto(
             partyId,
             "Al-Hilal SFC",
             "نادي الهلال",
@@ -224,7 +224,7 @@ public class CrmAccountMapsTests
             PreferredCurrencyCode = "SAR",
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
+        var summary = new CrmContactMaskedSummaryDto(
             partyId,
             "Al-Nassr FC",
             null,

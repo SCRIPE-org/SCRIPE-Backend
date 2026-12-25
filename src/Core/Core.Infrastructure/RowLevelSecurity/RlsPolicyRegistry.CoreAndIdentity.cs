@@ -3,7 +3,7 @@ using Core.Domain.RowLevelSecurity;
 namespace Core.Infrastructure.RowLevelSecurity.Manifest;
 
 /// <summary>
-/// Declarative RLS policy classifications for the Core, Identity, OrganizationCore, and PartyKernel modules.
+/// Declarative RLS policy classifications for the Core, Identity, OrganizationCore, and Contacts modules.
 /// </summary>
 internal static class RlsCoreAndIdentityManifest
 {
@@ -146,24 +146,24 @@ internal static class RlsCoreAndIdentityManifest
             "BranchSearchTerm"
         );
 
-        // PARTYKERNEL (12 domain entities + 3 shared = 15)
+        // CONTACTS (12 domain entities + 3 shared = 15; HybridStrict per P03 R2 map)
         builder.Strict(
-            "PartyKernel",
+            "Contacts",
             "ContactPointCreateReceipt",
-            "PartyOrganizationCreateReceipt",
-            "PartyPersonCreateReceipt",
-            "PartyTenantUsage"
+            "OrganizationProfileCreateReceipt",
+            "PersonProfileCreateReceipt",
+            "ContactTenantUsage"
         );
         builder.Hybrid(
-            "PartyKernel",
+            "Contacts",
             "ContactPoint",
-            "MergeCandidate",
-            "Party",
-            "PartyOrganization",
-            "PartyPerson",
-            "PartyRelationship",
-            "PartyRole",
-            "PartyLookupSearchTerm"
+            "ContactMergeCandidate",
+            "Contact",
+            "OrganizationProfile",
+            "PersonProfile",
+            "ContactRelationship",
+            "ContactRole",
+            "ContactLookupSearchTerm"
         );
     }
 }

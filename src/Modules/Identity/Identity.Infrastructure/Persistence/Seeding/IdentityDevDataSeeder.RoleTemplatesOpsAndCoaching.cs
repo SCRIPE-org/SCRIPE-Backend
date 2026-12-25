@@ -38,10 +38,10 @@ public partial class IdentityDevDataSeeder
                     )
                     || (
                         (
-                            p.Resource == "parties"
+                            p.Resource == "contacts"
                             || p.Resource == "contact-points"
-                            || p.Resource == "party-people"
-                            || p.Resource == "party-organizations"
+                            || p.Resource == "person-profiles"
+                            || p.Resource == "organization-profiles"
                         ) && (p.Action == "view" || p.Action == "create" || p.Action == "update")
                     )
             ),
@@ -91,7 +91,7 @@ public partial class IdentityDevDataSeeder
                 p =>
                     p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
                     || (p.Resource == "staff-members" && p.Action == "view")
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
             ),
             (
                 "TOURNAMENT_DIR",
@@ -116,7 +116,7 @@ public partial class IdentityDevDataSeeder
                     || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("availability", StringComparison.OrdinalIgnoreCase)
                     || (
-                        (p.Resource == "parties" || p.Resource == "party-people")
+                        (p.Resource == "contacts" || p.Resource == "person-profiles")
                         && (p.Action == "view" || p.Action == "update")
                     )
                     || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase)
@@ -133,7 +133,7 @@ public partial class IdentityDevDataSeeder
                 p =>
                     p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("relationship", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
                     || (p.Resource == "reservations" && p.Action == "view")
             ),
             (

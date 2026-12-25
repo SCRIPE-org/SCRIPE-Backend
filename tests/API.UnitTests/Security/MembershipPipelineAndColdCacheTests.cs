@@ -20,8 +20,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PartyKernel.Application.DTOs;
-using PartyKernel.Domain.Enums;
+using Contacts.Application.DTOs;
+using Contacts.Domain.Enums;
 
 namespace API.UnitTests.Security;
 
@@ -520,15 +520,15 @@ public sealed class MembershipPipelineAndColdCacheTests
         var tenantId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.HasPermission("parties.create").Returns(true);
+        currentUser.HasPermission("contacts.create").Returns(true);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(tenantId, "PartyKernel.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(tenantId, "Contacts.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
 
         var catalog = new PermissionCatalogCache([
-            new StubProvider(Def("parties", "create", "PartyKernel", "PartyKernel.Enabled")),
+            new StubProvider(Def("parties", "create", "Contacts", "Contacts.Enabled")),
         ]);
 
         var mediator = Substitute.For<ISender>();

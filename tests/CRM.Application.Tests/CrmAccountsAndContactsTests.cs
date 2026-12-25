@@ -35,7 +35,7 @@ public class CrmAccountsAndContactsTests
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICRMUnitOfWork _unitOfWork;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
@@ -72,7 +72,7 @@ public class CrmAccountsAndContactsTests
             .Returns(callInfo => callInfo.Arg<Guid>().ToString("N"));
 
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-        _partyReadService = Substitute.For<ICrmPartyReadService>();
+        _partyReadService = Substitute.For<ICrmContactDirectoryReadService>();
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
         _restrictedFieldsResolver
@@ -131,9 +131,9 @@ public class CrmAccountsAndContactsTests
         );
 
         _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     partyId,
                     "Acme Corp",
                     "شركة أكمي",
@@ -314,9 +314,9 @@ public class CrmAccountsAndContactsTests
 
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
         _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     partyId,
                     "Emirates Group",
                     "مجموعة الإمارات",
@@ -430,9 +430,9 @@ public class CrmAccountsAndContactsTests
             );
 
         _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     personPartyId,
                     "Hany Ramzy",
                     "هاني رمزي",
@@ -598,9 +598,9 @@ public class CrmAccountsAndContactsTests
 
         _contactRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     personPartyId,
                     "Ziad Bahaa",
                     "زياد بهاء",
@@ -617,9 +617,9 @@ public class CrmAccountsAndContactsTests
         };
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
         _partyReadService
-            .GetPartySummaryAsync(account.PartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(account.PartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     account.PartyId,
                     "Global Telecom Corp",
                     "شركة الاتصالات الدولية",
@@ -811,9 +811,9 @@ public class CrmAccountsAndContactsTests
             .Returns(_ => storedReceipt);
 
         _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     partyId,
                     "Acme Corp",
                     "شركة أكمي",
@@ -882,9 +882,9 @@ public class CrmAccountsAndContactsTests
             .Returns(_ => storedReceipt);
 
         _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     personPartyId,
                     "Hany Ramzy",
                     "هاني رمزي",
@@ -928,9 +928,9 @@ public class CrmAccountsAndContactsTests
     public async Task CreateAccount_WithInlineOrganizationName_EnsuresOrganizationPartyAndContactPoints()
     {
         var ensuredPartyId = Guid.NewGuid();
-        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
+        var partyWriteFacade = Substitute.For<ICrmContactDirectoryWriteFacade>();
         partyWriteFacade
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Zamalek Sporting Club",
                 "نادي الزمالك",
                 Arg.Any<CancellationToken>()
@@ -965,7 +965,7 @@ public class CrmAccountsAndContactsTests
         result.Value.PartyLegalNameEn.Should().Be("Zamalek Sporting Club");
         await partyWriteFacade
             .Received(1)
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Zamalek Sporting Club",
                 "نادي الزمالك",
                 Arg.Any<CancellationToken>()
@@ -1010,9 +1010,9 @@ public class CrmAccountsAndContactsTests
                 }
             );
 
-        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
+        var partyWriteFacade = Substitute.For<ICrmContactDirectoryWriteFacade>();
         partyWriteFacade
-            .EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>())
+            .EnsurePersonContactAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>())
             .Returns(ensuredPersonId);
 
         var handler = new CreateContactCommandHandler(
@@ -1044,7 +1044,7 @@ public class CrmAccountsAndContactsTests
         result.Value.PersonLegalNameEn.Should().Be("Tarek Selim");
         await partyWriteFacade
             .Received(1)
-            .EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>());
+            .EnsurePersonContactAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>());
         await partyWriteFacade
             .Received(1)
             .EnsureRelationshipAsync(
@@ -1062,16 +1062,16 @@ public class CrmAccountsAndContactsTests
         var personPartyId = Guid.NewGuid();
 
         _partyReadService
-            .FindCandidatePartiesAsync(
+            .FindCandidateContactsAsync(
                 "Ahly",
-                CrmPartyReadPurpose.AccountDirectoryAndDetail,
+                CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail,
                 "Organization",
                 true,
                 true,
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new List<CrmPartyMaskedSummaryDto>
+                new List<CrmContactMaskedSummaryDto>
                 {
                     new(orgPartyId, "Al-Ahly Sporting Club", "النادي الأهلي", "Organization", true),
                     new(personPartyId, "Ahly Delegate", null, "Person", true),
@@ -1108,9 +1108,9 @@ public class CrmAccountsAndContactsTests
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
 
         _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     partyId,
                     "Al-Ahly Sporting Club",
                     "النادي الأهلي",

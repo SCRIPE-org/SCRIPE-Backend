@@ -9,7 +9,7 @@ namespace Plugins.Application.Services;
 /// explicit tenantId parameter is accepted for interface consistency but the ambient filter
 /// already does the real enforcement. PluginInstallation.TenantId is non-nullable (simple
 /// case, no system-level/tenant-global rows to reason about). Same pattern as
-/// PartyKernelEntityExistenceChecker.
+/// ContactsEntityExistenceChecker.
 /// PluginDefinition has no TenantId column at all -- it is a platform-level admin registry
 /// entity (view/create/update/delete gated purely by the plugins_definition permission, not
 /// tenant membership), so there is no ambient tenant filter to rely on and the tenantId

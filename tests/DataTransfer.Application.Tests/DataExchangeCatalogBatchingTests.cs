@@ -123,7 +123,7 @@ public sealed class DataExchangeCatalogBatchingTests
                                 IsRequired: true
                             ),
                         ],
-                        QuotaFeatureKey: "PartyKernel.Parties.MaxPerTenant"
+                        QuotaFeatureKey: "Contacts.Contacts.MaxPerTenant"
                     )
                 )
             );
@@ -170,7 +170,7 @@ public sealed class DataExchangeCatalogBatchingTests
                                 IsRequired: true
                             ),
                         ],
-                        QuotaFeatureKey: "PartyKernel.Parties.MaxPerTenant"
+                        QuotaFeatureKey: "Contacts.Contacts.MaxPerTenant"
                     )
                 )
             );
@@ -202,7 +202,7 @@ public sealed class DataExchangeCatalogBatchingTests
         featureChecker
             .GetLimitAsync(
                 tenantId,
-                "PartyKernel.Parties.MaxPerTenant",
+                "Contacts.Contacts.MaxPerTenant",
                 Arg.Any<CancellationToken>()
             )
             .Returns(100);
@@ -416,7 +416,7 @@ public sealed class DataExchangeCatalogBatchingTests
         features
             .GetLimitAsync(
                 tenantId,
-                "PartyKernel.Parties.MaxPerTenant",
+                "Contacts.Contacts.MaxPerTenant",
                 Arg.Any<CancellationToken>()
             )
             .Returns(20);
@@ -575,7 +575,7 @@ public sealed class DataExchangeCatalogBatchingTests
         features
             .GetLimitAsync(
                 tenantId,
-                "PartyKernel.Parties.MaxPerTenant",
+                "Contacts.Contacts.MaxPerTenant",
                 Arg.Any<CancellationToken>()
             )
             .Returns(20);

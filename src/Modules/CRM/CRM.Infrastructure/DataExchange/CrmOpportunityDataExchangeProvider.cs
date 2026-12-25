@@ -16,7 +16,7 @@ namespace CRM.Infrastructure.DataExchange;
 public sealed partial class CrmOpportunityDataExchangeProvider(
     CRMDbContext db,
     ICrmPipelineRepository pipelineRepository,
-    ICrmPartyReadService partyReadService,
+    ICrmContactDirectoryReadService partyReadService,
     IFeatureChecker? featureChecker = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,

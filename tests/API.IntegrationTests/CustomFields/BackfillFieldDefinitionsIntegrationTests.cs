@@ -38,7 +38,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = globalFieldId,
                     TenantId = null, // global row -- D2's NULL-tenant case
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "shirt_size",
                     LabelEn = "Shirt Size",
                     LabelAr = "مقاس القميص",
@@ -50,7 +50,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = tenantFieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "notes",
                     LabelEn = "Notes",
                     ValueType = CustomFieldValueType.Text,
@@ -107,7 +107,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = fieldId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "shirt_size",
                     LabelEn = "Shirt Size",
                     ValueType = CustomFieldValueType.Text,
@@ -159,7 +159,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = fieldId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "retired_field",
                     LabelEn = "Retired Field",
                     ValueType = CustomFieldValueType.Text,

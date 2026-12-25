@@ -38,7 +38,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
         ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
         ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
         ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
-        ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+        ["Contacts.Contacts.MaxPerTenant"] = QuotaResourceTypes.Contact,
         ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
 
         // VEN-01B. Absent until now, which is why booking quota was never enforced: no counter row

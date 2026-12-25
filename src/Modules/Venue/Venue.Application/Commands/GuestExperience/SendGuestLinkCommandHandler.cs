@@ -21,7 +21,7 @@ public sealed class SendGuestLinkCommandHandler
     private readonly IReservationRepository _reservationRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
     private readonly VenueOperationalScopeGuard _scopeGuard;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _partyReader;
     private readonly IEmailSender _emailSender;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
@@ -36,7 +36,7 @@ public sealed class SendGuestLinkCommandHandler
         IReservationRepository reservationRepository,
         ISchedulableResourceRepository resourceRepository,
         VenueOperationalScopeGuard scopeGuard,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         IEmailSender emailSender,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,

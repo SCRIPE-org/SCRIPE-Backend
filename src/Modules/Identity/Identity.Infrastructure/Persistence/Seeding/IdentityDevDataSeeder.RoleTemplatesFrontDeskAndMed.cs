@@ -26,8 +26,8 @@ public partial class IdentityDevDataSeeder
                 p =>
                     (
                         (
-                            p.Resource == "parties"
-                            || p.Resource == "party-people"
+                            p.Resource == "contacts"
+                            || p.Resource == "person-profiles"
                             || p.Resource == "contact-points"
                         ) && (p.Action == "view" || p.Action == "create" || p.Action == "update")
                     )
@@ -47,7 +47,7 @@ public partial class IdentityDevDataSeeder
                 p =>
                     (p.Resource == "reservations" && (p.Action == "view" || p.Action == "checkin"))
                     || (
-                        (p.Resource == "parties" || p.Resource == "contact-points")
+                        (p.Resource == "contacts" || p.Resource == "contact-points")
                         && p.Action == "view"
                     )
             ),
@@ -60,7 +60,7 @@ public partial class IdentityDevDataSeeder
                 p =>
                     (p.Resource == "reservations" && (p.Action == "view" || p.Action == "checkin"))
                     || (
-                        (p.Resource == "parties" || p.Resource == "contact-points")
+                        (p.Resource == "contacts" || p.Resource == "contact-points")
                         && p.Action == "view"
                     )
             ),
@@ -72,8 +72,8 @@ public partial class IdentityDevDataSeeder
                 "تسجيل ملفات الأعضاء واللاعبين الجدد واستفسارات الاشتراك",
                 p =>
                     (
-                        p.Resource == "parties"
-                        || p.Resource == "party-people"
+                        p.Resource == "contacts"
+                        || p.Resource == "person-profiles"
                         || p.Resource == "contact-points"
                     ) && (p.Action == "view" || p.Action == "create" || p.Action == "update")
             ),
@@ -85,8 +85,8 @@ public partial class IdentityDevDataSeeder
                 "تنسيق ضيافة المنصات والمقصورات الرئيسية والحجوزات الخاصة لكبار الزوار",
                 p =>
                     (
-                        p.Resource == "parties"
-                        || p.Resource == "party-people"
+                        p.Resource == "contacts"
+                        || p.Resource == "person-profiles"
                         || p.Resource == "reservations"
                     )
                     && p.Action == "view"
@@ -98,7 +98,7 @@ public partial class IdentityDevDataSeeder
                 "Processes member feedback, rating reviews, and service resolution tickets",
                 "متابعة مقترحات وشكاوى الأعضاء وتقييمات جودة الخدمات والملاعب",
                 p =>
-                    (p.Resource == "parties" || p.Resource == "contact-points")
+                    (p.Resource == "contacts" || p.Resource == "contact-points")
                     && (p.Action == "view" || p.Action == "update")
             ),
             (
@@ -122,7 +122,7 @@ public partial class IdentityDevDataSeeder
                     p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
                     || (p.Resource == "staff-members" && p.Action == "view")
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
             ),
             (
                 "REHAB_SPEC",
@@ -133,7 +133,7 @@ public partial class IdentityDevDataSeeder
                 p =>
                     p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
             ),
             (
                 "NUTRITIONIST",
@@ -143,7 +143,7 @@ public partial class IdentityDevDataSeeder
                 "إعداد الخطط الغذائية ومتابعة القياسات البدنية للاعبين",
                 p =>
                     p.Resource.Contains("health", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
             ),
             (
                 "SPORTS_PSYCH",
@@ -153,7 +153,7 @@ public partial class IdentityDevDataSeeder
                 "جلسات الإعداد النفسي ومهارات التركيز والتعامل مع ضغوط المباريات",
                 p =>
                     p.Resource.Contains("competenc", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "party-people" && p.Action == "view")
+                    || (p.Resource == "person-profiles" && p.Action == "view")
             ),
             (
                 "RECOVERY_SPEC",

@@ -14,7 +14,7 @@ namespace Core.Application.Abstractions;
 ///
 /// Never an owning-module entity: no <c>StaffMember</c>, no <c>PartyPerson</c>, no EF navigation and
 /// no repository crosses this boundary, exactly as with <see cref="StaffSummary"/> and
-/// <see cref="PartySummary"/>.
+/// <see cref="ContactSummary"/>.
 /// </summary>
 /// <param name="Id">The row's own identifier, as the owning module knows it.</param>
 /// <param name="DisplayName">Primary label. Never null or blank — a provider that cannot build one falls back to the id.</param>

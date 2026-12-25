@@ -22,17 +22,17 @@ using Hrms.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence.Repositories;
-using PartyKernel.Infrastructure.Services;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Services;
 
 namespace API.UnitTests.Personnel;
 
 /// <summary>
 /// Verifies <see cref="HrmsPersonnelDirectoryReader"/> (primary),
-/// <see cref="PartyKernelPersonnelDirectoryReader"/> (fallback with fail-closed branch check),
+/// <see cref="ContactsPersonnelDirectoryReader"/> (fallback with fail-closed branch check),
 /// <see cref="CompositePersonnelDirectoryReader"/> switching behavior, and Academy coach/scope
 /// consumers working identically with and without HRMS enabled.
 /// </summary>
@@ -221,23 +221,23 @@ public sealed class PersonnelDirectoryIntegrationTests
 
         var personRepo = new PartyPersonRepository(db);
         var contactRepo = new ContactPointRepository(db);
-        var withBranchReader = new PartyKernelPersonnelDirectoryReader(
+        var withBranchReader = new ContactsPersonnelDirectoryReader(
             personRepo,
             contactRepo,
             branchReader
         );
-        var withoutBranchReader = new PartyKernelPersonnelDirectoryReader(
+        var withoutBranchReader = new ContactsPersonnelDirectoryReader(
             personRepo,
             contactRepo,
             branchReader: null
         );
 
-        withBranchReader.Source.Should().Be(PersonnelSource.PartyKernel);
+        withBranchReader.Source.Should().Be(PersonnelSource.Contacts);
         withBranchReader.RequiredFeatureFlag.Should().BeNull();
 
         var byPerson = await withBranchReader.GetByIdAsync(tenantA, personAId);
         byPerson.IsSuccess.Should().BeTrue();
-        byPerson.Value.Source.Should().Be(PersonnelSource.PartyKernel);
+        byPerson.Value.Source.Should().Be(PersonnelSource.Contacts);
         byPerson.Value.Email.Should().Be("nadia@party.test");
         byPerson.Value.PartyId.Should().Be(partyAId);
 
@@ -279,7 +279,7 @@ public sealed class PersonnelDirectoryIntegrationTests
 
     [Theory]
     [InlineData(true, PersonnelSource.Hrms)]
-    [InlineData(false, PersonnelSource.PartyKernel)]
+    [InlineData(false, PersonnelSource.Contacts)]
     public async Task AcademyConsumers_WorkWithAndWithoutHrms_UsingCompositePersonnelDirectoryReader(
         bool hrmsEnabled,
         PersonnelSource expectedSource
@@ -366,7 +366,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         branchReader
             .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new BranchSummary(branchId, tenantId, "Main", "MN", true)));
-        var partySource = new PartyKernelPersonnelDirectoryReader(
+        var partySource = new ContactsPersonnelDirectoryReader(
             new PartyPersonRepository(partyDb),
             new ContactPointRepository(partyDb),
             branchReader
@@ -609,14 +609,14 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
     }
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(ICurrentUser currentUser)
+    private static PostgreSqlContactsDbContext CreatePartyDb(ICurrentUser currentUser)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+        var options = new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
             .UseInMemoryDatabase($"pk-pd-{Guid.NewGuid():N}")
             .Options;
-        return new PostgreSqlPartyKernelDbContext(
+        return new PostgreSqlContactsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", Schema = "partykernel" },
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "contacts" },
             currentUser
         );
     }

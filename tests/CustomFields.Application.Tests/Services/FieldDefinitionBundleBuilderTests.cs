@@ -44,7 +44,7 @@ public sealed class FieldDefinitionBundleBuilderTests
             OptionsAr = optionsAr,
             Id = id ?? Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             LabelAr = "مقاس القميص",
@@ -121,7 +121,7 @@ public sealed class FieldDefinitionBundleBuilderTests
         var source = new CustomField
         {
             Id = Guid.NewGuid(),
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "priority",
             LabelEn = "Priority",
             ValueType = CustomFieldValueType.Text,
@@ -140,7 +140,7 @@ public sealed class FieldDefinitionBundleBuilderTests
         var source = new CustomField
         {
             Id = Guid.NewGuid(),
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "priority",
             LabelEn = "Priority",
             ValueType = CustomFieldValueType.Text,

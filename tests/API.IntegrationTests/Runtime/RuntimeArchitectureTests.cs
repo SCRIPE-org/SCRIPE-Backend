@@ -457,7 +457,7 @@ public sealed partial class RuntimeArchitectureTests
                     "Marketplace",
                     "Media",
                     "OrganizationCore",
-                    "PartyKernel",
+                    "Contacts",
                     "Plugins",
                     "SportsCore",
                     "System",

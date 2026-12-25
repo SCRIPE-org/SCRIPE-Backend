@@ -22,7 +22,7 @@ public class AthleteTests
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ISportsCoreContract _sportsContract =
         AcademyTestDoubles.DefaultSportsContract();
-    private readonly IPartyKernelContract _partyContract = Substitute.For<IPartyKernelContract>();
+    private readonly IContactsContract _partyContract = Substitute.For<IContactsContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IAthleteNumberGenerator _numberGenerator =
@@ -38,7 +38,7 @@ public class AthleteTests
     public AthleteTests()
     {
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
@@ -72,11 +72,11 @@ public class AthleteTests
             );
 
         _partyContract
-            .GetPersonByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .GetPersonByContactIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
                 Task.FromResult(
-                    Result.Success<CanonicalPartyPersonDto?>(
-                        new CanonicalPartyPersonDto(
+                    Result.Success<CanonicalPersonContactDto?>(
+                        new CanonicalPersonContactDto(
                             ci.ArgAt<Guid>(1),
                             ci.ArgAt<Guid>(0),
                             "Guardian Person",
@@ -211,7 +211,7 @@ public class AthleteTests
         var guardianPartyId = Guid.NewGuid();
 
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 tenantId,
                 Arg.Is<string>(s => s.Contains("Leo")),
                 Arg.Any<string?>(),
@@ -225,7 +225,7 @@ public class AthleteTests
             .Returns(Result.Success(childPartyId));
 
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 tenantId,
                 Arg.Is<string>(s => s.Contains("Jorge")),
                 Arg.Any<string?>(),
@@ -395,7 +395,7 @@ public class AthleteTests
 
         var adultPartyId = Guid.NewGuid();
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 tenantId,
                 "Cristiano Ronaldo",
                 "Cristiano",
@@ -462,7 +462,7 @@ public class AthleteTests
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
 
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 tenantId,
                 "Thiago Messi",
                 "Thiago",
@@ -956,7 +956,7 @@ public class AthleteTests
             .NextAthleteNumberAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("ATH-00099");
         _partyContract
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 tenantId,
                 Arg.Any<string>(),
                 Arg.Any<string>(),

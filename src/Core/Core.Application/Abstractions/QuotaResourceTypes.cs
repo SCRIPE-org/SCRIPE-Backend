@@ -44,8 +44,8 @@ public static class QuotaResourceTypes
     /// <summary>Commercial CRM opportunities — the <c>CRM.MaxOpportunities</c> entitlement.</summary>
     public const string CrmOpportunity = "crm_opportunity";
 
-    /// <summary>Canonical PartyKernel parties (Person and Organization shared pool) — the <c>PartyKernel.Parties.MaxPerTenant</c> entitlement.</summary>
-    public const string Party = "party";
+    /// <summary>Canonical Contacts records (Person and Organization shared pool) — the <c>Contacts.Contacts.MaxPerTenant</c> entitlement.</summary>
+    public const string Contact = "contact";
 
     /// <summary>Tenant API keys and personal access tokens — the <c>Integrations.ApiKeys.MaxPerTenant</c> entitlement.</summary>
     public const string ApiKey = "api_key";

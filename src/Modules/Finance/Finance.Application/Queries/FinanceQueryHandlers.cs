@@ -23,7 +23,7 @@ public sealed class GetCustomerInvoicesQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ILocalizer _l;
 
     public GetCustomerInvoicesQueryHandler(
@@ -31,7 +31,7 @@ public sealed class GetCustomerInvoicesQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer
     )
     {
@@ -192,7 +192,7 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ILocalizer _l;
 
     public GetCustomerInvoiceByIdQueryHandler(
@@ -201,7 +201,7 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer
     )
     {

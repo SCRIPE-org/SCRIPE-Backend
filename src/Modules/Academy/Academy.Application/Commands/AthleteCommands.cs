@@ -283,7 +283,7 @@ public sealed class RegisterChildAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IPartyKernelContract _partyContract;
+    private readonly IContactsContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -296,7 +296,7 @@ public sealed class RegisterChildAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IPartyKernelContract partyContract,
+        IContactsContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -456,7 +456,7 @@ public sealed class RegisterChildAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var childPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+        var childPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),
@@ -475,7 +475,7 @@ public sealed class RegisterChildAthleteCommandHandler
 
         var childPartyId = childPartyResult.Value;
 
-        var guardianPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+        var guardianPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
             tenantId,
             request.GuardianName.Trim(),
             givenName: null,
@@ -610,7 +610,7 @@ public sealed class RegisterAdultAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IPartyKernelContract _partyContract;
+    private readonly IContactsContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -621,7 +621,7 @@ public sealed class RegisterAdultAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IPartyKernelContract partyContract,
+        IContactsContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
@@ -771,7 +771,7 @@ public sealed class RegisterAdultAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var partyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+        var partyResult = await _partyContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),
@@ -1032,7 +1032,7 @@ public sealed class LinkSiblingAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IPartyKernelContract _partyContract;
+    private readonly IContactsContract _partyContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -1044,7 +1044,7 @@ public sealed class LinkSiblingAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IPartyKernelContract partyContract,
+        IContactsContract partyContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
@@ -1134,7 +1134,7 @@ public sealed class LinkSiblingAthleteCommandHandler
             );
         }
 
-        var guardianPerson = await _partyContract.GetPersonByPartyIdAsync(
+        var guardianPerson = await _partyContract.GetPersonByContactIdAsync(
             tenantId,
             request.GuardianPartyId,
             ct
@@ -1207,7 +1207,7 @@ public sealed class LinkSiblingAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var childPartyResult = await _partyContract.GetOrCreatePersonPartyAsync(
+        var childPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),

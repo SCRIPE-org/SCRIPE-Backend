@@ -207,7 +207,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _fieldId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "note",
                 LabelEn = "Note",
                 ValueType = CustomFieldValueType.Select,
@@ -222,7 +222,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _twinId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "note",
                 LabelEn = "Note",
             }
@@ -561,7 +561,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _fieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "orphan",
                 LabelEn = "Orphan",
                 ValueType = CustomFieldValueType.Text,

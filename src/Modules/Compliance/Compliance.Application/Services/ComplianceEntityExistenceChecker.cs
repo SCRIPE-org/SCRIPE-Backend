@@ -13,7 +13,7 @@ namespace Compliance.Application.Services;
 /// doc comment), and the ambient filter's "TenantId is null OR TenantId == CurrentTenantId"
 /// disjunct (BaseDbContext.ApplyTenantFilters) already surfaces those global rows to every
 /// tenant, and exclusively those rows to a caller with no tenant context -- same pattern as
-/// PartyKernelEntityExistenceChecker.
+/// ContactsEntityExistenceChecker.
 /// </summary>
 public sealed class ComplianceEntityExistenceChecker(
     IDataSubjectRequestRepository dataSubjectRequests,

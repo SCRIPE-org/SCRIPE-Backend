@@ -44,10 +44,10 @@ public sealed partial class UpdateAccountCommandHandler
         var existingAccount = await _accountRepository.GetByIdWithTrackingAsync(targetId, ct);
         if (existingAccount is not null)
         {
-            CrmPartyMaskedSummaryDto? partySummary = null;
+            CrmContactMaskedSummaryDto? partySummary = null;
             try
             {
-                partySummary = await _partyReadService.GetPartySummaryAsync(
+                partySummary = await _partyReadService.GetContactSummaryAsync(
                     existingAccount.PartyId,
                     ct
                 );

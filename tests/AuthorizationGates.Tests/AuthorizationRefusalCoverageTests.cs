@@ -534,8 +534,8 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::VenueScopeModeHandlers_RequireSecurityPolicyPermission_BlockImpersonation_AndAudit",
 
         // PartyKernel backfill search terms platform operator refusal.
-        [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
-            "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
+        [typeof(Contacts.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
+            "tests/Contacts.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
 
         // CRM PBAC denials. These point either to a dedicated refusal test or to a direct
         // no-permission handler assertion in the shared CRM hardening suite.
@@ -878,7 +878,7 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Venue.Application.Queries.VenueAttentionQueryHandler)] =
             "HasPermission checks scope and filters attention signals for the caller.",
 
-        [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
+        [typeof(Contacts.Application.Queries.GetPartiesQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
 
         [typeof(Hrms.Application.Queries.GetExpiringContractsQueryHandler)] =

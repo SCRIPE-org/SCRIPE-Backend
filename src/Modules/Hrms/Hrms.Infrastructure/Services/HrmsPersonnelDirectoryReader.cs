@@ -97,7 +97,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             staff.IsActive,
             PersonnelSource.Hrms,
             staff.IdentityUserId,
-            PartyId: null,
+            ContactId: null,
             PrimaryBranchId: staff.HomeBranchId
         );
     }
@@ -156,7 +156,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.IsActive,
                 PersonnelSource.Hrms,
                 row.IdentityUserId,
-                PartyId: null,
+                ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             );
         }
@@ -261,7 +261,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.IsActive,
                 PersonnelSource.Hrms,
                 row.IdentityUserId,
-                PartyId: null,
+                ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             ))
             .ToList();

@@ -21,7 +21,7 @@ public sealed class GetOpportunityByIdQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _partyReadService;
     private readonly ICrmAccountPartyRefRepository? _accountRepository;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _userLookupReader;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _teamLookupReader;
@@ -32,7 +32,7 @@ public sealed class GetOpportunityByIdQueryHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? partyReadService = null,
         ICrmAccountPartyRefRepository? accountRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? userLookupReader = null,
         Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? teamLookupReader = null

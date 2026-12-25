@@ -26,7 +26,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     private readonly IFinanceUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly IPriceSnapshotFinanceReader? _priceSnapshots;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ILocalizer _l;
@@ -43,7 +43,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<IssueCustomerInvoiceCommandHandler> logger,

@@ -35,7 +35,7 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public bool IsGloballyAvailable { get; set; } = false;
 
-    /// <summary>Stable entity-type key this field extends, e.g. "party.person" (validated against IEntityTypeRegistry).</summary>
+    /// <summary>Stable entity-type key this field extends, e.g. "contacts.person" (validated against IEntityTypeRegistry).</summary>
     public string EntityTypeKey { get; set; } = null!;
 
     /// <summary>Machine key, unique per (tenant, entity type), e.g. "shirt_size".</summary>

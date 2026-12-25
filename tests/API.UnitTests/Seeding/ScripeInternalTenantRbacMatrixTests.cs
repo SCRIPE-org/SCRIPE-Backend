@@ -294,7 +294,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                     "crm.opportunities",
                     "employment-records",
                     "finance.payments",
-                    "parties",
+                    "contacts",
                     "users",
                 }
             );
@@ -591,8 +591,8 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
         mr05Fls["users"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
         mr05Fls["users"].Should().HaveCount(4);
-        mr05Fls["parties"].Should().Contain(["linkedAdminId", "linkedCustomerAccountId"]);
-        mr05Fls["parties"].Should().HaveCount(2);
+        mr05Fls["contacts"].Should().Contain(["linkedUserId", "linkedCustomerAccountId"]);
+        mr05Fls["contacts"].Should().HaveCount(2);
     }
 
     private static ServiceProvider BuildSeedServiceProvider(string dbName)

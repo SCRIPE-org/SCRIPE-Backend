@@ -9,7 +9,7 @@ namespace Core.Application.Services;
 /// <summary>
 /// Selects the authoritative <see cref="IPersonnelDirectorySource"/> per tenant:
 /// uses <see cref="PersonnelSource.Hrms"/> when deployed and enabled (<c>Hrms.Enabled</c>),
-/// otherwise falls back to <see cref="PersonnelSource.PartyKernel"/>, failing closed when no
+/// otherwise falls back to <see cref="PersonnelSource.Contacts"/>, failing closed when no
 /// eligible source is available.
 /// </summary>
 public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReader
@@ -156,7 +156,7 @@ public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReade
             }
         }
 
-        var partyKernel = _sources.FirstOrDefault(s => s.Source == PersonnelSource.PartyKernel);
+        var partyKernel = _sources.FirstOrDefault(s => s.Source == PersonnelSource.Contacts);
         if (partyKernel is not null)
         {
             if (

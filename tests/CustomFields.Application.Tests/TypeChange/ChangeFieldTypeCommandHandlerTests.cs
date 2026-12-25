@@ -126,7 +126,7 @@ public class ChangeFieldTypeCommandHandlerTests
             {
                 Id = _fieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "note",
                 LabelEn = "Note",
                 ValueType = type,
@@ -138,7 +138,7 @@ public class ChangeFieldTypeCommandHandlerTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "note",
                 LabelEn = "Note",
             }
@@ -157,7 +157,7 @@ public class ChangeFieldTypeCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             FieldDefinitionId = _fieldId,
             FieldVersionId = _versionId,
@@ -174,7 +174,7 @@ public class ChangeFieldTypeCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             FieldDefinitionId = _fieldId,
             FieldVersionId = _versionId,

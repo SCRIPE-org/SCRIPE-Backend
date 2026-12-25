@@ -33,7 +33,7 @@ public sealed class RlsPolicyRegistry
         "Marketplace",
         "Media",
         "OrganizationCore",
-        "PartyKernel",
+        "Contacts",
         "Plugins",
         "SportsCore",
         "Venue",

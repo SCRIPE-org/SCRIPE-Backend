@@ -50,14 +50,14 @@ public sealed class FieldVisibilityRuleLoaderTests
             new()
             {
                 Id = StatusFieldId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "status",
                 LabelEn = "Status",
             },
             new()
             {
                 Id = ReasonFieldId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "reason",
                 LabelEn = "Reason",
             },

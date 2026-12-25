@@ -24,7 +24,7 @@ public sealed class AddDealContactRoleCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICrmContactPartyRefRepository? _contactRepository;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _partyReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public AddDealContactRoleCommandHandler(
@@ -34,7 +34,7 @@ public sealed class AddDealContactRoleCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ICrmContactPartyRefRepository? contactRepository = null,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? partyReadService = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -215,7 +215,7 @@ public sealed class AddDealContactRoleCommandHandler
 
         if (_partyReadService != null)
         {
-            var summary = await _partyReadService.GetPartySummaryAsync(contactPartyGuid, ct);
+            var summary = await _partyReadService.GetContactSummaryAsync(contactPartyGuid, ct);
             if (summary != null)
             {
                 contactDisplayName = summary.LegalNameEn;

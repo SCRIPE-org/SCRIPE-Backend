@@ -23,7 +23,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         Substitute.For<IRecordedPaymentRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IPartyReader _parties = Substitute.For<IPartyReader>();
+    private readonly IContactReader _parties = Substitute.For<IContactReader>();
     private readonly IFacilityResourceProfileReader _profiles =
         Substitute.For<IFacilityResourceProfileReader>();
     private readonly IOperationalScopeAccessResolver _scopeResolver =

@@ -121,18 +121,18 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var corrRepo = Substitute.For<ICrmPartyOperationCorrelationRepository>();
         var uow = Substitute.For<ICRMUnitOfWork>();
         var idem = Substitute.For<ICrmIdempotencyStore>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
+        var partyWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
 
         partyWrite
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(orgPartyId);
         partyWrite
-            .EnsurePersonPartyAsync(
+            .EnsurePersonContactAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -247,16 +247,16 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
                 }
             );
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummaryAsync(newOrgPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(newOrgPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(newOrgPartyId, "New Org", null, "Organization", true)
+                new CrmContactMaskedSummaryDto(newOrgPartyId, "New Org", null, "Organization", true)
             );
         partyRead
-            .GetPartySummaryAsync(newPersonPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(newPersonPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(newPersonPartyId, "New Person", null, "Person", true)
+                new CrmContactMaskedSummaryDto(newPersonPartyId, "New Person", null, "Person", true)
             );
 
         var handler = new LinkPartyToLeadCommandHandler(
@@ -271,7 +271,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             _idEncryption,
             _restrictedFieldsResolver,
             partyRead,
-            Substitute.For<ICrmPartyWriteFacade>()
+            Substitute.For<ICrmContactDirectoryWriteFacade>()
         );
 
         var cmd = new LinkPartyToLeadCommand(
@@ -326,9 +326,9 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             )
             .Returns(_ => true);
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 "Sami",
                 "Person",
                 true,
@@ -339,7 +339,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             )
             .Returns(new[] { personPartyId });
         partyRead
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 "Nassr",
                 "Organization",
                 true,
@@ -350,12 +350,12 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             )
             .Returns(new[] { orgPartyId });
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [personPartyId] = new(personPartyId, "Sami Al-Jaber", null, "Person", true),
                     [orgPartyId] = new(

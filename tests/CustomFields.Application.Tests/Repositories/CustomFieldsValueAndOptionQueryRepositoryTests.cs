@@ -33,7 +33,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
                 Id = activeDateId,
                 TenantId = ActiveTenantId,
                 CustomFieldId = dateDefId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 ValueDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             },
@@ -42,7 +42,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
                 Id = otherTenantDateId,
                 TenantId = OtherTenantId,
                 CustomFieldId = dateDefId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 ValueDate = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
             },
@@ -51,7 +51,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
                 Id = excludedId,
                 TenantId = ActiveTenantId,
                 CustomFieldId = dateDefId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 ValueDate = new DateTime(2026, 1, 3, 0, 0, 0, DateTimeKind.Utc),
             },
@@ -70,7 +70,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
                 Id = Guid.NewGuid(),
                 TenantId = ActiveTenantId,
                 CustomFieldId = otherDefId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 ValueDate = new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc),
             },
@@ -79,7 +79,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
                 Id = Guid.NewGuid(),
                 TenantId = OtherTenantId,
                 CustomFieldId = dateDefId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 ValueDate = new DateTime(2026, 1, 6, 0, 0, 0, DateTimeKind.Utc),
                 IsDeleted = true,
@@ -101,11 +101,11 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
             .BeEquivalentTo([activeDateId, otherTenantDateId], o => o.IgnoringCollectionOrder());
 
         var reconciled = await repo.GetForReconciliationIgnoringTenantAsync(
-            "party.person",
+            "contacts.person",
             ActiveTenantId,
             10
         );
-        reconciled.Should().OnlyContain(v => !v.IsDeleted && v.EntityTypeKey == "party.person");
+        reconciled.Should().OnlyContain(v => !v.IsDeleted && v.EntityTypeKey == "contacts.person");
         reconciled
             .Select(v => v.TenantId)
             .Should()
@@ -130,7 +130,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
             {
                 Id = matchId,
                 TenantId = ActiveTenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = defId,
                 FieldVersionId = versionId,
@@ -140,7 +140,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
             {
                 Id = excludedId,
                 TenantId = OtherTenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = defId,
                 FieldVersionId = versionId,
@@ -150,7 +150,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = ActiveTenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = defId,
                 FieldVersionId = versionId,
@@ -229,7 +229,7 @@ public sealed class CustomFieldsValueAndOptionQueryRepositoryTests
         batch.Should().ContainSingle(v => v.Id == matchId);
 
         var reconciled = await entityValueRepo.GetForReconciliationIgnoringTenantAsync(
-            "party.person",
+            "contacts.person",
             ActiveTenantId,
             10
         );

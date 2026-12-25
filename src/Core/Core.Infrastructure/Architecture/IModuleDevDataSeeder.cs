@@ -7,7 +7,7 @@ namespace Core.Infrastructure.Architecture;
 public interface IModuleDevDataSeeder
 {
     /// <summary>
-    /// The module name (e.g., "Identity", "Entitlements", "OrganizationCore", "PartyKernel", "Venue", "CustomFields", "Finance").
+    /// The module name (e.g., "Identity", "Entitlements", "OrganizationCore", "Contacts", "Venue", "CustomFields", "Finance").
     /// </summary>
     string ModuleName { get; }
 

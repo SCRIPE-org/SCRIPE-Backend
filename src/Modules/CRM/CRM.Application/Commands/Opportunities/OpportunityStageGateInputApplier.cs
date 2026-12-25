@@ -19,7 +19,7 @@ internal static partial class OpportunityStageGateInputApplier
         IIdEncryptionService idEncryption,
         ICrmAccountPartyRefRepository? accountPartyRefRepository,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmTenantUserLookupReader? tenantUserLookupReader,
         HashSet<string> reservedWorkflowKeys,
         CancellationToken ct
@@ -146,7 +146,7 @@ internal static partial class OpportunityStageGateInputApplier
         Guid tenantId,
         IIdEncryptionService idEncryption,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         CancellationToken ct
     )
     {
@@ -190,7 +190,7 @@ internal static partial class OpportunityStageGateInputApplier
         string rawPartyId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountPartyRefRepository,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
         CancellationToken ct

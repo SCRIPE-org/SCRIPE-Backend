@@ -41,7 +41,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         if (!string.IsNullOrWhiteSpace(orgName))
         {
-            var createdOrgId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
+            var createdOrgId = await _partyWriteFacade.EnsureOrganizationContactAsync(
                 orgName,
                 null,
                 ct
@@ -54,7 +54,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
 
         if (!string.IsNullOrWhiteSpace(personName))
         {
-            var createdPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
+            var createdPersonId = await _partyWriteFacade.EnsurePersonContactAsync(
                 personName,
                 null,
                 ct

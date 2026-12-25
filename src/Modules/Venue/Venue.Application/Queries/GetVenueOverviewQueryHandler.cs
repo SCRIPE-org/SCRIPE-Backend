@@ -27,7 +27,7 @@ public sealed partial class GetVenueOverviewQueryHandler
     private readonly IDateTimeProvider _clock;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _facilityScope;
-    private readonly IPartyReader? _partyReader;
+    private readonly IContactReader? _partyReader;
 
     private static readonly string[] TrackedStatuses =
     [
@@ -50,7 +50,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         IDateTimeProvider clock,
         ILocalizer localizer,
         FacilityOperationalScopeGuard facilityScope,
-        IPartyReader? partyReader = null
+        IContactReader? partyReader = null
     )
     {
         _facilities = facilities;

@@ -7,7 +7,7 @@ using Hrms.Application;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
-using PartyKernel.Application;
+using Contacts.Application;
 
 namespace CustomFields.Application.Tests.EventHandlers;
 
@@ -36,7 +36,7 @@ public class EntityDeletedEventPublisherTests
         services.AddIdentityApplication();
         services.AddHrmsApplication();
         services.AddOrganizationCoreApplication();
-        services.AddPartyKernelApplication();
+        services.AddContactsApplication();
 
         using var provider = services.BuildServiceProvider();
         provider.InitializeEntityTypeCatalogs();
@@ -73,7 +73,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var person = new PartyKernel.Domain.Entities.PartyPerson
+        var person = new Contacts.Domain.Entities.PartyPerson
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -126,7 +126,7 @@ public class EntityDeletedEventPublisherTests
     [InlineData("identity.customer-account")]
     [InlineData("identity.user")]
     [InlineData("hrms.staff-member")]
-    [InlineData("party.person")]
+    [InlineData("contacts.person")]
     [InlineData("organization.team")]
     [InlineData("organization.branch")]
     public void EveryReferenceTargetWithALookupProvider_IsCoveredByAPublisher(string key)
@@ -149,8 +149,8 @@ public class EntityDeletedEventPublisherTests
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
             ),
-            ["party.person"] = Raise(
-                new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }
+            ["contacts.person"] = Raise(
+                new Contacts.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }
             ),
             ["organization.team"] = Raise(
                 new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }
@@ -182,7 +182,7 @@ public class EntityDeletedEventPublisherTests
         return SoleEventOf(s);
     }
 
-    private static EntityDeletedEvent Raise(PartyKernel.Domain.Entities.PartyPerson p)
+    private static EntityDeletedEvent Raise(Contacts.Domain.Entities.PartyPerson p)
     {
         p.RaiseDeletedEvent();
         return SoleEventOf(p);
@@ -250,7 +250,7 @@ public class EntityDeletedEventPublisherTests
             typeof(Identity.Domain.Entities.CustomerAccount),
             typeof(Identity.Domain.Entities.User),
             typeof(Hrms.Domain.Entities.StaffMember),
-            typeof(PartyKernel.Domain.Entities.PartyPerson),
+            typeof(Contacts.Domain.Entities.PartyPerson),
             typeof(OrganizationCore.Domain.Entities.Team),
             typeof(OrganizationCore.Domain.Entities.Branch),
         };

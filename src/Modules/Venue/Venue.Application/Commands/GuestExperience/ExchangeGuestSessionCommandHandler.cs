@@ -27,7 +27,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _partyReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IFeatureChecker _featureChecker;
@@ -48,7 +48,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
         IVenueUnitOfWork unitOfWork,
@@ -86,7 +86,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         IFinanceReservationSummaryReader? financeReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,

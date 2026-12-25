@@ -25,7 +25,7 @@ public sealed class GetContactByIdQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetContactByIdQueryHandler(
@@ -35,7 +35,7 @@ public sealed class GetContactByIdQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFieldsResolver
     )
     {
@@ -148,17 +148,17 @@ public sealed class GetContactByIdQueryHandler
             contactRestrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
-        CrmPartyMaskedSummaryDto? personSummary = null;
+        CrmContactMaskedSummaryDto? personSummary = null;
         string? email = null;
         string? phone = null;
-        CrmPartyMaskedSummaryDto? accountSummary = null;
+        CrmContactMaskedSummaryDto? accountSummary = null;
 
         try
         {
-            personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
+            personSummary = await _partyReadService.GetContactSummaryAsync(contact.PersonPartyId, ct);
             if (!(isEmailRestricted && isPhoneRestricted))
             {
-                var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+                var contactPoints = await _partyReadService.GetContactPointsAsync(
                     contact.PersonPartyId,
                     ct
                 );
@@ -185,7 +185,7 @@ public sealed class GetContactByIdQueryHandler
                 var acc = await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null && acc.TenantId == tenantId.Value && !acc.IsDeleted)
                 {
-                    accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
                 }
             }
         }
