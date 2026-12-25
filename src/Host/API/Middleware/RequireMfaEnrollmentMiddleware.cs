@@ -170,10 +170,8 @@ public sealed partial class RequireMfaEnrollmentMiddleware
                 "RequireMfaEnrollmentMiddleware.CheckMembershipTargetMfa"
             );
 
-        var admin = await adminRepo.GetByIdTrackedIgnoreFiltersAsync(
-            adminId,
-            context.RequestAborted
-        )
+        var admin =
+            await adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, context.RequestAborted)
             ?? await adminRepo.GetWithRolesAsync(adminId, context.RequestAborted)
             ?? await adminRepo.GetByIdAsync(adminId, context.RequestAborted);
         if (admin is not null && admin.IsTwoFactorEnabled)
