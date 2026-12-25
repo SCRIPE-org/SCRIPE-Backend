@@ -322,7 +322,7 @@ public sealed class AccountPlanCapabilityTests
             PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ScopeCatalog:
             [
-                Option("users.view", "Admin Management"),
+                Option("users.view", "User Management"),
                 Option("crm.leads.view", "CRM"),
                 Option("finance.receivables.view", "Finance"),
                 Option("tenant_plans.view", "Entitlements"),

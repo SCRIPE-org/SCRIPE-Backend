@@ -12,7 +12,7 @@ namespace Entitlements.Infrastructure.Services;
 /// feature limits to produce a downgrade impact report.
 ///
 /// Uses the same feature names as TenantQuotaService for consistency:
-///   - Identity.Admins.MaxPerTenant
+///   - Identity.Users.MaxPerTenant
 ///   - Identity.Roles.MaxPerTenant
 ///   - Tenancy.MaxDirectChildren
 ///   - Identity.UserGroups.MaxPerTenant

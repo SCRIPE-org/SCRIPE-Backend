@@ -3,151 +3,151 @@ using Core.Application.Abstractions.Seeding;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Administrator, role, permission, and guardian permission declarations.
+/// Operational user, role, permission, and guardian permission declarations.
 /// </summary>
 public sealed partial class IdentityPermissionProvider
 {
     private static IReadOnlyList<PermissionDefinition> GetAdminAndRolePermissions() =>
         [
-            // ═══ ADMIN MANAGEMENT (12 permissions) ═══
+            // ═══ USER MANAGEMENT (14 permissions) ═══
             new PermissionDefinition(
                 "users",
                 "view",
-                "View the list of system administrators and their basic information.",
-                "عرض قائمة مشرفي النظام ومعلوماتهم الأساسية.",
-                "View Admins",
-                "عرض المشرفين",
-                "Admin Management",
+                "View the list of operational users and their basic information.",
+                "عرض قائمة المستخدمين التشغيليين ومعلوماتهم الأساسية.",
+                "View Users",
+                "عرض المستخدمين",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "view_details",
-                "View detailed profile, activity logs, and specific settings of an administrator.",
-                "عرض الملف الشخصي المفصل وسجلات النشاط والإعدادات الخاصة بالمشرف.",
-                "View Admin Details",
-                "عرض تفاصيل المشرف",
-                "Admin Management",
+                "View detailed profile, activity logs, and specific settings of an operational user.",
+                "عرض الملف الشخصي المفصل وسجلات النشاط والإعدادات الخاصة بالمستخدم.",
+                "View User Details",
+                "عرض تفاصيل المستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "create",
-                "Create new administrator accounts and assign initial roles.",
-                "إنشاء حسابات مشرفين جديدة وتعيين الأدوار الأولية لهم.",
-                "Create Admin",
-                "إنشاء مشرف",
-                "Admin Management",
+                "Create new operational user accounts and assign initial roles.",
+                "إنشاء حسابات مستخدمين تشغيليين جديدة وتعيين الأدوار الأولية لهم.",
+                "Create User",
+                "إنشاء مستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "update",
-                "Modify existing administrator details, including contact info and status.",
-                "تعديل تفاصيل المشرفين الحاليين، بما في ذلك معلومات الاتصال والحالة.",
-                "Update Admin",
-                "تعديل المشرف",
-                "Admin Management",
+                "Modify existing operational user details, including contact info and status.",
+                "تعديل تفاصيل المستخدمين التشغيليين الحاليين، بما في ذلك معلومات الاتصال والحالة.",
+                "Update User",
+                "تعديل المستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "delete",
-                "Permanently remove an administrator account from the system.",
-                "حذف حساب مشرف نهائياً من النظام.",
-                "Delete Admin",
-                "حذف المشرف",
-                "Admin Management",
+                "Permanently remove an operational user account from the system.",
+                "حذف حساب مستخدم تشغيلي نهائياً من النظام.",
+                "Delete User",
+                "حذف المستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "assign_roles",
-                "Grant or revoke roles for an administrator, effectively changing their permissions.",
-                "منح أو سحب الأدوار من المشرف، مما يغير صلاحياته بشكل فعال.",
+                "Grant or revoke roles for an operational user, effectively changing their permissions.",
+                "منح أو سحب الأدوار من المستخدم، مما يغير صلاحياته بشكل فعال.",
                 "Assign Roles",
                 "تعيين الأدوار",
-                "Admin Management",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "reset_password",
-                "Force a password reset for an administrator's account.",
-                "فرض إعادة تعيين كلمة المرور لحساب المشرف.",
+                "Force a password reset for an operational user's account.",
+                "فرض إعادة تعيين كلمة المرور لحساب المستخدم.",
                 "Reset Password",
                 "إعادة تعيين كلمة المرور",
-                "Admin Management",
+                "User Management",
                 RequiredFeature: "Identity.Users.ResetPassword.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "bulk_activate",
-                "Activate multiple administrator accounts simultaneously.",
-                "تفعيل حسابات مشرفين متعددة في وقت واحد.",
+                "Activate multiple operational user accounts simultaneously.",
+                "تفعيل حسابات مستخدمين تشغيليين متعددة في وقت واحد.",
                 "Bulk Activate",
                 "تفعيل بالجملة",
-                "Admin Management",
+                "User Management",
                 RequiredFeature: "Identity.BulkOperations.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "bulk_deactivate",
-                "Deactivate multiple administrator accounts simultaneously (suspend access).",
-                "إلغاء تفعيل حسابات مشرفين متعددة في وقت واحد (تعليق الوصول).",
+                "Deactivate multiple operational user accounts simultaneously (suspend access).",
+                "إلغاء تفعيل حسابات مستخدمين تشغيليين متعددة في وقت واحد (تعليق الوصول).",
                 "Bulk Deactivate",
                 "إلغاء التفعيل بالجملة",
-                "Admin Management",
+                "User Management",
                 RequiredFeature: "Identity.BulkOperations.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "bulk_delete",
-                "Delete multiple administrator accounts simultaneously.",
-                "حذف حسابات مشرفين متعددة في وقت واحد.",
+                "Delete multiple operational user accounts simultaneously.",
+                "حذف حسابات مستخدمين تشغيليين متعددة في وقت واحد.",
                 "Bulk Delete",
                 "حذف بالجملة",
-                "Admin Management",
+                "User Management",
                 RequiredFeature: "Identity.BulkOperations.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "impersonate",
-                "Log in as another administrator to perform actions on their behalf.",
-                "تسجيل الدخول كمشرف آخر للقيام بإجراءات نيابة عنه.",
-                "Impersonate Admin",
-                "انتحال صفة مشرف",
-                "Admin Management",
+                "Log in as another operational user to perform actions on their behalf.",
+                "تسجيل الدخول كمستخدم تشغيلي آخر للقيام بإجراءات نيابة عنه.",
+                "Impersonate User",
+                "انتحال صفة مستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Impersonation.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "transfer",
-                "Move an administrator account from one tenant to another.",
-                "نقل حساب مشرف من مستأجر إلى آخر.",
-                "Transfer Admin",
-                "نقل مشرف",
-                "Admin Management",
+                "Move an operational user account from one tenant to another.",
+                "نقل حساب مستخدم تشغيلي من مستأجر إلى آخر.",
+                "Transfer User",
+                "نقل مستخدم",
+                "User Management",
                 RequiredFeature: "Identity.Users.Transfer.Enabled"
             ),
             new PermissionDefinition(
                 "users",
                 "import",
-                "Bulk import and onboard administrator accounts via Data Exchange Studio.",
-                "استيراد وتهيئة حسابات المشرفين بشكل جماعي عبر استوديو تبادل البيانات.",
-                "Import Admins",
-                "استيراد المشرفين",
-                "Admin Management",
+                "Bulk import and onboard operational user accounts via Data Exchange Studio.",
+                "استيراد وتهيئة حسابات المستخدمين التشغيليين بشكل جماعي عبر استوديو تبادل البيانات.",
+                "Import Users",
+                "استيراد المستخدمين",
+                "User Management",
                 RequiredFeature: "Identity.BulkProvisioning"
             ),
             new PermissionDefinition(
                 "users",
                 "export",
-                "Export administrator directory data via Data Exchange Studio.",
-                "تصدير بيانات دليل المشرفين عبر استوديو تبادل البيانات.",
-                "Export Admins",
-                "تصدير المشرفين",
-                "Admin Management",
+                "Export operational user directory data via Data Exchange Studio.",
+                "تصدير بيانات دليل المستخدمين التشغيليين عبر استوديو تبادل البيانات.",
+                "Export Users",
+                "تصدير المستخدمين",
+                "User Management",
                 RequiredFeature: "Identity.Users.Enabled"
             ),
             // ═══ ROLE MANAGEMENT (6 permissions) ═══
