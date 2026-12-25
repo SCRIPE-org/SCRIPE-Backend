@@ -291,10 +291,10 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .BeEquivalentTo(
                 new[]
                 {
+                    "contacts",
                     "crm.opportunities",
                     "employment-records",
                     "finance.payments",
-                    "contacts",
                     "users",
                 }
             );
