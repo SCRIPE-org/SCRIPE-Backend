@@ -43,6 +43,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
     private readonly IOptions<TenancySettings>? _tenancySettings;
+    private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyCustomerAccount2FACommandHandler"/> class.
@@ -67,7 +68,8 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         IExternalRedirectUriValidator? redirectUriValidator = null,
         ITenantDomainRepository? tenantDomainRepository = null,
         IOptions<CentralFederationOptions>? federationOptions = null,
-        IOptions<TenancySettings>? tenancySettings = null
+        IOptions<TenancySettings>? tenancySettings = null,
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
         _customerAccountRepository = customerAccountRepository;
@@ -90,6 +92,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         _tenantDomainRepository = tenantDomainRepository;
         _federationOptions = federationOptions;
         _tenancySettings = tenancySettings;
+        _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
     /// <summary>

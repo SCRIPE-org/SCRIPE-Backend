@@ -15,14 +15,29 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class Verify2FACommandHandler
 {
-    private Task<Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>> ValidateHandoffOriginAsync(
+    private async Task<
+        Result<PostMfaHandoffHelper.ValidatedHandoffOrigin?>
+    > ValidateHandoffOriginAsync(
         Verify2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
         AdminEntity admin,
         CancellationToken ct
-    ) =>
-        PostMfaHandoffHelper.ValidateForPrincipalAsync(
+    )
+    {
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                request.RequestOrigin,
+                admin.TenantId,
+                admin.Tenant?.Code,
+                ct
+            );
+            if (originError is not null)
+                return originError;
+        }
+
+        return await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             request.ReturnOrigin,
             request.ReturnPath,
             isPendingPath,
@@ -36,6 +51,7 @@ public sealed partial class Verify2FACommandHandler
             ticket,
             _tenancySettings?.Value
         );
+    }
 
     private async Task<Verify2FAResult> FinalizeVerify2FAResultAsync(
         Verify2FAResult directResult,

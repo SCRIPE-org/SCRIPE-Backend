@@ -89,7 +89,8 @@ public sealed partial class CustomerAccountAuthController
             request.TwoFactorPendingToken,
             request.StaySignedIn,
             request.ReturnOrigin,
-            request.ReturnPath
+            request.ReturnPath,
+            RequestOrigin: Request?.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);

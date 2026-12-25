@@ -3,8 +3,8 @@ using API.Extensions;
 using Core.Application.Authorization;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Auth;
-using global::Identity.Application.Queries.User;
 using global::Identity.Application.Queries.Auth;
+using global::Identity.Application.Queries.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -86,7 +86,8 @@ public sealed partial class UserAuthController
             request.TwoFactorPendingToken,
             request.StaySignedIn,
             request.ReturnOrigin,
-            request.ReturnPath
+            request.ReturnPath,
+            RequestOrigin: Request?.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);
