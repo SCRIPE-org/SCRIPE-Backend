@@ -1,0 +1,281 @@
+using System.Text.RegularExpressions;
+using Contacts.Infrastructure.Persistence;
+using Core.Domain.Enums;
+using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
+using AstraFlow.Assertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Xunit;
+
+namespace Contacts.Infrastructure.Tests.Migrations;
+
+/// <summary>
+/// Static and EF Core model contract tests for the P03 PartyKernel -> Contacts
+/// 3-provider migration set (OR-A2 / D-ORA-COUNT / D-COL Option A / D-XMOD).
+/// </summary>
+public sealed class ContactsMigrationContractTests
+{
+    private static readonly string RepoRoot = FindRepoRoot();
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "src", "Modules", "Contacts")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root containing src/Modules/Contacts.");
+    }
+
+    private static string ReadMigration(string module, string provider, string fileName)
+    {
+        var path = Path.Combine(
+            RepoRoot,
+            "src",
+            "Modules",
+            module,
+            $"{module}.Infrastructure",
+            "Migrations",
+            provider,
+            fileName
+        );
+        File.Exists(path).Should().BeTrue($"expected migration file at {path}");
+        return File.ReadAllText(path);
+    }
+
+    private static DatabaseOptions CreateOptions(DatabaseProvider provider) =>
+        new()
+        {
+            Mode = "Single",
+            Provider = provider.ToString(),
+            ConnectionString = provider switch
+            {
+                DatabaseProvider.PostgreSql => "Host=localhost;Database=contacts_contract_test;Username=u;Password=p",
+                DatabaseProvider.SqlServer => "Server=localhost;Database=contacts_contract_test;Trusted_Connection=True;",
+                DatabaseProvider.Oracle => "Data Source=localhost/XEPDB1;User Id=u;Password=p;",
+                _ => throw new ArgumentOutOfRangeException(nameof(provider)),
+            },
+        };
+
+    private static (IModel Model, IMigrationsAssembly Migrations, bool HasPendingModelChanges) InspectProvider(
+        DatabaseProvider provider
+    )
+    {
+        DbContext ctx = provider switch
+        {
+            DatabaseProvider.PostgreSql => new PostgreSqlContactsDbContext(
+                new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
+                    .UseNpgsql(CreateOptions(provider).ConnectionString)
+                    .Options,
+                CreateOptions(provider)
+            ),
+            DatabaseProvider.SqlServer => new SqlServerContactsDbContext(
+                new DbContextOptionsBuilder<SqlServerContactsDbContext>()
+                    .UseSqlServer(CreateOptions(provider).ConnectionString)
+                    .Options,
+                CreateOptions(provider)
+            ),
+            DatabaseProvider.Oracle => new OracleContactsDbContext(
+                new DbContextOptionsBuilder<OracleContactsDbContext>()
+                    .UseOracle(CreateOptions(provider).ConnectionString)
+                    .Options,
+                CreateOptions(provider)
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider)),
+        };
+
+        using (ctx)
+        {
+            var model = ctx.GetService<IDesignTimeModel>().Model;
+            var migrations = ctx.GetService<IMigrationsAssembly>();
+            var hasPending = ctx.Database.HasPendingModelChanges();
+            return (model, migrations, hasPending);
+        }
+    }
+
+    [Theory]
+    [InlineData(DatabaseProvider.PostgreSql, 6)]
+    [InlineData(DatabaseProvider.SqlServer, 6)]
+    [InlineData(DatabaseProvider.Oracle, 1)]
+    public void Contacts_Model_Matches_Exact_P03_Object_Counts_And_Has_Zero_Drift(
+        DatabaseProvider provider,
+        int expectedMigrationCount
+    )
+    {
+        var (model, migrations, hasPending) = InspectProvider(provider);
+
+        hasPending.Should().BeFalse($"provider {provider} must have zero pending EF model changes");
+        migrations.Migrations.Should().HaveCount(expectedMigrationCount);
+
+        var expectedSchema = provider == DatabaseProvider.Oracle ? "CONTACTS" : "contacts";
+        var entityTypes = model
+            .GetEntityTypes()
+            .Where(e => !e.IsOwned() || e.GetTableName() != e.FindOwnership()?.PrincipalEntityType.GetTableName())
+            .ToList();
+
+        entityTypes.Select(e => e.GetTableName()).Distinct().Should().HaveCount(15);
+        entityTypes.All(e => e.GetSchema() == expectedSchema).Should().BeTrue($"all 15 tables on {provider} must reside in schema {expectedSchema}");
+
+        var storeTables = entityTypes
+            .Select(e => StoreObjectIdentifier.Table(e.GetTableName()!, e.GetSchema()))
+            .Distinct()
+            .ToList();
+
+        entityTypes.Count(e => e.FindPrimaryKey() is not null).Should().Be(15);
+        entityTypes.SelectMany(e => e.GetForeignKeys()).Should().HaveCount(12);
+        entityTypes.SelectMany(e => e.GetIndexes()).Should().HaveCount(27);
+        entityTypes.SelectMany(e => e.GetIndexes()).Count(i => i.IsUnique).Should().Be(10);
+        entityTypes.SelectMany(e => e.GetCheckConstraints()).Should().HaveCount(1);
+
+        var tableNames = storeTables.Select(t => t.Name).ToList();
+        tableNames.Should().NotContain("PartyLookupSearchTerms");
+        tableNames.Any(n => n.Contains("party", StringComparison.OrdinalIgnoreCase))
+            .Should()
+            .BeFalse($"no physical table on {provider} may retain a 'party' token");
+    }
+
+    [Fact]
+    public void Contacts_Rls_Registry_Uses_Contacts_With_4_Strict_And_8_HybridStrict_Domain_Tables()
+    {
+        var registry = new RlsPolicyRegistry();
+        RlsPolicyRegistry.AllModuleNames.Should().Contain("Contacts").And.NotContain("PartyKernel");
+
+        var specs = registry.AllSpecs.Where(s => s.ModuleName == "Contacts").ToList();
+        specs.Should().HaveCount(15);
+        specs.Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.StrictTenant).Should().Be(4);
+        specs.Count(s => s.Tier == Core.Domain.RowLevelSecurity.RlsTableTier.HybridStrict).Should().Be(8);
+    }
+
+    [Fact]
+    public void PostgreSql_Rename_Migration_Is_Reversible_Zero_Drop_Quotes_Mixed_Case_And_Ends_With_Semicolons()
+    {
+        var sql = ReadMigration(
+            "Contacts",
+            "PostgreSql",
+            "20261226000100_RenamePartyKernelToContacts.cs"
+        );
+
+        sql.Should().NotContain("DropTable(");
+        sql.Should().NotContain("CreateTable(");
+        sql.Should().NotContain("DropColumn(");
+        sql.Should().NotContain("AddColumn(");
+        sql.Should().NotContain("TRUNCATE", "rename migration must never truncate data");
+        sql.Should().Contain("\"PartyLookupSearchTerms\"");
+        sql.Should().Contain("IX_contact_lookup_search_terms_tenant_id_contact_type_profile_~");
+
+        // Every raw Sql($"""...""") / Sql($$"""...""") / Sql("""...""") payload must terminate with a semicolon.
+        var matches = Regex.Matches(sql, @"migrationBuilder\.Sql\(\s*(?:\${1,2})?""""""([\s\S]*?)""""""", RegexOptions.Multiline);
+        matches.Count.Should().BeGreaterThan(0, "expected raw SQL blocks in PostgreSQL rename migration");
+        foreach (Match m in matches)
+        {
+            var body = m.Groups[1].Value.Trim();
+            body.Should().EndWith(";", "PostgreSQL Sql() statement must terminate with ';'");
+        }
+    }
+
+    [Fact]
+    public void SqlServer_Rename_Migration_Fails_Closed_Without_Dropping_Security_Policies()
+    {
+        var sql = ReadMigration(
+            "Contacts",
+            "SqlServer",
+            "20261226000105_RenamePartyKernelToContacts.cs"
+        );
+
+        sql.Should().NotContain("DropTable(");
+        sql.Should().NotContain("CreateTable(");
+        sql.Should().NotContain("DROP SECURITY POLICY");
+        sql.Should().Contain("VIEW DEFINITION");
+        sql.Should().Contain("is_schema_bound = 1");
+        sql.Should().Contain("is_schema_bound_reference = 1");
+        sql.Should().Contain("THROW 51200");
+        sql.Should().Contain("THROW 51201");
+        sql.Should().Contain("THROW 51202");
+        sql.Should().Contain("ALTER SCHEMA [contacts] TRANSFER");
+        sql.Should().NotContain("TRUNCATE");
+    }
+
+    [Fact]
+    public void Oracle_InitialContacts_Fails_Closed_On_Unremapped_Upgrade_And_NonEmpty_Down()
+    {
+        var sql = ReadMigration(
+            "Contacts",
+            "Oracle",
+            "20261226000110_InitialContacts.cs"
+        );
+
+        sql.Should().Contain("-20201");
+        sql.Should().Contain("-20202");
+        sql.Should().Contain("PARTYKERNEL");
+        sql.Should().Contain("CONTACTS");
+        sql.Should().Contain("CONTACT_LOOKUP_SEARCH_TERMS");
+        sql.Should().NotContain("PartyLookupSearchTerms");
+    }
+
+    [Theory]
+    [InlineData("Entitlements", "SqlServer", "20261226000305_PreserveContactsEntitlements.cs", "quota_reservation_leases")]
+    [InlineData("Entitlements", "Oracle", "20261226000310_PreserveContactsEntitlements.cs", "quota_reservation_leases")]
+    public void Entitlements_Companion_Preserves_Lowercase_Lease_Table_Name(
+        string module,
+        string provider,
+        string file,
+        string expectedToken
+    )
+    {
+        var content = ReadMigration(module, provider, file);
+        content.Should().Contain(expectedToken);
+        content.Should().NotContain("QuotaReservationLeases");
+        content.Should().NotContain("QUOTA_RESERVATION_LEASES");
+    }
+
+    [Theory]
+    [InlineData("Identity", "Oracle", "20261226000210_PreserveContactsIdentityGrants.cs")]
+    [InlineData("Entitlements", "Oracle", "20261226000310_PreserveContactsEntitlements.cs")]
+    [InlineData("CustomFields", "Oracle", "20261226000410_PreserveContactsCustomFieldsKeys.cs")]
+    [InlineData("Media", "Oracle", "20261226000510_PreserveContactsMediaKeys.cs")]
+    [InlineData("Compliance", "Oracle", "20261226000610_PreserveContactsComplianceKeys.cs")]
+    [InlineData("WorkManagement", "Oracle", "20261226000710_PreserveContactsWorkManagementKeys.cs")]
+    public void Oracle_Companion_Migrations_Fail_Closed_On_Disabled_Vpd_And_Require_Binary_Nls(
+        string module,
+        string provider,
+        string file
+    )
+    {
+        var content = ReadMigration(module, provider, file);
+        content.Should().Contain("EXEMPT ACCESS POLICY");
+        content.Should().Contain("NLS_COMP");
+        content.Should().Contain("NLS_SORT");
+        content.Should().NotContain("ENABLE = 'YES'");
+        content.Should().NotContain("ENABLE='YES'");
+        content.Should().NotContain("DROP ");
+        content.Should().NotContain("TRUNCATE ");
+        content.Should().NotContain("ALTER SCHEMA");
+    }
+
+    [Theory]
+    [InlineData("PostgreSql", "20261226000200_PreserveContactsIdentityGrants.cs")]
+    [InlineData("SqlServer", "20261226000205_PreserveContactsIdentityGrants.cs")]
+    [InlineData("Oracle", "20261226000210_PreserveContactsIdentityGrants.cs")]
+    public void Identity_Companion_Retains_ContactPoints_MergeCandidates_And_Does_Not_Rewrite_AuditLogs(
+        string provider,
+        string file
+    )
+    {
+        var content = ReadMigration("Identity", provider, file);
+        content.Should().Contain("contact-points");
+        content.Should().Contain("merge-candidates");
+        content.Should().Contain("parties.audit");
+        content.Should().NotContain("UPDATE identity.audit_logs");
+        content.Should().NotContain("UPDATE [identity].[AuditLogs]");
+        content.Should().NotContain("UPDATE \"IDENTITY\".\"AUDIT_LOGS\"");
+    }
+}

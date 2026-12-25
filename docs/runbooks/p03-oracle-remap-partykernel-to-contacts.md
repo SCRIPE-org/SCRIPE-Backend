@@ -1,0 +1,137 @@
+# P03 Oracle Upgrade Runbook — `PARTYKERNEL` → `CONTACTS` (`OR-A2` / `SCRIPE-863`)
+
+> **Decision Reference:** Founder-approved **`OR-A2` / `D-ORA-COUNT`** (`#330`, `ADR-P03-02`, `BE-043` lineage baseline `Contacts: { SqlServer: 5, PostgreSql: 5, Oracle: 0 }`).  
+> **Companion SQL Script:** [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql)  
+> **Safety Classification:** Production DBA maintenance window (`DESTRUCTIVE`-adjacent cutover; **never** drop `PARTYKERNEL` schema/user during cutover — `D-DROP-SCHEMA`).
+
+---
+
+## 1. Why Oracle Uses `OR-A2` Instead of In-Place `RENAME`
+
+Oracle Database cannot execute `ALTER TABLE ... RENAME SCHEMA` or move tables across schemas in place. Rather than carrying a dead 5-migration `PARTYKERNEL` EF history onto clean installs, Oracle ships:
+
+1. **Clean installs:** Single baseline migration `20261226000110_InitialContacts` creating all 15 `UPPER_SNAKE_CASE` tables directly in `CONTACTS`. It fails closed with **`ORA-20201`** if `PARTYKERNEL.PARTIES` already exists without `CONTACTS.CONTACTS` (preventing accidental blank shadow-schema creation on an un-remapped database).
+2. **Upgrades from `PARTYKERNEL`:** Offline `expdp`/`impdp REMAP_SCHEMA=PARTYKERNEL:CONTACTS` + [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql), which renames all 9 tables (including quoted mixed-case `"PartyLookupSearchTerms"`), 12 columns, 9 PK constraints + 9 PK backing unique indexes (`Step 3b`), 11 FK constraints, 1 check constraint, and 21 non-PK indexes, then reconciles `__EFMigrationsHistory`.
+
+---
+
+## 2. Preconditions
+
+- Maintenance window active; application API and background workers scaled to `0`.
+- Oracle DBA session has `EXEMPT ACCESS POLICY`, `DATAPUMP_EXP_FULL_DATABASE` / `DATAPUMP_IMP_FULL_DATABASE` (or schema-level Data Pump grants), and binary session parameters:
+  ```sql
+  ALTER SESSION SET NLS_COMP = 'BINARY';
+  ALTER SESSION SET NLS_SORT = 'BINARY';
+  ```
+- Target user `CONTACTS` is pre-provisioned with matching tablespace quotas and **0** existing tables (`SELECT COUNT(*) FROM ALL_TABLES WHERE OWNER = 'CONTACTS'` returns `0`).
+- Data Pump directory object (`DATA_PUMP_DIR` or approved encrypted NFS directory) has verified free space >= `2.5 ×` size of `PARTYKERNEL` segments.
+- Capture a pre-cutover `FLASHBACK_SCN`:
+  ```sql
+  SELECT CURRENT_SCN FROM V$DATABASE;
+  ```
+  Record `<CUTOVER_SCN>` in the change ticket.
+- Verify no active application sessions hold locks in `PARTYKERNEL`:
+  ```sql
+  SELECT SID, SERIAL#, USERNAME, PROGRAM
+  FROM V$SESSION
+  WHERE SCHEMANAME = 'PARTYKERNEL' AND STATUS = 'ACTIVE';
+  ```
+- Snapshot row counts and checksums for all 15 `PARTYKERNEL` tables (save output to change ticket).
+
+---
+
+## 3. Cutover Execution Sequence
+
+### Step 1 — Remove VPD Policies on `PARTYKERNEL` (Dynamic, Quotes Mixed-Case Tables)
+Execute **Section A (Step 0)** of [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql) as DBA.
+- Queries `ALL_POLICIES` for `OBJECT_OWNER = 'PARTYKERNEL'` **without** filtering `ENABLE = 'YES'` (so disabled VPD policies do not survive export or block DDL).
+- Quotes `OBJECT_NAME` explicitly so mixed-case `"PartyLookupSearchTerms"` does not raise `ORA-20404` / `ORA-28104`.
+- Confirm: `SELECT COUNT(*) FROM ALL_POLICIES WHERE OBJECT_OWNER = 'PARTYKERNEL';` returns `0`.
+
+### Step 2 — Consistent Data Pump Export (`expdp`)
+```bash
+expdp "'/ as sysdba'" \
+  DIRECTORY=DATA_PUMP_DIR \
+  DUMPFILE=p03_partykernel_to_contacts_%U.dmp \
+  LOGFILE=p03_exp_partykernel.log \
+  SCHEMAS=PARTYKERNEL \
+  FLASHBACK_SCN=<CUTOVER_SCN> \
+  PARALLEL=2 \
+  EXCLUDE=STATISTICS
+```
+Verify `p03_exp_partykernel.log` completes with `successfully completed` and zero `ORA-` errors.
+
+### Step 3 — Remap Import into `CONTACTS` (`impdp`)
+```bash
+impdp "'/ as sysdba'" \
+  DIRECTORY=DATA_PUMP_DIR \
+  DUMPFILE=p03_partykernel_to_contacts_%U.dmp \
+  LOGFILE=p03_imp_contacts.log \
+  REMAP_SCHEMA=PARTYKERNEL:CONTACTS \
+  EXCLUDE=STATISTICS
+```
+Verify `p03_imp_contacts.log` completes cleanly and `CONTACTS` contains all 15 tables (including quoted `"PartyLookupSearchTerms"`).
+
+### Step 4 — Rename Tables, Columns, PKs, PK Backing Indexes, FKs, CK, and Non-PK Indexes
+Execute **Section C (Steps 1, 2, 3a, 3b, 3c)** of [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql) as DBA with `NLS_COMP='BINARY'` and `NLS_SORT='BINARY'`.
+- Verify quoted `"PartyLookupSearchTerms"` renames cleanly to `CONTACT_LOOKUP_SEARCH_TERMS`.
+- Verify **all 9** `PK_*` backing unique indexes rename (Step `3b`).
+- Verify `CK_PARTY_TENANT_USAGES_USED_NONNEGATIVE` → `CK_CONTACT_TENANT_USAGES_USED_NONNEGATIVE` (`USED >= 0`).
+- Verify **zero** invalid objects/unusable indexes in `CONTACTS`.
+
+### Step 5 — Parity Verification (`Section D`)
+Execute **Section D** of [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql) and verify:
+- Table count = `15` (exact expected `UPPER_SNAKE_CASE` names; `0` mixed-case tables remaining).
+- Row counts match pre-cutover `PARTYKERNEL` snapshot **100%** across all 15 tables.
+- PK count = `15`, FK count = `12` (`8` CASCADE, `4` NO ACTION/RESTRICT), Index count = `27` (`10` unique + `17` non-unique; all 9 `PK_*` backing indexes renamed), Check constraint count = `1` (`USED >= 0`).
+- Zero `PARTY_*` leftover identifiers in `ALL_OBJECTS` / `ALL_CONSTRAINTS` / `ALL_INDEXES` for `CONTACTS`.
+- Run `DBMS_STATS.GATHER_SCHEMA_STATS('CONTACTS')`.
+
+### Step 6 — Reconcile `__EFMigrationsHistory` (`Section E`) & Run Companion Migrations
+1. Execute **Section E** of [`p03-oracle-remap-partykernel-to-contacts.sql`](./p03-oracle-remap-partykernel-to-contacts.sql):
+   - Deletes the 5 legacy `PartyKernel` migration IDs from `CONTACTS."__EFMigrationsHistory"` (or shared history table if `Single` mode uses `CORE."__EFMigrationsHistory"` — adjust table owner per deployment mode).
+   - Inserts baseline `20261226000110_InitialContacts` (`ProductVersion = '10.0.15'`).
+   - Confirm `Contacts` EF migration run becomes a no-op (no `-20201` error, no DDL re-run).
+2. Run companion module migrations (with `EXEMPT ACCESS POLICY` and binary NLS):
+   - `Identity`: `20261226000210_PreserveContactsIdentityGrants`
+   - `Entitlements`: `20261226000310_PreserveContactsEntitlements`
+   - `CustomFields`: `20261226000410_PreserveContactsCustomFieldsKeys`
+   - `Media`: `20261226000510_PreserveContactsMediaKeys`
+   - `Compliance`: `20261226000610_PreserveContactsComplianceKeys`
+   - `WorkManagement`: `20261226000710_PreserveContactsWorkManagementKeys`
+3. Verify `Finance` audit query returns `0` `party.%` rows.
+4. Keep `IDENTITY.AUDIT_LOGS.MODULE_TAG = 'PartyKernel'` untouched (`D-XMOD`).
+
+### Step 7 — Enforce Oracle VPD / RLS & Validate
+1. Run:
+   ```bash
+   scripe db rls apply -m Contacts --mode enforce -e <env> --confirm
+   scripe db rls verify -m Contacts -e <env> --json
+   ```
+   (And re-apply/verify RLS on companion modules if lowered for migration.)
+2. Verify 15/15 `CONTACTS` tables carry `RLS_P_{hash8}` policies matching `P03_DB_MIGRATION_DESIGN.md` §6 hashes (`<=30` chars).
+3. Verify app role (`SCRIPE_APP` / non-exempt user) passes fail-closed tenant isolation canary checks.
+4. Scale API & background workers back up; run smoke tests across Contacts, CRM, Venue, Academy, Finance, CustomFields, Compliance, Media, WorkManagement.
+5. **DO NOT drop `PARTYKERNEL` schema/user** during cutover (`D-DROP-SCHEMA`). Retain read-only (lock account / revoke writes) through the agreed soak period, then drop via a separate approved change ticket.
+
+---
+
+## 4. Rollback Procedures
+
+### Case A — Zero Writes to `CONTACTS` (Pre-Traffic Rollback)
+1. Scale application back to `0` (if started).
+2. Revert companion migrations in reverse order (`WorkManagement` → `Compliance` → `Media` → `CustomFields` → `Entitlements` → `Identity`).
+3. Confirm `CONTACTS` has **0** post-cutover writes; drop objects in `CONTACTS` (`DROP TABLE` in reverse FK order or re-run clean `impdp` later).
+4. Re-apply VPD policies on `PARTYKERNEL` using the previous release binary (`scripe db rls apply -m PartyKernel --mode enforce -e <env> --confirm`).
+5. Restore previous release container tag and start traffic against `PARTYKERNEL` (which remained untouched!).
+
+### Case B — Post-Traffic Writes Already Occurred to `CONTACTS`
+1. Stop traffic (maintenance mode).
+2. Drop VPD policies on `CONTACTS` (`ALL_POLICIES` without `ENABLE = 'YES'`).
+3. Export `CONTACTS` with `FLASHBACK_SCN`:
+   ```bash
+   expdp "'/ as sysdba'" DIRECTORY=DATA_PUMP_DIR DUMPFILE=p03_rollback_contacts_%U.dmp SCHEMAS=CONTACTS FLASHBACK_SCN=<ROLLBACK_SCN>
+   ```
+4. Back up existing `PARTYKERNEL` schema (`expdp`) before replacing, rename/stage `PARTYKERNEL` out of the way, and `impdp REMAP_SCHEMA=CONTACTS:PARTYKERNEL`.
+5. Run reverse object renames (`CONTACTS` names → `PARTYKERNEL` names, restoring quoted `"PartyLookupSearchTerms"` and all 9 `PK_*` backing indexes), revert `__EFMigrationsHistory` to the 5 legacy migration IDs, revert companion migrations in reverse order, re-apply `PartyKernel` VPD policies (`--mode enforce`), and bring up the previous release.
+6. Keep `CONTACTS` backup dump retained until post-incident sign-off.
