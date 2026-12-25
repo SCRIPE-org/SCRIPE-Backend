@@ -105,6 +105,8 @@ public class StaffMembersController : ControllerBase
             request.JobGradeId,
             request.DirectManagerId,
             request.IsActive,
+            ProbationStartDate: request.ProbationStartDate,
+            ProbationEndDate: request.ProbationEndDate,
             FullName: request.FullName,
             WorkerCategory: request.WorkerCategory,
             TradeSpecialty: request.TradeSpecialty,

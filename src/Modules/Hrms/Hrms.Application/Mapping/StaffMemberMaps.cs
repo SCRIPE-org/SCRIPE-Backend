@@ -215,7 +215,10 @@ public static partial class StaffMemberMaps
             dto.CreatedAt,
             dto.ModifiedAt,
             dto.EndDate,
-            FullName: dto.FullName
+            FullName: dto.FullName,
+            ProbationStartDate: dto.ProbationStartDate,
+            ProbationEndDate: dto.ProbationEndDate,
+            ProbationOutcome: dto.ProbationOutcome
         );
     }
 }

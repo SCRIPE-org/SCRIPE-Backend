@@ -103,6 +103,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
             || _currentUser.HasPermission("personal-records.view-sensitive");
         var existing = await _personalRecordRepository.GetByStaffMemberIdAsync(staff.Id, ct);
 
+        static bool IsExplicitClear(UpsertStaffPersonalRecordRequest r, string fieldName) =>
+            r.ClearFields?.Contains(fieldName, StringComparer.OrdinalIgnoreCase) == true;
+
         if (
             !PersonalRecordMaskingHelper.TryResolveSensitiveField(
                 req.NationalId,
@@ -111,7 +114,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
                 canViewSensitive,
                 "National ID",
                 out var resolvedNationalId,
-                out var nidError
+                out var nidError,
+                isFieldProvided: req.ProvidedFields.Contains(nameof(req.NationalId)),
+                isExplicitClear: IsExplicitClear(req, nameof(req.NationalId))
             )
         )
         {
@@ -126,7 +131,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
                 canViewSensitive,
                 "Social Insurance Number",
                 out var resolvedSocialInsurance,
-                out var sinError
+                out var sinError,
+                isFieldProvided: req.ProvidedFields.Contains(nameof(req.SocialInsuranceNumber)),
+                isExplicitClear: IsExplicitClear(req, nameof(req.SocialInsuranceNumber))
             )
         )
         {
@@ -141,7 +148,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
                 canViewSensitive,
                 "Tax ID",
                 out var resolvedTaxId,
-                out var taxError
+                out var taxError,
+                isFieldProvided: req.ProvidedFields.Contains(nameof(req.TaxId)),
+                isExplicitClear: IsExplicitClear(req, nameof(req.TaxId))
             )
         )
         {
@@ -156,7 +165,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
                 canViewSensitive,
                 "Bank Account Number",
                 out var resolvedBankAccount,
-                out var bankError
+                out var bankError,
+                isFieldProvided: req.ProvidedFields.Contains(nameof(req.BankAccountNumber)),
+                isExplicitClear: IsExplicitClear(req, nameof(req.BankAccountNumber))
             )
         )
         {
@@ -171,7 +182,9 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
                 canViewSensitive,
                 "IBAN",
                 out var resolvedIban,
-                out var ibanError
+                out var ibanError,
+                isFieldProvided: req.ProvidedFields.Contains(nameof(req.Iban)),
+                isExplicitClear: IsExplicitClear(req, nameof(req.Iban))
             )
         )
         {

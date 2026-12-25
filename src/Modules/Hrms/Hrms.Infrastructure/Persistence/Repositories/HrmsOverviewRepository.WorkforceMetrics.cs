@@ -147,9 +147,11 @@ public partial class HrmsOverviewRepository
             }
             if (
                 s.IsActive
+                && (!s.EndDate.HasValue || s.EndDate.Value.Date > todayDate)
                 && s.ProbationEndDate.HasValue
                 && s.ProbationEndDate.Value.Date >= todayDate
                 && s.ProbationOutcome != "Passed"
+                && s.ProbationOutcome != "Failed"
             )
             {
                 probationCount++;

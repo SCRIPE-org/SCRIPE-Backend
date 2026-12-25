@@ -24,10 +24,35 @@ public static partial class PersonalRecordMaskingHelper
         bool canViewSensitive,
         string fieldLabel,
         out string? resolved,
-        out Error? error
+        out Error? error,
+        bool isFieldProvided = true,
+        bool isExplicitClear = false
     )
     {
         error = null;
+
+        if (isExplicitClear)
+        {
+            if (!canViewSensitive)
+            {
+                resolved = null;
+                error = Error.Forbidden(
+                    "SensitiveFieldClearForbidden",
+                    $"You do not have permission to clear {fieldLabel}."
+                );
+                return false;
+            }
+
+            resolved = null;
+            return true;
+        }
+
+        if (!isFieldProvided)
+        {
+            resolved = existingRaw;
+            return true;
+        }
+
         var trimmed = string.IsNullOrWhiteSpace(submitted) ? null : submitted.Trim();
 
         if (IsMaskedPlaceholder(trimmed))

@@ -465,7 +465,10 @@ public sealed class GetStaffMembersQueryHandler
                     DirectManagerName: mName,
                     PrimaryDepartmentCode: dCode,
                     PrimaryDepartmentNameEn: dNameEn,
-                    PrimaryDepartmentNameAr: dNameAr
+                    PrimaryDepartmentNameAr: dNameAr,
+                    ProbationStartDate: entity.ProbationStartDate,
+                    ProbationEndDate: entity.ProbationEndDate,
+                    ProbationOutcome: entity.ProbationOutcome
                 );
             })
             .ToList();

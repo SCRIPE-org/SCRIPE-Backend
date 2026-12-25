@@ -365,9 +365,11 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
                 ),
                 "probation" => query.Where(s =>
                     s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
                     && s.ProbationEndDate.HasValue
                     && s.ProbationEndDate.Value.Date >= now
                     && s.ProbationOutcome != "Passed"
+                    && s.ProbationOutcome != "Failed"
                 ),
                 "pendingstart" => query.Where(s =>
                     s.IsActive
