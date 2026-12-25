@@ -39,7 +39,9 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
             var policy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .AddRequirements(new PermissionRequiredAttribute(permission))
                 .Build();
 
@@ -51,13 +53,16 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
         {
             "AdminOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .Build(),
 
             "CustomerAccountOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx =>
-                    ctx.User.FindAll("principal_type").ToArray() is [{ Value: "customer_account" }]
+                    ctx.User.FindAll(AccountPrincipalTypes.ClaimName).ToArray()
+                        is [{ Value: AccountPrincipalTypes.CustomerAccount }]
                     && ctx.User.FindAll("admin").ToArray() is [{ Value: "false" }]
                     && ctx.User.FindAll("tenantId").ToArray() is [var tenant]
                     && Guid.TryParse(tenant.Value, out var tenantId)
@@ -67,10 +72,10 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 )
                 .Build(),
 
-            "UserOnly" => new AuthorizationPolicyBuilder()
+            "PluginTokenOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireClaim("admin", "false")
-                .RequireAssertion(IsPluginTokenAllowedForResource)
+                .RequireAssertion(IsStrictPluginTokenForPluginApi)
                 .Build(),
 
             "Authenticated" => new AuthorizationPolicyBuilder()
@@ -80,12 +85,15 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
             "PlatformAdminPolicy" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .RequireAssertion(ctx =>
                 {
                     // Global SuperAdmin must have null/empty tenant ID claim and must not
                     // execute under standing TenantMembership switching mode.
-                    var tenantClaim = ctx.User.FindFirst("tenantId")?.Value
+                    var tenantClaim =
+                        ctx.User.FindFirst("tenantId")?.Value
                         ?? ctx.User.FindFirst("tenant_id")?.Value;
                     if (!string.IsNullOrEmpty(tenantClaim))
                         return false;
@@ -127,6 +135,21 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetFallbackPolicyAsync() =>
         _fallbackPolicyProvider.GetFallbackPolicyAsync();
+
+    private static bool IsStrictPluginTokenForPluginApi(AuthorizationHandlerContext ctx)
+    {
+        var isPluginToken =
+            ctx.User.HasClaim("plugin_token", "true")
+            || string.Equals(
+                ctx.User.FindFirst("scope")?.Value,
+                "plugin-api",
+                StringComparison.OrdinalIgnoreCase
+            );
+        if (!isPluginToken)
+            return false;
+
+        return IsPluginTokenAllowedForResource(ctx);
+    }
 
     private static bool IsPluginTokenAllowedForResource(AuthorizationHandlerContext ctx)
     {

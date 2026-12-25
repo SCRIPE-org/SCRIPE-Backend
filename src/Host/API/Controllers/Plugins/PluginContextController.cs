@@ -24,7 +24,7 @@ public class PluginContextController(ISender mediator) : ControllerBase
 {
     /// <summary>Get current tenant information for the authenticated plugin</summary>
     [HttpGet("tenant")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTenantContext(CancellationToken ct)
     {
@@ -34,7 +34,7 @@ public class PluginContextController(ISender mediator) : ControllerBase
 
     /// <summary>Get current user information</summary>
     [HttpGet("user")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserContext(CancellationToken ct)
     {
@@ -44,7 +44,7 @@ public class PluginContextController(ISender mediator) : ControllerBase
 
     /// <summary>Get enabled feature flags for the current tenant (stubbed — resolved by Entitlements)</summary>
     [HttpGet("features")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFeatures(CancellationToken ct)
     {

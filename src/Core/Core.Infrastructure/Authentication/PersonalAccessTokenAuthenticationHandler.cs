@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -68,6 +69,7 @@ public sealed class PersonalAccessTokenAuthenticationHandler
         {
             new(ClaimTypes.NameIdentifier, outcome.AdminId.ToString()),
             new(ClaimTypes.Name, outcome.Username),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
             new("admin", "true"),
             new("auth_method", "pat"),
             new("pat_id", outcome.PatId.ToString()),
