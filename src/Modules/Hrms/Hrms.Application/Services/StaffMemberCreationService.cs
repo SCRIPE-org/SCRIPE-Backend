@@ -496,6 +496,17 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                 input.ProbationStartDate.HasValue || input.ProbationEndDate.HasValue
                     ? "Pending"
                     : null,
+            WorkerCategory = input.WorkerCategory ?? Hrms.Domain.Enums.WorkerCategory.Regular,
+            TradeSpecialty = string.IsNullOrWhiteSpace(input.TradeSpecialty)
+                ? null
+                : input.TradeSpecialty.Trim(),
+            SubcontractorName = string.IsNullOrWhiteSpace(input.SubcontractorName)
+                ? null
+                : input.SubcontractorName.Trim(),
+            SubcontractReference = string.IsNullOrWhiteSpace(input.SubcontractReference)
+                ? null
+                : input.SubcontractReference.Trim(),
+            IsSubjectToSocialInsurance = input.IsSubjectToSocialInsurance ?? true,
         };
 
         await _repository.AddAsync(entity, ct);

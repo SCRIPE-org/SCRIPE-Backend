@@ -18,7 +18,8 @@ namespace Hrms.Infrastructure.DataExchange;
 /// </summary>
 public sealed class HrmsStaffMemberDataExchangeProvider(
     HrmsDbContext db,
-    IIdEncryptionService? idEncryption = null
+    IIdEncryptionService? idEncryption = null,
+    IBranchReader? branchReader = null
 ) : IEntityDataExchangeProvider
 {
     public string EntityKey => "hrms.staff-members";
@@ -40,6 +41,9 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             new("HireDate", "Hire Date", "تاريخ التعيين", DataExchangeColumnType.Date, IsRequired: true, IsNullable: false, SampleValueEn: "2026-12-01", SampleValueAr: "2026-12-01", Aliases: ["hire_date", "join_date", "start_date"]),
             new("WorkerCategory", "Worker Category", "فئة العامل", DataExchangeColumnType.Enum, IsRequired: false, AllowedValues: ["Regular", "DailyWage", "Contractor"], SampleValueEn: "Regular", SampleValueAr: "Regular", Aliases: ["worker_category", "category"]),
             new("TradeSpecialty", "Trade / Specialty", "التخصص المهني", DataExchangeColumnType.String, MaxLength: 120, SampleValueEn: "Civil Works", SampleValueAr: "أعمال مدنية", Aliases: ["trade", "specialty", "craft"]),
+            new("SubcontractorName", "Subcontractor Name", "اسم المقاول الفرعي", DataExchangeColumnType.String, MaxLength: 150, SampleValueEn: "Delta Civil Subcontract", SampleValueAr: "الدلتا للمقاولات الفرعية", Aliases: ["subcontractor", "subcontractor_name", "vendor"]),
+            new("SubcontractReference", "Subcontract Ref / PO", "مرجع عقد الباطن", DataExchangeColumnType.String, MaxLength: 80, SampleValueEn: "SC-2026-014", SampleValueAr: "SC-2026-014", Aliases: ["subcontract_ref", "po_number", "contract_ref"]),
+            new("ProjectCode", "Project Code (for Branch link)", "كود المشروع", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["project_code", "project"]),
             new("IsSubjectToSocialInsurance", "Social Insurance Eligible", "خاضع للتأمينات", DataExchangeColumnType.Bool, SampleValueEn: "true", SampleValueAr: "true", Aliases: ["social_insurance_eligible", "insured"]),
             new("JobGradeCode", "Job Grade Code", "كود الدرجة الوظيفية", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["grade_code", "job_grade"]),
             new("JobDefinitionCode", "Job Position Code", "كود الوظيفة", DataExchangeColumnType.String, MaxLength: 50, Aliases: ["position_code", "job_code"]),
@@ -178,6 +182,15 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             .Where(j => j.TenantId == context.TenantId && !j.IsDeleted)
             .ToListAsync(ct)).ToDictionary(j => j.Code.ToUpperInvariant(), j => j.Id);
 
+        var projectsByCode = (await db.HrmsProjects
+            .Where(p => p.TenantId == context.TenantId && !p.IsDeleted)
+            .ToListAsync(ct)).ToDictionary(p => p.Code.ToUpperInvariant(), p => p.BranchId);
+
+        var defaultBranchId = await db.StaffMembers
+            .Where(s => s.TenantId == context.TenantId && !s.IsDeleted && s.HomeBranchId != null)
+            .Select(s => s.HomeBranchId)
+            .FirstOrDefaultAsync(ct);
+
         int nextSeq = existingCodes.Count + 1;
 
         foreach (var row in rows)
@@ -227,6 +240,15 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             var hireDate = DateTime.SpecifyKind(DateTime.Parse(Get("HireDate")).Date, DateTimeKind.Utc);
             var gradeCode = Get("JobGradeCode").ToUpperInvariant();
             var jobCode = Get("JobDefinitionCode").ToUpperInvariant();
+            var projCode = Get("ProjectCode").ToUpperInvariant();
+            Guid? homeBranchId = projectsByCode.TryGetValue(projCode, out var projBranch) && projBranch.HasValue
+                ? projBranch
+                : defaultBranchId;
+            if (homeBranchId.HasValue && branchReader is not null)
+            {
+                var check = await branchReader.GetByIdAsync(context.TenantId, homeBranchId.Value, ct);
+                if (check.IsFailure) homeBranchId = null;
+            }
 
             var staff = new StaffMember
             {
@@ -240,8 +262,11 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
                 Phone = normPhone,
                 JobTitle = Get("JobTitle"),
                 HireDate = hireDate,
+                HomeBranchId = homeBranchId,
                 WorkerCategory = category,
                 TradeSpecialty = string.IsNullOrWhiteSpace(Get("TradeSpecialty")) ? null : Get("TradeSpecialty"),
+                SubcontractorName = string.IsNullOrWhiteSpace(Get("SubcontractorName")) ? null : Get("SubcontractorName"),
+                SubcontractReference = string.IsNullOrWhiteSpace(Get("SubcontractReference")) ? null : Get("SubcontractReference"),
                 IsSubjectToSocialInsurance = insured,
                 JobGradeId = gradesByCode.TryGetValue(gradeCode, out var gid) ? gid : null,
                 JobDefinitionId = jobsByCode.TryGetValue(jobCode, out var jid) ? jid : null,

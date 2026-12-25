@@ -213,6 +213,13 @@ public sealed class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvert
         record.OvertimeApprovedByUserId = _currentUser.Id;
         record.OvertimeApprovedAt = DateTimeOffset.UtcNow;
         record.OvertimeApprovalNotes = command.Request.Notes?.Trim();
+        if (command.Request.OvertimeCategory.HasValue && command.Request.OvertimeCategory.Value != EgyptianOvertimeCategory.None)
+        {
+            record.OvertimeCategory = command.Request.OvertimeCategory.Value;
+            record.OvertimeMultiplier = EgyptianOvertimeCalculator.ResolveMultiplier(
+                command.Request.OvertimeCategory.Value
+            );
+        }
 
         await _unitOfWork.SaveChangesAsync(ct);
         return Result.Success();

@@ -146,6 +146,16 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     public string? TradeSpecialty { get; set; }
 
     /// <summary>
+    /// Subcontracting company/vendor name when <see cref="WorkerCategory"/> is Contractor.
+    /// </summary>
+    public string? SubcontractorName { get; set; }
+
+    /// <summary>
+    /// Subcontract agreement or PO reference number.
+    /// </summary>
+    public string? SubcontractReference { get; set; }
+
+    /// <summary>
     /// Whether this worker is subject to NOSI social insurance contributions. Defaults to true.
     /// </summary>
     public bool IsSubjectToSocialInsurance { get; set; } = true;

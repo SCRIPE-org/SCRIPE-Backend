@@ -69,4 +69,56 @@ public class StatutoryComplianceController(ISender mediator) : ControllerBase
         var (bytes, contentType, fileName) = StatutoryAndBankExportService.ExportIncomeTax(result.Value, format);
         return File(bytes, contentType, fileName);
     }
+
+    [HttpGet("nosi-form2")]
+    [PermissionRequired("statutory-compliance.view")]
+    public async Task<IActionResult> GetNosiForm2(
+        [FromQuery] int year,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new GetNosiForm2ReportQuery(year), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    [HttpGet("nosi-form2/export")]
+    [PermissionRequired("statutory-compliance.export")]
+    public async Task<IActionResult> ExportNosiForm2(
+        [FromQuery] int year,
+        [FromQuery] string format = "csv",
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new GetNosiForm2ReportQuery(year), ct);
+        if (result.IsFailure) return this.ErrorResult(result.Error);
+        var (bytes, contentType, fileName) = StatutoryAndBankExportService.ExportNosiForm2(result.Value, format);
+        return File(bytes, contentType, fileName);
+    }
+
+    [HttpGet("eta-quarterly")]
+    [PermissionRequired("statutory-compliance.view")]
+    public async Task<IActionResult> GetEtaQuarterly(
+        [FromQuery] int year,
+        [FromQuery] int quarter,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new GetEtaQuarterlyReportQuery(year, quarter), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    [HttpGet("eta-quarterly/export")]
+    [PermissionRequired("statutory-compliance.export")]
+    public async Task<IActionResult> ExportEtaQuarterly(
+        [FromQuery] int year,
+        [FromQuery] int quarter,
+        [FromQuery] string format = "csv",
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new GetEtaQuarterlyReportQuery(year, quarter), ct);
+        if (result.IsFailure) return this.ErrorResult(result.Error);
+        var (bytes, contentType, fileName) = StatutoryAndBankExportService.ExportEtaQuarterly(result.Value, format);
+        return File(bytes, contentType, fileName);
+    }
 }

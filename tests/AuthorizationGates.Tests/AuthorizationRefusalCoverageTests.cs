@@ -708,6 +708,50 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
             "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
 
+        // ── HRMS contracting operations: HasPermission toggles sensitive field redaction (non-refusing) ──
+        [typeof(Hrms.Application.Commands.DailyWages.ApproveDailyWageEntryCommandHandler)] =
+            "HasPermission toggles redaction of daily rate and total amount fields in the returned DTO.",
+        [typeof(Hrms.Application.Commands.DailyWages.GetForemanMusterCrewQueryHandler)] =
+            "HasPermission toggles redaction of default daily rate; site access is enforced via HrmsSiteScopeHelper.",
+        [typeof(Hrms.Application.Commands.DailyWages.RejectDailyWageEntryCommandHandler)] =
+            "HasPermission toggles redaction of daily rate and total amount fields in the returned DTO.",
+        [typeof(Hrms.Application.Commands.DailyWages.SubmitDailyWageEntryCommandHandler)] =
+            "HasPermission toggles redaction of daily rate and total amount fields in the returned DTO.",
+        [typeof(Hrms.Application.Commands.EndOfService.CancelEndOfServiceSettlementCommandHandler)] =
+            "HasPermission toggles redaction of salary and settlement figures in the returned DTO.",
+        [typeof(Hrms.Application.Commands.EndOfService.ListEndOfServiceSettlementsQueryHandler)] =
+            "HasPermission toggles redaction of salary and settlement figures in the returned DTO.",
+        [typeof(Hrms.Application.Commands.EndOfService.UpdateEndOfServiceClearanceCommandHandler)] =
+            "HasPermission toggles redaction of salary and settlement figures in the returned DTO.",
+        [typeof(Hrms.Application.Commands.ProjectCosts.FinalizeProjectLabourCostBatchCommandHandler)] =
+            "HasPermission toggles redaction of wage and allocated cost amounts in the returned DTO.",
+        [typeof(Hrms.Application.Queries.BankFiles.GetPayrollBankPaymentBatchByIdQueryHandler)] =
+            "HasPermission toggles masking of bank identifiers and net payable amounts in the returned DTO.",
+        [typeof(Hrms.Application.Queries.BankFiles.GetPayrollBankPaymentBatchesQueryHandler)] =
+            "HasPermission toggles masking of bank batch totals in the returned DTO.",
+        [typeof(Hrms.Application.Queries.BankFiles.PreviewPayrollBankPaymentFileQueryHandler)] =
+            "HasPermission toggles masking of bank identifiers and net payable amounts in the preview DTO.",
+        [typeof(Hrms.Application.Queries.DailyWages.GetDailyWageEntriesQueryHandler)] =
+            "HasPermission toggles redaction of daily rate and total amount fields in the returned DTO.",
+        [typeof(Hrms.Application.Queries.DailyWages.GetDailyWageSummaryQueryHandler)] =
+            "HasPermission toggles redaction of total amount in the summary DTO.",
+        [typeof(Hrms.Application.Queries.EmployeeOperations.GetEmployeeAdvancesQueryHandler)] =
+            "HasPermission toggles redaction of principal and repayment amounts in the returned DTO.",
+        [typeof(Hrms.Application.Queries.EmployeeOperations.GetEmployeePenaltiesQueryHandler)] =
+            "HasPermission toggles redaction of monetary penalty amounts in the returned DTO.",
+        [typeof(Hrms.Application.Queries.ProjectCosts.GetProjectLabourCostBatchByIdQueryHandler)] =
+            "HasPermission toggles redaction of wage and allocated cost amounts in the returned DTO.",
+        [typeof(Hrms.Application.Queries.ProjectCosts.GetProjectLabourCostBatchesQueryHandler)] =
+            "HasPermission toggles redaction of payroll and allocated cost totals in the returned DTO.",
+        [typeof(Hrms.Application.Queries.Statutory.GetEtaQuarterlyReportQueryHandler)] =
+            "HasPermission toggles masking of National ID, Tax ID, and earnings totals in the returned report.",
+        [typeof(Hrms.Application.Queries.Statutory.GetIncomeTaxReportQueryHandler)] =
+            "HasPermission toggles masking of National ID, Tax ID, and earnings totals in the returned report.",
+        [typeof(Hrms.Application.Queries.Statutory.GetNosiForm2ReportQueryHandler)] =
+            "HasPermission toggles masking of National ID, SI number, and wage totals in the returned report.",
+        [typeof(Hrms.Application.Queries.Statutory.GetSocialInsuranceReportQueryHandler)] =
+            "HasPermission toggles masking of National ID, SI number, and wage totals in the returned report.",
+
         // ── Menu and navigation projection ──────────────────────────────────────
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedNavigationQueryHandler)] =
             "IsSuperAdmin decides which menu items are projected for the caller.",

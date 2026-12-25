@@ -32,6 +32,8 @@ public class DailyWageAttendanceEntry : AuditableEntity<Guid>, ITenantAwareEntit
     public string? ApprovedBy { get; set; }
     public DateTimeOffset? ApprovedAtUtc { get; set; }
     public string? RejectionReason { get; set; }
+    public string? SubcontractorName { get; set; }
+    public string? MusterBatchRef { get; set; }
 
     public virtual StaffMember StaffMember { get; set; } = default!;
     public virtual HrmsProject? Project { get; set; }

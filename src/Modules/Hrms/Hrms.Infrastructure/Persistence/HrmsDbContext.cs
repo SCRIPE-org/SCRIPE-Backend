@@ -83,6 +83,7 @@ public abstract class HrmsDbContext : BaseDbContext
     public DbSet<PayrollBankPaymentBatch> PayrollBankPaymentBatches =>
         Set<PayrollBankPaymentBatch>();
     public DbSet<PayrollBankPaymentItem> PayrollBankPaymentItems => Set<PayrollBankPaymentItem>();
+    public DbSet<EndOfServiceSettlement> EndOfServiceSettlements => Set<EndOfServiceSettlement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

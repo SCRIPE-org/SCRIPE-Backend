@@ -125,7 +125,8 @@ internal static class RlsPlatformServicesManifest
             "EmployeePenalty",
             "EmployeeCustody",
             "PayrollBankPaymentBatch",
-            "PayrollBankPaymentItem"
+            "PayrollBankPaymentItem",
+            "EndOfServiceSettlement"
         );
 
         // INTEGRATIONS (7 domain entities + 3 shared = 10)

@@ -37,6 +37,12 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
             // ── Payroll Bank Payment Files ──
             Perm("payroll-bank-files", "view", "View Bank Payment Files", "عرض ملفات تحويل الرواتب", "Preview payroll bank payment eligibility and batch history.", "معاينة استحقاق وسجل ملفات تحويل الرواتب للبنوك."),
             Perm("payroll-bank-files", "export", "Generate & Export Bank Files", "إنشاء وتصدير ملفات البنوك", "Generate, download, and void payroll bank payment files.", "إنشاء وتحميل وإلغاء ملفات دفع الرواتب للبنوك."),
+            // ── Site-Scoped Access, Foreman Muster & End-of-Service ──
+            Perm("hrms-projects", "manage-all-sites", "Manage All Construction Sites", "إدارة جميع مواقع العمل", "Bypass construction-site assignment scoping to manage all tenant sites.", "تجاوز تقييد الموقع لإدارة جميع مواقع العمل بالمنشأة."),
+            Perm("daily-wages", "muster", "Foreman Crew Muster Roll", "كشف حضور طاقم الموقع", "Record batch daily crew attendance muster rolls for assigned sites.", "تسجيل كشوف الحضور الجماعي لفرق العمل بالمواقع المعينة."),
+            Perm("end-of-service", "view", "View End-of-Service Settlements", "عرض تسويات نهاية الخدمة", "View end-of-service settlements, clearances, and separation documents.", "عرض تسويات نهاية الخدمة وإخلاء الطرف ومستندات إنهاء الخدمة."),
+            Perm("end-of-service", "calculate", "Calculate End-of-Service", "احتساب نهاية الخدمة", "Calculate settlements and update multi-department clearance checklists.", "احتساب مكافأة نهاية الخدمة وتحديث قائمة إخلاء الطرف."),
+            Perm("end-of-service", "approve", "Approve & Finalize End-of-Service", "اعتماد تسويات نهاية الخدمة", "Approve, finalize, or cancel end-of-service settlements.", "اعتماد وإغلاق أو إلغاء تسويات نهاية الخدمة."),
         };
 
     private static PermissionDefinition Perm(

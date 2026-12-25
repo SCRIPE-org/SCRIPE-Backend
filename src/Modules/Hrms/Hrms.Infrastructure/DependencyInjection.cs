@@ -110,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeePenaltyRepository, EmployeePenaltyRepository>();
         services.AddScoped<IEmployeeCustodyRepository, EmployeeCustodyRepository>();
         services.AddScoped<IPayrollBankPaymentRepository, PayrollBankPaymentRepository>();
+        services.AddScoped<IEndOfServiceSettlementRepository, EndOfServiceSettlementRepository>();
         services.AddScoped<StatutoryAndBankExportService>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)

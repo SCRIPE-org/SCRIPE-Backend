@@ -753,4 +753,17 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
 
         return $"Cannot delete employee because linked {string.Join(", ", reasons)} exist. Terminate or deactivate the employee instead to preserve history.";
     }
+
+    public Task<StaffMember?> GetByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) =>
+        Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                s => s.TenantId == tenantId && s.IdentityUserId == identityUserId && !s.IsDeleted,
+                ct
+            );
 }

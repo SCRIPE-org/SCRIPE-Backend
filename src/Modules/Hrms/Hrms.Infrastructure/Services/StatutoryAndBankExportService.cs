@@ -2,6 +2,7 @@ using System.Text;
 using ClosedXML.Excel;
 using Core.Application.DataExchange;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries.Statutory;
 using Hrms.Domain.Enums;
 using Hrms.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -152,6 +153,208 @@ public sealed class StatutoryAndBankExportService(HrmsDbContext db)
         return format.Equals("xlsx", StringComparison.OrdinalIgnoreCase)
             ? (BuildXlsx("Generic Payroll Payment", headers, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{baseName}.xlsx")
             : (BuildCsv(headers, rows), "text/csv; charset=utf-8", $"{baseName}.csv");
+    }
+
+    public static (byte[] Bytes, string ContentType, string FileName) ExportNosiForm2(
+        NosiForm2ReportDto report,
+        string format
+    )
+    {
+        var headers = new[]
+        {
+            "EmployeeCode", "EmployeeName", "NationalId", "SocialInsuranceNumber",
+            "HireDate", "SubjectToSI", "ReferenceMonthlySalary", "InsurableWage",
+            "AnnualEmployeeShare11%", "AnnualEmployerShare18.75%", "MissingComplianceId", "Notes"
+        };
+        var rows = report.Rows.Select(r => new[]
+        {
+            r.EmployeeCode,
+            r.EmployeeName,
+            r.NationalId ?? "",
+            r.SocialInsuranceNumber ?? "",
+            r.HireDate.ToString("yyyy-MM-dd"),
+            r.IsSubjectToSocialInsurance ? "Yes" : "No",
+            r.ReferenceMonthlySalary?.ToString("0.00") ?? "",
+            r.InsurableWage?.ToString("0.00") ?? "",
+            r.AnnualEmployeeShare?.ToString("0.00") ?? "",
+            r.AnnualEmployerShare?.ToString("0.00") ?? "",
+            r.MissingComplianceId ? "MISSING_ID" : "OK",
+            "Working prep sheet — verify against NOSI portal",
+        }).ToList();
+
+        var baseName = $"nosi-form2-working-sheet-{report.Year}";
+        return format.ToLowerInvariant() switch
+        {
+            "xlsx" => (BuildXlsx($"NOSI Form 2 {report.Year}", headers, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{baseName}.xlsx"),
+            "pdf" => (BuildPdf($"NOSI Form 2 (Annual Social Insurance Roster — Working Prep Sheet) {report.Year}", headers, rows,
+                $"Insured: {report.TotalInsuredCount} | Annual Emp: {report.TotalAnnualEmployeeShare:N2} EGP | Annual Empr: {report.TotalAnnualEmployerShare:N2} EGP | {report.FilingDisclaimer}"),
+                "application/pdf", $"{baseName}.pdf"),
+            _ => (BuildCsv(headers, rows), "text/csv; charset=utf-8", $"{baseName}.csv"),
+        };
+    }
+
+    public static (byte[] Bytes, string ContentType, string FileName) ExportEtaQuarterly(
+        EtaQuarterlyReportDto report,
+        string format
+    )
+    {
+        var headers = new[]
+        {
+            "EmployeeCode", "EmployeeName", "NationalId", "TaxId",
+            "QuarterlyGrossEarnings", "QuarterlyTaxWithheld", "QuarterlyMartyrsFund",
+            "QuarterlyNetPayable", "RunsIncluded", "MissingTaxId", "Notes"
+        };
+        var rows = report.Rows.Select(r => new[]
+        {
+            r.EmployeeCode,
+            r.EmployeeName,
+            r.NationalId ?? "",
+            r.TaxId ?? "",
+            r.QuarterlyGrossEarnings?.ToString("0.00") ?? "",
+            r.QuarterlyTaxWithheld?.ToString("0.00") ?? "",
+            r.QuarterlyMartyrsFund?.ToString("0.00") ?? "",
+            r.QuarterlyNetPayable?.ToString("0.00") ?? "",
+            r.RunsIncluded.ToString(),
+            r.MissingTaxId ? "MISSING_ID" : "OK",
+            "Working prep sheet — verify against ETA portal",
+        }).ToList();
+
+        var baseName = $"eta-form4-working-sheet-{report.Year}-Q{report.Quarter}";
+        return format.ToLowerInvariant() switch
+        {
+            "xlsx" => (BuildXlsx($"ETA Form 4 Q{report.Quarter} {report.Year}", headers, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{baseName}.xlsx"),
+            "pdf" => (BuildPdf($"ETA Form 4 (Quarterly Salary Tax — Working Prep Sheet) {report.Year} Q{report.Quarter}", headers, rows,
+                $"Runs: {report.FinalizedRunsCount} | Gross: {report.TotalGrossEarnings:N2} EGP | Tax: {report.TotalTaxWithheld:N2} EGP | Martyrs: {report.TotalMartyrsFund:N2} EGP | {report.FilingDisclaimer}"),
+                "application/pdf", $"{baseName}.pdf"),
+            _ => (BuildCsv(headers, rows), "text/csv; charset=utf-8", $"{baseName}.csv"),
+        };
+    }
+
+    public async Task<(byte[] Bytes, string ContentType, string FileName)?> ExportEndOfServiceStatementPdfAsync(
+        Guid settlementId,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var s = await db.EndOfServiceSettlements
+            .Include(x => x.StaffMember)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == settlementId && x.TenantId == tenantId && !x.IsDeleted, ct);
+        if (s is null) return null;
+
+        QuestPDF.Settings.License = LicenseType.Community;
+        var bytes = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(36);
+                page.DefaultTextStyle(x => x.FontSize(10));
+                page.Header().Column(col =>
+                {
+                    col.Item().Text("End-of-Service Settlement Statement").SemiBold().FontSize(16);
+                    col.Item().Text($"Settlement Ref: {s.SettlementNumber} | Status: {s.Status}").FontSize(9).FontColor(Colors.Grey.Darken2);
+                    col.Item().PaddingVertical(6).LineHorizontal(1).LineColor("#181A1F");
+                });
+                page.Content().Column(col =>
+                {
+                    col.Spacing(6);
+                    col.Item().Text($"Employee: {s.StaffMember?.DisplayName} ({s.StaffMember?.EmployeeCode})").SemiBold();
+                    col.Item().Text($"Job Title: {s.StaffMember?.JobTitle ?? "N/A"}");
+                    col.Item().Text($"Hire Date: {s.HireDate:yyyy-MM-dd} | Termination Date: {s.TerminationDate:yyyy-MM-dd} | Service Years: {s.ServiceYears:N2}");
+                    col.Item().Text($"Reason: {s.Reason}");
+                    col.Item().PaddingTop(8).Table(t =>
+                    {
+                        t.ColumnsDefinition(c => { c.RelativeColumn(3); c.RelativeColumn(2); });
+                        void Row(string label, string val, bool bold = false)
+                        {
+                            var lbl = t.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).Text(label);
+                            var amt = t.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5).AlignRight().Text(val);
+                            if (bold) { lbl.SemiBold(); amt.SemiBold(); }
+                        }
+                        Row("Last Monthly Reference Salary", $"{s.LastMonthlySalary:N2} {s.Currency}");
+                        Row("Service Gratuity", $"{s.GratuityAmount:N2} {s.Currency}");
+                        Row($"Unused Leave Encashment ({s.UnusedLeaveDays:N1} days)", $"{s.LeaveEncashmentAmount:N2} {s.Currency}");
+                        Row("Unpaid Wages / Final Period Earnings", $"{s.UnpaidWagesAmount:N2} {s.Currency}");
+                        Row("Other Adjustments", $"{s.OtherAdjustments:N2} {s.Currency}");
+                        Row("Less: Outstanding Advance Deduction", $"-{s.OutstandingAdvanceDeduction:N2} {s.Currency}");
+                        Row("Less: Unapplied Penalty Deduction", $"-{s.UnappliedPenaltyDeduction:N2} {s.Currency}");
+                        Row("NET SETTLEMENT AMOUNT", $"{s.NetSettlementAmount:N2} {s.Currency}", bold: true);
+                    });
+                    col.Item().PaddingTop(10).Text("Clearance Status").SemiBold();
+                    col.Item().Text($"Custody Cleared: {(s.CustodyCleared ? "Yes" : "No")} (Unreturned items: {s.OutstandingCustodyCount}) | Finance: {(s.FinanceCleared ? "Yes" : "No")} | HR: {(s.HrCleared ? "Yes" : "No")} | Site Manager: {(s.SiteManagerCleared ? "Yes" : "No")}");
+                    if (!string.IsNullOrWhiteSpace(s.ClearanceOverrideReason))
+                        col.Item().Text($"Override Reason: {s.ClearanceOverrideReason}").Italic();
+                    if (!string.IsNullOrWhiteSpace(s.CalculationNotes))
+                        col.Item().PaddingTop(6).Text($"Calculation Notes: {s.CalculationNotes}").FontSize(9);
+                });
+                page.Footer().PaddingTop(8).Text(s.LegalDisclaimer).FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+            });
+        }).GeneratePdf();
+
+        return (bytes, "application/pdf", $"eosb-settlement-{s.SettlementNumber}.pdf");
+    }
+
+    public async Task<(byte[] Bytes, string ContentType, string FileName)?> ExportExperienceCertificatePdfAsync(
+        Guid settlementId,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var s = await db.EndOfServiceSettlements
+            .Include(x => x.StaffMember)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == settlementId && x.TenantId == tenantId && !x.IsDeleted, ct);
+        if (s is null) return null;
+
+        QuestPDF.Settings.License = LicenseType.Community;
+        var bytes = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(48);
+                page.DefaultTextStyle(x => x.FontSize(11));
+                page.Header().Column(col =>
+                {
+                    col.Item().AlignCenter().Text("CERTIFICATE OF EMPLOYMENT & EXPERIENCE").SemiBold().FontSize(18);
+                    col.Item().AlignCenter().Text($"Reference: {s.SettlementNumber} | Issued: {DateTime.UtcNow:yyyy-MM-dd}").FontSize(9).FontColor(Colors.Grey.Darken2);
+                    col.Item().PaddingVertical(12).LineHorizontal(1.5f).LineColor("#181A1F");
+                });
+                page.Content().PaddingVertical(24).Column(col =>
+                {
+                    col.Spacing(14);
+                    col.Item().Text("To Whom It May Concern,").SemiBold();
+                    col.Item().Text(
+                        $"This is to certify that {s.StaffMember?.DisplayName ?? "the employee"} "
+                        + $"(Employee Code: {s.StaffMember?.EmployeeCode ?? "N/A"}) was employed with our organization "
+                        + $"from {s.HireDate:yyyy-MM-dd} to {s.TerminationDate:yyyy-MM-dd} ({s.ServiceYears:N2} year(s) of service), "
+                        + $"serving in the capacity of {s.StaffMember?.JobTitle ?? "Staff Member"}."
+                    ).LineHeight(1.6f);
+                    col.Item().Text(
+                        "During their tenure, they carried out their assigned duties and responsibilities. "
+                        + "This certificate is issued upon their request without any liability on the company."
+                    ).LineHeight(1.6f);
+                    col.Item().PaddingTop(48).Row(r =>
+                    {
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().LineHorizontal(0.8f);
+                            c.Item().PaddingTop(4).Text("Human Resources Director").SemiBold().FontSize(10);
+                        });
+                        r.ConstantItem(60);
+                        r.RelativeItem().Column(c =>
+                        {
+                            c.Item().LineHorizontal(0.8f);
+                            c.Item().PaddingTop(4).Text("Company Stamp & Date").SemiBold().FontSize(10);
+                        });
+                    });
+                });
+                page.Footer().AlignCenter().Text("Generated by SCRIPE HRMS — Official signed & stamped copy required for external submission.").FontSize(8).FontColor(Colors.Grey.Darken2);
+            });
+        }).GeneratePdf();
+
+        return (bytes, "application/pdf", $"experience-certificate-{s.StaffMember?.EmployeeCode ?? s.SettlementNumber}.pdf");
     }
 
     private static byte[] BuildCsv(string[] headers, List<string[]> rows)

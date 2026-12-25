@@ -30,6 +30,8 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
 
         builder.Property(e => e.OvertimeApprovalNotes).HasMaxLength(500);
 
+        builder.Property(e => e.OvertimeMultiplier).HasPrecision(5, 2);
+
         builder.Property(e => e.ConfirmedAbsenceReason).HasMaxLength(500);
 
         builder.Property(e => e.CheckInLatitude).HasPrecision(9, 6);

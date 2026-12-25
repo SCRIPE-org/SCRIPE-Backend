@@ -187,6 +187,15 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         );
 
     /// <summary>
+    /// Finds a non-deleted staff member in the given tenant linked to <paramref name="identityUserId"/>.
+    /// </summary>
+    Task<StaffMember?> GetByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) => Task.FromResult<StaffMember?>(null);
+
+    /// <summary>
     /// Returns true if another non-deleted staff member in the same tenant already references <paramref name="identityUserId"/>.
     /// </summary>
     Task<bool> ExistsByIdentityUserIdAsync(

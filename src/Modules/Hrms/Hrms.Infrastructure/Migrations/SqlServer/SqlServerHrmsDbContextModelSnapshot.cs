@@ -357,6 +357,15 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OvertimeApprovedByUserId");
 
+                    b.Property<int>("OvertimeCategory")
+                        .HasColumnType("int")
+                        .HasColumnName("OvertimeCategory");
+
+                    b.Property<decimal?>("OvertimeMultiplier")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasColumnName("OvertimeMultiplier");
+
                     b.Property<Guid?>("ProjectId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ProjectId");
@@ -1515,6 +1524,11 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
 
+                    b.Property<string>("MusterBatchRef")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("MusterBatchRef");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
@@ -1555,6 +1569,11 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("Status");
+
+                    b.Property<string>("SubcontractorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("SubcontractorName");
 
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
@@ -2499,6 +2518,202 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId");
 
                     b.ToTable("EmploymentRecords", "hrms");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.EndOfServiceSettlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ApprovedAtUtc");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("ApprovedBy");
+
+                    b.Property<string>("CalculationNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("CalculationNotes");
+
+                    b.Property<string>("ClearanceOverrideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("ClearanceOverrideReason");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("Currency");
+
+                    b.Property<bool>("CustodyCleared")
+                        .HasColumnType("bit")
+                        .HasColumnName("CustodyCleared");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<DateTimeOffset?>("FinalizedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("FinalizedAtUtc");
+
+                    b.Property<bool>("FinanceCleared")
+                        .HasColumnType("bit")
+                        .HasColumnName("FinanceCleared");
+
+                    b.Property<decimal>("GratuityAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("GratuityAmount");
+
+                    b.Property<DateOnly>("HireDate")
+                        .HasColumnType("date")
+                        .HasColumnName("HireDate");
+
+                    b.Property<bool>("HrCleared")
+                        .HasColumnType("bit")
+                        .HasColumnName("HrCleared");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<decimal>("LastMonthlySalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("LastMonthlySalary");
+
+                    b.Property<decimal>("LeaveEncashmentAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("LeaveEncashmentAmount");
+
+                    b.Property<string>("LegalDisclaimer")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("LegalDisclaimer");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<decimal>("NetSettlementAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("NetSettlementAmount");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<decimal>("OtherAdjustments")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("OtherAdjustments");
+
+                    b.Property<decimal>("OutstandingAdvanceDeduction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("OutstandingAdvanceDeduction");
+
+                    b.Property<int>("OutstandingCustodyCount")
+                        .HasColumnType("int")
+                        .HasColumnName("OutstandingCustodyCount");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("int")
+                        .HasColumnName("Reason");
+
+                    b.Property<decimal>("ServiceYears")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)")
+                        .HasColumnName("ServiceYears");
+
+                    b.Property<string>("SettlementNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("SettlementNumber");
+
+                    b.Property<bool>("SiteManagerCleared")
+                        .HasColumnType("bit")
+                        .HasColumnName("SiteManagerCleared");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("StaffMemberId");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int")
+                        .HasColumnName("Status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<DateOnly>("TerminationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("TerminationDate");
+
+                    b.Property<decimal>("UnappliedPenaltyDeduction")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("UnappliedPenaltyDeduction");
+
+                    b.Property<decimal>("UnpaidWagesAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("UnpaidWagesAmount");
+
+                    b.Property<decimal>("UnusedLeaveDays")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("decimal(8,2)")
+                        .HasColumnName("UnusedLeaveDays");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StaffMemberId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "SettlementNumber")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "StaffMemberId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("end_of_service_settlements", "hrms");
                 });
 
             modelBuilder.Entity("Hrms.Domain.Entities.HrmsProject", b =>
@@ -5090,6 +5305,16 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("ProbationStartDate");
 
+                    b.Property<string>("SubcontractReference")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("SubcontractReference");
+
+                    b.Property<string>("SubcontractorName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("SubcontractorName");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
@@ -5884,6 +6109,17 @@ namespace Hrms.Infrastructure.Migrations.SqlServer
                         .IsRequired();
 
                     b.Navigation("PayrollRun");
+
+                    b.Navigation("StaffMember");
+                });
+
+            modelBuilder.Entity("Hrms.Domain.Entities.EndOfServiceSettlement", b =>
+                {
+                    b.HasOne("Hrms.Domain.Entities.StaffMember", "StaffMember")
+                        .WithMany()
+                        .HasForeignKey("StaffMemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("StaffMember");
                 });

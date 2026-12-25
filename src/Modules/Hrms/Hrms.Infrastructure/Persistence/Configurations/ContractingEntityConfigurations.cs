@@ -122,6 +122,8 @@ public sealed class DailyWageAttendanceEntryConfiguration
         builder.Property(e => e.Currency).IsRequired().HasMaxLength(10);
         builder.Property(e => e.ApprovedBy).HasMaxLength(150);
         builder.Property(e => e.RejectionReason).HasMaxLength(500);
+        builder.Property(e => e.SubcontractorName).HasMaxLength(150);
+        builder.Property(e => e.MusterBatchRef).HasMaxLength(80);
         builder.Property(e => e.Notes).HasMaxLength(500);
 
         builder

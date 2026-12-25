@@ -102,4 +102,31 @@ public class DailyWagesController(ISender mediator) : ControllerBase
         var result = await mediator.Send(new RejectDailyWageEntryCommand(id, request), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
+
+    [HttpGet("muster/crew")]
+    [PermissionRequired("daily-wages.muster")]
+    public async Task<IActionResult> GetMusterCrew(
+        [FromQuery] string projectId,
+        [FromQuery] string constructionSiteId,
+        [FromQuery] DateOnly workDate,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(
+            new GetForemanMusterCrewQuery(projectId, constructionSiteId, workDate),
+            ct
+        );
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    [HttpPost("muster")]
+    [PermissionRequired("daily-wages.muster")]
+    public async Task<IActionResult> SubmitMuster(
+        [FromBody] SubmitForemanMusterRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new SubmitForemanMusterCommand(request), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
 }

@@ -1,5 +1,6 @@
 using Core.Application.Common;
 using Hrms.Domain.Entities;
+using Hrms.Domain.Enums;
 
 namespace Hrms.Application.Services;
 
@@ -31,7 +32,12 @@ public sealed record StaffMemberCreationInput(
     DateTime? ProbationStartDate = null,
     DateTime? ProbationEndDate = null,
     string? FullName = null,
-    string? HireReason = null
+    string? HireReason = null,
+    WorkerCategory? WorkerCategory = null,
+    string? TradeSpecialty = null,
+    string? SubcontractorName = null,
+    string? SubcontractReference = null,
+    bool? IsSubjectToSocialInsurance = null
 );
 
 public sealed record StaffMemberCreationResult(

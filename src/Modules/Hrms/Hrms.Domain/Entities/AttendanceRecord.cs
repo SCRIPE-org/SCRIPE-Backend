@@ -36,6 +36,8 @@ public class AttendanceRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? OvertimeApprovedByUserId { get; set; }
     public DateTimeOffset? OvertimeApprovedAt { get; set; }
     public string? OvertimeApprovalNotes { get; set; }
+    public EgyptianOvertimeCategory OvertimeCategory { get; set; } = EgyptianOvertimeCategory.None;
+    public decimal? OvertimeMultiplier { get; set; }
 
     // Sprint 3 - Confirmed Absence (Explicit Action)
     public bool IsConfirmedAbsence { get; set; }
