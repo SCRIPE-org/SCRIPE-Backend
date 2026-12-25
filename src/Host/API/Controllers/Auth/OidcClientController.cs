@@ -87,14 +87,14 @@ public sealed partial class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Get available login providers for the user login page.
-    /// Returns providers enabled for users in the current tenant scope.
+    /// Get available login providers for the customer account login page.
+    /// Returns providers enabled for customer accounts in the current tenant scope.
     /// </summary>
-    [HttpGet("providers/user")]
+    [HttpGet("providers/customer-account")]
     [AllowAnonymous]
     [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetUserProviders(
+    public async Task<IActionResult> GetCustomerAccountProviders(
         [FromQuery]
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? tenantId = null,

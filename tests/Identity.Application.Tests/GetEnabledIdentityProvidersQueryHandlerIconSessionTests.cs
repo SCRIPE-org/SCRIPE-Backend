@@ -10,7 +10,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// GetEnabledIdentityProvidersQueryHandler is served anonymously (see
-/// OidcClientController.GetAdminProviders/GetUserProviders, both
+/// OidcClientController.GetAdminProviders/GetCustomerAccountProviders, both
 /// [AllowAnonymous]) to populate the pre-login SSO button row. Before this
 /// fix, IconUrl was the raw stored path — unusable pre-auth since
 /// /api/files/* and DownloadsController.CreateSession both require

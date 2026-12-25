@@ -3,6 +3,7 @@ using API.Controllers;
 using API.Extensions;
 using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Xunit;
 
@@ -25,10 +26,11 @@ public sealed class OidcAndPasskeyRateLimitingTests
     }
 
     [Theory]
-    [InlineData(nameof(OidcClientController.GetAdminProviders))]
-    [InlineData(nameof(OidcClientController.GetUserProviders))]
+    [InlineData(nameof(OidcClientController.GetAdminProviders), "providers/admin")]
+    [InlineData(nameof(OidcClientController.GetCustomerAccountProviders), "providers/customer-account")]
     public void OidcDiscoveryEndpoints_ShouldUsePublicDiscoveryRateLimitAndAllowAnonymous(
-        string actionName
+        string actionName,
+        string expectedRoute
     )
     {
         var method = typeof(OidcClientController).GetMethod(
@@ -36,6 +38,7 @@ public sealed class OidcAndPasskeyRateLimitingTests
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
         );
         method.Should().NotBeNull();
+        Assert.Equal(expectedRoute, method!.GetCustomAttribute<HttpGetAttribute>()!.Template);
 
         var rateLimit = method!.GetCustomAttribute<EnableRateLimitingAttribute>();
         rateLimit.Should().NotBeNull();
