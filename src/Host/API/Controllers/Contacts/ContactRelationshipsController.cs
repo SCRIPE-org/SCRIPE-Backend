@@ -1,6 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -9,9 +12,6 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.Controllers.Contacts;
 
@@ -26,12 +26,12 @@ namespace API.Controllers.Contacts;
 [API.Filters.Resource("contact-relationships")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class PartyRelationshipsController : ControllerBase
+public class ContactRelationshipsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
-    public PartyRelationshipsController(ISender mediator, IIdEncryptionService idEncryption)
+    public ContactRelationshipsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
@@ -206,13 +206,6 @@ public class PartyRelationshipsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private bool TryDecryptId(string? token, out Guid contactId)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        contactId = decrypted.GetValueOrDefault();
-        return decrypted.HasValue && contactId != Guid.Empty;
-    }
+    private bool TryDecryptId(string? token, out Guid contactId) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

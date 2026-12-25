@@ -1,12 +1,12 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Application.Commands;
 
@@ -65,7 +65,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             var existing = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
             if (existing is not null)
             {
-                return existing.RequestHash == request.RequestHash
+                return request.MatchesReceiptHash(existing.RequestHash)
                     ? Result.Replay(existing.ContactId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
@@ -166,7 +166,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
                 );
                 if (winner is not null)
                 {
-                    return winner.RequestHash == request.RequestHash
+                    return request.MatchesReceiptHash(winner.RequestHash)
                         ? Result.Replay(winner.ContactId)
                         : Error.Conflict(
                             ErrorCodes.AlreadyExists,
@@ -187,7 +187,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
                 var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
                 if (winner is not null)
                 {
-                    return winner.RequestHash == request.RequestHash
+                    return request.MatchesReceiptHash(winner.RequestHash)
                         ? Result.Replay(winner.ContactId)
                         : Error.Conflict(
                             ErrorCodes.AlreadyExists,

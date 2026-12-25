@@ -1,6 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -8,9 +11,6 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.Controllers.Contacts;
 
@@ -205,19 +205,6 @@ public class MergeCandidatesController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private bool TryDecryptId(string? token, out Guid contactId)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            contactId = decrypted.Value;
-            return true;
-        }
-
-        contactId = Guid.Empty;
-        return false;
-    }
+    private bool TryDecryptId(string? token, out Guid contactId) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

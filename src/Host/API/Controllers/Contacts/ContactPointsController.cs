@@ -2,6 +2,9 @@ using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -10,9 +13,6 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.Controllers.Contacts;
 
@@ -29,7 +29,6 @@ namespace API.Controllers.Contacts;
 [EnableRateLimiting("per-user")]
 public class ContactPointsController : ControllerBase
 {
-    private const int MaxEncryptedReferenceLength = 128;
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _localizer;
@@ -193,25 +192,11 @@ public class ContactPointsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private bool TryDecryptContactId(string? token, out Guid contactId)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        contactId = decrypted.GetValueOrDefault();
-        return decrypted.HasValue && contactId != Guid.Empty;
-    }
+    private bool TryDecryptContactId(string? token, out Guid contactId) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 
-    private bool TryDecryptRouteId(string? token, out Guid id)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        id = decrypted.GetValueOrDefault();
-        return decrypted.HasValue && id != Guid.Empty;
-    }
+    private bool TryDecryptRouteId(string? token, out Guid id) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out id);
 
     private IActionResult InvalidContactPointId() =>
         this.ErrorResult(

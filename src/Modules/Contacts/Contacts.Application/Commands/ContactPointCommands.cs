@@ -39,11 +39,40 @@ public sealed record CreateContactPointCommand(
         );
 
     /// <summary>
+    /// Exact pre-P03 receipt hash retaining the legacy anonymous property name
+    /// (<c>PartyId</c>) so in-flight receipts written before cutover still replay safely
+    /// without weakening payload-mismatch conflict detection.
+    /// </summary>
+    public string LegacyPreCutoverRequestHash =>
+        Hash(
+            JsonSerializer.Serialize(
+                new
+                {
+                    PartyId = ContactId,
+                    Type,
+                    Value,
+                    IsPrimary,
+                }
+            )
+        );
+
+    public bool MatchesReceiptHash(string storedHash) =>
+        FixedTimeEqualsHex(storedHash, RequestHash)
+        || FixedTimeEqualsHex(storedHash, LegacyPreCutoverRequestHash);
+
+    /// <summary>
     /// FLS write resource shared with the ContactPoints controller and permission seed. This is a
     /// full insert: all fields are persisted, including CLR-default values, so any configured
     /// restriction on this resource conservatively rejects the create.
     /// </summary>
     public string RestrictableResource => "contact-points";
+
+    private static bool FixedTimeEqualsHex(string storedHash, string candidateHash) =>
+        storedHash.Length == candidateHash.Length
+        && CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(storedHash),
+            Encoding.UTF8.GetBytes(candidateHash)
+        );
 
     private static string Hash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

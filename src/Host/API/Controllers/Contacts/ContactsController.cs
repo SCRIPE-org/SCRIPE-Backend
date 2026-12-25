@@ -1,6 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -8,9 +11,6 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.Controllers.Contacts;
 
@@ -27,26 +27,13 @@ namespace API.Controllers.Contacts;
 [EnableRateLimiting("per-user")]
 public class ContactsController : ControllerBase
 {
-    private const int MaxEncryptedReferenceLength = 128;
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICurrentUser _currentUser;
-    private readonly IFeatureChecker? _featureChecker;
-    private readonly IPermissionCatalogCache? _permissionCatalog;
 
-    public ContactsController(
-        ISender mediator,
-        IIdEncryptionService idEncryption,
-        ICurrentUser currentUser,
-        IFeatureChecker? featureChecker = null,
-        IPermissionCatalogCache? permissionCatalog = null
-    )
+    public ContactsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
-        _currentUser = currentUser;
-        _featureChecker = featureChecker;
-        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -345,99 +332,7 @@ public class ContactsController : ControllerBase
     }
 
     /// <summary>
-    /// Compatibility adapter for the legacy create contract. New clients should use the typed
-    /// Person or Organization routes; successful legacy requests are still persisted atomically
-    /// with exactly one matching subtype.
-    /// </summary>
-    [HttpPost]
-    [PermissionRequired("contacts.create")]
-    public async Task<IActionResult> Create(
-        [FromBody] CreateContactRequest request,
-        CancellationToken ct = default
-    )
-    {
-        // Keep this route available for external compatibility while making its status explicit.
-        // ASP.NET request metrics already record the POST route and result for a measured cutover.
-        Response.Headers["Deprecation"] = "true";
-
-        if (
-            request.Type
-            is not (
-                global::Contacts.Domain.Enums.ContactType.Person
-                or global::Contacts.Domain.Enums.ContactType.Organization
-            )
-        )
-        {
-            return this.ErrorResult(
-                Error.Validation(ErrorCodes.ValidationFailed, "A supported Contact type is required.")
-            );
-        }
-
-        var contactType = request.Type.Value;
-        var createPermission =
-            contactType == global::Contacts.Domain.Enums.ContactType.Person
-                ? "person-profiles.create"
-                : "organization-profiles.create";
-
-        if (
-            _featureChecker is not null
-            && _permissionCatalog is not null
-            && _currentUser.EffectiveTenantId is { } effectiveTenantId
-            && effectiveTenantId != Guid.Empty
-            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
-                createPermission,
-                _featureChecker,
-                effectiveTenantId,
-                ct
-            )
-        )
-        {
-            return Forbid();
-        }
-
-        if (!_currentUser.HasPermission(createPermission))
-        {
-            return Forbid();
-        }
-
-        if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptOptionalId(request.LinkedCustomerAccountId, out var linkedCustomerAccountId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
-            );
-        }
-
-        var command = new CreateContactCommand(
-            contactType,
-            request.DisplayName,
-            linkedUserId,
-            linkedCustomerAccountId
-        );
-        var result = await _mediator.Send(command, ct);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        var encryptedId = _idEncryption.Encrypt(result.Value);
-        return this.ToIdempotentCreatedAtActionResult(
-            result,
-            nameof(GetById),
-            new { id = encryptedId },
-            new { id = encryptedId }
-        );
-    }
-
-    /// <summary>
-    /// Update an existing party
+    /// Update an existing contact
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("contacts.update")]
@@ -455,14 +350,14 @@ public class ContactsController : ControllerBase
         if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
         {
             return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid.")
+                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
             );
         }
 
         if (!TryDecryptOptionalId(request.LinkedCustomerAccountId, out var linkedCustomerAccountId))
         {
             return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
+                Error.NotFound(ErrorCodes.InvalidId, "Linked Customer Account ID is invalid.")
             );
         }
 
@@ -504,35 +399,9 @@ public class ContactsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private bool TryDecryptRouteId(string? token, out Guid id)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > 128
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        id = decrypted.GetValueOrDefault();
-        return decrypted.HasValue && id != Guid.Empty;
-    }
+    private bool TryDecryptRouteId(string? token, out Guid id) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out id);
 
-    private bool TryDecryptOptionalId(string? token, out Guid? id)
-    {
-        if (token is null)
-        {
-            id = null;
-            return true;
-        }
-
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            id = decrypted.Value;
-            return true;
-        }
-
-        id = null;
-        return false;
-    }
+    private bool TryDecryptOptionalId(string? token, out Guid? id) =>
+        ContactsRouteIdParser.TryDecryptOptionalId(_idEncryption, token, out id);
 }

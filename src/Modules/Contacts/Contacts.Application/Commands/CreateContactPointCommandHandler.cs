@@ -1,11 +1,11 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -56,7 +56,7 @@ public sealed class CreateContactPointCommandHandler
             var existingReceipt = await _receipts.FindAsync(tenantId.Value, request.KeyHash, ct);
             if (existingReceipt is not null)
             {
-                return existingReceipt.RequestHash == request.RequestHash
+                return request.MatchesReceiptHash(existingReceipt.RequestHash)
                     ? Result.Replay(existingReceipt.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
@@ -111,7 +111,7 @@ public sealed class CreateContactPointCommandHandler
             );
             if (winner is not null)
             {
-                return winner.RequestHash == request.RequestHash
+                return request.MatchesReceiptHash(winner.RequestHash)
                     ? Result.Replay(winner.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,

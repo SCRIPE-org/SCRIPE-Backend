@@ -1,6 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -8,9 +11,6 @@ using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Contacts.Application.Commands;
-using Contacts.Application.DTOs;
-using Contacts.Application.Queries;
 
 namespace API.Controllers.Contacts;
 
@@ -25,12 +25,12 @@ namespace API.Controllers.Contacts;
 [Authorize]
 [EnableRateLimiting("per-user")]
 [API.Filters.Resource("organization-profiles")]
-public class PartyOrganizationsController : ControllerBase
+public class OrganizationProfilesController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
-    public PartyOrganizationsController(ISender mediator, IIdEncryptionService idEncryption)
+    public OrganizationProfilesController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
@@ -105,7 +105,11 @@ public class PartyOrganizationsController : ControllerBase
             return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
         }
 
-        var command = new CreatePartyOrganizationCommand(contactId, request.LegalName, request.TaxId);
+        var command = new CreatePartyOrganizationCommand(
+            contactId,
+            request.LegalName,
+            request.TaxId
+        );
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -179,26 +183,9 @@ public class PartyOrganizationsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    private bool TryDecryptRouteId(string? token, out Guid id)
-    {
-        var decrypted =
-            string.IsNullOrWhiteSpace(token) || token.Length > 128
-                ? null
-                : _idEncryption.TryDecrypt(token);
-        id = decrypted.GetValueOrDefault();
-        return decrypted.HasValue && id != Guid.Empty;
-    }
+    private bool TryDecryptRouteId(string? token, out Guid id) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out id);
 
-    private bool TryDecryptContactId(string? token, out Guid contactId)
-    {
-        var decrypted = string.IsNullOrWhiteSpace(token) ? null : _idEncryption.TryDecrypt(token);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            contactId = decrypted.Value;
-            return true;
-        }
-
-        contactId = Guid.Empty;
-        return false;
-    }
+    private bool TryDecryptContactId(string? token, out Guid contactId) =>
+        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }
