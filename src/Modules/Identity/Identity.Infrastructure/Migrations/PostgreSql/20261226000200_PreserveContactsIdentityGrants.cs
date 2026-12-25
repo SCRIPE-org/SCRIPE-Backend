@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.PostgreSql;
 
 /// <summary>
-/// Reconciles PartyKernel workspace, menu, feature, and renamed permission grants to Contacts in place.
+/// Reconciles PartyKernel workspace, menu, feature, renamed permission grants, and resource-scoped
+/// FLS field tokens (<c>restricted_fields_json</c> on <c>user_group_restrictions</c> and
+/// <c>role_permissions</c>) to Contacts in place.
 /// Preserves row IDs, grant links, retained contact-points/merge-candidates permissions, and historical
 /// audit_logs.module_tag = 'PartyKernel' (D-XMOD).
 /// </summary>
@@ -39,110 +41,139 @@ public partial class PreserveContactsIdentityGrants : Migration
 
         var resMapSql = reverse
             ? """
-              ARRAY[
-                  ARRAY['contacts', 'parties'],
-                  ARRAY['person-profiles', 'party-people'],
-                  ARRAY['organization-profiles', 'party-organizations'],
-                  ARRAY['contact-roles', 'party-roles'],
-                  ARRAY['contact-relationships', 'party-relationships']
-              ]
-              """
+                ARRAY[
+                    ARRAY['contacts', 'parties'],
+                    ARRAY['person-profiles', 'party-people'],
+                    ARRAY['organization-profiles', 'party-organizations'],
+                    ARRAY['contact-roles', 'party-roles'],
+                    ARRAY['contact-relationships', 'party-relationships']
+                ]
+                """
             : """
-              ARRAY[
-                  ARRAY['parties', 'contacts'],
-                  ARRAY['party-people', 'person-profiles'],
-                  ARRAY['party-organizations', 'organization-profiles'],
-                  ARRAY['party-roles', 'contact-roles'],
-                  ARRAY['party-relationships', 'contact-relationships']
-              ]
-              """;
+                ARRAY[
+                    ARRAY['parties', 'contacts'],
+                    ARRAY['party-people', 'person-profiles'],
+                    ARRAY['party-organizations', 'organization-profiles'],
+                    ARRAY['party-roles', 'contact-roles'],
+                    ARRAY['party-relationships', 'contact-relationships']
+                ]
+                """;
 
         var codeMapSql = reverse
             ? """
-              ARRAY[
-                  ARRAY['contacts.view', 'parties.view'],
-                  ARRAY['contacts.create', 'parties.create'],
-                  ARRAY['contacts.update', 'parties.update'],
-                  ARRAY['contacts.delete', 'parties.delete'],
-                  ARRAY['contacts.audit', 'parties.audit'],
-                  ARRAY['contacts.import', 'parties.import'],
-                  ARRAY['contacts.export', 'parties.export'],
-                  ARRAY['person-profiles.view', 'party-people.view'],
-                  ARRAY['person-profiles.create', 'party-people.create'],
-                  ARRAY['person-profiles.update', 'party-people.update'],
-                  ARRAY['person-profiles.delete', 'party-people.delete'],
-                  ARRAY['person-profiles.import', 'party-people.import'],
-                  ARRAY['person-profiles.export', 'party-people.export'],
-                  ARRAY['organization-profiles.view', 'party-organizations.view'],
-                  ARRAY['organization-profiles.create', 'party-organizations.create'],
-                  ARRAY['organization-profiles.update', 'party-organizations.update'],
-                  ARRAY['organization-profiles.delete', 'party-organizations.delete'],
-                  ARRAY['organization-profiles.import', 'party-organizations.import'],
-                  ARRAY['organization-profiles.export', 'party-organizations.export'],
-                  ARRAY['contact-roles.view', 'party-roles.view'],
-                  ARRAY['contact-roles.create', 'party-roles.create'],
-                  ARRAY['contact-roles.update', 'party-roles.update'],
-                  ARRAY['contact-roles.delete', 'party-roles.delete'],
-                  ARRAY['contact-relationships.view', 'party-relationships.view'],
-                  ARRAY['contact-relationships.create', 'party-relationships.create'],
-                  ARRAY['contact-relationships.update', 'party-relationships.update'],
-                  ARRAY['contact-relationships.delete', 'party-relationships.delete']
-              ]
-              """
+                ARRAY[
+                    ARRAY['contacts.view', 'parties.view'],
+                    ARRAY['contacts.create', 'parties.create'],
+                    ARRAY['contacts.update', 'parties.update'],
+                    ARRAY['contacts.delete', 'parties.delete'],
+                    ARRAY['contacts.audit', 'parties.audit'],
+                    ARRAY['contacts.import', 'parties.import'],
+                    ARRAY['contacts.export', 'parties.export'],
+                    ARRAY['person-profiles.view', 'party-people.view'],
+                    ARRAY['person-profiles.create', 'party-people.create'],
+                    ARRAY['person-profiles.update', 'party-people.update'],
+                    ARRAY['person-profiles.delete', 'party-people.delete'],
+                    ARRAY['person-profiles.import', 'party-people.import'],
+                    ARRAY['person-profiles.export', 'party-people.export'],
+                    ARRAY['organization-profiles.view', 'party-organizations.view'],
+                    ARRAY['organization-profiles.create', 'party-organizations.create'],
+                    ARRAY['organization-profiles.update', 'party-organizations.update'],
+                    ARRAY['organization-profiles.delete', 'party-organizations.delete'],
+                    ARRAY['organization-profiles.import', 'party-organizations.import'],
+                    ARRAY['organization-profiles.export', 'party-organizations.export'],
+                    ARRAY['contact-roles.view', 'party-roles.view'],
+                    ARRAY['contact-roles.create', 'party-roles.create'],
+                    ARRAY['contact-roles.update', 'party-roles.update'],
+                    ARRAY['contact-roles.delete', 'party-roles.delete'],
+                    ARRAY['contact-relationships.view', 'party-relationships.view'],
+                    ARRAY['contact-relationships.create', 'party-relationships.create'],
+                    ARRAY['contact-relationships.update', 'party-relationships.update'],
+                    ARRAY['contact-relationships.delete', 'party-relationships.delete']
+                ]
+                """
             : """
-              ARRAY[
-                  ARRAY['parties.view', 'contacts.view'],
-                  ARRAY['parties.create', 'contacts.create'],
-                  ARRAY['parties.update', 'contacts.update'],
-                  ARRAY['parties.delete', 'contacts.delete'],
-                  ARRAY['parties.audit', 'contacts.audit'],
-                  ARRAY['parties.import', 'contacts.import'],
-                  ARRAY['parties.export', 'contacts.export'],
-                  ARRAY['party-people.view', 'person-profiles.view'],
-                  ARRAY['party-people.create', 'person-profiles.create'],
-                  ARRAY['party-people.update', 'person-profiles.update'],
-                  ARRAY['party-people.delete', 'person-profiles.delete'],
-                  ARRAY['party-people.import', 'person-profiles.import'],
-                  ARRAY['party-people.export', 'person-profiles.export'],
-                  ARRAY['party-organizations.view', 'organization-profiles.view'],
-                  ARRAY['party-organizations.create', 'organization-profiles.create'],
-                  ARRAY['party-organizations.update', 'organization-profiles.update'],
-                  ARRAY['party-organizations.delete', 'organization-profiles.delete'],
-                  ARRAY['party-organizations.import', 'organization-profiles.import'],
-                  ARRAY['party-organizations.export', 'organization-profiles.export'],
-                  ARRAY['party-roles.view', 'contact-roles.view'],
-                  ARRAY['party-roles.create', 'contact-roles.create'],
-                  ARRAY['party-roles.update', 'contact-roles.update'],
-                  ARRAY['party-roles.delete', 'contact-roles.delete'],
-                  ARRAY['party-relationships.view', 'contact-relationships.view'],
-                  ARRAY['party-relationships.create', 'contact-relationships.create'],
-                  ARRAY['party-relationships.update', 'contact-relationships.update'],
-                  ARRAY['party-relationships.delete', 'contact-relationships.delete']
-              ]
-              """;
+                ARRAY[
+                    ARRAY['parties.view', 'contacts.view'],
+                    ARRAY['parties.create', 'contacts.create'],
+                    ARRAY['parties.update', 'contacts.update'],
+                    ARRAY['parties.delete', 'contacts.delete'],
+                    ARRAY['parties.audit', 'contacts.audit'],
+                    ARRAY['parties.import', 'contacts.import'],
+                    ARRAY['parties.export', 'contacts.export'],
+                    ARRAY['party-people.view', 'person-profiles.view'],
+                    ARRAY['party-people.create', 'person-profiles.create'],
+                    ARRAY['party-people.update', 'person-profiles.update'],
+                    ARRAY['party-people.delete', 'person-profiles.delete'],
+                    ARRAY['party-people.import', 'person-profiles.import'],
+                    ARRAY['party-people.export', 'person-profiles.export'],
+                    ARRAY['party-organizations.view', 'organization-profiles.view'],
+                    ARRAY['party-organizations.create', 'organization-profiles.create'],
+                    ARRAY['party-organizations.update', 'organization-profiles.update'],
+                    ARRAY['party-organizations.delete', 'organization-profiles.delete'],
+                    ARRAY['party-organizations.import', 'organization-profiles.import'],
+                    ARRAY['party-organizations.export', 'organization-profiles.export'],
+                    ARRAY['party-roles.view', 'contact-roles.view'],
+                    ARRAY['party-roles.create', 'contact-roles.create'],
+                    ARRAY['party-roles.update', 'contact-roles.update'],
+                    ARRAY['party-roles.delete', 'contact-roles.delete'],
+                    ARRAY['party-relationships.view', 'contact-relationships.view'],
+                    ARRAY['party-relationships.create', 'contact-relationships.create'],
+                    ARRAY['party-relationships.update', 'contact-relationships.update'],
+                    ARRAY['party-relationships.delete', 'contact-relationships.delete']
+                ]
+                """;
 
         var featureMapSql = reverse
             ? """
-              ARRAY[
-                  ARRAY['Contacts.Access', 'PartyKernel.Access'],
-                  ARRAY['Contacts.Enabled', 'PartyKernel.Enabled'],
-                  ARRAY['Contacts.Contacts.MaxPerTenant', 'PartyKernel.Parties.MaxPerTenant'],
-                  ARRAY['Contacts.DataImport', 'PartyKernel.DataImport']
-              ]
-              """
+                ARRAY[
+                    ARRAY['Contacts.Access', 'PartyKernel.Access'],
+                    ARRAY['Contacts.Enabled', 'PartyKernel.Enabled'],
+                    ARRAY['Contacts.Contacts.MaxPerTenant', 'PartyKernel.Parties.MaxPerTenant'],
+                    ARRAY['Contacts.DataImport', 'PartyKernel.DataImport']
+                ]
+                """
             : """
-              ARRAY[
-                  ARRAY['PartyKernel.Access', 'Contacts.Access'],
-                  ARRAY['PartyKernel.Enabled', 'Contacts.Enabled'],
-                  ARRAY['PartyKernel.Parties.MaxPerTenant', 'Contacts.Contacts.MaxPerTenant'],
-                  ARRAY['PartyKernel.DataImport', 'Contacts.DataImport']
-              ]
-              """;
+                ARRAY[
+                    ARRAY['PartyKernel.Access', 'Contacts.Access'],
+                    ARRAY['PartyKernel.Enabled', 'Contacts.Enabled'],
+                    ARRAY['PartyKernel.Parties.MaxPerTenant', 'Contacts.Contacts.MaxPerTenant'],
+                    ARRAY['PartyKernel.DataImport', 'Contacts.DataImport']
+                ]
+                """;
+
+        var flsMapSql = reverse
+            ? """
+                ARRAY[
+                    ARRAY['contacts', 'linkedUserId', 'linkedAdminId'],
+                    ARRAY['person-profiles', 'contactId', 'partyId'],
+                    ARRAY['organization-profiles', 'contactId', 'partyId'],
+                    ARRAY['contact-points', 'contactId', 'partyId'],
+                    ARRAY['contact-roles', 'contactId', 'partyId'],
+                    ARRAY['contact-relationships', 'sourceContactId', 'sourcePartyId'],
+                    ARRAY['contact-relationships', 'targetContactId', 'targetPartyId'],
+                    ARRAY['merge-candidates', 'primaryContactId', 'primaryPartyId'],
+                    ARRAY['merge-candidates', 'duplicateContactId', 'duplicatePartyId']
+                ]
+                """
+            : """
+                ARRAY[
+                    ARRAY['parties', 'linkedAdminId', 'linkedUserId'],
+                    ARRAY['party-people', 'partyId', 'contactId'],
+                    ARRAY['party-organizations', 'partyId', 'contactId'],
+                    ARRAY['contact-points', 'partyId', 'contactId'],
+                    ARRAY['party-roles', 'partyId', 'contactId'],
+                    ARRAY['party-relationships', 'sourcePartyId', 'sourceContactId'],
+                    ARRAY['party-relationships', 'targetPartyId', 'targetContactId'],
+                    ARRAY['merge-candidates', 'primaryPartyId', 'primaryContactId'],
+                    ARRAY['merge-candidates', 'duplicatePartyId', 'duplicateContactId']
+                ]
+                """;
 
         migrationBuilder.Sql(
             $$"""
-            LOCK TABLE identity.permissions, identity.user_group_restrictions,
-                identity.menu_items, identity.roles, identity.workspaces,
+            LOCK TABLE identity.permissions, identity.role_permissions,
+                identity.user_group_restrictions, identity.menu_items,
+                identity.roles, identity.workspaces,
                 identity.personal_access_tokens, identity.user_delegations,
                 identity.user_preferences IN SHARE ROW EXCLUSIVE MODE;
 
@@ -161,6 +192,7 @@ public partial class PreserveContactsIdentityGrants : Migration
                 res_map constant text[][] := {{resMapSql}};
                 code_map constant text[][] := {{codeMapSql}};
                 feature_map constant text[][] := {{featureMapSql}};
+                fls_map constant text[][] := {{flsMapSql}};
                 retained_codes constant text[] := ARRAY[
                     'contact-points.view','contact-points.create','contact-points.update',
                     'contact-points.delete','contact-points.import','contact-points.export',
@@ -177,13 +209,14 @@ public partial class PreserveContactsIdentityGrants : Migration
                 src_codes constant text[] := ARRAY(SELECT code_map[g][1] FROM generate_subscripts(code_map, 1) g);
                 src_features constant text[] := ARRAY(SELECT feature_map[g][1] FROM generate_subscripts(feature_map, 1) g);
                 dst_features constant text[] := ARRAY(SELECT feature_map[g][2] FROM generate_subscripts(feature_map, 1) g);
+                fls_res constant text[] := ARRAY(SELECT DISTINCT fls_map[g][1] FROM generate_subscripts(fls_map, 1) g);
                 item record;
                 rewritten text;
                 i int;
             BEGIN
                 IF EXISTS (
                     SELECT 1 FROM unnest(ARRAY[
-                        'permissions','user_group_restrictions','menu_items','roles',
+                        'permissions','role_permissions','user_group_restrictions','menu_items','roles',
                         'workspaces','personal_access_tokens','user_delegations','user_preferences'
                     ]) AS t(name) WHERE row_security_active(('identity.' || t.name)::regclass)
                 ) THEN
@@ -343,6 +376,102 @@ public partial class PreserveContactsIdentityGrants : Migration
                     RAISE EXCEPTION 'Updated Contacts scopes exceed 2000 characters';
                 END IF;
 
+                -- SEC-P03-01: Validate resource-scoped FLS restricted_fields_json on user_group_restrictions
+                -- and nullable role_permissions BEFORE permissions.resource / permission_code are rewritten.
+                IF EXISTS (
+                    SELECT 1 FROM (
+                        SELECT 'ugr' AS kind, ugr.id, ugr.restricted_fields_json AS payload
+                        FROM identity.user_group_restrictions ugr
+                        WHERE split_part(ugr.permission_code, '.', 1) = ANY(fls_res)
+                          AND nullif(btrim(ugr.restricted_fields_json), '') IS NOT NULL
+                        UNION ALL
+                        SELECT 'rp' AS kind, rp.id, rp.restricted_fields_json AS payload
+                        FROM identity.role_permissions rp
+                        INNER JOIN identity.permissions p ON p.id = rp.permission_id
+                        WHERE p.resource = ANY(fls_res)
+                          AND nullif(btrim(rp.restricted_fields_json), '') IS NOT NULL
+                    ) fls_rows
+                    WHERE jsonb_typeof(fls_rows.payload::jsonb) <> 'array'
+                ) THEN
+                    RAISE EXCEPTION 'Malformed Contacts restricted_fields_json (expected JSON array)';
+                END IF;
+
+                IF EXISTS (
+                    WITH fls_rows(kind, id, res, payload) AS (
+                        SELECT 'ugr', ugr.id, split_part(ugr.permission_code, '.', 1), ugr.restricted_fields_json
+                        FROM identity.user_group_restrictions ugr
+                        WHERE split_part(ugr.permission_code, '.', 1) = ANY(fls_res)
+                          AND nullif(btrim(ugr.restricted_fields_json), '') IS NOT NULL
+                        UNION ALL
+                        SELECT 'rp', rp.id, p.resource, rp.restricted_fields_json
+                        FROM identity.role_permissions rp
+                        INNER JOIN identity.permissions p ON p.id = rp.permission_id
+                        WHERE p.resource = ANY(fls_res)
+                          AND nullif(btrim(rp.restricted_fields_json), '') IS NOT NULL
+                    )
+                    SELECT 1 FROM fls_rows r
+                    CROSS JOIN LATERAL jsonb_array_elements(r.payload::jsonb) AS e(token)
+                    WHERE jsonb_typeof(e.token) <> 'string'
+                ) THEN
+                    RAISE EXCEPTION 'Contacts restricted_fields_json entries must be strings';
+                END IF;
+
+                IF EXISTS (
+                    WITH fls_lookup AS (
+                        SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field, fls_map[g][3] AS new_field
+                        FROM generate_subscripts(fls_map, 1) g
+                    ), fls_rows(kind, id, res, payload) AS (
+                        SELECT 'ugr', ugr.id, split_part(ugr.permission_code, '.', 1), ugr.restricted_fields_json
+                        FROM identity.user_group_restrictions ugr
+                        WHERE split_part(ugr.permission_code, '.', 1) = ANY(fls_res)
+                          AND nullif(btrim(ugr.restricted_fields_json), '') IS NOT NULL
+                        UNION ALL
+                        SELECT 'rp', rp.id, p.resource, rp.restricted_fields_json
+                        FROM identity.role_permissions rp
+                        INNER JOIN identity.permissions p ON p.id = rp.permission_id
+                        WHERE p.resource = ANY(fls_res)
+                          AND nullif(btrim(rp.restricted_fields_json), '') IS NOT NULL
+                    )
+                    SELECT 1 FROM fls_rows r
+                    CROSS JOIN LATERAL jsonb_array_elements_text(r.payload::jsonb) AS e(field_name)
+                    INNER JOIN fls_lookup fl ON fl.res = r.res
+                    WHERE lower(regexp_replace(e.field_name, '[[:space:]]', '', 'g')) = lower(fl.new_field)
+                       OR (lower(regexp_replace(e.field_name, '[[:space:]]', '', 'g')) = lower(fl.old_field)
+                           AND e.field_name <> fl.old_field)
+                ) THEN
+                    RAISE EXCEPTION 'Occupied destination or noncanonical field in Contacts restricted_fields_json';
+                END IF;
+
+                IF EXISTS (
+                    WITH fls_lookup AS (
+                        SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field, fls_map[g][3] AS new_field
+                        FROM generate_subscripts(fls_map, 1) g
+                    ), fls_rows(kind, id, res, payload) AS (
+                        SELECT 'ugr', ugr.id, split_part(ugr.permission_code, '.', 1), ugr.restricted_fields_json
+                        FROM identity.user_group_restrictions ugr
+                        WHERE split_part(ugr.permission_code, '.', 1) = ANY(fls_res)
+                          AND nullif(btrim(ugr.restricted_fields_json), '') IS NOT NULL
+                        UNION ALL
+                        SELECT 'rp', rp.id, p.resource, rp.restricted_fields_json
+                        FROM identity.role_permissions rp
+                        INNER JOIN identity.permissions p ON p.id = rp.permission_id
+                        WHERE p.resource = ANY(fls_res)
+                          AND nullif(btrim(rp.restricted_fields_json), '') IS NOT NULL
+                    ), mapped AS (
+                        SELECT r.kind, r.id, e.pos, fl.new_field IS NOT NULL AS changed,
+                               coalesce(fl.new_field, e.field_name) AS mapped_field
+                        FROM fls_rows r
+                        CROSS JOIN LATERAL jsonb_array_elements_text(r.payload::jsonb) WITH ORDINALITY AS e(field_name, pos)
+                        LEFT JOIN fls_lookup fl ON fl.res = r.res AND fl.old_field = e.field_name
+                    )
+                    SELECT 1 FROM mapped GROUP BY kind, id
+                    HAVING bool_or(changed) AND length(
+                        '[' || string_agg(to_jsonb(mapped_field)::text, ',' ORDER BY pos) || ']'
+                    ) > 2000
+                ) THEN
+                    RAISE EXCEPTION 'Updated Contacts restricted_fields_json exceeds 2000 characters';
+                END IF;
+
                 IF EXISTS (
                     WITH RECURSIVE nodes(payload, root) AS (
                         SELECT startup_preferences_json::json, true FROM identity.user_preferences
@@ -399,6 +528,51 @@ public partial class PreserveContactsIdentityGrants : Migration
                         WHERE id = item.id;
                     END IF;
                 END LOOP;
+
+                -- SEC-P03-01: Rewrite resource-scoped FLS tokens BEFORE renaming permissions.resource / permission_code.
+                UPDATE identity.user_group_restrictions AS ugr
+                SET restricted_fields_json = (
+                    WITH fls_lookup AS (
+                        SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field, fls_map[g][3] AS new_field
+                        FROM generate_subscripts(fls_map, 1) g
+                    )
+                    SELECT '[' || string_agg(to_jsonb(coalesce(fl.new_field, e.field_name))::text, ',' ORDER BY e.pos) || ']'
+                    FROM jsonb_array_elements_text(ugr.restricted_fields_json::jsonb) WITH ORDINALITY AS e(field_name, pos)
+                    LEFT JOIN fls_lookup fl ON fl.res = split_part(ugr.permission_code, '.', 1) AND fl.old_field = e.field_name
+                )
+                WHERE split_part(ugr.permission_code, '.', 1) = ANY(fls_res)
+                  AND nullif(btrim(ugr.restricted_fields_json), '') IS NOT NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM jsonb_array_elements_text(ugr.restricted_fields_json::jsonb) AS e(field_name)
+                      INNER JOIN (
+                          SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field
+                          FROM generate_subscripts(fls_map, 1) g
+                      ) fl ON fl.res = split_part(ugr.permission_code, '.', 1) AND fl.old_field = e.field_name
+                  );
+
+                UPDATE identity.role_permissions AS rp
+                SET restricted_fields_json = (
+                    WITH fls_lookup AS (
+                        SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field, fls_map[g][3] AS new_field
+                        FROM generate_subscripts(fls_map, 1) g
+                    )
+                    SELECT '[' || string_agg(to_jsonb(coalesce(fl.new_field, e.field_name))::text, ',' ORDER BY e.pos) || ']'
+                    FROM jsonb_array_elements_text(rp.restricted_fields_json::jsonb) WITH ORDINALITY AS e(field_name, pos)
+                    LEFT JOIN fls_lookup fl ON fl.res = p.resource AND fl.old_field = e.field_name
+                )
+                FROM identity.permissions p
+                WHERE p.id = rp.permission_id
+                  AND p.resource = ANY(fls_res)
+                  AND nullif(btrim(rp.restricted_fields_json), '') IS NOT NULL
+                  AND EXISTS (
+                      SELECT 1
+                      FROM jsonb_array_elements_text(rp.restricted_fields_json::jsonb) AS e(field_name)
+                      INNER JOIN (
+                          SELECT fls_map[g][1] AS res, fls_map[g][2] AS old_field
+                          FROM generate_subscripts(fls_map, 1) g
+                      ) fl ON fl.res = p.resource AND fl.old_field = e.field_name
+                  );
 
                 UPDATE identity.permissions p
                 SET resource = coalesce((

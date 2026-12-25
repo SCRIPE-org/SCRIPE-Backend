@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.SqlServer;
 
 /// <summary>
-/// Reconciles PartyKernel workspace, menu, feature, and renamed permission grants to Contacts in place.
+/// Reconciles PartyKernel workspace, menu, feature, renamed permission grants, and resource-scoped
+/// FLS field tokens (<c>RestrictedFieldsJson</c> on <c>UserGroupRestrictions</c> and
+/// <c>RolePermissions</c>) to Contacts in place.
 /// Preserves row IDs, grant links, retained contact-points/merge-candidates permissions, and historical
 /// AuditLogs.ModuleTag = 'PartyKernel' (D-XMOD).
 /// </summary>
@@ -39,93 +41,117 @@ public partial class PreserveContactsIdentityGrants : Migration
 
         var resValues = reverse
             ? """
-              (N'contacts', N'parties'),
-              (N'person-profiles', N'party-people'),
-              (N'organization-profiles', N'party-organizations'),
-              (N'contact-roles', N'party-roles'),
-              (N'contact-relationships', N'party-relationships')
-              """
+                (N'contacts', N'parties'),
+                (N'person-profiles', N'party-people'),
+                (N'organization-profiles', N'party-organizations'),
+                (N'contact-roles', N'party-roles'),
+                (N'contact-relationships', N'party-relationships')
+                """
             : """
-              (N'parties', N'contacts'),
-              (N'party-people', N'person-profiles'),
-              (N'party-organizations', N'organization-profiles'),
-              (N'party-roles', N'contact-roles'),
-              (N'party-relationships', N'contact-relationships')
-              """;
+                (N'parties', N'contacts'),
+                (N'party-people', N'person-profiles'),
+                (N'party-organizations', N'organization-profiles'),
+                (N'party-roles', N'contact-roles'),
+                (N'party-relationships', N'contact-relationships')
+                """;
 
         var codeValues = reverse
             ? """
-              (N'contacts.view', N'parties.view'),
-              (N'contacts.create', N'parties.create'),
-              (N'contacts.update', N'parties.update'),
-              (N'contacts.delete', N'parties.delete'),
-              (N'contacts.audit', N'parties.audit'),
-              (N'contacts.import', N'parties.import'),
-              (N'contacts.export', N'parties.export'),
-              (N'person-profiles.view', N'party-people.view'),
-              (N'person-profiles.create', N'party-people.create'),
-              (N'person-profiles.update', N'party-people.update'),
-              (N'person-profiles.delete', N'party-people.delete'),
-              (N'person-profiles.import', N'party-people.import'),
-              (N'person-profiles.export', N'party-people.export'),
-              (N'organization-profiles.view', N'party-organizations.view'),
-              (N'organization-profiles.create', N'party-organizations.create'),
-              (N'organization-profiles.update', N'party-organizations.update'),
-              (N'organization-profiles.delete', N'party-organizations.delete'),
-              (N'organization-profiles.import', N'party-organizations.import'),
-              (N'organization-profiles.export', N'party-organizations.export'),
-              (N'contact-roles.view', N'party-roles.view'),
-              (N'contact-roles.create', N'party-roles.create'),
-              (N'contact-roles.update', N'party-roles.update'),
-              (N'contact-roles.delete', N'party-roles.delete'),
-              (N'contact-relationships.view', N'party-relationships.view'),
-              (N'contact-relationships.create', N'party-relationships.create'),
-              (N'contact-relationships.update', N'party-relationships.update'),
-              (N'contact-relationships.delete', N'party-relationships.delete')
-              """
+                (N'contacts.view', N'parties.view'),
+                (N'contacts.create', N'parties.create'),
+                (N'contacts.update', N'parties.update'),
+                (N'contacts.delete', N'parties.delete'),
+                (N'contacts.audit', N'parties.audit'),
+                (N'contacts.import', N'parties.import'),
+                (N'contacts.export', N'parties.export'),
+                (N'person-profiles.view', N'party-people.view'),
+                (N'person-profiles.create', N'party-people.create'),
+                (N'person-profiles.update', N'party-people.update'),
+                (N'person-profiles.delete', N'party-people.delete'),
+                (N'person-profiles.import', N'party-people.import'),
+                (N'person-profiles.export', N'party-people.export'),
+                (N'organization-profiles.view', N'party-organizations.view'),
+                (N'organization-profiles.create', N'party-organizations.create'),
+                (N'organization-profiles.update', N'party-organizations.update'),
+                (N'organization-profiles.delete', N'party-organizations.delete'),
+                (N'organization-profiles.import', N'party-organizations.import'),
+                (N'organization-profiles.export', N'party-organizations.export'),
+                (N'contact-roles.view', N'party-roles.view'),
+                (N'contact-roles.create', N'party-roles.create'),
+                (N'contact-roles.update', N'party-roles.update'),
+                (N'contact-roles.delete', N'party-roles.delete'),
+                (N'contact-relationships.view', N'party-relationships.view'),
+                (N'contact-relationships.create', N'party-relationships.create'),
+                (N'contact-relationships.update', N'party-relationships.update'),
+                (N'contact-relationships.delete', N'party-relationships.delete')
+                """
             : """
-              (N'parties.view', N'contacts.view'),
-              (N'parties.create', N'contacts.create'),
-              (N'parties.update', N'contacts.update'),
-              (N'parties.delete', N'contacts.delete'),
-              (N'parties.audit', N'contacts.audit'),
-              (N'parties.import', N'contacts.import'),
-              (N'parties.export', N'contacts.export'),
-              (N'party-people.view', N'person-profiles.view'),
-              (N'party-people.create', N'person-profiles.create'),
-              (N'party-people.update', N'person-profiles.update'),
-              (N'party-people.delete', N'person-profiles.delete'),
-              (N'party-people.import', N'person-profiles.import'),
-              (N'party-people.export', N'person-profiles.export'),
-              (N'party-organizations.view', N'organization-profiles.view'),
-              (N'party-organizations.create', N'organization-profiles.create'),
-              (N'party-organizations.update', N'organization-profiles.update'),
-              (N'party-organizations.delete', N'organization-profiles.delete'),
-              (N'party-organizations.import', N'organization-profiles.import'),
-              (N'party-organizations.export', N'organization-profiles.export'),
-              (N'party-roles.view', N'contact-roles.view'),
-              (N'party-roles.create', N'contact-roles.create'),
-              (N'party-roles.update', N'contact-roles.update'),
-              (N'party-roles.delete', N'contact-roles.delete'),
-              (N'party-relationships.view', N'contact-relationships.view'),
-              (N'party-relationships.create', N'contact-relationships.create'),
-              (N'party-relationships.update', N'contact-relationships.update'),
-              (N'party-relationships.delete', N'contact-relationships.delete')
-              """;
+                (N'parties.view', N'contacts.view'),
+                (N'parties.create', N'contacts.create'),
+                (N'parties.update', N'contacts.update'),
+                (N'parties.delete', N'contacts.delete'),
+                (N'parties.audit', N'contacts.audit'),
+                (N'parties.import', N'contacts.import'),
+                (N'parties.export', N'contacts.export'),
+                (N'party-people.view', N'person-profiles.view'),
+                (N'party-people.create', N'person-profiles.create'),
+                (N'party-people.update', N'person-profiles.update'),
+                (N'party-people.delete', N'person-profiles.delete'),
+                (N'party-people.import', N'person-profiles.import'),
+                (N'party-people.export', N'person-profiles.export'),
+                (N'party-organizations.view', N'organization-profiles.view'),
+                (N'party-organizations.create', N'organization-profiles.create'),
+                (N'party-organizations.update', N'organization-profiles.update'),
+                (N'party-organizations.delete', N'organization-profiles.delete'),
+                (N'party-organizations.import', N'organization-profiles.import'),
+                (N'party-organizations.export', N'organization-profiles.export'),
+                (N'party-roles.view', N'contact-roles.view'),
+                (N'party-roles.create', N'contact-roles.create'),
+                (N'party-roles.update', N'contact-roles.update'),
+                (N'party-roles.delete', N'contact-roles.delete'),
+                (N'party-relationships.view', N'contact-relationships.view'),
+                (N'party-relationships.create', N'contact-relationships.create'),
+                (N'party-relationships.update', N'contact-relationships.update'),
+                (N'party-relationships.delete', N'contact-relationships.delete')
+                """;
 
         var featureValues = reverse
             ? """
-              (N'Contacts.Access', N'PartyKernel.Access'),
-              (N'Contacts.Enabled', N'PartyKernel.Enabled'),
-              (N'Contacts.Contacts.MaxPerTenant', N'PartyKernel.Parties.MaxPerTenant'),
-              (N'Contacts.DataImport', N'PartyKernel.DataImport')
-              """
+                (N'Contacts.Access', N'PartyKernel.Access'),
+                (N'Contacts.Enabled', N'PartyKernel.Enabled'),
+                (N'Contacts.Contacts.MaxPerTenant', N'PartyKernel.Parties.MaxPerTenant'),
+                (N'Contacts.DataImport', N'PartyKernel.DataImport')
+                """
             : """
-              (N'PartyKernel.Access', N'Contacts.Access'),
-              (N'PartyKernel.Enabled', N'Contacts.Enabled'),
-              (N'PartyKernel.Parties.MaxPerTenant', N'Contacts.Contacts.MaxPerTenant'),
-              (N'PartyKernel.DataImport', N'Contacts.DataImport')
-              """;
+                (N'PartyKernel.Access', N'Contacts.Access'),
+                (N'PartyKernel.Enabled', N'Contacts.Enabled'),
+                (N'PartyKernel.Parties.MaxPerTenant', N'Contacts.Contacts.MaxPerTenant'),
+                (N'PartyKernel.DataImport', N'Contacts.DataImport')
+                """;
+
+        var flsValues = reverse
+            ? """
+                (N'contacts', N'linkedUserId', N'linkedAdminId'),
+                (N'person-profiles', N'contactId', N'partyId'),
+                (N'organization-profiles', N'contactId', N'partyId'),
+                (N'contact-points', N'contactId', N'partyId'),
+                (N'contact-roles', N'contactId', N'partyId'),
+                (N'contact-relationships', N'sourceContactId', N'sourcePartyId'),
+                (N'contact-relationships', N'targetContactId', N'targetPartyId'),
+                (N'merge-candidates', N'primaryContactId', N'primaryPartyId'),
+                (N'merge-candidates', N'duplicateContactId', N'duplicatePartyId')
+                """
+            : """
+                (N'parties', N'linkedAdminId', N'linkedUserId'),
+                (N'party-people', N'partyId', N'contactId'),
+                (N'party-organizations', N'partyId', N'contactId'),
+                (N'contact-points', N'partyId', N'contactId'),
+                (N'party-roles', N'partyId', N'contactId'),
+                (N'party-relationships', N'sourcePartyId', N'sourceContactId'),
+                (N'party-relationships', N'targetPartyId', N'targetContactId'),
+                (N'merge-candidates', N'primaryPartyId', N'primaryContactId'),
+                (N'merge-candidates', N'duplicatePartyId', N'duplicateContactId')
+                """;
 
         migrationBuilder.Sql(
             $$"""
@@ -134,6 +160,7 @@ public partial class PreserveContactsIdentityGrants : Migration
 
             DECLARE @locked bigint;
             SELECT @locked = COUNT_BIG(*) FROM [identity].[Permissions] WITH (TABLOCKX, HOLDLOCK);
+            SELECT @locked = COUNT_BIG(*) FROM [identity].[RolePermissions] WITH (TABLOCKX, HOLDLOCK);
             SELECT @locked = COUNT_BIG(*) FROM [identity].[UserGroupRestrictions] WITH (TABLOCKX, HOLDLOCK);
             SELECT @locked = COUNT_BIG(*) FROM [identity].[MenuItems] WITH (TABLOCKX, HOLDLOCK);
             SELECT @locked = COUNT_BIG(*) FROM [identity].[Roles] WITH (TABLOCKX, HOLDLOCK);
@@ -145,7 +172,8 @@ public partial class PreserveContactsIdentityGrants : Migration
                 SELECT 1 FROM sys.security_predicates AS p
                 JOIN sys.security_policies AS s ON s.object_id = p.object_id
                 WHERE (s.is_enabled = 1 OR s.is_schema_bound = 1) AND p.target_object_id IN (
-                    OBJECT_ID(N'[identity].[Permissions]'), OBJECT_ID(N'[identity].[UserGroupRestrictions]'),
+                    OBJECT_ID(N'[identity].[Permissions]'), OBJECT_ID(N'[identity].[RolePermissions]'),
+                    OBJECT_ID(N'[identity].[UserGroupRestrictions]'),
                     OBJECT_ID(N'[identity].[MenuItems]'), OBJECT_ID(N'[identity].[Roles]'),
                     OBJECT_ID(N'[identity].[Workspaces]'), OBJECT_ID(N'[identity].[PersonalAccessTokens]'),
                     OBJECT_ID(N'[identity].[UserDelegations]'), OBJECT_ID(N'[identity].[UserPreferences]')
@@ -199,6 +227,15 @@ public partial class PreserveContactsIdentityGrants : Migration
             INSERT INTO @features VALUES
             {{featureValues}};
 
+            DECLARE @flsMap TABLE (
+                res nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                oldField nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                newField nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                PRIMARY KEY (res, oldField)
+            );
+            INSERT INTO @flsMap VALUES
+            {{flsValues}};
+
             DECLARE @lists TABLE (kind char(1), id uniqueidentifier, payload nvarchar(max), PRIMARY KEY(kind,id));
             INSERT @lists
                 SELECT 'P', Id, ScopesJson FROM [identity].[PersonalAccessTokens]
@@ -217,6 +254,66 @@ public partial class PreserveContactsIdentityGrants : Migration
                 FROM @lists l CROSS APPLY OPENJSON(l.payload) j;
             IF EXISTS (SELECT 1 FROM @entries WHERE jsonType <> 1)
                 THROW 51103, 'Scopes must be strings', 1;
+
+            -- SEC-P03-01: Collect & validate resource-scoped FLS restricted_fields_json BEFORE renaming resource/code.
+            DECLARE @flsRows TABLE (
+                kind char(1) NOT NULL,
+                id uniqueidentifier NOT NULL,
+                res nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                payload nvarchar(max) NOT NULL,
+                PRIMARY KEY (kind, id)
+            );
+            INSERT INTO @flsRows (kind, id, res, payload)
+                SELECT 'G', ugr.Id,
+                    LEFT(ugr.PermissionCode, CHARINDEX(N'.', ugr.PermissionCode + N'.') - 1),
+                    ugr.RestrictedFieldsJson
+                FROM [identity].[UserGroupRestrictions] ugr
+                WHERE EXISTS (
+                    SELECT 1 FROM @flsMap fm
+                    WHERE fm.res+N'!' = LEFT(ugr.PermissionCode, CHARINDEX(N'.', ugr.PermissionCode + N'.') - 1) COLLATE Latin1_General_100_BIN2+N'!'
+                )
+                  AND LEN(REPLACE(TRANSLATE(ISNULL(ugr.RestrictedFieldsJson, N''), @spaces, REPLICATE(N' ', LEN(@spaces))), N' ', N'')) > 0
+                UNION ALL
+                SELECT 'R', rp.Id, p.Resource, rp.RestrictedFieldsJson
+                FROM [identity].[RolePermissions] rp
+                INNER JOIN [identity].[Permissions] p ON p.Id = rp.PermissionId
+                WHERE EXISTS (
+                    SELECT 1 FROM @flsMap fm
+                    WHERE fm.res+N'!' = p.Resource COLLATE Latin1_General_100_BIN2+N'!'
+                )
+                  AND LEN(REPLACE(TRANSLATE(ISNULL(rp.RestrictedFieldsJson, N''), @spaces, REPLICATE(N' ', LEN(@spaces))), N' ', N'')) > 0;
+
+            IF EXISTS (
+                SELECT 1 FROM @flsRows WHERE ISNULL(ISJSON(payload), 0) <> 1
+                    OR LEFT(LTRIM(TRANSLATE(payload, NCHAR(9)+NCHAR(10)+NCHAR(13), N'   ')), 1) <> N'['
+            )
+                THROW 51110, 'Malformed Contacts RestrictedFieldsJson (expected JSON array)', 1;
+
+            DECLARE @flsEntries TABLE (
+                kind char(1) NOT NULL,
+                id uniqueidentifier NOT NULL,
+                res nvarchar(100) COLLATE Latin1_General_100_BIN2 NOT NULL,
+                ordinal int NOT NULL,
+                fieldName nvarchar(max) COLLATE Latin1_General_100_BIN2,
+                jsonType int NOT NULL,
+                PRIMARY KEY (kind, id, ordinal)
+            );
+            INSERT INTO @flsEntries
+                SELECT r.kind, r.id, r.res, CONVERT(int, j.[key]), j.[value], j.[type]
+                FROM @flsRows r CROSS APPLY OPENJSON(r.payload) j;
+
+            IF EXISTS (SELECT 1 FROM @flsEntries WHERE jsonType <> 1)
+                THROW 51111, 'Contacts RestrictedFieldsJson entries must be strings', 1;
+
+            IF EXISTS (
+                SELECT 1 FROM @flsEntries e
+                INNER JOIN @flsMap fm ON fm.res+N'!' = e.res+N'!'
+                CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(e.fieldName, N''), @spaces, REPLICATE(N' ', LEN(@spaces))), N' ', N''))) nf(t)
+                WHERE nf.t = LOWER(fm.newField COLLATE Latin1_General_100_BIN2)
+                   OR (nf.t = LOWER(fm.oldField COLLATE Latin1_General_100_BIN2)
+                       AND e.fieldName+N'!' <> fm.oldField+N'!')
+            )
+                THROW 51112, 'Occupied destination or noncanonical field in Contacts RestrictedFieldsJson', 1;
 
             DECLARE @prefs TABLE (id uniqueidentifier PRIMARY KEY, payload nvarchar(max));
             INSERT @prefs SELECT Id, StartupPreferencesJson FROM [identity].[UserPreferences]
@@ -375,6 +472,17 @@ public partial class PreserveContactsIdentityGrants : Migration
                 THROW 51108, 'Updated Contacts scopes exceed 2000 UTF-16 code units', 1;
 
             INSERT @mapped
+                SELECT e.kind, e.id,
+                    N'['+STRING_AGG(CAST(N'"' AS nvarchar(max))+STRING_ESCAPE(COALESCE(fm.newField, e.fieldName),'json')+N'"',N',')
+                        WITHIN GROUP (ORDER BY e.ordinal)+N']'
+                FROM @flsEntries e
+                LEFT JOIN @flsMap fm ON fm.res+N'!' = e.res+N'!' AND fm.oldField+N'!' = e.fieldName+N'!'
+                GROUP BY e.kind, e.id
+                HAVING COUNT(fm.oldField) > 0;
+            IF EXISTS (SELECT 1 FROM @mapped WHERE kind IN ('G', 'R') AND DATALENGTH(payload) > 4000)
+                THROW 51113, 'Updated Contacts RestrictedFieldsJson exceeds 2000 UTF-16 code units', 1;
+
+            INSERT @mapped
                 SELECT 'S', id,
                     N'{'+STRING_AGG(CAST(N'"' AS nvarchar(max))+STRING_ESCAPE(contextKey,'json')+N'":'
                         +CASE WHEN JSON_VALUE(entry,'$.target') COLLATE Latin1_General_100_BIN2+N'!' = N'menu:'+@srcDir+N'!'
@@ -391,6 +499,12 @@ public partial class PreserveContactsIdentityGrants : Migration
                        <> payload COLLATE Latin1_General_100_BIN2)
             )
                 THROW 51109, 'Startup preference rewrite exceeds 4000 bytes or is lossy', 1;
+
+            -- SEC-P03-01: Apply RestrictedFieldsJson rewrites BEFORE renaming Permission.Resource / PermissionCode.
+            UPDATE ugr SET RestrictedFieldsJson = m.payload FROM [identity].[UserGroupRestrictions] ugr
+            JOIN @mapped m ON m.kind = 'G' AND m.id = ugr.Id;
+            UPDATE rp SET RestrictedFieldsJson = m.payload FROM [identity].[RolePermissions] rp
+            JOIN @mapped m ON m.kind = 'R' AND m.id = rp.Id;
 
             UPDATE p
             SET Resource = CASE WHEN cm.src IS NOT NULL THEN rm.dst ELSE p.Resource END,

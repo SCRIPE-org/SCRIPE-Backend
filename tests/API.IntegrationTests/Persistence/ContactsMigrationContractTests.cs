@@ -315,4 +315,77 @@ public sealed class ContactsMigrationContractTests
         content.Should().NotContain("UPDATE [identity].[AuditLogs]");
         content.Should().NotContain("UPDATE \"IDENTITY\".\"AUDIT_LOGS\"");
     }
+
+    [Theory]
+    [InlineData(
+        "PostgreSql",
+        "20261226000200_PreserveContactsIdentityGrants.cs",
+        "identity.role_permissions",
+        "identity.user_group_restrictions",
+        "restricted_fields_json",
+        "row_security_active"
+    )]
+    [InlineData(
+        "SqlServer",
+        "20261226000205_PreserveContactsIdentityGrants.cs",
+        "[identity].[RolePermissions]",
+        "[identity].[UserGroupRestrictions]",
+        "RestrictedFieldsJson",
+        "is_schema_bound = 1"
+    )]
+    [InlineData(
+        "Oracle",
+        "20261226000210_PreserveContactsIdentityGrants.cs",
+        "\"IDENTITY\".\"ROLE_PERMISSIONS\"",
+        "\"IDENTITY\".\"USER_GROUP_RESTRICTIONS\"",
+        "RESTRICTED_FIELDS_JSON",
+        "EXEMPT ACCESS POLICY"
+    )]
+    public void Identity_Companion_Rewrites_Contacts_Fls_RestrictedFieldsJson_FailClosed(
+        string provider,
+        string file,
+        string rolePermsTable,
+        string groupRestrictionsTable,
+        string columnName,
+        string visibilityGuard
+    )
+    {
+        var content = ReadMigration("Identity", provider, file);
+        content.Should().Contain(rolePermsTable);
+        content.Should().Contain(groupRestrictionsTable);
+        content.Should().Contain(columnName);
+        content.Should().Contain(visibilityGuard);
+        content.Should().Contain("linkedAdminId");
+        content.Should().Contain("linkedUserId");
+        content.Should().Contain("partyId");
+        content.Should().Contain("contactId");
+        content.Should().Contain("sourcePartyId");
+        content.Should().Contain("sourceContactId");
+        content.Should().Contain("targetPartyId");
+        content.Should().Contain("targetContactId");
+        content.Should().Contain("primaryPartyId");
+        content.Should().Contain("primaryContactId");
+        content.Should().Contain("duplicatePartyId");
+        content.Should().Contain("duplicateContactId");
+        content.Should().Contain("2000");
+
+        // Ensure FLS rewrites execute before permissions.resource / permission_code are renamed
+        var flsIdx = content.IndexOf("SEC-P03-01: Rewrite", StringComparison.Ordinal);
+        if (flsIdx < 0)
+        {
+            flsIdx = content.IndexOf("SEC-P03-01: Apply", StringComparison.Ordinal);
+        }
+        if (flsIdx < 0)
+        {
+            flsIdx = content.IndexOf("SEC-P03-01: Pass 1", StringComparison.Ordinal);
+        }
+        flsIdx.Should().BeGreaterThan(0, $"expected SEC-P03-01 ordering comment in {provider}");
+        var permUpdateToken = provider switch
+        {
+            "PostgreSql" => "UPDATE identity.permissions p",
+            "SqlServer" => "SET Resource = CASE WHEN cm.src IS NOT NULL",
+            _ => "UPDATE \"IDENTITY\".\"PERMISSIONS\" SET",
+        };
+        content.IndexOf(permUpdateToken, StringComparison.Ordinal).Should().BeGreaterThan(flsIdx);
+    }
 }

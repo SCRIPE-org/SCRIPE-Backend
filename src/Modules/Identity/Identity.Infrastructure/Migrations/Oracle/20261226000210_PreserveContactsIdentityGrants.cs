@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Identity.Infrastructure.Migrations.Oracle;
 
 /// <summary>
-/// Reconciles PartyKernel workspace, menu, feature, and renamed permission grants to Contacts in place.
+/// Reconciles PartyKernel workspace, menu, feature, renamed permission grants, and resource-scoped
+/// FLS field tokens (<c>RESTRICTED_FIELDS_JSON</c> on <c>USER_GROUP_RESTRICTIONS</c> and
+/// <c>ROLE_PERMISSIONS</c>) to Contacts in place.
 /// Preserves row IDs, grant links, retained contact-points/merge-candidates permissions, and historical
 /// AUDIT_LOGS.MODULE_TAG = 'PartyKernel' (D-XMOD).
 /// </summary>
@@ -133,6 +135,32 @@ public partial class PreserveContactsIdentityGrants : Migration
                 ("PartyKernel.DataImport", "Contacts.DataImport"),
             };
 
+        var flsPairs = reverse
+            ? new (string Res, string OldField, string NewField)[]
+            {
+                ("contacts", "linkedUserId", "linkedAdminId"),
+                ("person-profiles", "contactId", "partyId"),
+                ("organization-profiles", "contactId", "partyId"),
+                ("contact-points", "contactId", "partyId"),
+                ("contact-roles", "contactId", "partyId"),
+                ("contact-relationships", "sourceContactId", "sourcePartyId"),
+                ("contact-relationships", "targetContactId", "targetPartyId"),
+                ("merge-candidates", "primaryContactId", "primaryPartyId"),
+                ("merge-candidates", "duplicateContactId", "duplicatePartyId"),
+            }
+            : new (string Res, string OldField, string NewField)[]
+            {
+                ("parties", "linkedAdminId", "linkedUserId"),
+                ("party-people", "partyId", "contactId"),
+                ("party-organizations", "partyId", "contactId"),
+                ("contact-points", "partyId", "contactId"),
+                ("party-roles", "partyId", "contactId"),
+                ("party-relationships", "sourcePartyId", "sourceContactId"),
+                ("party-relationships", "targetPartyId", "targetContactId"),
+                ("merge-candidates", "primaryPartyId", "primaryContactId"),
+                ("merge-candidates", "duplicatePartyId", "duplicateContactId"),
+            };
+
         var resWhen = string.Join(
             " ",
             System.Linq.Enumerable.Select(resPairs, p => $"WHEN '{p.Src}' THEN '{p.Dst}'")
@@ -145,13 +173,46 @@ public partial class PreserveContactsIdentityGrants : Migration
             " ",
             System.Linq.Enumerable.Select(featurePairs, p => $"WHEN '{p.Src}' THEN '{p.Dst}'")
         );
+        var flsMapWhen = string.Join(
+            " ",
+            System.Linq.Enumerable.Select(
+                flsPairs,
+                p => $"WHEN res = '{p.Res}' AND fld = '{p.OldField}' THEN '{p.NewField}'"
+            )
+        );
+        var flsConflictWhen = string.Join(
+            "\n                        OR ",
+            System.Linq.Enumerable.Select(
+                flsPairs,
+                p =>
+                    $"(res = '{p.Res}' AND (nf = LOWER('{p.NewField}') OR (nf = LOWER('{p.OldField}') AND fld <> '{p.OldField}')))"
+            )
+        );
+        var flsResList = string.Join(
+            ",",
+            System.Linq.Enumerable.Select(
+                System.Linq.Enumerable.Distinct(
+                    System.Linq.Enumerable.Select(flsPairs, p => p.Res)
+                ),
+                r => $"'{r}'"
+            )
+        );
         var allResLower = string.Join(
             ",",
             System.Linq.Enumerable.SelectMany(resPairs, p => new[] { $"'{p.Src}'", $"'{p.Dst}'" })
         );
-        var srcResList = string.Join(",", System.Linq.Enumerable.Select(resPairs, p => $"'{p.Src}'"));
-        var srcCodeList = string.Join(",", System.Linq.Enumerable.Select(codePairs, p => $"'{p.Src}'"));
-        var srcFeatureList = string.Join(",", System.Linq.Enumerable.Select(featurePairs, p => $"'{p.Src}'"));
+        var srcResList = string.Join(
+            ",",
+            System.Linq.Enumerable.Select(resPairs, p => $"'{p.Src}'")
+        );
+        var srcCodeList = string.Join(
+            ",",
+            System.Linq.Enumerable.Select(codePairs, p => $"'{p.Src}'")
+        );
+        var srcFeatureList = string.Join(
+            ",",
+            System.Linq.Enumerable.Select(featurePairs, p => $"'{p.Src}'")
+        );
 
         migrationBuilder.Sql(
             $$"""
@@ -203,6 +264,50 @@ public partial class PreserveContactsIdentityGrants : Migration
                 FUNCTION map_feature(v VARCHAR2) RETURN VARCHAR2 IS
                 BEGIN
                     RETURN CASE v {{featureWhen}} ELSE NULL END;
+                END;
+
+                FUNCTION map_fls_field(res VARCHAR2, fld VARCHAR2) RETURN VARCHAR2 IS
+                    nf VARCHAR2(32767);
+                BEGIN
+                    nf := normalized(fld);
+                    IF {{flsConflictWhen}} THEN
+                        RAISE_APPLICATION_ERROR(-20116, 'Occupied destination or noncanonical field in Contacts RESTRICTED_FIELDS_JSON');
+                    END IF;
+                    RETURN CASE {{flsMapWhen}} ELSE fld END;
+                END;
+
+                FUNCTION map_fls_array(res VARCHAR2, payload VARCHAR2) RETURN VARCHAR2 IS
+                    elem JSON_ELEMENT_T := JSON_ELEMENT_T.parse(payload);
+                    fields JSON_ARRAY_T;
+                    token JSON_ELEMENT_T;
+                    original VARCHAR2(32767);
+                    replacement VARCHAR2(32767);
+                    result_value VARCHAR2(32767);
+                    changed BOOLEAN := FALSE;
+                BEGIN
+                    IF NOT elem.is_array() THEN
+                        RAISE_APPLICATION_ERROR(-20115, 'Malformed Contacts RESTRICTED_FIELDS_JSON (expected JSON array)');
+                    END IF;
+                    fields := TREAT(elem AS JSON_ARRAY_T);
+                    FOR i IN 0 .. fields.get_size()-1 LOOP
+                        token := fields.get(i);
+                        IF NOT token.is_string() THEN
+                            RAISE_APPLICATION_ERROR(-20115, 'Contacts RESTRICTED_FIELDS_JSON entries must be strings');
+                        END IF;
+                        original := fields.get_string(i);
+                        replacement := map_fls_field(res, original);
+                        IF original <> replacement THEN
+                            fields.put(i, replacement, TRUE);
+                            changed := TRUE;
+                        END IF;
+                    END LOOP;
+                    IF NOT changed THEN RETURN NULL; END IF;
+                    result_value := fields.to_string();
+                    IF LENGTHB(result_value) > 2000
+                        OR UTL_RAW.LENGTH(UTL_I18N.STRING_TO_RAW(result_value, 'AL32UTF8')) > 2000 THEN
+                        RAISE_APPLICATION_ERROR(-20117, 'Updated Contacts RESTRICTED_FIELDS_JSON exceeds 2000 bytes');
+                    END IF;
+                    RETURN result_value;
                 END;
 
                 PROCEDURE check_feature(v VARCHAR2) IS
@@ -308,8 +413,9 @@ public partial class PreserveContactsIdentityGrants : Migration
                     RETURN result_value;
                 END;
             BEGIN
-                LOCK TABLE "IDENTITY"."PERMISSIONS", "IDENTITY"."USER_GROUP_RESTRICTIONS",
-                    "IDENTITY"."MENU_ITEMS", "IDENTITY"."ROLES", "IDENTITY"."WORKSPACES",
+                LOCK TABLE "IDENTITY"."PERMISSIONS", "IDENTITY"."ROLE_PERMISSIONS",
+                    "IDENTITY"."USER_GROUP_RESTRICTIONS", "IDENTITY"."MENU_ITEMS",
+                    "IDENTITY"."ROLES", "IDENTITY"."WORKSPACES",
                     "IDENTITY"."PERSONAL_ACCESS_TOKENS", "IDENTITY"."USER_DELEGATIONS",
                     "IDENTITY"."USER_PREFERENCES" IN EXCLUSIVE MODE;
 
@@ -323,8 +429,8 @@ public partial class PreserveContactsIdentityGrants : Migration
                     -- Check all VPD policies (including disabled ones) so nothing hides rows without EXEMPT ACCESS POLICY.
                     SELECT COUNT(*) INTO conflicts FROM ALL_POLICIES
                     WHERE OBJECT_OWNER='IDENTITY' AND OBJECT_NAME IN (
-                        'PERMISSIONS','USER_GROUP_RESTRICTIONS','MENU_ITEMS','ROLES','WORKSPACES',
-                        'PERSONAL_ACCESS_TOKENS','USER_DELEGATIONS','USER_PREFERENCES');
+                        'PERMISSIONS','ROLE_PERMISSIONS','USER_GROUP_RESTRICTIONS','MENU_ITEMS','ROLES',
+                        'WORKSPACES','PERSONAL_ACCESS_TOKENS','USER_DELEGATIONS','USER_PREFERENCES');
                     IF conflicts > 0 OR SYS_CONTEXT('USERENV','SESSION_USER') <> 'IDENTITY' THEN
                         RAISE_APPLICATION_ERROR(-20112, 'Grant migration requires full policy visibility');
                     END IF;
@@ -403,6 +509,15 @@ public partial class PreserveContactsIdentityGrants : Migration
                 SELECT COUNT(*) INTO conflicts FROM (
                     SELECT 1 FROM "IDENTITY"."PERSONAL_ACCESS_TOKENS" WHERE "SCOPES_JSON" IS NOT JSON STRICT
                     UNION ALL SELECT 1 FROM "IDENTITY"."USER_DELEGATIONS" WHERE "GRANTED_SCOPES_JSON" IS NOT JSON STRICT
+                    UNION ALL SELECT 1 FROM "IDENTITY"."USER_GROUP_RESTRICTIONS"
+                        WHERE SUBSTR("PERMISSION_CODE", 1, INSTR("PERMISSION_CODE"||'.', '.') - 1) IN ({{flsResList}})
+                          AND TRIM("RESTRICTED_FIELDS_JSON") IS NOT NULL
+                          AND "RESTRICTED_FIELDS_JSON" IS NOT JSON STRICT
+                    UNION ALL SELECT 1 FROM "IDENTITY"."ROLE_PERMISSIONS" rp
+                        INNER JOIN "IDENTITY"."PERMISSIONS" p ON p."ID" = rp."PERMISSION_ID"
+                        WHERE p."RESOURCE" IN ({{flsResList}})
+                          AND TRIM(rp."RESTRICTED_FIELDS_JSON") IS NOT NULL
+                          AND rp."RESTRICTED_FIELDS_JSON" IS NOT JSON STRICT
                     UNION ALL SELECT 1 FROM "IDENTITY"."USER_PREFERENCES"
                         WHERE TRIM("STARTUP_PREFERENCES_JSON") IS NOT NULL
                           AND "STARTUP_PREFERENCES_JSON" IS NOT JSON STRICT WITH UNIQUE KEYS
@@ -411,7 +526,29 @@ public partial class PreserveContactsIdentityGrants : Migration
                     RAISE_APPLICATION_ERROR(-20114, 'Invalid JSON or duplicate startup preference keys');
                 END IF;
 
+                -- SEC-P03-01: Pass 1 validates every JSON document & byte budget; Pass 2 writes BEFORE resource/code renames.
                 FOR pass_number IN 1 .. 2 LOOP
+                    FOR g IN (SELECT "ID",
+                            SUBSTR("PERMISSION_CODE", 1, INSTR("PERMISSION_CODE"||'.', '.') - 1) AS "RES",
+                            "RESTRICTED_FIELDS_JSON"
+                        FROM "IDENTITY"."USER_GROUP_RESTRICTIONS"
+                        WHERE SUBSTR("PERMISSION_CODE", 1, INSTR("PERMISSION_CODE"||'.', '.') - 1) IN ({{flsResList}})
+                          AND TRIM("RESTRICTED_FIELDS_JSON") IS NOT NULL) LOOP
+                        mapped := map_fls_array(g."RES", g."RESTRICTED_FIELDS_JSON");
+                        IF pass_number = 2 AND mapped IS NOT NULL THEN
+                            UPDATE "IDENTITY"."USER_GROUP_RESTRICTIONS" SET "RESTRICTED_FIELDS_JSON"=mapped WHERE "ID"=g."ID";
+                        END IF;
+                    END LOOP;
+                    FOR rp IN (SELECT rp."ID", p."RESOURCE" AS "RES", rp."RESTRICTED_FIELDS_JSON"
+                        FROM "IDENTITY"."ROLE_PERMISSIONS" rp
+                        INNER JOIN "IDENTITY"."PERMISSIONS" p ON p."ID" = rp."PERMISSION_ID"
+                        WHERE p."RESOURCE" IN ({{flsResList}})
+                          AND TRIM(rp."RESTRICTED_FIELDS_JSON") IS NOT NULL) LOOP
+                        mapped := map_fls_array(rp."RES", rp."RESTRICTED_FIELDS_JSON");
+                        IF pass_number = 2 AND mapped IS NOT NULL THEN
+                            UPDATE "IDENTITY"."ROLE_PERMISSIONS" SET "RESTRICTED_FIELDS_JSON"=mapped WHERE "ID"=rp."ID";
+                        END IF;
+                    END LOOP;
                     FOR p IN (SELECT "ID","SCOPES_JSON" FROM "IDENTITY"."PERSONAL_ACCESS_TOKENS") LOOP
                         mapped := map_scopes(p."SCOPES_JSON");
                         IF pass_number = 2 AND mapped IS NOT NULL THEN
