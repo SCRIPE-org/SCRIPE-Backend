@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 
 namespace Entitlements.Application.Commands.UserSubscriptions;
 
@@ -7,7 +8,7 @@ internal static class SubscriptionOwner
 {
     public static bool Matches(ICurrentUser actor, Guid tenantId, Guid customerAccountId) =>
         actor.IsAuthenticated
-        && actor.GetClaim("principal_type") == "customer_account"
+        && actor.GetClaim(AccountPrincipalTypes.ClaimName) == AccountPrincipalTypes.CustomerAccount
         && !actor.IsAdmin
         && !actor.IsImpersonating
         && tenantId != Guid.Empty

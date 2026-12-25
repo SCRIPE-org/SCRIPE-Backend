@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -35,7 +36,8 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
 
         if (_adminRepository is not null)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(callerId, ct)
+            var admin =
+                await _adminRepository.GetWithRolesAsync(callerId, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(callerId, ct);
             if (admin is null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(
@@ -81,7 +83,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
                 ? _idEncryption.Encrypt(ticket.TargetTenantId.Value)
                 : null,
             TargetTenantCode: ticket.TargetTenantCode,
-            Type: ticket.PrincipalType ?? "admin",
+            Type: ticket.PrincipalType,
             Linked: ticket.Linked,
             ProviderName: ticket.ProviderName,
             Email: ticket.Email,
@@ -157,7 +159,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         CancellationToken ct
     )
     {
-        if (ticket.PrincipalType is not (null or "admin" or "customer_account"))
+        if (!AccountPrincipalTypes.IsValidFamily(ticket.PrincipalType))
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
         var principalId = ticket.PrincipalId ?? TryExtractSubjectGuid(ticket.AccessToken);
@@ -180,56 +182,57 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
-        var isCustomerAccount = string.Equals(
-            ticket.PrincipalType,
-            "customer_account",
-            StringComparison.OrdinalIgnoreCase
-        );
+        var isCustomerAccount = ticket.PrincipalType == AccountPrincipalTypes.CustomerAccount;
         if (!isCustomerAccount && _adminRepository is not null)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
+            var admin =
+                await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
                 ?? await _adminRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct);
-            if (admin is not null)
-            {
-                var adminError = ValidateAdminState(admin);
-                if (adminError is not null)
-                    return adminError;
-
-                return await ValidateTenantHealthAsync(
-                    admin.Tenant,
-                    admin.TenantId ?? ticket.TargetTenantId,
-                    ct
+            if (admin is null)
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
                 );
-            }
-        }
-        else if (isCustomerAccount && _customerAccountRepository is not null)
-        {
-            var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
-                principalId.Value,
+
+            var adminError = ValidateAdminState(admin);
+            if (adminError is not null)
+                return adminError;
+
+            return await ValidateTenantHealthAsync(
+                admin.Tenant,
+                admin.TenantId ?? ticket.TargetTenantId,
                 ct
-            )
+            );
+        }
+        if (isCustomerAccount && _customerAccountRepository is not null)
+        {
+            var user =
+                await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+                    principalId.Value,
+                    ct
+                )
                 ?? await _customerAccountRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
                 ?? await _customerAccountRepository.GetByIdAsync(principalId.Value, ct);
-            if (user is not null)
-            {
-                if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
-                    return Error.Unauthorized(
-                        ErrorCodes.AccountDeactivated,
-                        _l["auth.accountDeactivated"]
-                    );
-                if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
-                {
-                    return Error.Unauthorized(
-                        ErrorCodes.AccountLocked,
-                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(
-                            _l,
-                            user.LockoutEnd
-                        )
-                    );
-                }
+            if (user is null)
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
 
-                return await ValidateTenantHealthAsync(user.Tenant, user.TenantId, ct);
+            if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+                return Error.Unauthorized(
+                    ErrorCodes.AccountDeactivated,
+                    _l["auth.accountDeactivated"]
+                );
+            if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+            {
+                return Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                );
             }
+
+            return await ValidateTenantHealthAsync(user.Tenant, user.TenantId, ct);
         }
 
         return ticket.TargetTenantId.HasValue

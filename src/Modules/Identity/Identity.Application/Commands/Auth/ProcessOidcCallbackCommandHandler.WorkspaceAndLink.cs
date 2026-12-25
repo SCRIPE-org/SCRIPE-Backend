@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -67,6 +68,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         return new OidcAuthResult(
             RequiresWorkspaceSelection: true,
             AvailableWorkspaces: workspaces,
+            Type: AccountPrincipalTypes.User,
             Token: tempToken,
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
@@ -196,6 +198,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         return new OidcAuthResult(
             RequiresWorkspaceSelection: false,
+            Type: AccountPrincipalTypes.User,
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
             Name: userInfo.Name,

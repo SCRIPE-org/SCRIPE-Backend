@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 
 namespace Identity.Infrastructure.Services;
@@ -33,6 +34,13 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
     )
     {
         ArgumentNullException.ThrowIfNull(ticket);
+        if (!AccountPrincipalTypes.IsValidFamily(ticket.PrincipalType))
+        {
+            throw new ArgumentException(
+                "Handoff ticket PrincipalType must be 'user' or 'customer_account'.",
+                nameof(ticket)
+            );
+        }
         var state = string.IsNullOrWhiteSpace(ticket.State)
             ? ExternalAuthTokenHash.NewToken()
             : ticket.State;

@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -115,6 +116,13 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         }
 
         var ticket = consumed.Ticket!;
+        if (!AccountPrincipalTypes.IsValidFamily(ticket.PrincipalType))
+        {
+            return Result.Failure<ExternalAuthHandoffResultDto>(
+                Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"])
+            );
+        }
+
         var isLink = string.Equals(
             ticket.Purpose,
             ExternalAuthPurposes.Link,
@@ -203,7 +211,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
                 ? _idEncryption.Encrypt(ticket.TargetTenantId.Value)
                 : null,
             TargetTenantCode: ticket.TargetTenantCode,
-            Type: ticket.PrincipalType ?? "admin",
+            Type: ticket.PrincipalType,
             Linked: false,
             RequiresWorkspaceSelection: ticket.RequiresWorkspaceSelection,
             AvailableWorkspaces: ticket.AvailableWorkspaces,

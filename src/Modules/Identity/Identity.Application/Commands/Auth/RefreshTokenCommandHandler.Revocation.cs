@@ -70,8 +70,8 @@ public sealed partial class RefreshTokenCommandHandler
                     new
                     {
                         AccountId = accountId.Value,
-                        AdminId = token.UserId,
-                        UserId = token.CustomerAccountId,
+                        UserId = token.UserId,
+                        CustomerAccountId = token.CustomerAccountId,
                         TokenId = token.Id,
                         DeviceInfo = token.DeviceInfo,
                         IpAddress = token.IpAddress,

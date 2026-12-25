@@ -1,3 +1,5 @@
+using Core.Application.Authorization;
+
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
@@ -74,6 +76,9 @@ public sealed record UserResponse(
     string? AdminSettingsJson = null
 )
 {
+    /// <summary>Account family of this profile.</summary>
+    public string PrincipalType => AccountPrincipalTypes.User;
+
     /// <summary>Domain-neutral JSON alias for <see cref="ClubAffiliation"/>.</summary>
     public string? OrganizationAffiliation => ClubAffiliation;
 }

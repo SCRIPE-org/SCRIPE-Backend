@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -102,6 +103,13 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         )
         {
             return null;
+        }
+
+        if (!AccountPrincipalTypes.IsValidFamily(baseResult.Type))
+        {
+            throw new InvalidOperationException(
+                "Refusing to issue SSO handoff ticket with invalid principal type."
+            );
         }
 
         return await _handoffStore.CreateAsync(

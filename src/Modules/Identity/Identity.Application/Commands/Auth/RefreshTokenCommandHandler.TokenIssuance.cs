@@ -1,6 +1,7 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -21,13 +22,12 @@ public sealed partial class RefreshTokenCommandHandler
         Identity.Domain.Entities.RefreshToken token
     )
     {
-        if (string.IsNullOrWhiteSpace(request.ExpectedPrincipalType))
-            return null;
-
         var matches = request.ExpectedPrincipalType switch
         {
-            "admin" => token.UserId.HasValue && !token.CustomerAccountId.HasValue,
-            "customer_account" => token.CustomerAccountId.HasValue && !token.UserId.HasValue,
+            AccountPrincipalTypes.User => token.UserId.HasValue
+                && !token.CustomerAccountId.HasValue,
+            AccountPrincipalTypes.CustomerAccount => token.CustomerAccountId.HasValue
+                && !token.UserId.HasValue,
             _ => false,
         };
 
@@ -202,7 +202,8 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+        var user =
+            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
             ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));

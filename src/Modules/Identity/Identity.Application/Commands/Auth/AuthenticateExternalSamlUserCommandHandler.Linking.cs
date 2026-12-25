@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Services;
@@ -70,17 +71,18 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var targetTenantCode = await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-            admin.TenantId,
-            admin.Tenant,
-            _tenantRepository,
-            ct
-        ) ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
+        var targetTenantCode =
+            await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                admin.TenantId,
+                admin.Tenant,
+                _tenantRepository,
+                ct
+            ) ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
 
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
-            Type: "admin",
+            Type: AccountPrincipalTypes.User,
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,

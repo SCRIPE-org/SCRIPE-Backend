@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -52,7 +53,7 @@ public sealed partial class Verify2FACommandHandler
             handoffOrigin,
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
-                PrincipalType: "admin",
+                PrincipalType: AccountPrincipalTypes.User,
                 TenantId: admin.TenantId,
                 TenantCode: admin.Tenant?.Code,
                 Email: admin.Email,
@@ -135,9 +136,7 @@ public sealed partial class Verify2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;

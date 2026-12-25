@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -50,7 +51,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             handoffOrigin,
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
-                PrincipalType: "customer_account",
+                PrincipalType: AccountPrincipalTypes.CustomerAccount,
                 TenantId: user.TenantId,
                 TenantCode: user.Tenant?.Code,
                 Email: user.Email,

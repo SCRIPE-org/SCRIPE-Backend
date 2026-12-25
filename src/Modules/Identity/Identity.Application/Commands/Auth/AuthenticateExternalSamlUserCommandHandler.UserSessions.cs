@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
@@ -176,7 +177,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return new SamlAuthResult(
                 AccessToken: string.Empty,
                 RefreshToken: string.Empty,
-                Type: "customer_account",
+                Type: AccountPrincipalTypes.CustomerAccount,
                 SubscriptionStatus: null,
                 GracePhase: null,
                 EditionName: null,
@@ -220,7 +221,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return new SamlAuthResult(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            Type: "customer_account",
+            Type: AccountPrincipalTypes.CustomerAccount,
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
