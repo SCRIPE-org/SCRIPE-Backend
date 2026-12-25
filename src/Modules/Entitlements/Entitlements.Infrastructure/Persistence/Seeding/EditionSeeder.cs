@@ -994,7 +994,7 @@ public static class EditionSeeder
         (
             new Dictionary<string, (string En, string Ar)>
             {
-                ["Identity.Users.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+                ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
                 ["OrganizationCore.Branches.MaxPerTenant"] = (
                     "Unlimited Branches",
                     "فروع بلا حدود"
@@ -1315,7 +1315,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Users.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 2 Users", "حتى 2 مستخدمين"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 5 Customer Accounts",
                 "حتى 5 حسابات عملاء"
@@ -1560,7 +1560,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
@@ -1590,7 +1590,7 @@ public static class EditionSeeder
         var values = GetEnterpriseFeatureOverrides();
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Users.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+            ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Unlimited Customer Accounts",
                 "حسابات عملاء بلا حدود"
@@ -2219,7 +2219,7 @@ public static class EditionSeeder
     private static Dictionary<string, (string En, string Ar)> GetStandardDisplayLabels() =>
         new()
         {
-            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
