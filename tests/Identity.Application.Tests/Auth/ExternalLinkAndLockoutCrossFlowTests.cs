@@ -337,7 +337,12 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             Substitute.For<IMapper>()
         );
         var refreshBlocked = await refreshHandler.Handle(
-            new RefreshTokenCommand("rt-live", "Chrome", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "rt-live",
+                "Chrome",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
         refreshBlocked.IsFailure.Should().BeTrue();
@@ -360,7 +365,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                         State = "state-1",
                         Protocol = "oidc",
                         Purpose = ExternalAuthPurposes.Login,
-                        PrincipalType = "admin",
+                        PrincipalType = "user",
                         AccessToken = syntheticJwt,
                         RefreshToken = "rt-handoff",
                         ExpiresAt = DateTime.UtcNow.AddMinutes(30),

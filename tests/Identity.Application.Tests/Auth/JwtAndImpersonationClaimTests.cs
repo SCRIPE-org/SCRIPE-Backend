@@ -9,10 +9,10 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
@@ -66,7 +66,7 @@ public sealed class JwtAndImpersonationClaimTests
         service.GetRelayResponsePrincipalType(customer + "x").Should().BeNull();
         var admin = service.GenerateAdminToken(Guid.NewGuid(), "admin", null);
         delivery.Match(customer).Should().BeNull();
-        delivery.Match(admin).Should().Be("admin");
+        delivery.Match(admin).Should().Be("user");
         var other = new DefaultHttpContext();
         accessor.HttpContext.Returns(other);
         var later = new SessionRelayDelivery();
@@ -192,7 +192,7 @@ public sealed class JwtAndImpersonationClaimTests
             "portal.user",
             Guid.NewGuid()
         );
-        jwtService.GetRelayResponsePrincipalType(adminToken).Should().Be("admin");
+        jwtService.GetRelayResponsePrincipalType(adminToken).Should().Be("user");
         jwtService.GetRelayResponsePrincipalType(userToken).Should().Be("customer_account");
         jwtService.GetRelayResponsePrincipalType("invalid").Should().BeNull();
         var userPrincipal = ValidateJwt(userToken);
@@ -211,6 +211,7 @@ public sealed class JwtAndImpersonationClaimTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                    new Claim("principal_type", "user"),
                     new Claim("admin", "true"),
                     new Claim("imp", rawImp),
                 ],
@@ -567,7 +568,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("old-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "old-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -793,7 +799,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("imp-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "imp-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -882,7 +893,12 @@ public sealed class JwtAndImpersonationClaimTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("imp-refresh-token", "Browser", "127.0.0.1"),
+            new RefreshTokenCommand(
+                "imp-refresh-token",
+                "Browser",
+                "127.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 

@@ -803,7 +803,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "Browser",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );
@@ -839,7 +839,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "Browser",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );

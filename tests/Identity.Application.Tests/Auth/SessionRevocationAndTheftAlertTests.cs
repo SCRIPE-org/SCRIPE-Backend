@@ -7,8 +7,8 @@ using Core.Domain.Entities;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -108,7 +108,12 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("stolen-replayed-rt", "Attacker", "203.0.113.42"),
+            new RefreshTokenCommand(
+                "stolen-replayed-rt",
+                "Attacker",
+                "203.0.113.42",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -176,7 +181,9 @@ public sealed class SessionRevocationAndTheftAlertTests
                 )
             );
         var mapper = Substitute.For<IMapper>();
-        mapper.Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>()).Returns((UserResponse?)null!);
+        mapper
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns((UserResponse?)null!);
 
         var issuer = new SessionIssuerService(
             adminRepo,

@@ -904,7 +904,12 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
 
         var refreshRes = await refreshHandler.Handle(
-            new RefreshTokenCommand("rt-user", null, null),
+            new RefreshTokenCommand(
+                "rt-user",
+                null,
+                null,
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
         refreshRes.IsSuccess.Should().BeFalse();

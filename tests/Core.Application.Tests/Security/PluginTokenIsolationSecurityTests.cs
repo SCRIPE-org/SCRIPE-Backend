@@ -95,7 +95,7 @@ public sealed class PluginTokenIsolationSecurityTests
     }
 
     [Theory]
-    [InlineData("UserOnly")]
+    [InlineData("PluginTokenOnly")]
     [InlineData("Authenticated")]
     public async Task DynamicPermissionPolicyProvider_RejectsPluginTokenOutsidePluginApi(
         string policyName
@@ -134,6 +134,29 @@ public sealed class PluginTokenIsolationSecurityTests
             )
         );
         var humanResult = await authService.AuthorizeAsync(humanUser, deniedCtx, policy!);
-        Assert.True(humanResult.Succeeded);
+        if (policyName == "PluginTokenOnly")
+            Assert.False(humanResult.Succeeded);
+        else
+            Assert.True(humanResult.Succeeded);
+
+        var gatewayPolicy = await policyProvider.GetPolicyAsync("CustomerAccountOnly");
+        Assert.NotNull(gatewayPolicy);
+        Assert.False(
+            (await authService.AuthorizeAsync(pluginUser, deniedCtx, gatewayPolicy!)).Succeeded
+        );
+        var operationalUser = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("admin", "true"),
+                },
+                authenticationType: "Bearer"
+            )
+        );
+        Assert.False(
+            (await authService.AuthorizeAsync(operationalUser, deniedCtx, gatewayPolicy!)).Succeeded
+        );
     }
 }

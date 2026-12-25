@@ -137,7 +137,12 @@ public sealed class RefreshTokenCommandHandlerTests
         _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -169,7 +174,12 @@ public sealed class RefreshTokenCommandHandlerTests
         _customerAccountRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -191,7 +201,12 @@ public sealed class RefreshTokenCommandHandlerTests
             .Returns(true);
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -235,7 +250,12 @@ public sealed class RefreshTokenCommandHandlerTests
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -293,7 +313,12 @@ public sealed class RefreshTokenCommandHandlerTests
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -343,7 +368,12 @@ public sealed class RefreshTokenCommandHandlerTests
         _jwtService.GenerateRefreshToken().Returns("new-refresh-token");
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 
@@ -397,7 +427,12 @@ public sealed class RefreshTokenCommandHandlerTests
             });
 
         var result = await _handler.Handle(
-            new RefreshTokenCommand(token.Token, "TestDevice", "127.0.0.1"),
+            new RefreshTokenCommand(
+                token.Token,
+                "TestDevice",
+                "127.0.0.1",
+                ExpectedPrincipalType: "customer_account"
+            ),
             CancellationToken.None
         );
 

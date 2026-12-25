@@ -30,6 +30,7 @@ public class PermissionAuthorizationHandlerTests
     {
         var claims = new[]
         {
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
             new Claim("tenantId", tenantId.ToString()),
@@ -49,6 +50,7 @@ public class PermissionAuthorizationHandlerTests
     {
         var claims = new[]
         {
+            new Claim("principal_type", "user"),
             new Claim("admin", "true"),
             new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
         };

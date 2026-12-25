@@ -461,6 +461,7 @@ public sealed class CrossTenantMembershipIsolationTests
     {
         var claims = new List<Claim>
         {
+            new("principal_type", "user"),
             new("admin", "true"),
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new("auth_method", "pat"),

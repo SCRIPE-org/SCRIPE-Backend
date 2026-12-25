@@ -85,6 +85,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
     {
         var claims = new List<Claim>
         {
+            new("principal_type", "user"),
             new("admin", "true"),
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
         };
@@ -455,7 +456,11 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var hostPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
-                [new("admin", "true"), new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                [
+                    new("principal_type", "user"),
+                    new("admin", "true"),
+                    new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                ],
                 "Bearer"
             )
         );

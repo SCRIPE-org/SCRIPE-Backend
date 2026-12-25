@@ -240,7 +240,7 @@ public sealed class IdentityAuthOriginRefusalTests
                 "Web",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org:8443",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );

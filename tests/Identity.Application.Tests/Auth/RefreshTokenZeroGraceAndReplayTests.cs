@@ -10,8 +10,8 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Features;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -162,7 +162,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         // 1ms later, IDENTICAL IP + User-Agent re-presenting T1 that lost CAS race to T2
         var raceReplay = await sut.Handle(
-            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "admin"),
+            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
 
@@ -171,7 +171,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         // Subsequent direct presentation of rotated T1 with IDENTICAL IP + User-Agent MUST ALSO fail closed
         var directReplay = await sut.Handle(
-            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "admin"),
+            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
         directReplay.IsFailure.Should().BeTrue();
@@ -255,12 +255,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         var sut = CreateSut();
         var result = await sut.Handle(
-            new RefreshTokenCommand(
-                "expiring-t1",
-                "UA",
-                "10.0.0.1",
-                ExpectedPrincipalType: "admin"
-            ),
+            new RefreshTokenCommand("expiring-t1", "UA", "10.0.0.1", ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
 
@@ -606,7 +601,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                         rawToken,
                         userAgent,
                         clientIp,
-                        ExpectedPrincipalType: "admin"
+                        ExpectedPrincipalType: "user"
                     ),
                     CancellationToken.None
                 );

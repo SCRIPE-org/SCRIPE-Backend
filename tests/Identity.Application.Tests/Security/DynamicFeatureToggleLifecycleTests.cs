@@ -233,6 +233,7 @@ public sealed class DynamicFeatureToggleLifecycleTests
     {
         var claims = new List<Claim>
         {
+            new("principal_type", "user"),
             new("admin", "true"),
             new(ClaimTypes.NameIdentifier, adminId.ToString()),
             new("tenantId", tenantId.ToString()),

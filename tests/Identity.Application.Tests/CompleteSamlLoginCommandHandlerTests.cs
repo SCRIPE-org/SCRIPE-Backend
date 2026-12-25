@@ -70,7 +70,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
             State = "expected-state",
             AccessToken = "at-secret",
             RefreshToken = "rt-secret",
-            Type = "admin",
+            Type = "user",
         };
         _cache
             .GetAsync<SamlPendingLoginData>(CacheKeyFor(code), Arg.Any<CancellationToken>())
@@ -121,7 +121,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
     }
 
     [Theory]
-    [InlineData("user")]
+    [InlineData("admin")]
     [InlineData("")]
     [InlineData("unknown")]
     public async Task Handle_ObsoleteOrMissingFamily_RejectsAndEvictsCode(string family)
@@ -159,7 +159,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
             State = state,
             AccessToken = string.Empty,
             RefreshToken = string.Empty,
-            Type = "admin",
+            Type = "user",
             Requires2FA = true,
             TwoFactorPendingToken = "pending-2fa-ticket",
             ExpiresAt = DateTime.MinValue,

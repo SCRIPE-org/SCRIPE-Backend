@@ -447,6 +447,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             [
                 new Claim(ClaimTypes.NameIdentifier, delegatedAdminId.ToString("D")),
                 new Claim("sub", delegatedAdminId.ToString("D")),
+                new Claim("principal_type", "user"),
                 new Claim("admin", "true"),
             ],
             "Bearer"

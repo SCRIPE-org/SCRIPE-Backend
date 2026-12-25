@@ -7,8 +7,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -582,7 +582,7 @@ public sealed class SessionIssuerServiceSecurityTests
             sessionMock
         );
         var refRes = await refreshHandler.Handle(
-            new RefreshTokenCommand("rt-1", "dev", "1.1.1.1"),
+            new RefreshTokenCommand("rt-1", "dev", "1.1.1.1", ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
         refRes.IsSuccess.Should().BeTrue();

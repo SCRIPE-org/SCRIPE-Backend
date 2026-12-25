@@ -42,7 +42,7 @@ public sealed class PrincipalTypeClaimTests
             .ReadJwtToken(admin)
             .Claims.Single(c => c.Type == "principal_type")
             .Value.Should()
-            .Be("admin");
+            .Be("user");
         handler
             .ReadJwtToken(customer)
             .Claims.Single(c => c.Type == "principal_type")
@@ -54,7 +54,7 @@ public sealed class PrincipalTypeClaimTests
     [InlineData(null, "false", null)]
     [InlineData(null, "true", null)]
     [InlineData("user", "false", null)]
-    [InlineData("user", "true", null)]
+    [InlineData("admin", "true", null)]
     [InlineData("customer_account", "true", null)]
     [InlineData("admin", "false", null)]
     [InlineData("customer_account", null, null)]
@@ -79,7 +79,7 @@ public sealed class PrincipalTypeClaimTests
                     extra,
                     extra switch
                     {
-                        "principal_type" => "admin",
+                        "principal_type" => "user",
                         "admin" => "true",
                         _ => Guid.NewGuid().ToString(),
                     }

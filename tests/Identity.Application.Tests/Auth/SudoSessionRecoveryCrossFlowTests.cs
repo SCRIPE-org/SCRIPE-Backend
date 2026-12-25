@@ -8,8 +8,8 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -154,7 +154,12 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         );
 
         var reuseResp = await handler.Handle(
-            new RefreshTokenCommand("raw-reused-rt", "Chrome", "10.0.0.1"),
+            new RefreshTokenCommand(
+                "raw-reused-rt",
+                "Chrome",
+                "10.0.0.1",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
         reuseResp.IsFailure.Should().BeTrue();
