@@ -10,8 +10,14 @@ public sealed class ContactsEntityTypeCatalog : IEntityTypeCatalog
     /// <inheritdoc />
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("contacts.contact", "Contacts", "Contact", "الطرف", "contacts");
-        registry.Register("contacts.person", "Contacts", "Contact Person", "الشخص", "person-profiles");
+        registry.Register("contacts.contact", "Contacts", "Contact", "جهة الاتصال", "contacts");
+        registry.Register(
+            "contacts.person",
+            "Contacts",
+            "Contact Person",
+            "الشخص",
+            "person-profiles"
+        );
         registry.Register(
             "contacts.organization",
             "Contacts",
@@ -19,12 +25,18 @@ public sealed class ContactsEntityTypeCatalog : IEntityTypeCatalog
             "المؤسسة",
             "organization-profiles"
         );
-        registry.Register("contacts.role", "Contacts", "Contact Role", "دور الطرف", "contact-roles");
+        registry.Register(
+            "contacts.role",
+            "Contacts",
+            "Contact Role",
+            "دور جهة الاتصال",
+            "contact-roles"
+        );
         registry.Register(
             "contacts.relationship",
             "Contacts",
             "Contact Relationship",
-            "علاقة الطرف",
+            "علاقة جهة الاتصال",
             "contact-relationships"
         );
         registry.Register(

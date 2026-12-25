@@ -14,7 +14,7 @@ public sealed class ContactsFeatureProvider : IModuleFeatureProvider
             new(
                 "Contacts.Access",
                 "Contacts Module Access",
-                "الوصول لوحدة النواة الأساسية للأطراف",
+                "الوصول لوحدة جهات الاتصال",
                 "Enable Contacts module access for tenant",
                 null,
                 "Boolean",
@@ -25,7 +25,7 @@ public sealed class ContactsFeatureProvider : IModuleFeatureProvider
             new(
                 "Contacts.Enabled",
                 "Contacts Module Enabled",
-                "تفعيل وحدة النواة الأساسية للأطراف",
+                "تفعيل وحدة جهات الاتصال",
                 "Enable all Contacts functions",
                 null,
                 "Boolean",
@@ -36,8 +36,8 @@ public sealed class ContactsFeatureProvider : IModuleFeatureProvider
             new(
                 "Contacts.Contacts.MaxPerTenant",
                 "Max Contact Profiles",
-                "الحد الأقصى لملفات الأطراف",
-                "Maximum person and organization party profiles per tenant (-1 = unlimited, 0 = none)",
+                "الحد الأقصى لملفات جهات الاتصال",
+                "Maximum person and organization contact profiles per tenant (-1 = unlimited, 0 = none)",
                 null,
                 "Numeric",
                 "0",

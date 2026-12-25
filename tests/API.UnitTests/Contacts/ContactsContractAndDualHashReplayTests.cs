@@ -12,11 +12,11 @@ using NSubstitute;
 namespace API.UnitTests.Contacts;
 
 /// <summary>
-/// Regression tests locking P03 Contacts API contracts:
+/// Regression tests locking Contacts API contracts:
 /// R-01 hyphenated FLS resource keys, R-03 strict 128-char non-GUID ID parser across controllers,
 /// ADR-P03-08 retirement of untyped POST /api/v1/contacts, and N2-02-V11 dual-hash receipt replay.
 /// </summary>
-public sealed class ContactsP03ContractAndDualHashTests
+public sealed class ContactsContractAndDualHashReplayTests
 {
     private static readonly HashSet<string> CanonicalResources =
     [
