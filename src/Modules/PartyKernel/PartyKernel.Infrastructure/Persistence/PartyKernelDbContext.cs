@@ -569,6 +569,11 @@ public abstract class PartyKernelDbContext : BaseDbContext
         }
     }
 
+    protected override void ApplyConfigurations(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(PartyKernelDbContext).Assembly);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
