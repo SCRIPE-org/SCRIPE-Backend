@@ -232,6 +232,68 @@ public sealed class AcademyReportingProvidersTests
         dataset.Value.Sections![1].Rows.Should().HaveCount(135);
     }
 
+    [Theory]
+    [InlineData("en", "Invoiced", "Outstanding", "Overdue")]
+    [InlineData("ar", "إجمالي المفوتر", "المتبقي", "المتأخرات")]
+    public async Task FeesReceivableProvider_WhenSummariesEmpty_RendersNeutralKpiLabelsAndDashWithoutFabricatingZeroOrCurrency(
+        string locale,
+        string expectedInvoicedLabel,
+        string expectedOutstandingLabel,
+        string expectedOverdueLabel
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var sender = Substitute.For<ISender>();
+        sender
+            .Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AcademyFeesReceivablesResponse([], [], 0, 1, 100, DateTime.UtcNow, [])
+                )
+            );
+
+        var user = Substitute.For<ICurrentUser>();
+        user.Username.Returns("academy.finance");
+        user.IsSystemProtectedAdmin.Returns(true);
+
+        var provider = new AcademyFeesReceivableReportDatasetProvider(
+            sender,
+            user,
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
+
+        var dataset = await provider.BuildDatasetAsync(
+            new ReportExecutionContext(
+                tenantId,
+                Guid.NewGuid(),
+                Locale: locale,
+                RequestedFormat: CoreDocumentFormat.Pdf
+            ),
+            CancellationToken.None
+        );
+
+        dataset.IsSuccess.Should().BeTrue();
+        var kpis = dataset.Value.KpiCards;
+        kpis.Should().NotBeNull();
+        kpis!.Should().HaveCount(4);
+
+        kpis[1].Label.Should().Be(expectedInvoicedLabel);
+        kpis[1].Value.Should().Be("—");
+        kpis[2].Label.Should().Be(expectedOutstandingLabel);
+        kpis[2].Value.Should().Be("—");
+        kpis[3].Label.Should().Be(expectedOverdueLabel);
+        kpis[3].Value.Should().Be("—");
+
+        foreach (var card in kpis)
+        {
+            card.Label.Should().NotContain("()");
+            card.Label.Should().NotContain("SAR");
+            card.Value.Should().NotContain("0.00");
+            card.Value.Should().NotContain("SAR");
+        }
+    }
+
     private static AcademyFeeReceivableItemDto CreateFeeItem(
         string invoiceRef,
         string currency,
