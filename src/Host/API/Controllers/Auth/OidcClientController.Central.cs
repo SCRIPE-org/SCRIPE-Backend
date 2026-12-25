@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
@@ -173,6 +174,9 @@ public sealed partial class OidcClientController
                     authResult.Name
                 )
                 : null;
+
+        if (!AccountPrincipalTypes.IsValidFamily(authResult.Type))
+            return Redirect(BuildErrorRedirectUrl(verifiedOrigin, "invalid_principal_type", state));
 
         var handoff = await _handoffStore.CreateAsync(
             new ExternalAuthHandoffTicket

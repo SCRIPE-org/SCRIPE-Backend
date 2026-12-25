@@ -3,6 +3,7 @@ using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
@@ -130,12 +131,10 @@ public sealed partial class SamlServerController : ControllerBase
         if (!Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
             return Unauthorized();
 
-        var isAdmin = string.Equals(
-            principal.FindFirst("admin")?.Value,
-            "true",
-            StringComparison.Ordinal
-        );
-        if (!await IsOidcSessionActiveAsync(userId, isAdmin, ct))
+        if (
+            !AccountPrincipalTypes.TryReadSessionPrincipal(principal, out var isAdmin)
+            || !await IsOidcSessionActiveAsync(userId, isAdmin, ct)
+        )
         {
             await HttpContext.SignOutAsync(OidcSessionScheme);
             return await RedirectToLoginAsync(samlRequest, issuer, ct);

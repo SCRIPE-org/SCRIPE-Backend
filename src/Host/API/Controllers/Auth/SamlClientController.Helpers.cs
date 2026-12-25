@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
@@ -158,6 +159,9 @@ public sealed partial class SamlClientController
                 )
                 : null;
 
+        if (!AccountPrincipalTypes.IsValidFamily(result.Type))
+            return FailureRedirect(origin, isLink, "invalid_principal_type");
+
         var handoff = await _handoffStore!.CreateAsync(
             new ExternalAuthHandoffTicket
             {
@@ -169,7 +173,7 @@ public sealed partial class SamlClientController
                 TargetTenantId = result.TargetTenantId ?? ticket.TargetTenantId,
                 TargetTenantCode = result.TargetTenantCode ?? ticket.TargetTenantCode,
                 StaySignedIn = isLink ? false : result.StaySignedIn || ticket.StaySignedIn,
-                PrincipalType = string.IsNullOrWhiteSpace(result.Type) ? "admin" : result.Type,
+                PrincipalType = result.Type,
                 ExpectedLinkAdminId = isLink ? ticket.LinkAdminId : null,
                 Linked = isLink,
                 PendingExternalLink = pendingExternalLink,
@@ -197,7 +201,8 @@ public sealed partial class SamlClientController
             ct
         );
 
-        var authBase = _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+        var authBase =
+            _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
             ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
         var targetBase = needsContinuation ? authBase : origin.TrimEnd('/');
         var targetPath = needsContinuation ? CentralContinuePath : CentralCallbackPath;
@@ -238,7 +243,8 @@ public sealed partial class SamlClientController
 
     private static string? ExtractDisplayName(ClaimsPrincipal principal)
     {
-        var name = principal.FindFirst(ClaimTypes.Name)?.Value
+        var name =
+            principal.FindFirst(ClaimTypes.Name)?.Value
             ?? principal.FindFirst("displayName")?.Value
             ?? principal.FindFirst("name")?.Value;
         if (!string.IsNullOrWhiteSpace(name))

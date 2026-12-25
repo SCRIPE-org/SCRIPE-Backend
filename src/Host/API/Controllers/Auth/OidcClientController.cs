@@ -61,11 +61,11 @@ public sealed partial class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Get available login providers for the admin login page.
-    /// Returns providers enabled for admins in the current tenant scope.
+    /// Get available login providers for the operational user login page.
+    /// Returns providers enabled for operational users in the current tenant scope.
     /// No secrets or internal configuration are exposed.
     /// </summary>
-    [HttpGet("providers/admin")]
+    [HttpGet("providers/user")]
     [AllowAnonymous]
     [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -192,14 +192,14 @@ public sealed partial class OidcClientController : ControllerBase
         CancellationToken ct
     )
     {
-        var callbackUrl = request.RedirectUri
-            ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var callbackUrl =
+            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         Guid? authenticatedCallerId = null;
         if (User?.Identity?.IsAuthenticated == true)
         {
-            var rawCallerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst("sub")?.Value;
+            var rawCallerId =
+                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
             if (Guid.TryParse(rawCallerId, out var parsedCallerId))
                 authenticatedCallerId = parsedCallerId;
         }

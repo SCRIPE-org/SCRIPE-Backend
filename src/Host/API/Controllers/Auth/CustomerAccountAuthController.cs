@@ -2,6 +2,7 @@ using API.Extensions;
 using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
@@ -155,63 +156,12 @@ public sealed partial class CustomerAccountAuthController : ControllerBase
             Request.Headers.UserAgent.ToString(),
             HttpContext.Connection.RemoteIpAddress?.ToString(),
             Request.Headers.Origin.FirstOrDefault(),
-            ExpectedPrincipalType: "customer_account"
+            ExpectedPrincipalType: AccountPrincipalTypes.CustomerAccount
         );
 
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);
-    }
-
-    /// <summary>
-    /// User logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
-    /// </summary>
-    [HttpPost("logout")]
-    [AllowAnonymous]
-    [EnableRateLimiting("token-refresh")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
-    {
-        var refreshToken = ResolveRefreshToken(request?.RefreshToken);
-
-        if (!string.IsNullOrWhiteSpace(refreshToken))
-        {
-            await _mediator.Send(new RevokeRefreshTokenCommand(refreshToken));
-        }
-
-        if (HttpContext is not null && Response is not null)
-        {
-            var requestedLogoutScope = request?.LogoutScope
-                ?? Request?.Query["logoutScope"].FirstOrDefault();
-            var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
-                requestedLogoutScope,
-                _federationOptions
-            );
-            HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
-
-            var hostEnv =
-                HttpContext.RequestServices?.GetService(
-                    typeof(Microsoft.Extensions.Hosting.IHostEnvironment)
-                ) as Microsoft.Extensions.Hosting.IHostEnvironment;
-            var isDev = string.Equals(
-                hostEnv?.EnvironmentName,
-                Microsoft.Extensions.Hosting.Environments.Development,
-                StringComparison.OrdinalIgnoreCase
-            );
-            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie
-                ?? "scr_refresh_token";
-            var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
-            Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
-                Response,
-                HttpContext,
-                isDev,
-                refreshCookieName,
-                oidcCookieName,
-                clearOidcSession: clearOidcSession
-            );
-        }
-
-        return NoContent();
     }
 
     /// <summary>

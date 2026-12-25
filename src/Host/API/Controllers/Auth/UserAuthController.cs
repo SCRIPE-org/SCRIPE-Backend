@@ -8,11 +8,11 @@ using Core.Application.Common;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
-using global::Identity.Application.DTOs.User;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Options;
-using global::Identity.Application.Queries.User;
 using global::Identity.Application.Queries.Auth;
+using global::Identity.Application.Queries.User;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -101,7 +101,7 @@ public sealed partial class UserAuthController : ControllerBase
             Request.Headers.UserAgent.ToString(),
             HttpContext.Connection.RemoteIpAddress?.ToString(),
             Request.Headers.Origin.FirstOrDefault(),
-            ExpectedPrincipalType: "admin"
+            ExpectedPrincipalType: AccountPrincipalTypes.User
         );
 
         var result = await _mediator.Send(command);
@@ -126,58 +126,6 @@ public sealed partial class UserAuthController : ControllerBase
         var result = await _mediator.Send(query);
         // Always return 200 — never reveal whether the email exists
         return Ok(result.IsSuccess ? result.Value : new DiscoverWorkspacesResponse([], false));
-    }
-
-    /// <summary>
-    /// Admin logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
-    /// </summary>
-    [HttpPost("logout")]
-    [AllowAnonymous]
-    [EnableRateLimiting("token-refresh")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
-    {
-        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
-        var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
-        var refreshToken = !string.IsNullOrWhiteSpace(request?.RefreshToken)
-            ? request.RefreshToken
-            : Request?.Headers["X-Refresh-Token"].FirstOrDefault()
-                ?? Request?.Cookies[cookieName]
-                ?? Request?.Cookies["scr_refresh_token"];
-
-        if (!string.IsNullOrWhiteSpace(refreshToken))
-        {
-            await _mediator.Send(new RevokeRefreshTokenCommand(refreshToken));
-        }
-
-        if (HttpContext is not null && Response is not null)
-        {
-            var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
-                request?.LogoutScope,
-                _federationOptions
-            );
-            HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
-
-            var hostEnv =
-                HttpContext.RequestServices?.GetService(
-                    typeof(Microsoft.Extensions.Hosting.IHostEnvironment)
-                ) as Microsoft.Extensions.Hosting.IHostEnvironment;
-            var isDev = string.Equals(
-                hostEnv?.EnvironmentName,
-                Microsoft.Extensions.Hosting.Environments.Development,
-                StringComparison.OrdinalIgnoreCase
-            );
-            Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
-                Response,
-                HttpContext,
-                isDev,
-                cookieName,
-                oidcCookieName,
-                clearOidcSession: clearOidcSession
-            );
-        }
-
-        return NoContent();
     }
 
     /// <summary>

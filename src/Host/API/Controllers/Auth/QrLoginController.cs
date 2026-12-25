@@ -160,13 +160,15 @@ public sealed class QrLoginController : ControllerBase
                     || string.IsNullOrWhiteSpace(status.AccessToken)
                     || HttpContext!
                         .RequestServices.GetRequiredService<Identity.Application.Abstractions.IJwtService>()
-                        .GetRelayResponsePrincipalType(status.AccessToken) != "admin"
+                        .GetRelayResponsePrincipalType(status.AccessToken)
+                        != AccountPrincipalTypes.User
                 )
                     return StatusCode(
                         StatusCodes.Status502BadGateway,
                         new { errorCode = "INVALID_RELAY_PRINCIPAL" }
                     );
-                Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] = "admin";
+                Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] =
+                    AccountPrincipalTypes.User;
                 var maxAgeSeconds = status.StaySignedIn
                     ? Math.Max(1L, (long)cookieMaxAge.TotalSeconds)
                     : 0L;
