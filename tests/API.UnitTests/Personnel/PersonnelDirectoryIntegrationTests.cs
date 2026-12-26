@@ -204,6 +204,13 @@ public sealed class PersonnelDirectoryIntegrationTests
             assignmentRepo
         );
 
+        var currentBranches = await source.GetActiveBranchIdsByPersonnelAsync(
+            tenantA,
+            [coach.Id, inactive.Id, foreign.Id]
+        );
+        currentBranches.Count.Should().Be(1);
+        currentBranches[coach.Id].Contains(branchA).Should().BeTrue();
+        currentBranches[coach.Id].Contains(branchB).Should().BeTrue();
         source.Source.Should().Be(PersonnelSource.Hrms);
         source.RequiredFeatureFlag.Should().Be("Hrms.Enabled");
 
@@ -689,6 +696,80 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
         availableResult.IsSuccess.Should().BeTrue();
         availableResult.Value.Should().ContainSingle(c => c.StaffMemberId == personnelId);
+
+        if (hrmsEnabled)
+        {
+            // The second coach has no operational login. Only a current branch assignment makes
+            // this staff record eligible for selection in the requested group.
+            var otherCoach = new StaffMember
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FirstName = "Other",
+                LastName = "Coach",
+                HomeBranchId = Guid.NewGuid(),
+                IsActive = true,
+            };
+            hrmsDb.StaffMembers.Add(otherCoach);
+            await hrmsDb.SaveChangesAsync();
+            var otherProfile = coachProfile with
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = otherCoach.Id,
+            };
+            sportsContract
+                .GetActiveCoachesBySportAsync(tenantId, sportId, Arg.Any<CancellationToken>())
+                .Returns(
+                    Result.Success<IReadOnlyList<CoachSportProfileDto>>([
+                        coachProfile,
+                        otherProfile,
+                    ])
+                );
+            var restricted = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId, branchId),
+                default
+            );
+            restricted.Value.Count.Should().Be(1);
+            restricted.Value.Single().StaffMemberId.Should().Be(personnelId);
+            var forbidden = await assignHandler.Handle(
+                new AssignGroupCoachCommand(groupId, otherCoach.Id, GroupCoachRole.HeadCoach),
+                default
+            );
+            forbidden.IsFailure.Should().BeTrue();
+            forbidden.Error.Code.Should().Be("Error.NotFound");
+
+            scopeResolver
+                .GetAccessibleBranchIdsAsync(
+                    tenantId,
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<string?>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(new[] { branchId });
+            var implicitScope = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId),
+                default
+            );
+            implicitScope.Value.Single().StaffMemberId.Should().Be(personnelId);
+
+            hrmsDb.StaffAssignments.Add(
+                new StaffAssignment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    StaffMemberId = otherCoach.Id.ToString("D"),
+                    OrganizationUnitId = branchId.ToString("D"),
+                    AssignmentType = "Branch",
+                    ValidFrom = DateTime.UtcNow.AddDays(-1),
+                }
+            );
+            await hrmsDb.SaveChangesAsync();
+            var included = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId, branchId),
+                default
+            );
+            included.Value.Count.Should().Be(2);
+        }
 
         academyDb.GroupCoaches.Add(
             new TrainingGroupCoach

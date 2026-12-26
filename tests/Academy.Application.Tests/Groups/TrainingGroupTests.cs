@@ -52,6 +52,20 @@ public class TrainingGroupTests
     public TrainingGroupTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _staffReader
+            .GetActiveBranchIdsByPersonnelAsync(
+                _tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                (IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>)
+                    call.ArgAt<IReadOnlyCollection<Guid>>(1)
+                        .ToDictionary(
+                            id => id,
+                            _ => (IReadOnlySet<Guid>)new HashSet<Guid> { _branchId }
+                        )
+            );
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _currentUser.HasRole("TenantAdmin").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);

@@ -1115,6 +1115,18 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 )
             );
 
+        staffReader
+            .GetActiveBranchIdsByPersonnelAsync(
+                _tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new Dictionary<Guid, IReadOnlySet<Guid>>
+                {
+                    [coachStaffId] = new HashSet<Guid> { _branchId },
+                }
+            );
         var sportsContract = BuildSportsCatalogContract(coachStaffId);
         var assignCoachRes = await new AssignGroupCoachCommandHandler(
             groupRepo,
