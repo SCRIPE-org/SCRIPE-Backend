@@ -1,4 +1,5 @@
 using Core.Domain.Specifications;
+using Core.Domain.Utilities;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
@@ -633,7 +634,12 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
         CancellationToken ct = default
     )
     {
-        var normalized = phone.Trim();
+        var candidates = EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(phone);
+        if (candidates.Count == 0)
+        {
+            return Task.FromResult(false);
+        }
+
         var query = Context
             .Set<StaffMember>()
             .AsNoTracking()
@@ -641,7 +647,7 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
                 s.TenantId == tenantId
                 && !s.IsDeleted
                 && s.Phone != null
-                && s.Phone == normalized
+                && candidates.Contains(s.Phone)
             );
 
         if (excludeStaffMemberId.HasValue)

@@ -238,6 +238,39 @@ public static partial class EgyptPhoneAndNationalIdValidator
         return res.IsValid && res.Normalized != null ? res.Normalized : phone.Trim();
     }
 
+    /// <summary>
+    /// Returns deduplicated candidate representations (canonical E.164 plus legacy Egyptian
+    /// local/international variants when applicable) for SQL-translatable duplicate detection.
+    /// </summary>
+    public static IReadOnlyList<string> GetEquivalentPhoneCandidates(string? rawPhone)
+    {
+        if (string.IsNullOrWhiteSpace(rawPhone))
+        {
+            return Array.Empty<string>();
+        }
+
+        var trimmed = rawPhone.Trim();
+        var candidates = new HashSet<string>(StringComparer.Ordinal) { trimmed };
+        var result = ValidateAndNormalizePhone(trimmed);
+        if (result.IsValid && !string.IsNullOrEmpty(result.Normalized))
+        {
+            candidates.Add(result.Normalized);
+            if (
+                result.Normalized.StartsWith("+20", StringComparison.Ordinal)
+                && result.Normalized.Length > 3
+            )
+            {
+                var subscriber = result.Normalized[3..]; // e.g. 1112345678
+                candidates.Add("0" + subscriber);        // 01112345678
+                candidates.Add("0020" + subscriber);     // 00201112345678
+                candidates.Add("+200" + subscriber);     // +2001112345678
+                candidates.Add("20" + subscriber);       // 201112345678
+            }
+        }
+
+        return candidates.ToArray();
+    }
+
     public static bool IsEgyptianNationality(string? nationality)
     {
         if (string.IsNullOrWhiteSpace(nationality))
