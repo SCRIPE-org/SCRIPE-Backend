@@ -69,7 +69,7 @@ public sealed partial class OidcClientController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAdminProviders(
+    public async Task<IActionResult> GetUserProviders(
         [FromQuery]
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? tenantId = null,

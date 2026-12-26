@@ -173,7 +173,7 @@ public sealed partial class CustomizationController
     /// <returns>The operational user personal settings response.</returns>
     [HttpGet("users/settings")]
     [ProducesResponseType(typeof(UserSettingsResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCurrentAdminSettings()
+    public async Task<IActionResult> GetCurrentUserSettings()
     {
         var result = await _mediator.Send(new GetCurrentUserSettingsQuery());
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -186,7 +186,7 @@ public sealed partial class CustomizationController
     /// <returns>No content when preferences are updated.</returns>
     [HttpPut("users/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateCurrentAdminSettings(
+    public async Task<IActionResult> UpdateCurrentUserSettings(
         [FromBody] UpdateCurrentAdminSettingsCommand request
     )
     {

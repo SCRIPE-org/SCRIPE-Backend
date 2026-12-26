@@ -24,18 +24,22 @@ namespace API.UnitTests.Controllers;
 public sealed class CustomizationAndMenuContainmentControllerTests
 {
     [Theory]
-    [InlineData(nameof(CustomizationController.GetCurrentAdminSettings), "GET")]
-    [InlineData(nameof(CustomizationController.UpdateCurrentAdminSettings), "PUT")]
+    [InlineData(nameof(CustomizationController.GetCurrentUserSettings), "GET")]
+    [InlineData(nameof(CustomizationController.UpdateCurrentUserSettings), "PUT")]
     public void PersonalSettingsUseOperationalRouteAndRequireAdminAccess(string method, string verb)
     {
         var controller = typeof(CustomizationController);
         var route = Assert.Single(
-            controller.GetMethod(method)!.GetCustomAttributes(false)
+            controller
+                .GetMethod(method)!
+                .GetCustomAttributes(false)
                 .OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>()
         );
         Assert.Equal("users/settings", route.Template);
         Assert.Equal(verb, Assert.Single(route.HttpMethods));
-        Assert.True(controller.IsDefined(typeof(Core.Application.Authorization.AdminOnlyAttribute), true));
+        Assert.True(
+            controller.IsDefined(typeof(Core.Application.Authorization.AdminOnlyAttribute), true)
+        );
     }
 
     public static IEnumerable<object[]> RestrictedBrandingRequests()
