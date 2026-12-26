@@ -14,7 +14,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -149,7 +148,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         return (tenant, domain);
     }
 
-    private static AdminEntity Create2FaAdmin(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
+    private static User Create2FaAdmin(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
         new()
         {
             Id = Guid.NewGuid(),

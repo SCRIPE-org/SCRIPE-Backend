@@ -15,7 +15,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -286,7 +285,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var handoffStore = CreateHandoffStore(cache);
         var idEnc = CreateIdEncryption();
         var tenantId = Guid.NewGuid();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = Guid.NewGuid(),
             Username = "admin.a",
@@ -514,7 +513,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     ReturnOrigin = "https://portal.x.com",
                 }
             );
-        var ownerAdmin = new AdminEntity
+        var ownerAdmin = new User
         {
             Id = ownerId,
             TenantId = tenantId,

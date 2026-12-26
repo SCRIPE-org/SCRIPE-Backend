@@ -20,7 +20,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
@@ -567,7 +566,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         var ssoTenant = MakeTenant(TenantA, "ahly", TenantAuthenticationMode.SsoOnly);
         var hybridTenant = MakeTenant(TenantB, "bravo", TenantAuthenticationMode.Hybrid);
 
-        var ssoAdmin = new AdminEntity
+        var ssoAdmin = new User
         {
             Id = AdminAId,
             TenantId = TenantA,
@@ -578,7 +577,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var hybridAdmin = new AdminEntity
+        var hybridAdmin = new User
         {
             Id = PlatformAdminId,
             TenantId = TenantB,
@@ -596,7 +595,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Returns(ssoAdmin);
         adminRepo
             .GetByIdentifierForLoginAsync("ahly.admin", TenantB, Arg.Any<CancellationToken>())
-            .Returns((AdminEntity?)null);
+            .Returns((User?)null);
         adminRepo
             .GetByIdentifierForLoginAsync("bravo.admin", TenantB, Arg.Any<CancellationToken>())
             .Returns(hybridAdmin);
@@ -633,7 +632,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         var adminSec = Substitute.For<IUserSecurityService>();
         adminSec
-            .ExtractTokenData(Arg.Any<AdminEntity>())
+            .ExtractTokenData(Arg.Any<User>())
             .Returns(new TokenGenerationModel([], [], TenantB, null, [], [], false));
 
         var subProvider = Substitute.For<ISubscriptionStatusProvider>();
@@ -643,7 +642,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<Identity.Application.DTOs.User.UserResponse>(Arg.Any<AdminEntity>())
+            .Map<Identity.Application.DTOs.User.UserResponse>(Arg.Any<User>())
             .Returns(
                 new Identity.Application.DTOs.User.UserResponse(
                     hybridAdmin.Id.ToString(),

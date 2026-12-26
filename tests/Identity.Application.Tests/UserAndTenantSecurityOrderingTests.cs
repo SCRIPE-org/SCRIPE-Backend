@@ -10,9 +10,9 @@ using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
 using Identity.Application.DTOs.Role;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Tests;
@@ -53,7 +53,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
                 WithRowVersion(
-                    new AdminEntity
+                    new User
                     {
                         Id = AdminId,
                         TenantId = TenantB,
@@ -107,7 +107,7 @@ public sealed class UserAndTenantSecurityOrderingTests
         protectedRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminEntity
+                new User
                 {
                     Id = AdminId,
                     TenantId = TenantA,
@@ -145,7 +145,7 @@ public sealed class UserAndTenantSecurityOrderingTests
         normalRepo
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminEntity
+                new User
                 {
                     Id = AdminId,
                     TenantId = TenantA,
@@ -187,7 +187,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
             .Returns(
                 WithRowVersion(
-                    new AdminEntity
+                    new User
                     {
                         Id = AdminId,
                         TenantId = TenantB,

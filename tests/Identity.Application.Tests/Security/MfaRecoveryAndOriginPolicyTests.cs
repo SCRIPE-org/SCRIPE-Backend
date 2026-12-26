@@ -23,7 +23,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -104,7 +103,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         );
 
         // 1. IsProtected blocked
-        var protectedTarget = new AdminEntity
+        var protectedTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -124,7 +123,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         protectedRes.Error.Code.Should().Be(ErrorCodes.AdminProtected);
 
         // 2. Privilege ceiling blocked (target holds a permission caller lacks)
-        var privilegedTarget = new AdminEntity
+        var privilegedTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -158,7 +157,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         ceilingRes.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
 
         // 3. Valid reset with RevokePasskeys = true
-        var validTarget = new AdminEntity
+        var validTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -225,7 +224,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var l = CreateLocalizer();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = adminId,
             TenantId = tenantId,

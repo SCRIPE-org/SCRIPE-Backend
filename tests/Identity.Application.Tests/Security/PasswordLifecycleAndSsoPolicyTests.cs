@@ -26,7 +26,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -106,7 +105,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         enc.TryDecrypt("enc-b").Returns(tenantB);
 
         var adminRepo = Substitute.For<IUserRepository>();
-        var targetAdmin = new AdminEntity
+        var targetAdmin = new User
         {
             Id = targetAdminId,
             TenantId = tenantA,
@@ -122,7 +121,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 IsActive = true,
             },
         };
-        var siblingAdmin = new AdminEntity
+        var siblingAdmin = new User
         {
             Id = otherAdminId,
             TenantId = tenantB,
@@ -359,7 +358,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-tenant").Returns(tenantId);
 
-        var unactivatedAdmin = new AdminEntity
+        var unactivatedAdmin = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -436,7 +435,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 AllowOwnerBreakGlassLocalLogin = true,
             },
         };
-        var staffAdmin = new AdminEntity
+        var staffAdmin = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -475,7 +474,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 Arg.Any<CancellationToken>()
             );
 
-        var ownerAdmin = new AdminEntity
+        var ownerAdmin = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
