@@ -1,14 +1,14 @@
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Multi-token, n-gram, and fuzzy Contact search engine backing <see cref="CrmContactDirectoryReadService"/>.
 /// </summary>
-internal static partial class PartyCandidateSearchEngine
+internal static partial class ContactCandidateSearchEngine
 {
     public static ContactType? ParsePartyKind(string? contactKind)
     {
@@ -134,7 +134,7 @@ internal static partial class PartyCandidateSearchEngine
             );
         }
 
-        await PartyContactPointSearchHelper.AppendContactPointMatchesAsync(
+        await ContactPointSearchHelper.AppendContactPointMatchesAsync(
             dbContext,
             tenantId,
             kindFilter,

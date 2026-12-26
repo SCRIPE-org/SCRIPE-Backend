@@ -58,7 +58,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         )
             return;
 
-        await PartyContactPointUpsertHelper.EnsureContactPointInternalAsync(
+        await ContactPointUpsertHelper.EnsureContactPointInternalAsync(
             _dbContext,
             tenantId,
             _currentUser.Id,
@@ -105,7 +105,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         if (items.Count == 0 || !TryGetTenantId(out var tenantId))
             return new Dictionary<int, BatchContactEnsureResultItem>();
 
-        return await PartyBatchProvisioningEngine.EnsureContactsBatchInternalAsync(
+        return await ContactBatchProvisioningEngine.EnsureContactsBatchInternalAsync(
             _dbContext,
             _currentUser,
             _featureChecker,
@@ -124,7 +124,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         if (items.Count == 0 || !TryGetTenantId(out var tenantId))
             return;
 
-        await PartyContactPointUpsertHelper.EnsureContactPointsBatchInternalAsync(
+        await ContactPointUpsertHelper.EnsureContactPointsBatchInternalAsync(
             _dbContext,
             tenantId,
             _currentUser.Id,
@@ -160,7 +160,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
             return Guid.Empty;
 
         var cleanName = legalNameEn.Trim();
-        var existingPartyId = await PartyBatchDeduplicationMatcher.FindExistingContactByNameAsync(
+        var existingPartyId = await ContactBatchDeduplicationMatcher.FindExistingContactByNameAsync(
             _dbContext,
             tenantId,
             contactType,
@@ -171,10 +171,10 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
             return existingPartyId.Value;
 
         var isPerson = contactType == ContactType.Person;
-        if (!PartyProvisioningPermissionPolicy.CanProvisionContact(_currentUser, isPerson))
+        if (!ContactProvisioningPermissionPolicy.CanProvisionContact(_currentUser, isPerson))
             return Guid.Empty;
 
-        var (usage, maxParties) = await PartyBatchDeduplicationMatcher.PreparePartyUsageAsync(
+        var (usage, maxParties) = await ContactBatchDeduplicationMatcher.PreparePartyUsageAsync(
             _dbContext,
             _featureChecker,
             tenantId,

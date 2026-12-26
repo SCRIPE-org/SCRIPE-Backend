@@ -1,18 +1,18 @@
+using Contacts.Domain.Entities;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
 using Microsoft.EntityFrameworkCore;
-using Contacts.Domain.Entities;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// Quota reservation lease and overflow detachment helper for <see cref="PartyBatchProvisioningEngine"/>.
+/// Quota reservation lease and overflow detachment helper for <see cref="ContactBatchProvisioningEngine"/>.
 /// </summary>
-internal static class PartyBatchQuotaReservationHelper
+internal static class ContactBatchQuotaReservationHelper
 {
-    internal sealed record StagedBatchParty(
+    internal sealed record StagedBatchContact(
         int RowNumber,
         Contact Contact,
         PersonProfile? Person,
@@ -28,7 +28,7 @@ internal static class PartyBatchQuotaReservationHelper
         IQuotaCounterService? quotaCounterService,
         Guid tenantId,
         ContactTenantUsage? usage,
-        List<StagedBatchParty> stagedRows,
+        List<StagedBatchContact> stagedRows,
         Dictionary<int, BatchContactEnsureResultItem> results,
         CancellationToken cancellationToken
     )

@@ -154,14 +154,14 @@ public static partial class PersonProfileMaps
         );
     }
 
-    /// <summary>Maps a <see cref="PersonProfile"/> entity to <see cref="PartyPersonListResponse"/> via <see cref="ToListDto"/>.</summary>
-    public static PartyPersonListResponse ToListResponse(
+    /// <summary>Maps a <see cref="PersonProfile"/> entity to <see cref="PersonProfileListResponse"/> via <see cref="ToListDto"/>.</summary>
+    public static PersonProfileListResponse ToListResponse(
         this PersonProfile entity,
         SecureIdMapper ids
     )
     {
         var dto = entity.ToModel(ids).ToListDto();
-        return new PartyPersonListResponse(
+        return new PersonProfileListResponse(
             dto.Id,
             dto.ContactId,
             dto.FirstName,

@@ -9,10 +9,10 @@ using Core.Application.Common;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyPeopleQuery
+/// Handler for GetPersonProfilesQuery
 /// </summary>
 public sealed class GetPersonProfilesQueryHandler
-    : IRequestHandler<GetPartyPeopleQuery, Result<PagedResult<PartyPersonListResponse>>>
+    : IRequestHandler<GetPersonProfilesQuery, Result<PagedResult<PersonProfileListResponse>>>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -29,8 +29,8 @@ public sealed class GetPersonProfilesQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<PartyPersonListResponse>>> Handle(
-        GetPartyPeopleQuery request,
+    public async Task<Result<PagedResult<PersonProfileListResponse>>> Handle(
+        GetPersonProfilesQuery request,
         CancellationToken ct
     )
     {
@@ -70,7 +70,7 @@ public sealed class GetPersonProfilesQueryHandler
             }
         }
 
-        return new PagedResult<PartyPersonListResponse>(
+        return new PagedResult<PersonProfileListResponse>(
             dtos,
             totalCount,
             request.Page,

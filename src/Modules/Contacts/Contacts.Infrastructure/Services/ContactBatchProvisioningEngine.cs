@@ -1,16 +1,16 @@
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Chunked batch provisioning and quota lease reconciliation engine for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static partial class PartyBatchProvisioningEngine
+internal static partial class ContactBatchProvisioningEngine
 {
     public static async Task<
         IReadOnlyDictionary<int, BatchContactEnsureResultItem>
@@ -29,20 +29,21 @@ internal static partial class PartyBatchProvisioningEngine
         var orgNames = ExtractDistinctNames(items, "Organization");
 
         var existingPeopleByName =
-            await PartyBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
+            await ContactBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
                 dbContext,
                 tenantId,
                 ContactType.Person,
                 personNames,
                 cancellationToken
             );
-        var existingOrgsByName = await PartyBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
-            dbContext,
-            tenantId,
-            ContactType.Organization,
-            orgNames,
-            cancellationToken
-        );
+        var existingOrgsByName =
+            await ContactBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
+                dbContext,
+                tenantId,
+                ContactType.Organization,
+                orgNames,
+                cancellationToken
+            );
 
         var existingPartyByContact = await LoadExistingPartiesByContactAsync(
             dbContext,
@@ -62,7 +63,7 @@ internal static partial class PartyBatchProvisioningEngine
             cancellationToken
         );
 
-        var (usage, maxParties) = await PartyBatchDeduplicationMatcher.PreparePartyUsageAsync(
+        var (usage, maxParties) = await ContactBatchDeduplicationMatcher.PreparePartyUsageAsync(
             dbContext,
             featureChecker,
             tenantId,
@@ -70,7 +71,7 @@ internal static partial class PartyBatchProvisioningEngine
         );
         var utcNow = DateTime.UtcNow;
         var actorId = currentUser.Id;
-        var stagedRows = new List<PartyBatchQuotaReservationHelper.StagedBatchParty>();
+        var stagedRows = new List<ContactBatchQuotaReservationHelper.StagedBatchContact>();
 
         foreach (var item in items)
         {
@@ -93,7 +94,7 @@ internal static partial class PartyBatchProvisioningEngine
         }
 
         var (quotaLeaseId, committedCreatedCount) =
-            await PartyBatchQuotaReservationHelper.ReserveQuotaWithOverflowDetachAsync(
+            await ContactBatchQuotaReservationHelper.ReserveQuotaWithOverflowDetachAsync(
                 dbContext,
                 quotaCounterService,
                 tenantId,
@@ -149,7 +150,7 @@ internal static partial class PartyBatchProvisioningEngine
         CancellationToken cancellationToken
     )
     {
-        var variants = PartyContactPointUpsertHelper.BuildContactPointSearchVariants(items);
+        var variants = ContactPointUpsertHelper.BuildContactPointSearchVariants(items);
         var map = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in variants.Chunk(200))
         {

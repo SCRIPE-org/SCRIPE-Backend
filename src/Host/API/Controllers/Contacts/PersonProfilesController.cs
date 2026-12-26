@@ -49,7 +49,7 @@ public class PersonProfilesController : ControllerBase
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
 
-        var query = new GetPartyPeopleQuery(page, pageSize, search, contactId);
+        var query = new GetPersonProfilesQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

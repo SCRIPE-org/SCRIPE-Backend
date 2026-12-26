@@ -1,13 +1,13 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Contact-point search helper for email and phone fallback lookups during Contact search.
 /// </summary>
-internal static class PartyContactPointSearchHelper
+internal static class ContactPointSearchHelper
 {
     public static async Task AppendContactPointMatchesAsync(
         ContactsDbContext dbContext,

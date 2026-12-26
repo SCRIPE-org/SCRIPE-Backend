@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
-using Core.Application.Abstractions;
-using Core.Application.DataExchange;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Core.Application.DataExchange;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.DataExchange;
 
@@ -179,12 +179,12 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
     )
     {
         var errs = new List<DataExchangeRowValidationError>();
-        var legalName = PartyDataExchangeHelpers.GetValue(row.Values, "LegalName");
+        var legalName = ContactDataExchangeHelpers.GetValue(row.Values, "LegalName");
 
         if (context.Mode == DataExchangeImportMode.Insert && string.IsNullOrWhiteSpace(legalName))
         {
             errs.Add(
-                PartyDataExchangeHelpers.Error(
+                ContactDataExchangeHelpers.Error(
                     row,
                     "LegalName",
                     "REQUIRED_FIELD",
@@ -199,7 +199,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                 row.ResolvedLookups.ContainsKey("ExternalKey")
                 || !string.IsNullOrWhiteSpace(row.ExternalKey)
                 || (
-                    PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
+                    ContactDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
                     && Guid.TryParse(idStr, out _)
                 )
             );
@@ -211,7 +211,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
         )
         {
             errs.Add(
-                PartyDataExchangeHelpers.Error(
+                ContactDataExchangeHelpers.Error(
                     row,
                     "LegalName",
                     "MISSING_MATCH_KEY",
@@ -221,12 +221,12 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
         }
 
         if (
-            PartyDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailStr
-            && !PartyDataExchangeHelpers.IsValidEmailAddress(emailStr, 300)
+            ContactDataExchangeHelpers.GetValue(row.Values, "Email") is { } emailStr
+            && !ContactDataExchangeHelpers.IsValidEmailAddress(emailStr, 300)
         )
         {
             errs.Add(
-                PartyDataExchangeHelpers.Error(
+                ContactDataExchangeHelpers.Error(
                     row,
                     "Email",
                     "INVALID_EMAIL",
@@ -236,8 +236,8 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
         }
 
         if (
-            PartyDataExchangeHelpers.GetValue(row.Values, "Phone") is { } phoneStr
-            && !PartyDataExchangeHelpers.TryValidatePhoneNumber(
+            ContactDataExchangeHelpers.GetValue(row.Values, "Phone") is { } phoneStr
+            && !ContactDataExchangeHelpers.TryValidatePhoneNumber(
                 phoneStr,
                 300,
                 out var phoneErrCode,
@@ -245,7 +245,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             )
         )
         {
-            errs.Add(PartyDataExchangeHelpers.Error(row, "Phone", phoneErrCode, phoneErrMsg));
+            errs.Add(ContactDataExchangeHelpers.Error(row, "Phone", phoneErrCode, phoneErrMsg));
         }
 
         return ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(errs);
@@ -268,7 +268,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             )
                 lookupEntityIds.Add(extEntityId);
             if (
-                PartyDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
+                ContactDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
                 && Guid.TryParse(idStr, out var explicitId)
                 && explicitId != Guid.Empty
             )
@@ -293,7 +293,9 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             }
         }
 
-        var cleanNames = rows.Select(r => PartyDataExchangeHelpers.GetValue(r.Values, "LegalName"))
+        var cleanNames = rows.Select(r =>
+                ContactDataExchangeHelpers.GetValue(r.Values, "LegalName")
+            )
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => n!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -304,7 +306,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
         );
         if (cleanNames.Count > 0)
         {
-            var variants = PartyDataExchangeHelpers.BuildCaseVariants(cleanNames);
+            var variants = ContactDataExchangeHelpers.BuildCaseVariants(cleanNames);
             var matchedOrgs = new List<OrganizationProfile>();
             foreach (var chunk in variants.Chunk(200))
             {
@@ -332,7 +334,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             if (unresolved.Count > 0)
             {
                 var candidatePartyIds =
-                    await PartyDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
+                    await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                         db,
                         context.TenantId,
                         ContactType.Organization,
@@ -369,7 +371,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             .Concat(existingOrgs.Values.Select(o => o.ContactId))
             .Distinct()
             .ToList();
-        var contactCache = await PartyDataExchangeHelpers.PreloadExistingContactPointsAsync(
+        var contactCache = await ContactDataExchangeHelpers.PreloadExistingContactPointsAsync(
             db,
             context.TenantId,
             existingPartyIds,
@@ -378,13 +380,13 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
 
         foreach (var row in rows)
         {
-            var legalName = PartyDataExchangeHelpers.GetValue(row.Values, "LegalName");
-            var displayName = PartyDataExchangeHelpers.GetValue(row.Values, "DisplayName");
-            var taxId = PartyDataExchangeHelpers.GetValue(row.Values, "TaxId");
-            var rawEmail = PartyDataExchangeHelpers.GetValue(row.Values, "Email");
+            var legalName = ContactDataExchangeHelpers.GetValue(row.Values, "LegalName");
+            var displayName = ContactDataExchangeHelpers.GetValue(row.Values, "DisplayName");
+            var taxId = ContactDataExchangeHelpers.GetValue(row.Values, "TaxId");
+            var rawEmail = ContactDataExchangeHelpers.GetValue(row.Values, "Email");
             if (
                 !string.IsNullOrWhiteSpace(rawEmail)
-                && !PartyDataExchangeHelpers.IsValidEmailAddress(rawEmail, 300)
+                && !ContactDataExchangeHelpers.IsValidEmailAddress(rawEmail, 300)
             )
             {
                 outcomes.Add(
@@ -401,14 +403,14 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                 );
                 continue;
             }
-            var email = PartyDataExchangeHelpers.NormalizeContactValue(
+            var email = ContactDataExchangeHelpers.NormalizeContactValue(
                 ContactPointType.Email,
                 rawEmail
             );
 
-            var rawPhone = PartyDataExchangeHelpers.GetValue(row.Values, "Phone");
+            var rawPhone = ContactDataExchangeHelpers.GetValue(row.Values, "Phone");
             if (
-                !PartyDataExchangeHelpers.TryValidatePhoneNumber(
+                !ContactDataExchangeHelpers.TryValidatePhoneNumber(
                     rawPhone,
                     300,
                     out var phoneErrCode,
@@ -430,7 +432,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                 );
                 continue;
             }
-            var phone = PartyDataExchangeHelpers.NormalizeContactValue(
+            var phone = ContactDataExchangeHelpers.NormalizeContactValue(
                 ContactPointType.Phone,
                 rawPhone
             );
@@ -444,7 +446,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                 )
                     existing = byExt;
                 else if (
-                    PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
+                    ContactDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
                     && Guid.TryParse(idStr, out var rawId)
                     && existingById.TryGetValue(rawId, out var byId)
                 )
@@ -522,7 +524,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
 
                 if (!string.IsNullOrWhiteSpace(email))
                 {
-                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
+                    ContactDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
                         contactCache,
                         context.TenantId,
@@ -535,7 +537,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
 
                 if (!string.IsNullOrWhiteSpace(phone))
                 {
-                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
+                    ContactDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
                         contactCache,
                         context.TenantId,
@@ -567,24 +569,24 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             else
             {
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "LegalName")
+                    ContactDataExchangeHelpers.HasMappedField(context, "LegalName")
                     && legalName is not null
                 )
                     existing.LegalName = legalName;
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "DisplayName")
+                    ContactDataExchangeHelpers.HasMappedField(context, "DisplayName")
                     && displayName is not null
                 )
                     existing.ContactNavigation.DisplayName = displayName;
-                if (PartyDataExchangeHelpers.HasMappedField(context, "TaxId"))
+                if (ContactDataExchangeHelpers.HasMappedField(context, "TaxId"))
                     existing.TaxId = taxId;
 
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "Email")
+                    ContactDataExchangeHelpers.HasMappedField(context, "Email")
                     && !string.IsNullOrWhiteSpace(email)
                 )
                 {
-                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
+                    ContactDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
                         contactCache,
                         context.TenantId,
@@ -596,11 +598,11 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                 }
 
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "Phone")
+                    ContactDataExchangeHelpers.HasMappedField(context, "Phone")
                     && !string.IsNullOrWhiteSpace(phone)
                 )
                 {
-                    PartyDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
+                    ContactDataExchangeHelpers.UpsertPrimaryContactPointWithCache(
                         db,
                         contactCache,
                         context.TenantId,
@@ -631,7 +633,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
             }
         }
 
-        await PartyDataExchangeHelpers.SyncContactTenantUsageIfInitializedAsync(
+        await ContactDataExchangeHelpers.SyncContactTenantUsageIfInitializedAsync(
             db,
             context.TenantId,
             createdCount,
@@ -646,7 +648,7 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
-        var selected = PartyDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
+        var selected = ContactDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
         var q = db
             .OrganizationProfiles.AsNoTracking()
             .Include(o => o.ContactNavigation)
@@ -735,68 +737,68 @@ public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
                     ?.Value;
 
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Id",
                     o.Id.ToString()
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "ContactId",
                     o.ContactId.ToString()
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "LegalName",
                     o.LegalName
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "DisplayName",
                     o.ContactNavigation?.DisplayName
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "TaxId",
                     o.TaxId
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Email",
                     primaryEmail
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Phone",
                     primaryPhone
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "CreatedAt",
-                    PartyDataExchangeHelpers.FormatUtcTimestamp(o.CreatedAt)
+                    ContactDataExchangeHelpers.FormatUtcTimestamp(o.CreatedAt)
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "UpdatedAt",
-                    PartyDataExchangeHelpers.FormatUtcTimestamp(o.ModifiedAt ?? o.CreatedAt)
+                    ContactDataExchangeHelpers.FormatUtcTimestamp(o.ModifiedAt ?? o.CreatedAt)
                 );
                 yield return row;
             }
