@@ -8,6 +8,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Services;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -15,21 +16,7 @@ using Xunit;
 namespace Compliance.Application.Tests;
 
 /// <summary>
-/// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="ReviewDsrCommand"/> for the "compliancedsr" resource -- Wave 3 of
-/// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>.
-///
-/// Wires the real behavior in front of the real <see cref="ReviewDsrCommandHandler.Handle"/> as
-/// the pipeline's <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the
-/// handler's own infra dependencies are mocked, so a rejection here means the handler genuinely
-/// never ran and the DSR genuinely never changed.
-///
-/// Only <see cref="ReviewDsrCommand.Resolution"/> is exercised as a restriction candidate.
-/// <see cref="ReviewDsrCommand.ReviewingUserId"/> is deliberately NOT tested as restrictable --
-/// <c>ComplianceDsrController.ReviewDsr</c> always constructs it from <c>currentUser.Id</c>
-/// (never from the request DTO, confirmed by reading the controller action), so it is a real
-/// non-empty Guid on every call and marking it restricted would block the endpoint outright with
-/// no legitimate bypass.
+/// Exercises the cached permission resolver, write pipeline and tracked DSR together.
 /// </summary>
 public sealed class ReviewDsrFieldRestrictionTests
 {
@@ -38,8 +25,7 @@ public sealed class ReviewDsrFieldRestrictionTests
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
-        Substitute.For<IRestrictedFieldsResolver>();
+    private readonly Dictionary<string, List<string>> _restrictions = new();
 
     private readonly ReviewDsrCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<ReviewDsrCommand, Result> _behavior;
@@ -54,6 +40,8 @@ public sealed class ReviewDsrFieldRestrictionTests
     {
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _currentUser.TenantId.Returns(TenantId);
+        _currentUser.EffectiveTenantId.Returns(TenantId);
+        _currentUser.RestrictedFields.Returns(_restrictions);
 
         _dsr = new DataSubjectRequest
         {
@@ -73,17 +61,9 @@ public sealed class ReviewDsrFieldRestrictionTests
         _handler = new ReviewDsrCommandHandler(_dsrRepo, _uow, _currentUser);
 
         _behavior = new FieldRestrictionEnforcementBehavior<ReviewDsrCommand, Result>(
-            _restrictedFieldsResolver,
+            new RestrictedFieldsResolver(_currentUser),
             _l
         );
-    }
-
-    private void SetRestrictedFields(string resource, params string[] fields)
-    {
-        var set = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
-        _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(set));
     }
 
     private Task<Result> RunThroughBehavior(ReviewDsrCommand command) =>
@@ -96,11 +76,14 @@ public sealed class ReviewDsrFieldRestrictionTests
     private static ReviewDsrCommand Command(string? resolution) =>
         new(DsrId, true, ReviewingUserId, resolution);
 
-    // (a) Resolution restricted, real value sent -> Forbidden, DSR unchanged, no save.
-    [Fact]
-    public async Task Handle_ResolutionRestricted_RealValueSent_ReturnsForbidden_AndLeavesDsrUnchanged()
+    [Theory]
+    [InlineData("compliance_dsr", "Resolution")]
+    [InlineData("compliancedsr", "Resolution")]
+    [InlineData("COMPLIANCE_DSR", "resolution")]
+    [InlineData("compliance_dsr", "StatusHistory.Notes")]
+    public async Task RestrictedReview_RefusesTextBeforeMutation(string resource, string field)
     {
-        SetRestrictedFields("compliancedsr", "Resolution");
+        _restrictions[resource] = [field];
 
         var result = await RunThroughBehavior(Command(resolution: "attacker resolution"));
 
@@ -117,8 +100,6 @@ public sealed class ReviewDsrFieldRestrictionTests
     [Fact]
     public async Task Handle_ResolutionNotRestricted_RealValueSent_UpdatesResolution()
     {
-        SetRestrictedFields("compliancedsr"); // nothing restricted
-
         var result = await RunThroughBehavior(Command(resolution: "new resolution"));
 
         result.ShouldBeSuccess();
@@ -131,8 +112,7 @@ public sealed class ReviewDsrFieldRestrictionTests
     [Fact]
     public async Task Handle_RestrictionOnDifferentResourceKey_DoesNotAffectDsrWrite()
     {
-        SetRestrictedFields("someOtherResource", "Resolution");
-        SetRestrictedFields("compliancedsr"); // this resource itself has nothing restricted
+        _restrictions["someOtherResource"] = ["Resolution"];
 
         var result = await RunThroughBehavior(Command(resolution: "new resolution"));
 
@@ -141,18 +121,55 @@ public sealed class ReviewDsrFieldRestrictionTests
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // (d) Resolution restricted, request OMITS Resolution (sends null) -> passthrough, not
-    // rejected -- null is the CLR default, indistinguishable from "not sent" by this mechanism.
-    // Documented limitation: the handler's own unconditional assignment still clears the field.
-    [Fact]
-    public async Task Handle_ResolutionRestricted_RequestOmitsResolution_PassesThrough_ButClearsField()
+    [Theory]
+    [InlineData("compliancedsr")]
+    [InlineData("compliance_dsr")]
+    public async Task RestrictedReview_OmissionPreservesResolutionAndAuditsActor(string resource)
     {
-        SetRestrictedFields("compliancedsr", "Resolution");
+        _restrictions[resource] = ["Resolution"];
 
-        var result = await RunThroughBehavior(Command(resolution: null));
+        var result = await RunThroughBehavior(Command(null));
 
         result.ShouldBeSuccess();
-        _dsr.Resolution.Should().BeNull();
+        _dsr.Resolution.Should().Be(OriginalResolution);
+        _dsr.AssignedToUserId.Should().Be(ReviewingUserId);
+        _dsr.StatusHistory.Single().ChangedByUserId.Should().Be(ReviewingUserId);
+        _dsr.StatusHistory.Single().Notes.Should().BeNull();
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RestrictedDirectReview_DoesNotScheduleErasureOrChangeHistory()
+    {
+        _dsr.RequestType = DsrRequestType.Erasure;
+        _restrictions["compliance_dsr"] = ["Resolution"];
+
+        var result = await _handler.Handle(Command("text"), CancellationToken.None);
+
+        result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        _dsr.Status.Should().Be(DsrStatus.Pending);
+        _dsr.ErasureExecuteAfter.Should().BeNull();
+        _dsr.Resolution.Should().Be(OriginalResolution);
+        _dsr.StatusHistory.Count.Should().Be(0);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UnrestrictedReview_OmissionStillClearsResolution()
+    {
+        (await RunThroughBehavior(Command(null))).ShouldBeSuccess();
+        _dsr.Resolution.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task MixedKeys_UnionRestrictionsWithoutChangingThePermissionCache()
+    {
+        _restrictions["compliance_dsr"] = ["SubjectEmail"];
+        _restrictions["ComplianceDsr"] = ["Resolution"];
+
+        (await RunThroughBehavior(Command("text"))).ShouldBeFailure(ErrorCodes.FieldRestricted);
+        _restrictions["compliance_dsr"].Single().Should().Be("SubjectEmail");
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        (await RunThroughBehavior(Command("authorized"))).ShouldBeSuccess();
     }
 }
