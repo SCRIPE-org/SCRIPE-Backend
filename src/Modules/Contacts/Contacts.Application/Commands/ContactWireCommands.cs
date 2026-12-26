@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Idempotency;
 
 namespace Contacts.Application.Commands;
@@ -14,7 +15,10 @@ public sealed record OrganizationCreateWireCommand(
     string LegalName,
     string? DisplayName,
     string? TaxId = null
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that dispatches <see cref="CreatePersonCommand"/> and returns the
@@ -31,7 +35,10 @@ public sealed record PersonCreateWireCommand(
     string? FamilyName = null,
     DateTime? DateOfBirth = null,
     bool IsMinor = false
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that strictly decrypts optional linked principal references before
@@ -47,7 +54,10 @@ public sealed record ContactUpdateWireCommand(
     string? LinkedUserId,
     string? LinkedCustomerAccountId,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -62,7 +72,10 @@ public sealed record PersonProfileCreateWireCommand(
     string LastName,
     DateTime? DateOfBirth,
     bool IsMinor
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -79,7 +92,10 @@ public sealed record PersonProfileUpdateWireCommand(
     DateTime? DateOfBirth,
     bool IsMinor,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -92,7 +108,10 @@ public sealed record OrganizationProfileCreateWireCommand(
     string ContactId,
     string LegalName,
     string? TaxId
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -107,7 +126,10 @@ public sealed record OrganizationProfileUpdateWireCommand(
     string LegalName,
     string? TaxId,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -121,7 +143,10 @@ public sealed record ContactRoleCreateWireCommand(
     PartyRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -137,7 +162,10 @@ public sealed record ContactRoleUpdateWireCommand(
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
@@ -152,7 +180,10 @@ public sealed record ContactRelationshipCreateWireCommand(
     PartyRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
@@ -169,7 +200,10 @@ public sealed record ContactRelationshipUpdateWireCommand(
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -183,7 +217,10 @@ public sealed record ContactPointCreateWireCommand(
     ContactPointType Type,
     string Value,
     bool IsPrimary
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
@@ -199,7 +236,10 @@ public sealed record ContactPointUpdateWireCommand(
     string Value,
     bool IsPrimary,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts primary and duplicate Contact references before dispatching
@@ -214,7 +254,10 @@ public sealed record MergeCandidateCreateWireCommand(
     MergeCandidateStatus Status,
     decimal MatchScore,
     string? Reason
-) : ICommand<string>;
+) : ICommand<string>, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}
 
 /// <summary>
 /// Wire-boundary command that decrypts primary and duplicate Contact references before dispatching
@@ -231,4 +274,7 @@ public sealed record MergeCandidateUpdateWireCommand(
     decimal MatchScore,
     string? Reason,
     byte[]? RowVersion = null
-) : ICommand;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Contacts.Enabled";
+}

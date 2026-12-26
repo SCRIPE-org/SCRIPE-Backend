@@ -58,6 +58,12 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
         var value = valueProviderResult.FirstValue;
         var isNullable = Nullable.GetUnderlyingType(bindingContext.ModelType) != null;
 
+        if (value is not null && value.Length > MaxEncryptedReferenceLength)
+        {
+            bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
+            return Task.CompletedTask;
+        }
+
         if (string.IsNullOrWhiteSpace(value))
         {
             if (isNullable)
@@ -66,14 +72,8 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             }
             else
             {
-                bindingContext.Result = ModelBindingResult.Success(Guid.Empty);
+                bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
             }
-            return Task.CompletedTask;
-        }
-
-        if (value.Length > MaxEncryptedReferenceLength)
-        {
-            bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
             return Task.CompletedTask;
         }
 
@@ -84,9 +84,9 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
                 ?.Value;
         var allowPlaintextFallback = effectiveOptions?.AllowPlaintextGuidRouteFallback ?? false;
 
-        if (allowPlaintextFallback && Guid.TryParse(value, out var plainGuid))
+        if (Guid.TryParse(value, out var plainGuid))
         {
-            if (plainGuid == Guid.Empty)
+            if (!allowPlaintextFallback || plainGuid == Guid.Empty)
             {
                 bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
                 return Task.CompletedTask;

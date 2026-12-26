@@ -5,6 +5,7 @@ using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -46,8 +47,7 @@ public class MergeCandidatesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
 
         var query = new GetMergeCandidatesQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);

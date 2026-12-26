@@ -5,6 +5,7 @@ using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -46,8 +47,7 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
 
         var query = new GetContactsQuery(page, pageSize, search, type, sortBy);
         var result = await _mediator.Send(query, ct);
@@ -117,7 +117,7 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
         var result = await _mediator.Send(
             new GetPartyContactLookupQuery(
                 global::Contacts.Domain.Enums.ContactType.Person,
@@ -142,7 +142,7 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
         var result = await _mediator.Send(
             new GetPartyContactLookupQuery(
                 global::Contacts.Domain.Enums.ContactType.Organization,
