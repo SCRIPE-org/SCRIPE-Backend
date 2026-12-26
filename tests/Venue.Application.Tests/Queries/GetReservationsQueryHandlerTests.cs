@@ -234,9 +234,9 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
-    /// <summary>Verifies a raw GUID customer party filter is accepted when decryption returns null.</summary>
+    /// <summary>Verifies a raw GUID customer party filter fails closed when decryption returns null.</summary>
     [Fact]
-    public async Task Handle_ShouldAcceptRawGuidCustomerPartyId_WhenEncryptionFails()
+    public async Task Handle_ShouldRejectRawGuidCustomerPartyId_WhenDecryptionFails()
     {
         var rawGuid = Guid.NewGuid();
         var query = new GetReservationsQuery(
@@ -245,28 +245,19 @@ public sealed class GetReservationsQueryHandlerTests
             CustomerPartyId: rawGuid.ToString()
         );
         _idEncryption.TryDecrypt(rawGuid.ToString()).Returns((Guid?)null);
-        _repository
-            .GetPagedAsync(
-                1,
-                20,
-                null,
-                Arg.Any<IReadOnlyCollection<Guid>?>(),
-                rawGuid,
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
         await _repository
-            .Received(1)
+            .DidNotReceive()
             .GetPagedAsync(
-                1,
-                20,
-                null,
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
                 Arg.Any<IReadOnlyCollection<Guid>?>(),
-                rawGuid,
+                Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             );
     }

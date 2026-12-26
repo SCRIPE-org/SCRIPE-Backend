@@ -206,9 +206,6 @@ public sealed class RemovePermissionFromRoleCommandHandler
             return null;
 
         var decrypted = _idEncryption.TryDecrypt(rawId);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-            return decrypted;
-
-        return Guid.TryParse(rawId, out var parsed) && parsed != Guid.Empty ? parsed : null;
+        return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted : null;
     }
 }
