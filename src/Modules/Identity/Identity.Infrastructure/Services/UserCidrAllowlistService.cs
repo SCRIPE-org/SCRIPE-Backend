@@ -14,7 +14,7 @@ namespace Identity.Infrastructure.Services;
 /// Cached runtime evaluator for <see cref="Identity.Domain.Entities.AdminSecurityProfile.AllowedCidrsJson"/>.
 /// Used globally across all backend modules by <c>TrustedCidrEnforcementMiddleware</c>.
 /// </summary>
-public sealed class UserCidrAllowlistService : IAdminCidrAllowlistEvaluator
+public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
     private readonly IdentityDbContext _db;

@@ -172,10 +172,10 @@ public sealed partial class CustomizationController
     /// </summary>
     /// <returns>The operational user personal settings response.</returns>
     [HttpGet("users/settings")]
-    [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UserSettingsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCurrentAdminSettings()
     {
-        var result = await _mediator.Send(new GetCurrentAdminSettingsQuery());
+        var result = await _mediator.Send(new GetCurrentUserSettingsQuery());
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

@@ -412,7 +412,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 }
             );
 
-        var cidrEvaluator = Substitute.For<IAdminCidrAllowlistEvaluator>();
+        var cidrEvaluator = Substitute.For<IUserCidrAllowlistEvaluator>();
         var sender = Substitute.For<ISender>();
         sender
             .Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())

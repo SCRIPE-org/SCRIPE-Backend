@@ -78,7 +78,7 @@ public sealed class WorkspaceEntryIntegrationTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminActiveRoleSummariesLookup(true, admin));
+            .Returns(new UserActiveRoleSummariesLookup(true, admin));
         var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         pinRepo.GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
         var polRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
@@ -438,7 +438,7 @@ public sealed class WorkspaceEntryIntegrationTests
         adminRepo.GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetActiveRoleSummariesAsync(targetAdminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminActiveRoleSummariesLookup(true, admin));
+            .Returns(new UserActiveRoleSummariesLookup(true, admin));
 
         // Caller is restricted to childTenantId ONLY (never parentTenantId)
         var dataScope = Substitute.For<IDataScopeService>();

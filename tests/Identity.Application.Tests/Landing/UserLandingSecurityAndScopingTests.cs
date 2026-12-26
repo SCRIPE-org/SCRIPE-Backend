@@ -897,7 +897,7 @@ public sealed class UserLandingSecurityAndScopingTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminActiveRoleSummariesLookup(true, admin));
+            .Returns(new UserActiveRoleSummariesLookup(true, admin));
 
         var crmWs = new Workspace
         {
@@ -987,7 +987,7 @@ public sealed class UserLandingSecurityAndScopingTests
         adminRepo
             .GetActiveRoleSummariesAsync(platformAdminId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminActiveRoleSummariesLookup(
+                new UserActiveRoleSummariesLookup(
                     true,
                     new global::Identity.Domain.Entities.User
                     {

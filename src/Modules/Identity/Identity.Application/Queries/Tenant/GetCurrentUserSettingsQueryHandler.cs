@@ -14,11 +14,11 @@ namespace Identity.Application.Queries.Tenant;
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetCurrentAdminSettingsQuery"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentUserSettingsQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
 public sealed class GetCurrentUserSettingsQueryHandler
-    : IRequestHandler<GetCurrentAdminSettingsQuery, Result<AdminSettingsResponse>>
+    : IRequestHandler<GetCurrentUserSettingsQuery, Result<UserSettingsResponse>>
 {
     private readonly IUserRepository _adminRepository;
     private readonly ICurrentUser _currentUser;
@@ -42,13 +42,13 @@ public sealed class GetCurrentUserSettingsQueryHandler
     }
 
     /// <summary>
-    /// Handles <see cref="GetCurrentAdminSettingsQuery"/> and returns the query output.
+    /// Handles <see cref="GetCurrentUserSettingsQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
-    public async Task<Result<AdminSettingsResponse>> Handle(
-        GetCurrentAdminSettingsQuery request,
+    public async Task<Result<UserSettingsResponse>> Handle(
+        GetCurrentUserSettingsQuery request,
         CancellationToken ct
     )
     {
@@ -56,7 +56,7 @@ public sealed class GetCurrentUserSettingsQueryHandler
         if (admin == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        return new AdminSettingsResponse
+        return new UserSettingsResponse
         {
             AdminSettingsJson = admin.AdminSettingsJson,
             RowVersion = admin.RowVersion,

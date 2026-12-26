@@ -5,7 +5,7 @@ namespace Core.Application.Abstractions;
 /// Invoked by post-authentication HTTP middleware across every backend module, with short-lived caching
 /// invalidated immediately when the allowlist is updated.
 /// </summary>
-public interface IAdminCidrAllowlistEvaluator
+public interface IUserCidrAllowlistEvaluator
 {
     /// <summary>
     /// Checks whether <paramref name="clientIpAddress"/> is allowed for <paramref name="adminId"/>.

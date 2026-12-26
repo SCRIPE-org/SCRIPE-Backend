@@ -31,7 +31,7 @@ public sealed class TrustedCidrEnforcementMiddleware
     /// <summary>Enforces the authenticated administrator's CIDR allowlist policy on the current HTTP request.</summary>
     public async Task InvokeAsync(
         HttpContext context,
-        IAdminCidrAllowlistEvaluator cidrEvaluator,
+        IUserCidrAllowlistEvaluator cidrEvaluator,
         ICurrentUser currentUser
     )
     {

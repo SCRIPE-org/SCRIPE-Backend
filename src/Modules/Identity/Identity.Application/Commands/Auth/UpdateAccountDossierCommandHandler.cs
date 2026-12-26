@@ -211,7 +211,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
             var policyTenantId =
                 _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId ?? admin.TenantId;
             if (
-                await Validation.AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+                await Validation.UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
                     policyTenantId,
                     request.AdminSettingsJson,
                     _featureChecker,

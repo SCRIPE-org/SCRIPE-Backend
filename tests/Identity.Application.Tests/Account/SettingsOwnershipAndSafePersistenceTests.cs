@@ -460,7 +460,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             localizer
         );
         var adminSettingsRes = await getAdminSettings.Handle(
-            new GetCurrentAdminSettingsQuery(),
+            new GetCurrentUserSettingsQuery(),
             CancellationToken.None
         );
         adminSettingsRes.IsSuccess.Should().BeTrue();

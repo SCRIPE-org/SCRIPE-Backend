@@ -13,7 +13,7 @@ namespace Identity.Application.Validation;
 /// root array, documented <c>allowedPaths</c> object format, and nested dotted JSON paths) across
 /// all administrator personalization writers.
 /// </summary>
-internal static class AdminSettingsOverridePolicyHelper
+internal static class UserSettingsOverridePolicyHelper
 {
     internal static async Task<Error?> ValidateOverridePolicyAsync(
         Guid? targetTenantId,
