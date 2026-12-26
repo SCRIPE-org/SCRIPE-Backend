@@ -3,8 +3,11 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
+using Core.Application.Services;
 using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Commands.Dsr;
@@ -33,6 +36,17 @@ public sealed class ReviewDsrCommandHandler(
         if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
             return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));
 
+        // The pipeline rejects restricted non-null values. Also guard direct calls before
+        // changing the tracked request, its erasure schedule or its audit history.
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields))
+            return Result.Failure(
+                Error.Forbidden(
+                    ErrorCodes.FieldRestricted,
+                    "Write access denied for restricted fields on compliance_dsr."
+                )
+            );
+
         var previousStatus = dsr.Status;
         var newStatus = request.IsApproved ? DsrStatus.Approved : DsrStatus.Rejected;
 
@@ -48,7 +62,9 @@ public sealed class ReviewDsrCommandHandler(
         }
 
         dsr.Status = newStatus;
-        dsr.Resolution = request.Resolution;
+        // Null clears the value only for a reviewer who can edit it.
+        if (!fields.Contains(nameof(request.Resolution)))
+            dsr.Resolution = request.Resolution;
         dsr.AssignedToUserId = request.ReviewingUserId;
 
         var history = new DsrStatusHistory
