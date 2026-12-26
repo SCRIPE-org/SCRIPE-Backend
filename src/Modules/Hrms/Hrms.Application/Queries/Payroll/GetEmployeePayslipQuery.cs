@@ -25,13 +25,15 @@ public sealed class GetEmployeePayslipQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IStaffReader? _staffReader;
 
     public GetEmployeePayslipQueryHandler(
         IPayrollRunRepository runRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IStaffMemberRepository? staffRepository = null
+        IStaffMemberRepository? staffRepository = null,
+        IStaffReader? staffReader = null
     )
     {
         _runRepository = runRepository;
@@ -39,6 +41,7 @@ public sealed class GetEmployeePayslipQueryHandler
         _idEncryption = idEncryption;
         _scopeResolver = scopeResolver;
         _staffRepository = staffRepository;
+        _staffReader = staffReader;
     }
 
     public async Task<Result<EmployeePayslipResponse>> Handle(
@@ -58,9 +61,8 @@ public sealed class GetEmployeePayslipQueryHandler
             return Error.NotFound("ResultNotFound", "Employee payroll result not found.");
         }
 
-        var entityTenantId = result.TenantId
-            ?? result.PayrollRun?.TenantId
-            ?? result.StaffMember?.TenantId;
+        var entityTenantId =
+            result.TenantId ?? result.PayrollRun?.TenantId ?? result.StaffMember?.TenantId;
         if (_currentUser.TenantId.HasValue)
         {
             if (entityTenantId != _currentUser.TenantId)
@@ -76,7 +78,8 @@ public sealed class GetEmployeePayslipQueryHandler
 
         // Authorization check: User can view if they have payroll.view + sensitive viewing rights,
         // OR if this payslip belongs to the authenticated user.
-        var staff = result.StaffMember
+        var staff =
+            result.StaffMember
             ?? (
                 result.StaffMemberId != Guid.Empty && _staffRepository is not null
                     ? await _staffRepository.GetByIdAsync(result.StaffMemberId, ct)
@@ -90,10 +93,22 @@ public sealed class GetEmployeePayslipQueryHandler
                 || _currentUser.HasPermission("compensation.view")
             );
 
-        bool isSelf =
-            staff?.IdentityUserId.HasValue == true
-            && _currentUser.Id.HasValue
-            && staff.IdentityUserId.Value == _currentUser.Id.Value;
+        var isSelf = false;
+        if (
+            staff is not null
+            && entityTenantId.HasValue
+            && HrmsBranchScopeHelper.CanUseSelfService(_currentUser)
+            && _currentUser.Id is { } actorUserId
+            && _staffReader is not null
+        )
+        {
+            isSelf =
+                await _staffReader.GetActiveStaffIdForUserAsync(
+                    entityTenantId.Value,
+                    actorUserId,
+                    ct
+                ) == staff.Id;
+        }
 
         if (!hasHrmsPayrollPermission && !isSelf)
         {

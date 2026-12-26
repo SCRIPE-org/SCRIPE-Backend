@@ -2,6 +2,7 @@ using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using AstraFlow.Testing;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.DataExchange;
 using Core.Application.Localization;
@@ -978,7 +979,15 @@ public sealed class HrmsOperationalScopeNegativeTests
         var balRepo = Substitute.For<ILeaveBalanceRepository>();
         var movRepo = Substitute.For<ILeaveBalanceMovementRepository>();
         var uow = Substitute.For<IHrmsUnitOfWork>();
+        var staffReader = Substitute.For<IStaffReader>();
         staffRepo.GetByIdAsync(staffB.Id, Arg.Any<CancellationToken>()).Returns(staffB);
+        staffReader
+            .GetActiveStaffIdForUserAsync(
+                _tenantId,
+                employeeIdentityId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(staffB.Id);
         ltRepo.GetByIdAsync(leaveTypeId, Arg.Any<CancellationToken>()).Returns(leaveType);
 
         var reqDto = new CreateLeaveRequestRequest(
@@ -992,10 +1001,20 @@ public sealed class HrmsOperationalScopeNegativeTests
 
         var interactiveOwner = BranchACaller();
         interactiveOwner.Id.Returns(employeeIdentityId);
+        interactiveOwner.IsAdmin.Returns(true);
+        interactiveOwner
+            .GetClaim(AccountPrincipalTypes.ClaimName)
+            .Returns(AccountPrincipalTypes.User);
         var patOwner = BranchACaller(isPat: true);
         patOwner.Id.Returns(employeeIdentityId);
+        patOwner.IsAdmin.Returns(true);
+        patOwner.GetClaim(AccountPrincipalTypes.ClaimName).Returns(AccountPrincipalTypes.User);
         var branchAManager = BranchACaller();
         branchAManager.Id.Returns(Guid.NewGuid());
+        branchAManager.IsAdmin.Returns(true);
+        branchAManager
+            .GetClaim(AccountPrincipalTypes.ClaimName)
+            .Returns(AccountPrincipalTypes.User);
 
         var patSubmit = await new SubmitLeaveRequestCommandHandler(
             reqRepo,
@@ -1005,7 +1024,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             _idEncryption,
             ids,
             currentUser: patOwner,
-            scopeResolver: _branchAResolver
+            scopeResolver: _branchAResolver,
+            staffReader: staffReader
         ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
         patSubmit.IsFailure.Should().BeTrue();
         patSubmit.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -1018,7 +1038,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             _idEncryption,
             ids,
             currentUser: branchAManager,
-            scopeResolver: _branchAResolver
+            scopeResolver: _branchAResolver,
+            staffReader: staffReader
         ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
         crossMgrSubmit.IsFailure.Should().BeTrue();
         crossMgrSubmit.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -1031,7 +1052,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             _idEncryption,
             ids,
             currentUser: interactiveOwner,
-            scopeResolver: _branchAResolver
+            scopeResolver: _branchAResolver,
+            staffReader: staffReader
         ).Handle(new SubmitLeaveRequestCommand(reqDto), CancellationToken.None);
         ownerSubmit.IsSuccess.Should().BeTrue();
 
@@ -1059,7 +1081,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             patOwner,
             _idEncryption,
             ids,
-            scopeResolver: _branchAResolver
+            scopeResolver: _branchAResolver,
+            staffReader: staffReader
         ).Handle(new CancelLeaveRequestCommand(encLeaveId, new("PAT try")), CancellationToken.None);
         patCancel.IsFailure.Should().BeTrue();
         patCancel.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -1074,7 +1097,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             interactiveOwner,
             _idEncryption,
             ids,
-            scopeResolver: _branchAResolver
+            scopeResolver: _branchAResolver,
+            staffReader: staffReader
         ).Handle(
             new CancelLeaveRequestCommand(encLeaveId, new("Owner cancel")),
             CancellationToken.None

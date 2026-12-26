@@ -238,6 +238,7 @@ public sealed class StaffAndLeaveConvergenceTests
         var moveRepo = Substitute.For<ILeaveBalanceMovementRepository>();
         var uow = Substitute.For<IHrmsUnitOfWork>();
         var notify = Substitute.For<INotificationService>();
+        var staffReader = Substitute.For<IStaffReader>();
 
         var staff = new StaffMember
         {
@@ -284,6 +285,13 @@ public sealed class StaffAndLeaveConvergenceTests
             .Returns(true);
         reqRepo.GetByIdAsync(leaveRequest.Id, Arg.Any<CancellationToken>()).Returns(leaveRequest);
         staffRepo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(staff);
+        staffReader
+            .GetByIdAsync(tenantId, staffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new StaffSummary(staffId, tenantId, staff.DisplayName, null, true, userId)
+                )
+            );
         typeRepo.GetByIdAsync(leaveTypeId, Arg.Any<CancellationToken>()).Returns(leaveType);
 
         var approveHandler = new ApproveLeaveRequestCommandHandler(
@@ -297,7 +305,8 @@ public sealed class StaffAndLeaveConvergenceTests
             _enc,
             _ids,
             notificationService: notify,
-            scopeResolver: scopeResolver
+            scopeResolver: scopeResolver,
+            staffReader: staffReader
         );
         var approveResult = await approveHandler.Handle(
             new ApproveLeaveRequestCommand("req-1", new ApproveLeaveRequestRequest("Approved")),

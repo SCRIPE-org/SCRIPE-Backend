@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Security;
+using Core.Domain.Enums;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
@@ -498,6 +500,162 @@ public class LeaveRequestTests
             .AddAsync(Arg.Any<LeaveBalanceMovement>(), Arg.Any<CancellationToken>());
         _requestRepo.Received(1).Update(leaveRequest);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, "Verified")]
+    [InlineData(false, "Verified")]
+    [InlineData(true, "Unverified")]
+    [InlineData(false, "Unverified")]
+    [InlineData(true, "WrongStaff")]
+    [InlineData(false, "WrongStaff")]
+    [InlineData(true, "WrongTenant")]
+    [InlineData(false, "WrongTenant")]
+    [InlineData(true, "Inactive")]
+    [InlineData(false, "Inactive")]
+    [InlineData(true, "MissingStaff")]
+    [InlineData(false, "MissingStaff")]
+    public async Task LeaveDecision_OnlyNotifiesVerifiedActiveStaffInRequestTenant(
+        bool approve,
+        string recipientState
+    )
+    {
+        var userId = Guid.NewGuid();
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            EmployeeCode = "EMP-001",
+            FirstName = "Test",
+            LastName = "Staff",
+            IsActive = true,
+            IdentityUserId = userId,
+        };
+        var leaveType = new LeaveType
+        {
+            Id = _leaveTypeId,
+            NameEn = "Test Leave",
+            DeductsFromAnnualBalance = false,
+        };
+        var leaveRequest = new LeaveRequest
+        {
+            Id = _requestId,
+            TenantId = _tenantId,
+            StaffMemberId = _staffId,
+            LeaveTypeId = _leaveTypeId,
+            StartDate = new DateOnly(2026, 9, 1),
+            EndDate = new DateOnly(2026, 9, 2),
+            TotalDays = 2,
+            Status = LeaveRequestStatus.Pending,
+        };
+
+        var staffReader = Substitute.For<IStaffReader>();
+        var notifier = Substitute.For<INotificationService>();
+        var recipient = new StaffSummary(
+            _staffId,
+            _tenantId,
+            staff.DisplayName,
+            null,
+            true,
+            userId
+        );
+        recipient = recipientState switch
+        {
+            "Unverified" => recipient with { IdentityUserId = null },
+            "WrongStaff" => recipient with { StaffId = Guid.NewGuid() },
+            "WrongTenant" => recipient with { TenantId = Guid.NewGuid() },
+            "Inactive" => recipient with { IsActive = false },
+            _ => recipient,
+        };
+
+        var ct = CancellationToken.None;
+        var staffRead =
+            recipientState == "MissingStaff"
+                ? Result.Failure<StaffSummary>(
+                    Error.NotFound("StaffNotFound", "Staff member was not found.")
+                )
+                : Result.Success(recipient);
+        staffReader.GetByIdAsync(_tenantId, _staffId, ct).Returns(staffRead);
+        _requestRepo.GetByIdAsync(_requestId, ct).Returns(leaveRequest);
+        _staffRepo.GetByIdAsync(_staffId, ct).Returns(staff);
+        _leaveTypeRepo.GetByIdAsync(_leaveTypeId, ct).Returns(leaveType);
+
+        var result = approve
+            ? await new ApproveLeaveRequestCommandHandler(
+                _requestRepo,
+                _staffRepo,
+                _leaveTypeRepo,
+                _balanceRepo,
+                _movementRepo,
+                _uow,
+                _currentUser,
+                _idEncryption,
+                _ids,
+                notificationService: notifier,
+                scopeResolver: _scopeResolver,
+                staffReader: staffReader
+            ).Handle(
+                new ApproveLeaveRequestCommand(
+                    $"enc-{_requestId}",
+                    new ApproveLeaveRequestRequest("Approved")
+                ),
+                ct
+            )
+            : await new RejectLeaveRequestCommandHandler(
+                _requestRepo,
+                _staffRepo,
+                _leaveTypeRepo,
+                _uow,
+                _currentUser,
+                _idEncryption,
+                _ids,
+                notificationService: notifier,
+                scopeResolver: _scopeResolver,
+                staffReader: staffReader
+            ).Handle(
+                new RejectLeaveRequestCommand(
+                    $"enc-{_requestId}",
+                    new RejectLeaveRequestRequest("Rejected")
+                ),
+                ct
+            );
+
+        result.IsSuccess.Should().BeTrue();
+        var status = approve ? LeaveRequestStatus.Approved : LeaveRequestStatus.Rejected;
+        result.Value.Status.Should().Be(status);
+        leaveRequest.Status.Should().Be(status);
+        _requestRepo.Received(1).Update(leaveRequest);
+        await _uow.Received(1).SaveChangesAsync(ct);
+        await staffReader.Received(1).GetByIdAsync(_tenantId, _staffId, ct);
+
+        if (recipientState == "Verified")
+        {
+            var decision = approve ? "approved" : "rejected";
+            Assert.Single(notifier.ReceivedCalls());
+            await notifier
+                .Received(1)
+                .SendAsync(
+                    title: Arg.Any<string>(),
+                    body: Arg.Any<string>(),
+                    type: approve ? NotificationType.Success : NotificationType.Warning,
+                    target: NotificationTarget.User,
+                    userId: userId,
+                    tenantId: _tenantId,
+                    category: NotificationCategory.Activity,
+                    actionUrl: "/hrms/leaves",
+                    metadataJson: Arg.Is<string?>(value => value == null),
+                    ct: ct,
+                    idempotencyKey: $"hrms:leave-request:{_requestId}:{decision}",
+                    titleEn: Arg.Any<string>(),
+                    titleAr: Arg.Any<string>(),
+                    bodyEn: Arg.Any<string>(),
+                    bodyAr: Arg.Any<string>()
+                );
+        }
+        else
+        {
+            Assert.Empty(notifier.ReceivedCalls());
+        }
     }
 
     [Fact]

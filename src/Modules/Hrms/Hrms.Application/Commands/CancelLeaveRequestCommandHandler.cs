@@ -39,6 +39,7 @@ public sealed class CancelLeaveRequestCommandHandler
     private readonly SecureIdMapper _ids;
     private readonly IAttendanceRecordRepository? _attendanceRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IStaffReader? _staffReader;
 
     public CancelLeaveRequestCommandHandler(
         ILeaveRequestRepository requestRepository,
@@ -51,7 +52,8 @@ public sealed class CancelLeaveRequestCommandHandler
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         IAttendanceRecordRepository? attendanceRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffReader? staffReader = null
     )
     {
         _requestRepository = requestRepository;
@@ -65,6 +67,7 @@ public sealed class CancelLeaveRequestCommandHandler
         _ids = ids;
         _attendanceRepository = attendanceRepository;
         _scopeResolver = scopeResolver;
+        _staffReader = staffReader;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(
@@ -100,7 +103,8 @@ public sealed class CancelLeaveRequestCommandHandler
             _currentUser,
             ct,
             "Operational branch scope denies cancelling leave requests for this staff member.",
-            allowSelfService: true
+            allowSelfService: true,
+            staffReader: _staffReader
         );
         if (accessError is not null)
         {

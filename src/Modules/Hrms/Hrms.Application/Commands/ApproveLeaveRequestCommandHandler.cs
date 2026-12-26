@@ -39,6 +39,7 @@ public sealed partial class ApproveLeaveRequestCommandHandler
     private readonly IAttendanceRecordRepository? _attendanceRepository;
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
     private readonly INotificationService? _notificationService;
+    private readonly IStaffReader? _staffReader;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public ApproveLeaveRequestCommandHandler(
@@ -54,7 +55,8 @@ public sealed partial class ApproveLeaveRequestCommandHandler
         IAttendanceRecordRepository? attendanceRepository = null,
         IScheduleAwareLeaveCalculator? scheduleCalculator = null,
         INotificationService? notificationService = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffReader? staffReader = null
     )
     {
         _requestRepository = requestRepository;
@@ -69,6 +71,7 @@ public sealed partial class ApproveLeaveRequestCommandHandler
         _attendanceRepository = attendanceRepository;
         _scheduleCalculator = scheduleCalculator;
         _notificationService = notificationService;
+        _staffReader = staffReader;
         _scopeResolver = scopeResolver;
     }
 
@@ -197,8 +200,25 @@ public sealed partial class ApproveLeaveRequestCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         if (
-            _notificationService is not null
-            && staff.IdentityUserId is Guid targetUserId
+            _notificationService is null
+            || _staffReader is null
+            || leaveRequest.TenantId is not Guid recipientTenant
+            || recipientTenant == Guid.Empty
+        )
+        {
+            return Result.Success(leaveRequest.Enrich(staff, leaveType, _ids));
+        }
+
+        var recipient = await _staffReader.GetByIdAsync(
+            recipientTenant,
+            leaveRequest.StaffMemberId,
+            ct
+        );
+        if (
+            recipient.IsSuccess
+            && recipient.Value is { IsActive: true, IdentityUserId: Guid targetUserId } summary
+            && summary.StaffId == leaveRequest.StaffMemberId
+            && summary.TenantId == leaveRequest.TenantId
             && targetUserId != Guid.Empty
         )
         {

@@ -33,6 +33,7 @@ public sealed class RejectLeaveRequestCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
     private readonly INotificationService? _notificationService;
+    private readonly IStaffReader? _staffReader;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public RejectLeaveRequestCommandHandler(
@@ -44,7 +45,8 @@ public sealed class RejectLeaveRequestCommandHandler
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         INotificationService? notificationService = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffReader? staffReader = null
     )
     {
         _requestRepository = requestRepository;
@@ -55,6 +57,7 @@ public sealed class RejectLeaveRequestCommandHandler
         _idEncryption = idEncryption;
         _ids = ids;
         _notificationService = notificationService;
+        _staffReader = staffReader;
         _scopeResolver = scopeResolver;
     }
 
@@ -122,8 +125,25 @@ public sealed class RejectLeaveRequestCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         if (
-            _notificationService is not null
-            && staff?.IdentityUserId is Guid targetUserId
+            _notificationService is null
+            || _staffReader is null
+            || leaveRequest.TenantId is not Guid recipientTenant
+            || recipientTenant == Guid.Empty
+        )
+        {
+            return Result.Success(leaveRequest.Enrich(staff, leaveType, _ids));
+        }
+
+        var recipient = await _staffReader.GetByIdAsync(
+            recipientTenant,
+            leaveRequest.StaffMemberId,
+            ct
+        );
+        if (
+            recipient.IsSuccess
+            && recipient.Value is { IsActive: true, IdentityUserId: Guid targetUserId } summary
+            && summary.StaffId == leaveRequest.StaffMemberId
+            && summary.TenantId == leaveRequest.TenantId
             && targetUserId != Guid.Empty
         )
         {
