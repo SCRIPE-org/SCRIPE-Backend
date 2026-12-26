@@ -14,15 +14,15 @@ namespace Identity.Infrastructure.Services;
 /// Cached runtime evaluator for <see cref="Identity.Domain.Entities.AdminSecurityProfile.AllowedCidrsJson"/>.
 /// Used globally across all backend modules by <c>TrustedCidrEnforcementMiddleware</c>.
 /// </summary>
-public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
+public sealed class UserCidrAllowlistService : IAdminCidrAllowlistEvaluator
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
     private readonly IdentityDbContext _db;
     private readonly IMemoryCache _cache;
     private readonly IRlsElevationScope? _rlsElevation;
 
-    /// <summary>Initializes a new instance of <see cref="AdminCidrAllowlistService"/>.</summary>
-    public AdminCidrAllowlistService(
+    /// <summary>Initializes a new instance of <see cref="UserCidrAllowlistService"/>.</summary>
+    public UserCidrAllowlistService(
         IdentityDbContext db,
         IMemoryCache cache,
         IRlsElevationScope? rlsElevation = null
@@ -77,13 +77,14 @@ public sealed class AdminCidrAllowlistService : IAdminCidrAllowlistEvaluator
         // switched X-Tenant-Context drill-downs). Without IdentityResolution elevation, RLS could
         // hide the admin's security profile and return null, which IsUnrestricted() would cache as
         // unrestricted for 5 minutes (fail-open).
-        using var rlsScope = _rlsElevation?.Begin(
-            RlsElevationReason.IdentityResolution,
-            "AdminCidrAllowlistService.GetCachedCidrs"
-        )
+        using var rlsScope =
+            _rlsElevation?.Begin(
+                RlsElevationReason.IdentityResolution,
+                "UserCidrAllowlistService.GetCachedCidrs"
+            )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.IdentityResolution,
-                "AdminCidrAllowlistService.GetCachedCidrs"
+                "UserCidrAllowlistService.GetCachedCidrs"
             );
 
         var rawJson = await _db

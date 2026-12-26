@@ -257,7 +257,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             "{\"challenge\":\"CQgiBg\",\"rp\":{\"id\":\"admin.scripe.org\"},\"authenticatorSelection\":{\"authenticatorAttachment\":\"platform\"}}",
             "https://admin.scripe.org",
             credentialBytes,
-            new AdminPasskeyRepository(db),
+            new UserPasskeyRepository(db),
             new IdentityUnitOfWork(db),
             verifyUniquenessCallback: true
         );

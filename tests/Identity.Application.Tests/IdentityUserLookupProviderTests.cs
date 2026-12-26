@@ -74,7 +74,7 @@ public class IdentityUserLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private IdentityAdminLookupProvider Provider() => new(_admins, _restrictedFields);
+    private IdentityUserLookupProvider Provider() => new(_admins, _restrictedFields);
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
@@ -96,7 +96,7 @@ public class IdentityUserLookupProviderTests
 
         var page = await Provider()
             .SearchAsync(
-                new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, "protected", 1, 20),
+                new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, "protected", 1, 20),
                 EntityLookupScope.ForTenants([CallerTenant]),
                 default
             );
@@ -131,7 +131,7 @@ public class IdentityUserLookupProviderTests
 
         var row = await Provider()
             .ResolveAsync(
-                IdentityAdminLookupProvider.AdminKey,
+                IdentityUserLookupProvider.AdminKey,
                 admin.Id,
                 EntityLookupScope.ForTenants([CallerTenant]),
                 default
@@ -235,7 +235,7 @@ public class IdentityUserLookupProviderTests
     public void It_handles_only_identity_admin()
     {
         Provider().HandledKeys.Should().BeEquivalentTo([AdminKey]);
-        IdentityAdminLookupProvider.AdminKey.Should().Be(AdminKey);
+        IdentityUserLookupProvider.AdminKey.Should().Be(AdminKey);
     }
 
     [Fact]

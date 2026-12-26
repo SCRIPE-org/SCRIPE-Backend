@@ -4,9 +4,9 @@ using Core.Application.Search;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="IdentityAdminLookupProvider"/> providing lookup resolution and projection helpers.
+/// Partial implementation of <see cref="IdentityUserLookupProvider"/> providing lookup resolution and projection helpers.
 /// </summary>
-public sealed partial class IdentityAdminLookupProvider
+public sealed partial class IdentityUserLookupProvider
 {
     /// <summary>
     /// Resolves a stored admin reference by ID using the caller's exact authorized tenant scope,

@@ -10,12 +10,12 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Admin Passkey Repository component within the identity, billing, or system layers.
 /// </summary>
-public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskeyRepository
+public class UserPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskeyRepository
 {
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminPasskeyRepository"/>.
+    /// Initializes a new instance of <see cref="UserPasskeyRepository"/>.
     /// </summary>
-    public AdminPasskeyRepository(IdentityDbContext context)
+    public UserPasskeyRepository(IdentityDbContext context)
         : base(context) { }
 
     /// <inheritdoc />
@@ -141,6 +141,6 @@ public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasske
     private static IDisposable BeginPreAuth(string operation) =>
         RlsElevationScope.BeginAmbient(
             RlsElevationReason.PreAuthLookup,
-            $"AdminPasskeyRepository.{operation}"
+            $"UserPasskeyRepository.{operation}"
         );
 }

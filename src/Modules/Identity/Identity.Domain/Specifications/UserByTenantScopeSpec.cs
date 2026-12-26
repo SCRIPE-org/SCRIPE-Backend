@@ -7,16 +7,15 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="Admin"/> entities by a set of accessible tenant IDs.
 /// </summary>
-public sealed class AdminByTenantScopeSpec : Specification<global::Identity.Domain.Entities.User>
+public sealed class UserByTenantScopeSpec : Specification<global::Identity.Domain.Entities.User>
 {
     private readonly HashSet<Guid> _tenantIds;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminByTenantScopeSpec"/>.
+    /// Initializes a new instance of <see cref="UserByTenantScopeSpec"/>.
     /// </summary>
     /// <param name="tenantIds">The collection of accessible tenant identifiers.</param>
-    public AdminByTenantScopeSpec(IEnumerable<Guid> tenantIds) =>
-        _tenantIds = tenantIds.ToHashSet();
+    public UserByTenantScopeSpec(IEnumerable<Guid> tenantIds) => _tenantIds = tenantIds.ToHashSet();
 
     /// <summary>
     /// Builds the predicate expression matching admins assigned to any accessible tenant.

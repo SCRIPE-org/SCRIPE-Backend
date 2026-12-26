@@ -89,7 +89,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     new CustomerAccountRepository(context),
                     restrictions
                 );
-                var adminProvider = new IdentityAdminLookupProvider(
+                var adminProvider = new IdentityUserLookupProvider(
                     new UserRepository(context, currentUser),
                     restrictions
                 );
@@ -107,7 +107,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     default
                 );
                 var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
                     scope,
                     default
                 );
@@ -149,7 +149,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     default
                 );
                 var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
                     scope,
                     default
                 );

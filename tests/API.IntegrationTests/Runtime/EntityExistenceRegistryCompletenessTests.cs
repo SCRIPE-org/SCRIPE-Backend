@@ -147,7 +147,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
             new PersonProfileLookupProvider(null!, null!),
             new OrganizationProfileLookupProvider(null!, null!),
             new IdentityCustomerAccountLookupProvider(null!, null!),
-            new IdentityAdminLookupProvider(null!, null!),
+            new IdentityUserLookupProvider(null!, null!),
             new OrganizationTeamLookupProvider(null!, null!),
             new OrganizationBranchLookupProvider(null!, null!),
         ];

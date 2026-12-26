@@ -88,10 +88,7 @@ public partial class IdentityDevDataSeeder
             if (
                 !await context
                     .UserRoles.IgnoreQueryFilters()
-                    .AnyAsync(
-                        ar => ar.UserId == actualSuperAdminId && ar.RoleId == superRoleId,
-                        ct
-                    )
+                    .AnyAsync(ar => ar.UserId == actualSuperAdminId && ar.RoleId == superRoleId, ct)
             )
             {
                 await context.UserRoles.AddAsync(

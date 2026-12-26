@@ -819,7 +819,7 @@ public sealed class Fido2PasskeyServiceTests
         anonCurrentUser.TenantId.Returns((Guid?)null);
 
         var adminRepo = new UserRepository(loginDb, anonCurrentUser);
-        var passkeyRepo = new AdminPasskeyRepository(loginDb);
+        var passkeyRepo = new UserPasskeyRepository(loginDb);
         var challengeRepo = new WebAuthnChallengeRepository(loginDb);
         var refreshRepo = new RefreshTokenRepository(loginDb);
         var unitOfWork = new IdentityUnitOfWork(loginDb);

@@ -24,7 +24,7 @@ namespace Identity.Application.Services;
 /// status, tenant name, activation status, and lockout status.
 /// </para>
 /// </summary>
-public sealed partial class IdentityAdminLookupProvider(
+public sealed partial class IdentityUserLookupProvider(
     IUserRepository admins,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider

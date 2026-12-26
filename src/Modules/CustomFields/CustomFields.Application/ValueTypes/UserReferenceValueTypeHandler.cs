@@ -72,7 +72,7 @@ namespace CustomFields.Application.ValueTypes;
 ///         a tenant-bound existence path for admins first, not a one-line addition here.
 ///         <para>
 ///         AND THAT PREREQUISITE IS STILL OPEN, despite what Wave 4.2 may look like from the outside.
-///         <c>identity.admin</c> now HAS a record picker — <c>IdentityAdminLookupProvider</c> — and that
+///         <c>identity.admin</c> now HAS a record picker — <c>IdentityUserLookupProvider</c> — and that
 ///         path is tenant-bound in exactly the way this exclusion asks for: the lookup registry
 ///         resolves <c>admins.view</c>'s effective scope and drops platform-owned rows for a tenant
 ///         caller, on the paged path and the by-id path alike. The gate this exclusion turns on is a

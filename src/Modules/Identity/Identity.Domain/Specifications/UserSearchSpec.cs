@@ -9,25 +9,26 @@ namespace Identity.Domain.Specifications;
 /// database's default collation for case-insensitive matching. Optional email aliases support equivalent
 /// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
-public sealed class AdminSearchSpec : Specification<global::Identity.Domain.Entities.User>
+public sealed class UserSearchSpec : Specification<global::Identity.Domain.Entities.User>
 {
     private readonly string _search;
     private readonly string? _emailSearchAlias1;
     private readonly string? _emailSearchAlias2;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminSearchSpec"/>.
+    /// Initializes a new instance of <see cref="UserSearchSpec"/>.
     /// </summary>
     /// <param name="search">The case-insensitive search term.</param>
     /// <param name="emailSearchAliases">Optional normalized email aliases (up to two) for IDNA/Unicode matching.</param>
-    public AdminSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
+    public UserSearchSpec(string search, IReadOnlyList<string>? emailSearchAliases = null)
     {
         _search = search.ToLowerInvariant();
-        var aliases = emailSearchAliases
-            ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
-            .Take(2)
-            .Select(alias => alias.ToLowerInvariant())
-            .ToArray()
+        var aliases =
+            emailSearchAliases
+                ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
+                .Take(2)
+                .Select(alias => alias.ToLowerInvariant())
+                .ToArray()
             ?? [];
         _emailSearchAlias1 = aliases.ElementAtOrDefault(0);
         _emailSearchAlias2 = aliases.ElementAtOrDefault(1);
