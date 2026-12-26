@@ -1,13 +1,18 @@
 using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
+using Compliance.Application.Tests.Idempotency;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
+using Compliance.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
+using Core.Infrastructure.Database;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -151,6 +156,91 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         _item.IsIncludedInExport.Should().Be(initial);
         _item.IsAnonymizedOnErasure.Should().Be(initial);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DirectEdit_OmittedRestrictedTextCannotClearStoredValues()
+    {
+        _restrictions["compliance_data_inventory"] =
+        [
+            "ModuleName",
+            "EntityName",
+            "FieldName",
+            "DataCategory",
+            "LegalBasis",
+        ];
+        var command = Command("visible edit") with
+        {
+            ModuleName = null!,
+            EntityName = null!,
+            FieldName = null!,
+            Category = null!,
+            LegalBasis = null!,
+        };
+
+        (await _handler.Handle(command, default)).ShouldBeSuccess();
+
+        _item.ModuleName.Should().Be("Identity");
+        _item.EntityName.Should().Be("User");
+        _item.FieldName.Should().Be("Email");
+        _item.DataCategory.Should().Be("Profile");
+        _item.LegalBasis.Should().Be("Contract");
+        _item.Description.Should().Be("visible edit");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestrictedEdit_PreservesConcurrentChangesToProtectedFields(bool initial)
+    {
+        _restrictions["compliance_data_inventory"] =
+        [
+            "IsErasable",
+            "IsIncludedInExport",
+            "Description",
+        ];
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<TestComplianceDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        TestComplianceDbContext Open() =>
+            new(options, new DatabaseOptions { Provider = "Sqlite" }, _currentUser);
+        await using var writer = Open();
+        await writer.Database.EnsureCreatedAsync();
+        _item.IsAnonymizedOnErasure = initial;
+        _item.IsIncludedInExport = initial;
+        writer.Add(_item);
+        await writer.SaveChangesAsync();
+
+        await using var restricted = Open();
+        var handler = new UpdateDataInventoryCommandHandler(
+            _unitOfWork,
+            new DataInventoryRepository(restricted),
+            _currentUser
+        );
+        // Commit another writer's changes after authorization, before the restricted save.
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                _item.IsAnonymizedOnErasure = !initial;
+                _item.IsIncludedInExport = !initial;
+                _item.Description = "concurrent change";
+                await writer.SaveChangesAsync(ct);
+                return await restricted.SaveChangesAsync(ct);
+            });
+
+        var command = Command(null) with { IsErasable = initial, IsExportable = initial };
+        (await handler.Handle(command, default)).ShouldBeSuccess();
+
+        await using var reader = Open();
+        var saved = await reader.DataInventoryItems.AsNoTracking().SingleAsync(x => x.Id == ItemId);
+        saved.IsAnonymizedOnErasure.Should().Be(!initial);
+        saved.IsIncludedInExport.Should().Be(!initial);
+        saved.Description.Should().Be("concurrent change");
+        saved.LegalBasis.Should().Be(command.LegalBasis);
     }
 
     [Fact]

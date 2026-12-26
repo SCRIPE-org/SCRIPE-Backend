@@ -71,17 +71,25 @@ public sealed class UpdateDataInventoryCommandHandler(
             );
         }
 
-        item.ModuleName = request.ModuleName;
-        item.EntityName = request.EntityName;
-        item.FieldName = request.FieldName;
-        item.DataCategory = request.Category;
+        // GetByIdAsync returns a tracked row. DbSet.Update would also write stale
+        // protected values if another editor changed them after this read.
+        if (!fields.Contains(nameof(request.ModuleName)))
+            item.ModuleName = request.ModuleName;
+        if (!fields.Contains(nameof(request.EntityName)))
+            item.EntityName = request.EntityName;
+        if (!fields.Contains(nameof(request.FieldName)))
+            item.FieldName = request.FieldName;
+        if (!fields.Contains(nameof(request.Category)))
+            item.DataCategory = request.Category;
         if (!fields.Contains(nameof(request.Description)))
             item.Description = request.Description;
-        item.IsAnonymizedOnErasure = request.IsErasable;
-        item.IsIncludedInExport = request.IsExportable;
-        item.LegalBasis = request.LegalBasis;
+        if (!fields.Contains(nameof(request.IsErasable)))
+            item.IsAnonymizedOnErasure = request.IsErasable;
+        if (!fields.Contains(nameof(request.IsExportable)))
+            item.IsIncludedInExport = request.IsExportable;
+        if (!fields.Contains(nameof(request.LegalBasis)))
+            item.LegalBasis = request.LegalBasis;
 
-        repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
