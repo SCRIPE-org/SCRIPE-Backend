@@ -29,13 +29,13 @@
     <PackageReference Include="AstraFlow.Mediator" />
     <PackageReference Include="AstraFlow.OpenTelemetry" />
     <PackageReference Include="AstraFlow.Security" />
-    <PackageReference Include="FluentValidation" Version="12.2.0" />
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-    <PackageReference Include="Scriban" Version="7.4.0" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Scriban" />
     <!-- Allowlist HTML sanitizer (AngleSharp-backed). Replaces the regex denylist that used to
          guard email bodies. See HtmlAllowlistSanitizer for why a denylist is the wrong shape. -->
-    <PackageReference Include="HtmlSanitizer" Version="11.0.90" />
+    <PackageReference Include="HtmlSanitizer" />
   </ItemGroup>
 
   <ItemGroup>

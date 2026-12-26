@@ -19,6 +19,6 @@
     <!-- AstraFlow.Contracts: lets IDomainEvent extend INotification directly,
          enabling domain events to be published via IPublisher without a wrapper adapter. -->
     <PackageReference Include="AstraFlow.Contracts" />
-    <PackageReference Include="Ardalis.Specification" Version="10.0.0" />
+    <PackageReference Include="Ardalis.Specification" />
   </ItemGroup>
 </Project>
