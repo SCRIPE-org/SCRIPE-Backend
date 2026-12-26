@@ -11,7 +11,7 @@ namespace OrganizationCore.Domain.Entities;
 /// <c>EntityDeletedEvent</c> on delete — see <see cref="RaiseDeletedEvent"/>. <c>AggregateRoot</c>
 /// derives from <c>AuditableEntity</c>, so this is additive; it requires
 /// <c>builder.Ignore(e =&gt; e.DomainEvents)</c> in the EF configuration, matching
-/// <c>PartyPersonConfiguration</c>.
+/// <c>PersonProfileConfiguration</c>.
 /// </remarks>
 /// <summary>
 /// Represents the Branch type.

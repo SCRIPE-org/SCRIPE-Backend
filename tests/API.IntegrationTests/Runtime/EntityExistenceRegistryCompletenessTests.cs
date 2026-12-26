@@ -144,7 +144,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IEntityLookupProvider> AllLookupProviders() =>
         [
             new HrmsStaffLookupProvider(null!, null!),
-            new PartyPersonLookupProvider(null!, null!),
+            new PersonProfileLookupProvider(null!, null!),
             new OrganizationProfileLookupProvider(null!, null!),
             new IdentityCustomerAccountLookupProvider(null!, null!),
             new IdentityAdminLookupProvider(null!, null!),

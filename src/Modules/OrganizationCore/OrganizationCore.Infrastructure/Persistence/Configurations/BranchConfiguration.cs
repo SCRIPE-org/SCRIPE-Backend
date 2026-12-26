@@ -15,7 +15,7 @@ public class BranchConfiguration : IEntityTypeConfiguration<Branch>
 
         // Branch became an AggregateRoot so it can raise EntityDeletedEvent. DomainEvents is
         // behaviour, not state -- without this Ignore, EF would try to map the collection and fail
-        // the model build. Same line as PartyPersonConfiguration.
+        // the model build. Same line as PersonProfileConfiguration.
         builder.Ignore(e => e.DomainEvents);
 
         // Tenant-scoped query index (global tenant filter runs on every read)

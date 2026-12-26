@@ -23,7 +23,7 @@ public static class DependencyInjection
         // Answers IEntityExistenceRegistry lookups and registers entity-type metadata for this module's 7 entity types.
         services.AddSingleton<IEntityTypeCatalog, ContactsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, ContactsEntityExistenceChecker>();
-        services.AddScoped<IEntityLookupProvider, PartyPersonLookupProvider>();
+        services.AddScoped<IEntityLookupProvider, PersonProfileLookupProvider>();
         services.AddScoped<IEntityLookupProvider, OrganizationProfileLookupProvider>();
 
         return services;

@@ -28,7 +28,7 @@ public sealed class ContactLookupReader(
     {
         var entityTypeKey = type switch
         {
-            ContactType.Person => PartyPersonLookupProvider.PartyPersonKey,
+            ContactType.Person => PersonProfileLookupProvider.PartyPersonKey,
             ContactType.Organization => OrganizationProfileLookupProvider.PartyOrganizationKey,
             _ => null,
         };

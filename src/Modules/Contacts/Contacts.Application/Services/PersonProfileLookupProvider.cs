@@ -7,7 +7,7 @@ using Core.Application.Localization;
 namespace Contacts.Application.Services;
 
 /// <summary>Safe shared-picker adapter for Person identities.</summary>
-public sealed class PartyPersonLookupProvider(
+public sealed class PersonProfileLookupProvider(
     IContactEntityLookupReader reader,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider

@@ -118,7 +118,7 @@ public sealed class UpdatePersonProfileCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyPersonConfiguration.cs) with a
+        // Pre-empt the DB's real unique index on ContactId (PersonProfileConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
         // this entity's own id so re-saving the same ContactId isn't a false conflict.
         if (
