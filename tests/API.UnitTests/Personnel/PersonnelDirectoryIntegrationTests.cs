@@ -243,6 +243,76 @@ public sealed class PersonnelDirectoryIntegrationTests
         byForeignBranch.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ContactsPersonnelDirectory_RejectsKeysSharedByDifferentPeople(bool reverse)
+    {
+        var tenantId = Guid.NewGuid();
+        var actorA = Guid.NewGuid();
+        var actorB = Guid.NewGuid();
+        var shared = Guid.NewGuid();
+        var profileA = Guid.NewGuid();
+        var contactB = Guid.NewGuid();
+        var sameRow = Guid.NewGuid();
+        await using var db = CreatePartyDb(CreateTenantUser(tenantId, actorA));
+
+        void AddPerson(Guid contactId, Guid profileId, Guid userId, string name)
+        {
+            db.Contacts.Add(
+                new Contact
+                {
+                    Id = contactId,
+                    TenantId = tenantId,
+                    Type = ContactType.Person,
+                    DisplayName = name,
+                    IsActive = true,
+                    LinkedUserId = userId,
+                }
+            );
+            db.PersonProfiles.Add(
+                new PersonProfile
+                {
+                    Id = profileId,
+                    TenantId = tenantId,
+                    ContactId = contactId,
+                    FirstName = name,
+                    LastName = "Coach",
+                    FullName = $"{name} Coach",
+                }
+            );
+        }
+
+        if (reverse)
+            AddPerson(contactB, shared, actorB, "Hana");
+        AddPerson(shared, profileA, actorA, "Omar");
+        if (!reverse)
+            AddPerson(contactB, shared, actorB, "Hana");
+        AddPerson(sameRow, sameRow, Guid.NewGuid(), "Mona");
+        await db.SaveChangesAsync();
+
+        var reader = new ContactsPersonnelDirectoryReader(
+            new PersonProfileRepository(db),
+            new ContactPointRepository(db)
+        );
+        var single = await reader.GetByIdAsync(tenantId, shared);
+        var batch = await reader.GetByIdsAsync(
+            tenantId,
+            [shared, profileA, contactB, shared, sameRow]
+        );
+
+        single.IsFailure.Should().BeTrue();
+        batch.Should().NotContainKey(shared);
+        batch[profileA].IdentityUserId.Should().Be(actorA);
+        batch[contactB].IdentityUserId.Should().Be(actorB);
+        batch[sameRow].PersonnelId.Should().Be(sameRow);
+        (await reader.GetByIdAsync(tenantId, sameRow)).IsSuccess.Should().BeTrue();
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, actorA)).Should().Be(profileA);
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, actorB)).Should().BeNull();
+        (await reader.SearchActiveAsync(tenantId, "Hana")).Should().BeEmpty();
+        (await reader.SearchActiveAsync(tenantId, "Mona")).Should().ContainSingle();
+    }
+
     [Fact]
     public async Task PartyKernelPersonnelDirectoryReader_ResolvesPeopleAndFailsClosedOnMissingOrInvalidBranch()
     {

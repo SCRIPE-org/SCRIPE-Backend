@@ -58,15 +58,16 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
             );
         }
 
-        var row = await ContactsPersonnelLookupHelper
+        var matches = await ContactsPersonnelLookupHelper
             .SelectProjection(
                 ContactsPersonnelLookupHelper
                     .BasePersonQuery(_personRepository, tenantId)
                     .Where(p => p.Id == personnelId || p.ContactId == personnelId)
             )
-            .FirstOrDefaultAsync(ct);
+            .Take(2)
+            .ToListAsync(ct);
 
-        if (row is null)
+        if (matches.Count != 1)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -74,6 +75,7 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
             );
         }
 
+        var row = matches[0];
         var emails = await ContactsPersonnelLookupHelper.LoadEmailsByContactIdsAsync(
             _contactPointRepository,
             tenantId,
@@ -129,17 +131,22 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
         {
             emails.TryGetValue(row.ContactId, out var email);
             var summary = ContactsPersonnelLookupHelper.MapSummary(tenantId, row, email);
-            if (requestedSet.Contains(row.PersonId))
-            {
-                result[row.PersonId] = summary;
-            }
-            if (requestedSet.Contains(row.ContactId))
-            {
-                result.TryAdd(row.ContactId, summary);
-            }
+            AddAlias(row.PersonId, summary);
+            if (row.ContactId != row.PersonId)
+                AddAlias(row.ContactId, summary);
         }
 
         return result;
+
+        void AddAlias(Guid id, PersonnelSummary summary)
+        {
+            // A profile ID can equal another person's contact ID. Never prefer either owner.
+            if (requestedSet.Contains(id) && !result.TryAdd(id, summary))
+            {
+                result.Remove(id);
+                requestedSet.Remove(id);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -154,16 +161,20 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
             return null;
         }
 
-        var links = await ContactsPersonnelLookupHelper
-            .BasePersonQuery(_personRepository, tenantId)
+        var people = ContactsPersonnelLookupHelper.BasePersonQuery(_personRepository, tenantId);
+        var links = await people
             .Where(p =>
                 p.ContactNavigation.IsActive && p.ContactNavigation.LinkedUserId == identityUserId
             )
-            .Select(p => p.Id)
+            .Select(p => new
+            {
+                p.Id,
+                Ambiguous = people.Any(other => other.ContactId == p.Id && other.Id != p.Id),
+            })
             .Take(2)
             .ToListAsync(ct);
 
-        return links.Count == 1 ? links[0] : null;
+        return links.Count == 1 && !links[0].Ambiguous ? links[0].Id : null;
     }
 
     /// <inheritdoc />
@@ -212,9 +223,11 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
         }
 
         var boundedSize = Math.Clamp(pageSize, MinPageSize, MaxPageSize);
-        var query = ContactsPersonnelLookupHelper
-            .BasePersonQuery(_personRepository, tenantId)
-            .Where(p => p.ContactNavigation.IsActive);
+        var people = ContactsPersonnelLookupHelper.BasePersonQuery(_personRepository, tenantId);
+        var query = people.Where(p =>
+            p.ContactNavigation.IsActive
+            && !people.Any(other => other.ContactId == p.Id && other.Id != p.Id)
+        );
 
         if (!string.IsNullOrWhiteSpace(search))
         {
