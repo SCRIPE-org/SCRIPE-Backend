@@ -4,7 +4,7 @@ namespace Identity.Application.DTOs.UserGroup;
 /// Response DTO for a member in a user group.
 /// </summary>
 public sealed record UserGroupMemberResponse(
-    string AdminId,
+    string UserId,
     string? FirstName,
     string? LastName,
     string Username,

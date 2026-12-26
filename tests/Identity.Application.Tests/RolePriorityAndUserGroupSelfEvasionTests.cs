@@ -733,7 +733,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     }
 
     [Fact]
-    public async Task BulkDeleteUserGroups_CascadeAdmins_FailsClosed_WhenCallerAdminRecordMissing()
+    public async Task BulkDeleteUserGroups_CascadeUsers_FailsClosed_WhenCallerAdminRecordMissing()
     {
         var groupId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
@@ -796,7 +796,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         );
 
         var result = await handler.Handle(
-            new BulkDeleteUserGroupsCommand([groupId.ToString()], CascadeAdmins: true),
+            new BulkDeleteUserGroupsCommand([groupId.ToString()], CascadeUsers: true),
             CancellationToken.None
         );
 

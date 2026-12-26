@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Delete a user group (soft delete).
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false)
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeUsers = false)
     : ICommand,
         IWebhookEmitter,
         IInvalidatesCache,

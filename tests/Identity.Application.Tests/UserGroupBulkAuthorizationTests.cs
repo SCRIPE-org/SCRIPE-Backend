@@ -411,7 +411,7 @@ public sealed class UserGroupBulkAuthorizationTests
     }
 
     [Fact]
-    public async Task BulkDelete_CascadeAdmins_DeniesCallerWhoseLowPriorityRoleExpired()
+    public async Task BulkDelete_CascadeUsers_DeniesCallerWhoseLowPriorityRoleExpired()
     {
         var callerId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
@@ -514,7 +514,7 @@ public sealed class UserGroupBulkAuthorizationTests
         );
 
         var result = await handler.Handle(
-            new BulkDeleteUserGroupsCommand(["group"], CascadeAdmins: true),
+            new BulkDeleteUserGroupsCommand(["group"], CascadeUsers: true),
             CancellationToken.None
         );
 

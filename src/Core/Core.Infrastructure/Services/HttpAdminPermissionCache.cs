@@ -29,7 +29,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         try
         {
             var response = await _httpClient.GetFromJsonAsync<HashSet<string>>(
-                $"api/v1/Permissions/internal/admin/{adminId}/permissions",
+                $"api/v1/Permissions/internal/user/{adminId}/permissions",
                 ct
             );
             return response ?? new HashSet<string>();
@@ -48,7 +48,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         try
         {
             var response = await _httpClient.GetFromJsonAsync<List<string>>(
-                $"api/v1/Permissions/internal/admin/{adminId}/roles",
+                $"api/v1/Permissions/internal/user/{adminId}/roles",
                 ct
             );
             return response ?? new List<string>();
@@ -67,7 +67,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         try
         {
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, List<string>>>(
-                $"api/v1/Permissions/internal/admin/{adminId}/restricted-fields",
+                $"api/v1/Permissions/internal/user/{adminId}/restricted-fields",
                 ct
             );
             return response ?? new Dictionary<string, List<string>>();
@@ -86,7 +86,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         try
         {
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, string>>(
-                $"api/v1/Permissions/internal/admin/{adminId}/permission-scopes",
+                $"api/v1/Permissions/internal/user/{adminId}/permission-scopes",
                 ct
             );
             return response ?? new Dictionary<string, string>();
@@ -105,7 +105,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         try
         {
             var response = await _httpClient.GetFromJsonAsync<bool>(
-                $"api/v1/Permissions/internal/admin/{adminId}/is-system-protected",
+                $"api/v1/Permissions/internal/user/{adminId}/is-system-protected",
                 ct
             );
             return response;
