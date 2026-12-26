@@ -943,7 +943,7 @@ public sealed class SudoEngineSecurityTests
         var auditHub = Substitute.For<IAuditHubSubscriptionRegistry>();
         sovereignRepo
             .GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
 
         SetSessionContext(adminId, "jti-deactivate-1");
         var sudoService = CreateSudoService();

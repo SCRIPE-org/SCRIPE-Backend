@@ -17,7 +17,7 @@ namespace Identity.Application.Queries.Tenant;
 /// Executes read operations to resolve the <see cref="GetCurrentAdminSettingsQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetCurrentAdminSettingsQueryHandler
+public sealed class GetCurrentUserSettingsQueryHandler
     : IRequestHandler<GetCurrentAdminSettingsQuery, Result<AdminSettingsResponse>>
 {
     private readonly IUserRepository _adminRepository;
@@ -25,12 +25,12 @@ public sealed class GetCurrentAdminSettingsQueryHandler
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetCurrentAdminSettingsQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetCurrentUserSettingsQueryHandler"/>.
     /// </summary>
     /// <param name="adminRepository">Repository for querying administrator entities.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
-    public GetCurrentAdminSettingsQueryHandler(
+    public GetCurrentUserSettingsQueryHandler(
         IUserRepository adminRepository,
         ICurrentUser currentUser,
         ILocalizer localizer

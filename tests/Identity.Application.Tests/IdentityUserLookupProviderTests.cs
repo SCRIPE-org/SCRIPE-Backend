@@ -32,7 +32,7 @@ namespace Identity.Application.Tests;
 /// record initialiser that no reviewer would flag.
 /// </para>
 /// </summary>
-public class IdentityAdminLookupProviderTests
+public class IdentityUserLookupProviderTests
 {
     private const string AdminKey = "identity.user";
     private const string AdminPermission = "users.view";
@@ -65,7 +65,7 @@ public class IdentityAdminLookupProviderTests
     /// </summary>
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
 
-    public IdentityAdminLookupProviderTests()
+    public IdentityUserLookupProviderTests()
     {
         _restrictedFields
             .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
@@ -213,7 +213,8 @@ public class IdentityAdminLookupProviderTests
             IsActive = true,
         };
 
-    private void Paged(params global::Identity.Domain.Entities.User[] items) => Paged(items.Length, items);
+    private void Paged(params global::Identity.Domain.Entities.User[] items) =>
+        Paged(items.Length, items);
 
     private void Paged(int totalCount, params global::Identity.Domain.Entities.User[] items) =>
         _admins

@@ -15,7 +15,7 @@ namespace OrganizationCore.Application.Tests.Services;
 /// Wave 4.2. The provider that makes <c>organization.team</c> selectable and resolvable.
 ///
 /// <para>
-/// TWO HALVES, for the reason given in <c>IdentityAdminLookupProviderTests</c>: the provider truthfully
+/// TWO HALVES, for the reason given in <c>IdentityUserLookupProviderTests</c>: the provider truthfully
 /// reports a nullable <c>TenantId</c>, the real <see cref="EntityLookupRegistry"/> refuses rows outside
 /// the caller's scope, and "a platform-owned team never reaches a tenant caller's dropdown" is the
 /// conjunction of the two. <c>Team.TenantId</c> is <c>Guid?</c> and <c>Team</c> is

@@ -132,13 +132,13 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
 
         _sovereignRepo
             .GetClubMembershipsAsync(platId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
         _sovereignRepo.CountActivePlatformSuperAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         _sovereignRepo
             .GetClubMembershipsAsync(tenantAdminId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminClubMembershipReadModel(
+                new UserClubMembershipReadModel(
                     MembershipId: Guid.NewGuid(),
                     TenantId: tenantId,
                     TenantName: "Al-Ahly Sporting Club",
@@ -792,7 +792,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         _adminRepo.GetWithRolesAsync(platId, Arg.Any<CancellationToken>()).Returns(platAdmin);
         _sovereignRepo
             .GetClubMembershipsAsync(platId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
         _sovereignRepo.CountActivePlatformSuperAdminsAsync(Arg.Any<CancellationToken>()).Returns(2);
         _sovereignRepo
             .GetResourceUsageCountsAsync(platId, null, Arg.Any<CancellationToken>())

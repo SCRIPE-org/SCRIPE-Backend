@@ -82,7 +82,7 @@ public interface ISovereignAccountRepository
     );
 
     /// <summary>Projects the administrator's tenant and branch memberships.</summary>
-    Task<IReadOnlyList<AdminClubMembershipReadModel>> GetClubMembershipsAsync(
+    Task<IReadOnlyList<UserClubMembershipReadModel>> GetClubMembershipsAsync(
         Guid adminId,
         CancellationToken ct = default
     );

@@ -7,7 +7,7 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// Compile-time source-generated mapper for <see cref="AdminRole"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class AdminRoleMaps
+public static partial class UserRoleMaps
 {
     /// <summary>
     /// Maps an <see cref="UserRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.

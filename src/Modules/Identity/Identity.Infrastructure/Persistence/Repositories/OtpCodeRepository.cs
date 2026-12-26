@@ -266,7 +266,7 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         using var _ = BeginPreAuth(nameof(InvalidateAllForAdminAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByAdminSpec(adminId))
+            .Where(new OtpUnusedByUserSpec(adminId))
             .ToListAsync(ct);
 
         foreach (var code in codes)

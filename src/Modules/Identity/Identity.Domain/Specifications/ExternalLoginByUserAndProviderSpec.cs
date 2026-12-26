@@ -7,17 +7,17 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="ExternalLogin"/> entities by admin ID and provider name.
 /// </summary>
-public sealed class ExternalLoginByAdminAndProviderSpec : Specification<ExternalLogin>
+public sealed class ExternalLoginByUserAndProviderSpec : Specification<ExternalLogin>
 {
     private readonly Guid _adminId;
     private readonly string _providerName;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="ExternalLoginByAdminAndProviderSpec"/>.
+    /// Initializes a new instance of <see cref="ExternalLoginByUserAndProviderSpec"/>.
     /// </summary>
     /// <param name="adminId">The admin identifier to match.</param>
     /// <param name="providerName">The external provider name to match.</param>
-    public ExternalLoginByAdminAndProviderSpec(Guid adminId, string providerName)
+    public ExternalLoginByUserAndProviderSpec(Guid adminId, string providerName)
     {
         _adminId = adminId;
         _providerName = providerName;

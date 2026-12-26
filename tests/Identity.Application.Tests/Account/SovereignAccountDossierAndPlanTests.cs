@@ -52,7 +52,7 @@ public sealed class SovereignAccountDossierAndPlanTests
         _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(new UserPreference { Id = Guid.NewGuid(), UserId = adminId });
         _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
 
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         customFieldService

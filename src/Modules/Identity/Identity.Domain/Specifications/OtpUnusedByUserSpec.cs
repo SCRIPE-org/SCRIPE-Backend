@@ -7,15 +7,15 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters unused <see cref="OtpCode"/> entities by admin ID.
 /// </summary>
-public sealed class OtpUnusedByAdminSpec : Specification<OtpCode>
+public sealed class OtpUnusedByUserSpec : Specification<OtpCode>
 {
     private readonly Guid _adminId;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="OtpUnusedByAdminSpec"/>.
+    /// Initializes a new instance of <see cref="OtpUnusedByUserSpec"/>.
     /// </summary>
     /// <param name="adminId">The admin identifier to match.</param>
-    public OtpUnusedByAdminSpec(Guid adminId) => _adminId = adminId;
+    public OtpUnusedByUserSpec(Guid adminId) => _adminId = adminId;
 
     /// <summary>
     /// Builds the predicate expression matching unused OTP codes for the specified admin.
