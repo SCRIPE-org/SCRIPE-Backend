@@ -5,9 +5,10 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Validator for UpdatePartyPersonCommand.
 /// </summary>
-public sealed class UpdatePartyPersonCommandValidator : AbstractValidator<UpdatePartyPersonCommand>
+public sealed class UpdatePersonProfileCommandValidator
+    : AbstractValidator<UpdatePartyPersonCommand>
 {
-    public UpdatePartyPersonCommandValidator()
+    public UpdatePersonProfileCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
         RuleFor(v => v.ContactId).NotEmpty();

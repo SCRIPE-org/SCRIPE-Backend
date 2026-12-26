@@ -1,4 +1,6 @@
 using AstraFlow.Assertions;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Seeding;
 using Core.Application.Abstractions;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
@@ -6,8 +8,6 @@ using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Seeding;
 
 namespace Contacts.Application.Tests.Seeding;
 
@@ -15,7 +15,7 @@ namespace Contacts.Application.Tests.Seeding;
 /// Verifies idempotent development seeding of SCRIPE internal demo parties and tenant usage
 /// metrics in <see cref="ContactsDevDataSeeder"/>.
 /// </summary>
-public sealed class ScripeInternalPartyDevDataSeederTests
+public sealed class ScripeInternalContactDevDataSeederTests
 {
     /// <summary>
     /// Ensures running <see cref="ContactsDevDataSeeder.SeedDevAsync"/> twice provisions all
@@ -58,10 +58,7 @@ public sealed class ScripeInternalPartyDevDataSeederTests
         await seeder.SeedDevAsync(sp);
         await seeder.SeedDevAsync(sp);
 
-        await using var verifyCtx = new SqlServerContactsDbContext(
-            options,
-            new DatabaseOptions()
-        );
+        await using var verifyCtx = new SqlServerContactsDbContext(options, new DatabaseOptions());
 
         var parties = await verifyCtx
             .Contacts.IgnoreQueryFilters()

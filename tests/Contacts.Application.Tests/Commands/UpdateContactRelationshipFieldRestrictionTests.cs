@@ -17,7 +17,7 @@ using Entity = Contacts.Domain.Entities.ContactRelationship;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyRelationshipCommand"/>'s <c>RelationshipType</c> field -- SCRIPE FLS
+/// <see cref="UpdateContactRelationshipCommand"/>'s <c>RelationshipType</c> field -- SCRIPE FLS
 /// write-path Tier 2 rollout, Contacts module (see
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>).
 ///
@@ -41,7 +41,7 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
 
     private readonly UpdateContactRelationshipCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyRelationshipCommand,
+        UpdateContactRelationshipCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -84,10 +84,10 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
             _currentUser
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result>(
-            _restrictedFieldsResolver,
-            _l
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateContactRelationshipCommand,
+            Result
+        >(_restrictedFieldsResolver, _l);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -98,10 +98,11 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private UpdatePartyRelationshipCommand BuildCommand(ContactRelationshipType relationshipType) =>
-        new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
+    private UpdateContactRelationshipCommand BuildCommand(
+        ContactRelationshipType relationshipType
+    ) => new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
 
-    private Task<Result> RunThroughBehavior(UpdatePartyRelationshipCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateContactRelationshipCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),

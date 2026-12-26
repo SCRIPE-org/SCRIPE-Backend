@@ -31,7 +31,7 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 /// This command is a full replacement, so any field-level restriction blocks the entire update.
 /// This also protects meaningful null/false writes that cannot be distinguished from CLR defaults.
 /// </summary>
-public sealed class UpdatePartyPersonFieldRestrictionTests
+public sealed class UpdatePersonProfileFieldRestrictionTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
@@ -55,7 +55,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     private static readonly DateTime OriginalDateOfBirth = new(2010, 4, 3);
     private const bool OriginalIsMinor = false;
 
-    public UpdatePartyPersonFieldRestrictionTests()
+    public UpdatePersonProfileFieldRestrictionTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]

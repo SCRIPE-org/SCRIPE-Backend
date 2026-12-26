@@ -64,7 +64,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
         _partyRepository
             .GetByIdAsync(newTarget, Arg.Any<CancellationToken>())
             .Returns(new Contacts.Domain.Entities.Contact { Id = newTarget, TenantId = _tenantId });
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             newSource,
             newTarget,
@@ -91,7 +91,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
     {
         // Arrange
 
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             Guid.Empty,
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -117,7 +117,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -146,7 +146,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -177,7 +177,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
@@ -211,7 +211,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
         var existing = new Entity { Id = id, TenantId = _tenantId };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             contactId,
             contactId,
@@ -254,7 +254,7 @@ public sealed class UpdateContactRelationshipCommandHandlerTests
         _partyRepository.GetByIdAsync(sourceId, Arg.Any<CancellationToken>()).Returns(sourceParty);
         _partyRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(targetParty);
 
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             id,
             sourceId,
             targetId,

@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -30,7 +30,7 @@ using Entity = Contacts.Domain.Entities.Contact;
 /// null throughout so the cross-module adapter validation branches are not exercised -- they are
 /// out of scope for this guard.
 /// </summary>
-public sealed class UpdatePartyFieldRestrictionTests
+public sealed class UpdateContactFieldRestrictionTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
@@ -49,7 +49,7 @@ public sealed class UpdatePartyFieldRestrictionTests
     private readonly Guid _tenantId = Guid.NewGuid();
     private const string OriginalDisplayName = "Old Name";
 
-    public UpdatePartyFieldRestrictionTests()
+    public UpdateContactFieldRestrictionTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
@@ -114,7 +114,13 @@ public sealed class UpdatePartyFieldRestrictionTests
     {
         SetRestrictedFields("contacts", "DisplayName");
 
-        var command = new UpdateContactCommand(_id, ContactType.Person, "Attacker Name", null, null);
+        var command = new UpdateContactCommand(
+            _id,
+            ContactType.Person,
+            "Attacker Name",
+            null,
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -124,7 +130,9 @@ public sealed class UpdatePartyFieldRestrictionTests
         error.Message.Should().NotContain("DisplayName");
         _entity.DisplayName.Should().Be(OriginalDisplayName);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) DisplayName restricted, but the resolver's restriction is keyed on a DIFFERENT

@@ -8,7 +8,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Mapping;
 
-public sealed class PartyRelationshipMapsTests
+public sealed class ContactRelationshipMappingRuleTests
 {
     [Fact]
     public void Detail_and_list_map_party_endpoints_to_encrypted_canonical_ids()

@@ -187,10 +187,10 @@ public sealed record ContactRelationshipCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
-/// <see cref="UpdatePartyRelationshipCommand"/>.
+/// <see cref="UpdateContactRelationshipCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyRelationshipCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateContactRelationshipCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRelationshipUpdateWireCommand(
     Guid Id,

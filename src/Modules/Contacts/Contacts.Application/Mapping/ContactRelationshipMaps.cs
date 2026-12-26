@@ -8,7 +8,7 @@ namespace Contacts.Application.Mapping;
 /// Flat ContactRelationship projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Inherits directly from System.Object per AFM001 source generator invariants.
 /// </summary>
-public sealed class PartyRelationshipModel
+public sealed class ContactRelationshipModel
 {
     public string Id { get; set; } = string.Empty;
     public string SourceContactId { get; set; } = string.Empty;
@@ -23,7 +23,7 @@ public sealed class PartyRelationshipModel
 /// <summary>
 /// Compile-time source-generated detail DTO projection for <see cref="ContactRelationship"/> records.
 /// </summary>
-public sealed class PartyRelationshipDto
+public sealed class ContactRelationshipDto
 {
     public string Id { get; set; } = string.Empty;
     public string SourceContactId { get; set; } = string.Empty;
@@ -31,26 +31,26 @@ public sealed class PartyRelationshipDto
     public string RelationshipType { get; set; } = string.Empty;
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityDateTime)
     )]
     public DateTime ValidFrom { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityNullableDateTime)
     )]
     public DateTime? ValidTo { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityDateTime)
     )]
     public DateTime CreatedAt { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityNullableDateTime)
     )]
     public DateTime? ModifiedAt { get; set; }
 }
@@ -58,7 +58,7 @@ public sealed class PartyRelationshipDto
 /// <summary>
 /// Compile-time source-generated list DTO projection for <see cref="ContactRelationship"/> records.
 /// </summary>
-public sealed class PartyRelationshipListDto
+public sealed class ContactRelationshipListDto
 {
     public string Id { get; set; } = string.Empty;
     public string SourceContactId { get; set; } = string.Empty;
@@ -66,20 +66,20 @@ public sealed class PartyRelationshipListDto
     public string RelationshipType { get; set; } = string.Empty;
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityDateTime)
     )]
     public DateTime ValidFrom { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityNullableDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityNullableDateTime)
     )]
     public DateTime? ValidTo { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyRelationshipMaps),
-        nameof(PartyRelationshipMaps.IdentityDateTime)
+        typeof(ContactRelationshipMaps),
+        nameof(ContactRelationshipMaps.IdentityDateTime)
     )]
     public DateTime CreatedAt { get; set; }
 }
@@ -87,15 +87,15 @@ public sealed class PartyRelationshipListDto
 /// <summary>
 /// Compile-time source-generated mapper for <see cref="ContactRelationship"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class PartyRelationshipMaps
+public static partial class ContactRelationshipMaps
 {
-    /// <summary>Maps a <see cref="PartyRelationshipModel"/> to a <see cref="PartyRelationshipDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="ContactRelationshipModel"/> to a <see cref="ContactRelationshipDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyRelationshipDto ToDto(this PartyRelationshipModel model);
+    public static partial ContactRelationshipDto ToDto(this ContactRelationshipModel model);
 
-    /// <summary>Maps a <see cref="PartyRelationshipModel"/> to a <see cref="PartyRelationshipListDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="ContactRelationshipModel"/> to a <see cref="ContactRelationshipListDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyRelationshipListDto ToListDto(this PartyRelationshipModel model);
+    public static partial ContactRelationshipListDto ToListDto(this ContactRelationshipModel model);
 
     /// <summary>Identity converter for <see cref="DateTime"/>.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -103,13 +103,16 @@ public static partial class PartyRelationshipMaps
     /// <summary>Identity converter for nullable <see cref="DateTime"/>.</summary>
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
-    /// <summary>Converts a domain <see cref="ContactRelationship"/> entity into a flat <see cref="PartyRelationshipModel"/>.</summary>
-    public static PartyRelationshipModel ToModel(this ContactRelationship entity, SecureIdMapper ids)
+    /// <summary>Converts a domain <see cref="ContactRelationship"/> entity into a flat <see cref="ContactRelationshipModel"/>.</summary>
+    public static ContactRelationshipModel ToModel(
+        this ContactRelationship entity,
+        SecureIdMapper ids
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        return new PartyRelationshipModel
+        return new ContactRelationshipModel
         {
             Id = ids.Encrypt(entity.Id),
             SourceContactId = ids.Encrypt(entity.SourceContactId),

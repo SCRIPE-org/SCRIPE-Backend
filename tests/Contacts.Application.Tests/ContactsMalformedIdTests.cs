@@ -361,7 +361,7 @@ public sealed class ContactsMalformedIdTests
             Localizer(),
             CurrentUserWithTenant()
         );
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             Guid.Empty,
             Guid.NewGuid(),
             Guid.NewGuid(),

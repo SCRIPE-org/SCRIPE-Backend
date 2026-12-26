@@ -114,7 +114,7 @@ public sealed class ContactRelationshipTenantSecurityTests
             localizer,
             UserWithTenant(userTenant)
         );
-        var request = new UpdatePartyRelationshipCommand(
+        var request = new UpdateContactRelationshipCommand(
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),

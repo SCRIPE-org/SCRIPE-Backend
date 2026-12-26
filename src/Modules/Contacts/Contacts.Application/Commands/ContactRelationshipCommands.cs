@@ -25,7 +25,7 @@ public sealed record CreatePartyRelationshipCommand(
 /// <summary>
 /// Update an existing contactRelationship
 /// </summary>
-public sealed record UpdatePartyRelationshipCommand(
+public sealed record UpdateContactRelationshipCommand(
     Guid Id,
     Guid SourceContactId,
     Guid TargetContactId,

@@ -75,7 +75,7 @@ public sealed class ContactChildIdBoundaryTests
                 Assert.Equal(id, command.Id);
                 Assert.Equal(first, command.ContactId);
                 break;
-            case UpdatePartyRelationshipCommand command:
+            case UpdateContactRelationshipCommand command:
                 Assert.Equal(id, command.Id);
                 Assert.Equal(first, command.SourceContactId);
                 Assert.Equal(second, command.TargetContactId);
@@ -257,10 +257,10 @@ public sealed class ContactChildIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<UpdatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdateContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<UpdateContactRelationshipCommand>());
                 return Result.Success();
             });
         sender

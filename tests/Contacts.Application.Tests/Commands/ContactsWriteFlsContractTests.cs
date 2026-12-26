@@ -32,7 +32,7 @@ public sealed class ContactsWriteFlsContractTests
             typeof(CreatePartyPersonCommand),
             typeof(UpdatePartyPersonCommand),
             typeof(CreatePartyRelationshipCommand),
-            typeof(UpdatePartyRelationshipCommand),
+            typeof(UpdateContactRelationshipCommand),
             typeof(CreatePartyRoleCommand),
             typeof(UpdatePartyRoleCommand),
         };

@@ -1,10 +1,10 @@
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class PartyTenantOwnershipTests
+public sealed class ContactTenantOwnershipTests
 {
     [Fact]
     public void Party_TenantStampingCanInitializeOwnershipButCannotTransferIt()

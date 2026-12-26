@@ -144,7 +144,7 @@ public sealed class ContactRelationshipUpdateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Target Contact ID is invalid.");
 
         return await sender.Send(
-            new UpdatePartyRelationshipCommand(
+            new UpdateContactRelationshipCommand(
                 request.Id,
                 sourceId,
                 targetId,

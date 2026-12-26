@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Contacts.Infrastructure.Persistence.Configurations;
 
-public sealed class PartyTenantUsageConfiguration : IEntityTypeConfiguration<ContactTenantUsage>
+public sealed class ContactTenantUsageConfiguration : IEntityTypeConfiguration<ContactTenantUsage>
 {
     public void Configure(EntityTypeBuilder<ContactTenantUsage> builder)
     {

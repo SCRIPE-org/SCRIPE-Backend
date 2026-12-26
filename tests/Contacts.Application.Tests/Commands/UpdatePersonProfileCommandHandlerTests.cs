@@ -13,7 +13,7 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class UpdatePartyPersonCommandHandlerTests
+public sealed class UpdatePersonProfileCommandHandlerTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
@@ -22,7 +22,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdatePartyPersonCommandHandler _handler;
 
-    public UpdatePartyPersonCommandHandlerTests()
+    public UpdatePersonProfileCommandHandlerTests()
     {
         _handler = new UpdatePartyPersonCommandHandler(
             _repository,
