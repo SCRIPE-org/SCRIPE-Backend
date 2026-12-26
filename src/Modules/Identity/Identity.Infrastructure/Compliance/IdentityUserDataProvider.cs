@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Compliance;
 
 /// <summary>
 /// Exports Identity module PII data for DSR export requests.
-/// Covers: Admin and User profile data, login history, external logins, OTP records.
+/// Covers: User and CustomerAccount profile data, login history, external logins, OTP records.
 /// </summary>
 public class IdentityUserDataProvider(
     IdentityDbContext context,

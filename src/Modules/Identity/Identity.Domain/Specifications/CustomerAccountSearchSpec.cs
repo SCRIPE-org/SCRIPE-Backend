@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Searches <see cref="User"/> entities by username, first name, last name, or email without depending on the
+/// Searches <see cref="CustomerAccount"/> entities by username, first name, last name, or email without depending on the
 /// database's default collation for case-insensitive matching. Optional email aliases support equivalent
 /// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
@@ -26,20 +26,21 @@ public sealed class CustomerAccountSearchSpec : Specification<CustomerAccount>
     )
     {
         _search = search.ToLowerInvariant();
-        var aliases = emailSearchAliases
-            ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
-            .Take(2)
-            .Select(alias => alias.ToLowerInvariant())
-            .ToArray()
+        var aliases =
+            emailSearchAliases
+                ?.Where(alias => !string.IsNullOrWhiteSpace(alias))
+                .Take(2)
+                .Select(alias => alias.ToLowerInvariant())
+                .ToArray()
             ?? [];
         _emailSearchAlias1 = aliases.ElementAtOrDefault(0);
         _emailSearchAlias2 = aliases.ElementAtOrDefault(1);
     }
 
     /// <summary>
-    /// Builds the predicate expression matching users against the search term and email aliases.
+    /// Builds the predicate expression matching customer accounts against the search term and email aliases.
     /// </summary>
-    /// <returns>An expression matching <see cref="User"/> entities by profile fields or email aliases.</returns>
+    /// <returns>An expression matching <see cref="CustomerAccount"/> entities by profile fields or email aliases.</returns>
     public override Expression<Func<CustomerAccount, bool>> ToExpression() =>
         u =>
             u.Username.ToLower().Contains(_search)

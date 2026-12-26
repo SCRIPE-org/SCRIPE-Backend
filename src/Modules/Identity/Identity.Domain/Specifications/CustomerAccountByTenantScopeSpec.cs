@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters <see cref="User"/> entities by a set of accessible tenant IDs.
+/// Filters <see cref="CustomerAccount"/> entities by a set of accessible tenant IDs.
 /// </summary>
 public sealed class CustomerAccountByTenantScopeSpec : Specification<CustomerAccount>
 {
@@ -19,9 +19,9 @@ public sealed class CustomerAccountByTenantScopeSpec : Specification<CustomerAcc
         _tenantIds = tenantIds.ToHashSet();
 
     /// <summary>
-    /// Builds the predicate expression matching users belonging to any accessible tenant.
+    /// Builds the predicate expression matching customer accounts belonging to any accessible tenant.
     /// </summary>
-    /// <returns>An expression matching <see cref="User"/> entities within the tenant scope.</returns>
+    /// <returns>An expression matching <see cref="CustomerAccount"/> entities within the tenant scope.</returns>
     public override Expression<Func<CustomerAccount, bool>> ToExpression() =>
         u => _tenantIds.Contains(u.TenantId);
 }

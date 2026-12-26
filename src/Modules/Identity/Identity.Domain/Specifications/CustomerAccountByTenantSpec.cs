@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters <see cref="User"/> entities by a specific tenant ID.
+/// Filters <see cref="CustomerAccount"/> entities by a specific tenant ID.
 /// </summary>
 public sealed class CustomerAccountByTenantSpec : Specification<CustomerAccount>
 {
@@ -18,9 +18,9 @@ public sealed class CustomerAccountByTenantSpec : Specification<CustomerAccount>
     public CustomerAccountByTenantSpec(Guid tenantId) => _tenantId = tenantId;
 
     /// <summary>
-    /// Builds the predicate expression matching users assigned to the specified tenant.
+    /// Builds the predicate expression matching customer accounts assigned to the specified tenant.
     /// </summary>
-    /// <returns>An expression matching <see cref="User"/> entities by tenant ID.</returns>
+    /// <returns>An expression matching <see cref="CustomerAccount"/> entities by tenant ID.</returns>
     public override Expression<Func<CustomerAccount, bool>> ToExpression() =>
         u => u.TenantId == _tenantId;
 }
