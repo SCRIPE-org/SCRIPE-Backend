@@ -217,9 +217,13 @@ public sealed class RuntimeSecurityMiddlewareTests
         );
         await db.SaveChangesAsync();
 
-        var services = new ServiceCollection().BuildServiceProvider();
-        var cache = Substitute.For<ICacheService>();
         var permCache = Substitute.For<IAdminPermissionCache>();
+        await using var services = new ServiceCollection()
+            .AddSingleton<IntegrationsDbContext>(db)
+            .AddSingleton(Substitute.For<ICacheService>())
+            .AddSingleton(permCache)
+            .BuildServiceProvider();
+
         permCache
             .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(
@@ -266,7 +270,8 @@ public sealed class RuntimeSecurityMiddlewareTests
         httpCtx.Request.Headers["X-API-Key"] = rawKey;
         httpCtx.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
 
-        await apiMw.InvokeAsync(httpCtx, db, cache, permCache);
+        httpCtx.RequestServices = services;
+        await apiMw.InvokeAsync(httpCtx);
         httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         httpCtx.User.Identity?.IsAuthenticated.Should().BeTrue();
         httpCtx.User.FindFirst("tenantId")?.Value.Should().Be(tenantId.ToString());
