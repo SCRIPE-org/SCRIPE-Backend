@@ -72,6 +72,22 @@ public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReade
         return await source.GetByIdsAsync(tenantId, personnelIds, ct);
     }
 
+    public async Task<
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>
+    > GetActiveBranchIdsByPersonnelAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || personnelIds.Count == 0)
+            return ReadOnlyDictionary<Guid, IReadOnlySet<Guid>>.Empty;
+        var source = await ResolveSourceAsync(tenantId, ct);
+        return source is null
+            ? ReadOnlyDictionary<Guid, IReadOnlySet<Guid>>.Empty
+            : await source.GetActiveBranchIdsByPersonnelAsync(tenantId, personnelIds, ct);
+    }
+
     public async Task<Guid?> GetActivePersonnelIdForUserAsync(
         Guid tenantId,
         Guid identityUserId,

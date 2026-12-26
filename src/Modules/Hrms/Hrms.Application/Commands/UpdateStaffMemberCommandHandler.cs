@@ -18,6 +18,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
     : IRequestHandler<UpdateStaffMemberCommand, Result>
 {
     private readonly IStaffMemberRepository _repository;
+    private readonly IDistributedLock? _linkLocks;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly IUserReader _adminReader;
@@ -46,12 +47,14 @@ public sealed partial class UpdateStaffMemberCommandHandler
         ICurrentUser currentUser,
         IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IOperationalScopeCacheStampService? scopeCacheStamp = null
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        IDistributedLock? linkLocks = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _linkLocks = linkLocks;
         _adminReader = adminReader;
         _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
@@ -132,8 +135,8 @@ public sealed partial class UpdateStaffMemberCommandHandler
             }
         }
 
-        var tenantId = entity.TenantId
-            ?? HrmsBranchScopeHelper.ResolveEffectiveTenantId(_currentUser, null);
+        var tenantId =
+            entity.TenantId ?? HrmsBranchScopeHelper.ResolveEffectiveTenantId(_currentUser, null);
         if (!tenantId.HasValue && HasCrossEntityReferences(request))
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
@@ -143,6 +146,28 @@ public sealed partial class UpdateStaffMemberCommandHandler
         if (identityResult.IsFailure)
         {
             return identityResult.Error;
+        }
+
+        await using var lease = new StaffIdentityLinkLease(_linkLocks, _unitOfWork);
+        var requestedLink = identityResult.Value;
+        if (
+            entity.TenantId is Guid linkTenant
+            && (
+                requestedLink != entity.IdentityUserId
+                || !string.IsNullOrEmpty(request.IdentityUserId)
+            )
+        )
+        {
+            if (!await lease.TryAcquireAsync(linkTenant, entity.IdentityUserId, requestedLink, ct))
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    "The staff account link is being updated. Retry the request."
+                );
+            if (
+                requestedLink is Guid userId
+                && await _repository.ExistsByIdentityUserIdAsync(linkTenant, userId, entity.Id, ct)
+            )
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("staffMember"));
         }
 
         if (

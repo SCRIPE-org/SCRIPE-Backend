@@ -1473,6 +1473,25 @@ public sealed class AssignGroupCoachCommandHandler
             );
 
         var staff = staffResult.Value;
+        if (staff.TenantId != tenantId)
+            return Result.Failure<GroupCoachDto>(
+                Error.NotFound("Personnel member not found or inactive.")
+            );
+        if (staff.Source == PersonnelSource.Hrms)
+        {
+            var assignments = await _personnelDirectory.GetActiveBranchIdsByPersonnelAsync(
+                tenantId,
+                [staff.PersonnelId],
+                ct
+            );
+            if (
+                !assignments.TryGetValue(staff.PersonnelId, out var branches)
+                || !branches.Contains(offering.BranchId)
+            )
+                return Result.Failure<GroupCoachDto>(
+                    Error.NotFound("Personnel member not found or inactive.")
+                );
+        }
 
         var qualifiedResult = await _sportsCoreContract.IsCoachQualifiedForSportAsync(
             tenantId,

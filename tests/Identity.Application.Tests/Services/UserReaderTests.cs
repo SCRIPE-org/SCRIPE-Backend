@@ -367,6 +367,143 @@ public sealed class UserReaderTests
             .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
     }
 
+    [Fact]
+    public async Task GetUnambiguousOperationalUserIdsAsync_ExcludesAmbiguousAndIneligibleIds()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        await using var context = IdentityTestDbContextFactory.Create(tenantId);
+
+        var onlyUser = CreateAdmin(tenantId, "only-user");
+        var both = CreateAdmin(tenantId, "both");
+        var deletedCustomer = CreateAdmin(tenantId, "deleted-customer");
+        var inactiveCustomer = CreateAdmin(tenantId, "inactive-customer");
+        var foreignCustomer = CreateAdmin(tenantId, "foreign-customer");
+        var inactiveUser = CreateAdmin(tenantId, "inactive-user");
+        inactiveUser.IsActive = false;
+        var deletedUser = CreateAdmin(tenantId, "deleted-user");
+        deletedUser.IsDeleted = true;
+        var foreignUser = CreateAdmin(foreignTenantId, "foreign-user");
+        var customerOnlyId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+
+        context.Users.AddRange(
+            onlyUser,
+            both,
+            deletedCustomer,
+            inactiveCustomer,
+            foreignCustomer,
+            inactiveUser,
+            deletedUser,
+            foreignUser
+        );
+        context.CustomerAccounts.AddRange(
+            CreateCustomer(both.Id, tenantId, "both"),
+            CreateCustomer(deletedCustomer.Id, tenantId, "deleted", isDeleted: true),
+            CreateCustomer(inactiveCustomer.Id, tenantId, "inactive", isActive: false),
+            CreateCustomer(foreignCustomer.Id, foreignTenantId, "foreign"),
+            CreateCustomer(customerOnlyId, tenantId, "customer-only")
+        );
+        await context.SaveChangesAsync();
+
+        var reader = new UserReader(_repository, context);
+        var result = await reader.GetUnambiguousOperationalUserIdsAsync(
+            tenantId,
+            [
+                onlyUser.Id,
+                onlyUser.Id,
+                both.Id,
+                deletedCustomer.Id,
+                inactiveCustomer.Id,
+                foreignCustomer.Id,
+                inactiveUser.Id,
+                deletedUser.Id,
+                foreignUser.Id,
+                customerOnlyId,
+                missingId,
+                Guid.Empty,
+            ]
+        );
+
+        Assert.Equal(2, result.Count);
+        Assert.Contains(onlyUser.Id, result);
+        Assert.Contains(foreignCustomer.Id, result);
+    }
+
+    [Fact]
+    public async Task GetUnambiguousOperationalUserIdsAsync_FailsClosedOnMissingInputs()
+    {
+        var tenantId = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        Assert.Empty(await _reader.GetUnambiguousOperationalUserIdsAsync(tenantId, [id]));
+
+        await using var context = IdentityTestDbContextFactory.Create(tenantId);
+        var reader = new UserReader(_repository, context);
+        Assert.Empty(await reader.GetUnambiguousOperationalUserIdsAsync(Guid.Empty, [id]));
+        Assert.Empty(await reader.GetUnambiguousOperationalUserIdsAsync(tenantId, []));
+    }
+
+    [Fact]
+    public async Task GetUnambiguousOperationalUserIdsAsync_RejectsAmbientTenantMismatch()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        var databaseName = Guid.NewGuid().ToString("N");
+        var user = CreateAdmin(tenantId, "ambient-scope");
+        await using (var seedContext = IdentityTestDbContextFactory.Create(tenantId, databaseName))
+        {
+            seedContext.Users.Add(user);
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using var foreignContext = IdentityTestDbContextFactory.Create(
+            foreignTenantId,
+            databaseName
+        );
+        var reader = new UserReader(_repository, foreignContext);
+        Assert.Empty(await reader.GetUnambiguousOperationalUserIdsAsync(tenantId, [user.Id]));
+    }
+
+    [Fact]
+    public async Task GetUnambiguousOperationalUserIdsAsync_HandlesMoreThanOneBatch()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var context = IdentityTestDbContextFactory.Create(tenantId);
+        var users = Enumerable
+            .Range(0, 501)
+            .Select(i => CreateAdmin(tenantId, $"batch-{i}"))
+            .ToArray();
+        context.Users.AddRange(users);
+        context.CustomerAccounts.Add(CreateCustomer(users[500].Id, tenantId, "batch-collision"));
+        await context.SaveChangesAsync();
+
+        var result = await new UserReader(
+            _repository,
+            context
+        ).GetUnambiguousOperationalUserIdsAsync(tenantId, users.Select(user => user.Id).ToArray());
+
+        Assert.Equal(500, result.Count);
+        Assert.DoesNotContain(users[500].Id, result);
+        Assert.All(users.Take(500), user => Assert.Contains(user.Id, result));
+    }
+
+    private static CustomerAccount CreateCustomer(
+        Guid id,
+        Guid tenantId,
+        string suffix,
+        bool isDeleted = false,
+        bool isActive = true
+    ) =>
+        new()
+        {
+            Id = id,
+            TenantId = tenantId,
+            Username = $"customer-{suffix}",
+            PasswordHash = "hash",
+            IsDeleted = isDeleted,
+            IsActive = isActive,
+        };
+
     private static global::Identity.Domain.Entities.User CreateAdmin(
         Guid tenantId,
         string suffix,

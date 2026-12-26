@@ -38,6 +38,105 @@ namespace API.UnitTests.Personnel;
 /// </summary>
 public sealed class PersonnelDirectoryIntegrationTests
 {
+    private static IUserReader CreateUserReader(Guid tenantId, params Guid[] verifiedIds)
+    {
+        var users = Substitute.For<IUserReader>();
+        users
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                (IReadOnlySet<Guid>)
+                    call.ArgAt<IReadOnlyCollection<Guid>>(1)
+                        .Where(id => verifiedIds.Contains(id))
+                        .ToHashSet()
+            );
+        return users;
+    }
+
+    [Fact]
+    public async Task HrmsPersonnelDirectory_OnlyRoutesUniqueActiveOperationalLinks()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var unknown = Guid.NewGuid();
+        var duplicate = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        await using var db = CreateHrmsDb(CreateTenantUser(tenantId, userId));
+        StaffMember Member(Guid link, bool active = true) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FirstName = "Local",
+                LastName = "Coach",
+                IdentityUserId = link,
+                HomeBranchId = branchId,
+                IsActive = active,
+            };
+        var allowed = Member(userId);
+        var denied = Member(unknown);
+        var repeated = Member(duplicate);
+        var inactive = Member(userId, false);
+        db.StaffMembers.AddRange(allowed, denied, repeated, Member(duplicate), inactive);
+        await db.SaveChangesAsync();
+        var users = CreateUserReader(tenantId, userId, duplicate);
+        var staff = new StaffMemberRepository(db);
+        var directory = new HrmsPersonnelDirectoryReader(
+            new StaffReader(staff, users),
+            staff,
+            users
+        );
+
+        var single = await directory.GetByIdAsync(tenantId, denied.Id);
+        single.IsSuccess.Should().BeTrue();
+        single.Value.IdentityUserId.Should().BeNull();
+        (await directory.GetByIdAsync(tenantId, repeated.Id))
+            .Value.IdentityUserId.Should()
+            .BeNull();
+        (await directory.GetByIdAsync(tenantId, inactive.Id))
+            .Value.IdentityUserId.Should()
+            .BeNull();
+        (await directory.GetByIdAsync(tenantId, allowed.Id))
+            .Value.IdentityUserId.Should()
+            .Be(userId);
+        (await directory.GetActivePersonnelIdForUserAsync(tenantId, unknown)).Should().BeNull();
+        (await directory.GetAssignedOrganizationUnitIdsForUserAsync(tenantId, unknown))
+            .Should()
+            .BeEmpty();
+
+        users.ClearReceivedCalls();
+        var batch = await directory.GetByIdsAsync(
+            tenantId,
+            [allowed.Id, denied.Id, repeated.Id, inactive.Id]
+        );
+        batch[allowed.Id].IdentityUserId.Should().Be(userId);
+        batch[denied.Id].IdentityUserId.Should().BeNull();
+        batch[repeated.Id].IdentityUserId.Should().BeNull();
+        batch[inactive.Id].IdentityUserId.Should().BeNull();
+        await users
+            .Received(1)
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
+
+        users.ClearReceivedCalls();
+        var results = await directory.SearchActiveAsync(tenantId, branchId: branchId);
+        results.Count.Should().Be(4);
+        results.Single(r => r.IdentityUserId.HasValue).IdentityUserId.Should().Be(userId);
+        await users
+            .Received(1)
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
     [Fact]
     public async Task HrmsPersonnelDirectoryReader_QueriesStaffMembersAndBranchAssignmentsWithTenantIsolation()
     {
@@ -96,9 +195,22 @@ public sealed class PersonnelDirectoryIntegrationTests
 
         var staffRepo = new StaffMemberRepository(db);
         var assignmentRepo = new StaffAssignmentRepository(db);
-        var staffReader = new StaffReader(staffRepo, assignmentRepo);
-        var source = new HrmsPersonnelDirectoryReader(staffReader, staffRepo, assignmentRepo);
+        var users = CreateUserReader(tenantA, userId);
+        var staffReader = new StaffReader(staffRepo, users, assignmentRepo);
+        var source = new HrmsPersonnelDirectoryReader(
+            staffReader,
+            staffRepo,
+            users,
+            assignmentRepo
+        );
 
+        var currentBranches = await source.GetActiveBranchIdsByPersonnelAsync(
+            tenantA,
+            [coach.Id, inactive.Id, foreign.Id]
+        );
+        currentBranches.Count.Should().Be(1);
+        currentBranches[coach.Id].Contains(branchA).Should().BeTrue();
+        currentBranches[coach.Id].Contains(branchB).Should().BeTrue();
         source.Source.Should().Be(PersonnelSource.Hrms);
         source.RequiredFeatureFlag.Should().Be("Hrms.Enabled");
 
@@ -444,9 +556,11 @@ public sealed class PersonnelDirectoryIntegrationTests
 
         var staffRepo = new StaffMemberRepository(hrmsDb);
         var assignmentRepo = new StaffAssignmentRepository(hrmsDb);
+        var users = CreateUserReader(tenantId, userId);
         var hrmsSource = new HrmsPersonnelDirectoryReader(
-            new StaffReader(staffRepo, assignmentRepo),
+            new StaffReader(staffRepo, users, assignmentRepo),
             staffRepo,
+            users,
             assignmentRepo
         );
         var branchReader = Substitute.For<IBranchReader>();
@@ -582,6 +696,80 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
         availableResult.IsSuccess.Should().BeTrue();
         availableResult.Value.Should().ContainSingle(c => c.StaffMemberId == personnelId);
+
+        if (hrmsEnabled)
+        {
+            // The second coach has no operational login. Only a current branch assignment makes
+            // this staff record eligible for selection in the requested group.
+            var otherCoach = new StaffMember
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FirstName = "Other",
+                LastName = "Coach",
+                HomeBranchId = Guid.NewGuid(),
+                IsActive = true,
+            };
+            hrmsDb.StaffMembers.Add(otherCoach);
+            await hrmsDb.SaveChangesAsync();
+            var otherProfile = coachProfile with
+            {
+                Id = Guid.NewGuid(),
+                StaffMemberId = otherCoach.Id,
+            };
+            sportsContract
+                .GetActiveCoachesBySportAsync(tenantId, sportId, Arg.Any<CancellationToken>())
+                .Returns(
+                    Result.Success<IReadOnlyList<CoachSportProfileDto>>([
+                        coachProfile,
+                        otherProfile,
+                    ])
+                );
+            var restricted = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId, branchId),
+                default
+            );
+            restricted.Value.Count.Should().Be(1);
+            restricted.Value.Single().StaffMemberId.Should().Be(personnelId);
+            var forbidden = await assignHandler.Handle(
+                new AssignGroupCoachCommand(groupId, otherCoach.Id, GroupCoachRole.HeadCoach),
+                default
+            );
+            forbidden.IsFailure.Should().BeTrue();
+            forbidden.Error.Code.Should().Be("Error.NotFound");
+
+            scopeResolver
+                .GetAccessibleBranchIdsAsync(
+                    tenantId,
+                    Arg.Any<IReadOnlyCollection<Guid>>(),
+                    Arg.Any<string?>(),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(new[] { branchId });
+            var implicitScope = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId),
+                default
+            );
+            implicitScope.Value.Single().StaffMemberId.Should().Be(personnelId);
+
+            hrmsDb.StaffAssignments.Add(
+                new StaffAssignment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    StaffMemberId = otherCoach.Id.ToString("D"),
+                    OrganizationUnitId = branchId.ToString("D"),
+                    AssignmentType = "Branch",
+                    ValidFrom = DateTime.UtcNow.AddDays(-1),
+                }
+            );
+            await hrmsDb.SaveChangesAsync();
+            var included = await availableHandler.Handle(
+                new GetAvailableCoachesQuery(sportId, branchId),
+                default
+            );
+            included.Value.Count.Should().Be(2);
+        }
 
         academyDb.GroupCoaches.Add(
             new TrainingGroupCoach

@@ -60,6 +60,7 @@ public sealed class SubmitLeaveRequestCommandHandler
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
     private readonly ICurrentUser? _currentUser;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IStaffReader? _staffReader;
 
     public SubmitLeaveRequestCommandHandler(
         ILeaveRequestRepository requestRepository,
@@ -70,7 +71,8 @@ public sealed class SubmitLeaveRequestCommandHandler
         SecureIdMapper ids,
         IScheduleAwareLeaveCalculator? scheduleCalculator = null,
         ICurrentUser? currentUser = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IStaffReader? staffReader = null
     )
     {
         _requestRepository = requestRepository;
@@ -82,6 +84,7 @@ public sealed class SubmitLeaveRequestCommandHandler
         _scheduleCalculator = scheduleCalculator;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
+        _staffReader = staffReader;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(
@@ -120,7 +123,8 @@ public sealed class SubmitLeaveRequestCommandHandler
             _currentUser,
             ct,
             "Operational branch scope denies submitting leave requests for this staff member.",
-            allowSelfService: true
+            allowSelfService: true,
+            staffReader: _staffReader
         );
         if (accessError is not null)
         {

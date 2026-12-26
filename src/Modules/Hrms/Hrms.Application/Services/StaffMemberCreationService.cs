@@ -99,22 +99,29 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                 );
             }
 
-            var adminResult = await _adminReader.GetByIdAsync(
-                tenantId,
-                decryptedIdentityUserId.Value,
-                ct
-            );
-            if (adminResult.IsFailure)
-            {
-                var userResult = await _customerAccountReader.GetByIdAsync(
+            if (
+                !await IdentityUserReferenceValidator.ExistsInExactlyOneFamilyAsync(
+                    _adminReader,
+                    _customerAccountReader,
                     tenantId,
                     decryptedIdentityUserId.Value,
                     ct
-                );
-                if (userResult.IsFailure)
-                {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
-                }
+                )
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+            }
+
+            if (
+                await _repository.ExistsByIdentityUserIdAsync(
+                    tenantId,
+                    decryptedIdentityUserId.Value,
+                    null,
+                    ct
+                )
+            )
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("staffMember"));
             }
 
             identityUserId = decryptedIdentityUserId.Value;

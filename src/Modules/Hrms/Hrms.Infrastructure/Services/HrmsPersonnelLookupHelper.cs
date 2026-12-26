@@ -9,6 +9,63 @@ namespace Hrms.Infrastructure.Services;
 /// </summary>
 internal static class HrmsPersonnelLookupHelper
 {
+    internal static async Task<
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>
+    > LoadActiveBranchIdsAsync(
+        IStaffMemberRepository staffRepository,
+        IStaffAssignmentRepository? assignmentRepository,
+        IIdEncryptionService? idEncryption,
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct
+    )
+    {
+        var branches = new Dictionary<Guid, HashSet<Guid>>();
+        if (tenantId == Guid.Empty || personnelIds.Count == 0)
+            return new Dictionary<Guid, IReadOnlySet<Guid>>();
+
+        foreach (var batch in personnelIds.Where(id => id != Guid.Empty).Distinct().Chunk(500))
+        {
+            var staff = await staffRepository
+                .AsNoTracking()
+                .Where(s =>
+                    s.TenantId == tenantId && s.IsActive && !s.IsDeleted && batch.Contains(s.Id)
+                )
+                .Select(s => new { s.Id, s.HomeBranchId })
+                .ToListAsync(ct);
+            foreach (var member in staff)
+            {
+                branches[member.Id] =
+                    member.HomeBranchId is Guid home && home != Guid.Empty ? [home] : [];
+            }
+        }
+
+        if (branches.Count != 0 && assignmentRepository is not null)
+        {
+            var utcNow = DateTime.UtcNow;
+            var assignments = assignmentRepository
+                .AsNoTracking()
+                .Where(a =>
+                    a.TenantId == tenantId
+                    && !a.IsDeleted
+                    && a.ValidFrom <= utcNow
+                    && (a.ValidTo == null || a.ValidTo >= utcNow)
+                )
+                .Select(a => new { a.StaffMemberId, a.OrganizationUnitId })
+                .AsAsyncEnumerable();
+            await foreach (var row in assignments.WithCancellation(ct))
+            {
+                if (
+                    TryParseIdentifier(idEncryption, row.StaffMemberId, out var staffId)
+                    && branches.TryGetValue(staffId, out var units)
+                    && TryParseIdentifier(idEncryption, row.OrganizationUnitId, out var unitId)
+                )
+                    units.Add(unitId);
+            }
+        }
+        return branches.ToDictionary(pair => pair.Key, pair => (IReadOnlySet<Guid>)pair.Value);
+    }
+
     internal static async Task<HashSet<Guid>> LoadAssignedStaffIdsForBranchAsync(
         IStaffAssignmentRepository? assignmentRepository,
         IIdEncryptionService? idEncryption,

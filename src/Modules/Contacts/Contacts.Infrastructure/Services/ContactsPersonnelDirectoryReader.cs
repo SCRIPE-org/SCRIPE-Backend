@@ -167,6 +167,16 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetActiveBranchIdsByPersonnelAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>>(
+            ReadOnlyDictionary<Guid, IReadOnlySet<Guid>>.Empty
+        );
+
+    /// <inheritdoc />
     public Task<IReadOnlyCollection<Guid>> GetAssignedOrganizationUnitIdsForUserAsync(
         Guid tenantId,
         Guid identityUserId,

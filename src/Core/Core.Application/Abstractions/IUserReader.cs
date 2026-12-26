@@ -32,6 +32,17 @@ public interface IUserReader
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Resolves legacy untyped identifiers only when they identify an active, non-deleted
+    /// tenant user and no customer account with the same identifier in that tenant.
+    /// Filtered or deleted customer accounts still make an identifier ambiguous.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetUnambiguousOperationalUserIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> candidateIds,
+        CancellationToken ct = default
+    );
+
     Task<IReadOnlyList<UserSummary>> GetUsersWithPermissionAsync(
         Guid tenantId,
         string permission,
