@@ -371,7 +371,7 @@ public sealed class ComplianceDashboardReportAndProjectionTests
             projected,
             requestedFormat: CoreDocumentFormat.Csv
         );
-        var summary = csv.Sections.Single().Rows.Last()["detailSummary"]!;
+        var summary = csv.Sections!.Single().Rows[^1]["detailSummary"]!;
         foreach (var output in new[] { json, summary })
         {
             if (restrictedFlag == "MissingResolver")

@@ -56,11 +56,13 @@ public sealed class UpdateDataInventoryCommandHandler(
         if (
             FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields)
             || (
-                fields.Contains(nameof(request.IsErasable))
+                request.IsErasable.HasValue
+                && fields.Contains(nameof(request.IsErasable))
                 && item.IsAnonymizedOnErasure != request.IsErasable
             )
             || (
-                fields.Contains(nameof(request.IsExportable))
+                request.IsExportable.HasValue
+                && fields.Contains(nameof(request.IsExportable))
                 && item.IsIncludedInExport != request.IsExportable
             )
         )
@@ -81,12 +83,12 @@ public sealed class UpdateDataInventoryCommandHandler(
             item.FieldName = request.FieldName;
         if (!fields.Contains(nameof(request.Category)))
             item.DataCategory = request.Category;
-        if (!fields.Contains(nameof(request.Description)))
+        if (!request.DescriptionOmitted && !fields.Contains(nameof(request.Description)))
             item.Description = request.Description;
-        if (!fields.Contains(nameof(request.IsErasable)))
-            item.IsAnonymizedOnErasure = request.IsErasable;
-        if (!fields.Contains(nameof(request.IsExportable)))
-            item.IsIncludedInExport = request.IsExportable;
+        if (request.IsErasable is bool erase && !fields.Contains(nameof(request.IsErasable)))
+            item.IsAnonymizedOnErasure = erase;
+        if (request.IsExportable is bool export && !fields.Contains(nameof(request.IsExportable)))
+            item.IsIncludedInExport = export;
         if (!fields.Contains(nameof(request.LegalBasis)))
             item.LegalBasis = request.LegalBasis;
 
