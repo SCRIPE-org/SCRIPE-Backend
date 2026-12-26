@@ -31,11 +31,11 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
     /// <inheritdoc />
     public async Task<IReadOnlySet<Guid>> GetMemberTeamIdsAsync(
         Guid tenantId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || adminId == Guid.Empty)
+        if (tenantId == Guid.Empty || userId == Guid.Empty)
         {
             return new HashSet<Guid>();
         }
@@ -48,7 +48,7 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
             .AsNoTracking()
             .Where(m =>
                 m.TenantId == tenantId
-                && m.AdminId == adminId
+                && m.UserId == userId
                 && !m.IsDeleted
                 && m.IsActive
                 && m.RevokedAtUtc == null
@@ -67,11 +67,11 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
     /// <inheritdoc />
     public async Task<IReadOnlySet<Guid>> GetLedTeamIdsAsync(
         Guid tenantId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || adminId == Guid.Empty)
+        if (tenantId == Guid.Empty || userId == Guid.Empty)
         {
             return new HashSet<Guid>();
         }
@@ -84,7 +84,7 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
             .AsNoTracking()
             .Where(m =>
                 m.TenantId == tenantId
-                && m.AdminId == adminId
+                && m.UserId == userId
                 && m.IsLead
                 && !m.IsDeleted
                 && m.IsActive
@@ -102,22 +102,22 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>> GetLedTeamMemberAdminIdsAsync(
+    public async Task<IReadOnlySet<Guid>> GetLedTeamMemberUserIdsAsync(
         Guid tenantId,
-        Guid leadAdminId,
+        Guid leadUserId,
         CancellationToken ct = default
     )
     {
-        var ledTeamIds = await GetLedTeamIdsAsync(tenantId, leadAdminId, ct);
+        var ledTeamIds = await GetLedTeamIdsAsync(tenantId, leadUserId, ct);
         if (ledTeamIds.Count == 0)
         {
             return new HashSet<Guid>();
         }
 
-        using var scope = BeginResolution("TeamMembershipReader.GetLedTeamMemberAdminIdsAsync");
+        using var scope = BeginResolution("TeamMembershipReader.GetLedTeamMemberUserIdsAsync");
         var now = DateTime.UtcNow;
 
-        var memberAdminIds = await _db
+        var memberUserIds = await _db
             .TeamMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m =>
@@ -129,15 +129,15 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
                 && m.ValidFromUtc <= now
                 && (m.ValidToUtc == null || m.ValidToUtc > now)
             )
-            .Select(m => m.AdminId)
+            .Select(m => m.UserId)
             .Distinct()
             .ToListAsync(ct);
 
-        return memberAdminIds.ToHashSet();
+        return memberUserIds.ToHashSet();
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>> GetTeamMemberAdminIdsAsync(
+    public async Task<IReadOnlySet<Guid>> GetTeamMemberUserIdsAsync(
         Guid tenantId,
         Guid teamId,
         CancellationToken ct = default
@@ -148,10 +148,10 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
             return new HashSet<Guid>();
         }
 
-        using var scope = BeginResolution("TeamMembershipReader.GetTeamMemberAdminIdsAsync");
+        using var scope = BeginResolution("TeamMembershipReader.GetTeamMemberUserIdsAsync");
         var now = DateTime.UtcNow;
 
-        var memberAdminIds = await _db
+        var memberUserIds = await _db
             .TeamMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m =>
@@ -163,15 +163,15 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
                 && m.ValidFromUtc <= now
                 && (m.ValidToUtc == null || m.ValidToUtc > now)
             )
-            .Select(m => m.AdminId)
+            .Select(m => m.UserId)
             .Distinct()
             .ToListAsync(ct);
 
-        return memberAdminIds.ToHashSet();
+        return memberUserIds.ToHashSet();
     }
 
     /// <inheritdoc />
-    public async Task<Guid?> GetTeamLeadAdminIdAsync(
+    public async Task<Guid?> GetTeamLeadUserIdAsync(
         Guid tenantId,
         Guid teamId,
         CancellationToken ct = default
@@ -182,7 +182,7 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
             return null;
         }
 
-        using var scope = BeginResolution("TeamMembershipReader.GetTeamLeadAdminIdAsync");
+        using var scope = BeginResolution("TeamMembershipReader.GetTeamLeadUserIdAsync");
         var now = DateTime.UtcNow;
 
         return await _db
@@ -199,7 +199,7 @@ public sealed class TeamMembershipReader : ITeamMembershipReader
                 && (m.ValidToUtc == null || m.ValidToUtc > now)
             )
             .OrderBy(m => m.ValidFromUtc)
-            .Select(m => (Guid?)m.AdminId)
+            .Select(m => (Guid?)m.UserId)
             .FirstOrDefaultAsync(ct);
     }
 }

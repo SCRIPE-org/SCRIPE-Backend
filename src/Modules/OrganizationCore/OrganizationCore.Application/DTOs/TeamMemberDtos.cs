@@ -3,7 +3,7 @@ namespace OrganizationCore.Application.DTOs;
 public sealed record TeamMemberResponse(
     string Id,
     string TeamId,
-    string AdminId,
+    string UserId,
     string? StaffMemberId,
     bool IsLead,
     DateTime ValidFromUtc,
@@ -12,7 +12,7 @@ public sealed record TeamMemberResponse(
 );
 
 public sealed record UpsertTeamMemberRequest(
-    string AdminId,
+    string UserId,
     string? StaffMemberId = null,
     bool IsLead = false,
     DateTime? ValidFromUtc = null,

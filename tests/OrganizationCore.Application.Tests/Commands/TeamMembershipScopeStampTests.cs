@@ -110,11 +110,11 @@ public sealed class TeamMembershipScopeStampTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             TeamId = teamId,
-            AdminId = targetAdminId,
+            UserId = targetAdminId,
             IsActive = true,
         };
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(existing);
 
         var updateResult = await upsertHandler.Handle(
@@ -226,14 +226,14 @@ public sealed class TeamMembershipScopeStampTests
                 )
             );
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 new TeamMembership
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TeamId = teamId,
-                    AdminId = targetAdminId,
+                    UserId = targetAdminId,
                     IsActive = true,
                 }
             );
@@ -508,14 +508,12 @@ public sealed class TeamMembershipScopeStampTests
         var grantedEvt = created!
             .DomainEvents.OfType<TeamMembershipScopeChangedEvent>()
             .Should()
-            .ContainSingle(e =>
-                !e.IsRevoked && e.AdminId == targetAdminId && e.TenantId == tenantId
-            )
+            .ContainSingle(e => !e.IsRevoked && e.UserId == targetAdminId && e.TenantId == tenantId)
             .Subject;
 
         created.ClearDomainEvents();
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
             .Returns(created);
 
         var revokeHandler = new RevokeTeamMemberCommandHandler(
@@ -538,7 +536,7 @@ public sealed class TeamMembershipScopeStampTests
         var revokedEvt = created
             .DomainEvents.OfType<TeamMembershipScopeChangedEvent>()
             .Should()
-            .ContainSingle(e => e.IsRevoked && e.AdminId == targetAdminId && e.TenantId == tenantId)
+            .ContainSingle(e => e.IsRevoked && e.UserId == targetAdminId && e.TenantId == tenantId)
             .Subject;
 
         // Outbox processor replay reconciles stamp once Redis recovers without re-executing command handlers
@@ -554,5 +552,42 @@ public sealed class TeamMembershipScopeStampTests
             .Received(3)
             .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
         await navStamp.Received(1).BumpUserAsync(targetAdminId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void TeamMembershipScopeChangedEvent_ShouldRoundTripUserId_ThroughCamelCaseOutboxJson()
+    {
+        var membershipId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var evt = new TeamMembershipScopeChangedEvent(
+            MembershipId: membershipId,
+            TenantId: tenantId,
+            TeamId: teamId,
+            UserId: userId,
+            IsRevoked: true
+        );
+
+        var options = new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
+        };
+        var json = System.Text.Json.JsonSerializer.Serialize(evt, options);
+        json.Should().Contain("\"userId\"");
+        json.Should().NotContain("\"adminId\"");
+
+        var roundTripped =
+            System.Text.Json.JsonSerializer.Deserialize<TeamMembershipScopeChangedEvent>(
+                json,
+                options
+            );
+        roundTripped.Should().NotBeNull();
+        roundTripped!.UserId.Should().Be(userId);
+        roundTripped.TenantId.Should().Be(tenantId);
+        roundTripped.TeamId.Should().Be(teamId);
+        roundTripped.MembershipId.Should().Be(membershipId);
+        roundTripped.IsRevoked.Should().BeTrue();
     }
 }

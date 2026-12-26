@@ -1,6 +1,8 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
@@ -26,10 +28,12 @@ namespace API.Controllers;
 public class TeamsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public TeamsController(ISender mediator)
+    public TeamsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -46,8 +50,7 @@ public class TeamsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
 
         var query = new GetTeamsQuery(page, pageSize, search, sortBy, sortDirection);
         var result = await _mediator.Send(query, ct);
@@ -153,7 +156,7 @@ public class TeamsController : ControllerBase
         var result = await _mediator.Send(
             new UpsertTeamMemberCommand(
                 id,
-                request.AdminId,
+                request.UserId,
                 request.StaffMemberId,
                 request.IsLead,
                 request.ValidFromUtc,
@@ -165,17 +168,20 @@ public class TeamsController : ControllerBase
     }
 
     /// <summary>
-    /// Revoke an admin's membership from a team.
+    /// Revoke a user's membership from a team.
     /// </summary>
-    [HttpDelete("{id}/members/{adminId}")]
+    [HttpDelete("{id}/members/{userId}")]
     [PermissionRequired("teams.update")]
     public async Task<IActionResult> RevokeMember(
         string id,
-        string adminId,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid userId,
         CancellationToken ct = default
     )
     {
-        var result = await _mediator.Send(new RevokeTeamMemberCommand(id, adminId), ct);
+        var result = await _mediator.Send(
+            new RevokeTeamMemberCommand(id, _idEncryption.Encrypt(userId)),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }

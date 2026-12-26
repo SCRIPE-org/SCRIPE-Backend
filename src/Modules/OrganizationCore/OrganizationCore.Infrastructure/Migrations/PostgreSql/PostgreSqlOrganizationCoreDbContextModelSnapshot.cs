@@ -653,9 +653,9 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("admin_id");
+                        .HasColumnName("user_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -728,14 +728,14 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("TenantId", "AdminId");
+                    b.HasIndex("TenantId", "UserId");
 
                     b.HasIndex("TenantId", "TeamId");
 
-                    b.HasIndex("TenantId", "AdminId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+                    b.HasIndex("TenantId", "UserId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
 
-                    b.HasIndex("TenantId", "TeamId", "AdminId")
+                    b.HasIndex("TenantId", "TeamId", "UserId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "TeamId", "IsActive")
