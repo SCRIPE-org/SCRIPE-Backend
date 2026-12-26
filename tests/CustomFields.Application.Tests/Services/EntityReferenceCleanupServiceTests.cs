@@ -1,10 +1,15 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
+using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Services;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Services;
 
@@ -360,5 +365,123 @@ public class EntityReferenceCleanupServiceTests
         mine.ValueTargetEntityId.Should().BeNull();
         theirs.ValueTargetEntityId.Should().BeNull();
         globalRow.ValueTargetEntityId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ClearReferencesToAsync_RelationalProvider_ClearsMatchingRowsAndPreservesConcurrentTargetReplacement()
+    {
+        var deletedTarget = Guid.NewGuid();
+        var liveReplacementTarget = Guid.NewGuid();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        static SqlServerCustomFieldsDbContext CreateSqliteContext(
+            SqliteConnection conn,
+            Guid? tenantId
+        )
+        {
+            var options = new DbContextOptionsBuilder<SqlServerCustomFieldsDbContext>()
+                .UseSqlite(conn)
+                .Options;
+            var currentUser = Substitute.For<ICurrentUser>();
+            currentUser.TenantId.Returns(tenantId);
+            return new SqlServerCustomFieldsDbContext(options, new DatabaseOptions(), currentUser);
+        }
+
+        var fieldId = Guid.NewGuid();
+        var versionId = Guid.NewGuid();
+        Guid clearedLegacyId;
+        Guid clearedCurrentId;
+        Guid concurrentlyReplacedCurrentId;
+        await using (var seed = CreateSqliteContext(connection, TenantId))
+        {
+            await seed.Database.EnsureCreatedAsync();
+            seed.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = TenantId,
+                    EntityTypeKey = OwnerKey,
+                    Key = "manager",
+                    LabelEn = "Manager",
+                    ValueType = CustomFieldValueType.EntityReference,
+                }
+            );
+            seed.FieldDefinitions.Add(
+                new FieldDefinition
+                {
+                    Id = fieldId,
+                    TenantId = TenantId,
+                    EntityTypeKey = OwnerKey,
+                    StableKey = "manager",
+                    LabelEn = "Manager",
+                    Status = FieldDefinitionStatus.Published,
+                    ConcurrencyStamp = Guid.NewGuid(),
+                }
+            );
+            seed.FieldVersions.Add(
+                new FieldVersion
+                {
+                    Id = versionId,
+                    FieldDefinitionId = fieldId,
+                    VersionNumber = 1,
+                    Status = FieldVersionStatus.Published,
+                    ValueType = CustomFieldValueType.EntityReference,
+                }
+            );
+            var legacy = LegacyReference(deletedTarget, TenantId);
+            legacy.CustomFieldId = fieldId;
+            var clearedCurrent = CurrentReference(deletedTarget, TenantId);
+            clearedCurrent.FieldDefinitionId = fieldId;
+            clearedCurrent.FieldVersionId = versionId;
+            var replacedCurrent = CurrentReference(deletedTarget, TenantId);
+            replacedCurrent.FieldDefinitionId = fieldId;
+            replacedCurrent.FieldVersionId = versionId;
+            clearedLegacyId = legacy.Id;
+            clearedCurrentId = clearedCurrent.Id;
+            concurrentlyReplacedCurrentId = replacedCurrent.Id;
+            seed.CustomFieldValues.Add(legacy);
+            seed.EntityFieldValues.AddRange(clearedCurrent, replacedCurrent);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var cleanupContext = CreateSqliteContext(connection, tenantId: null);
+        // Simulate a stale tracked snapshot inside the cleanup scope before the concurrent write commits.
+        _ = await cleanupContext
+            .EntityFieldValues.IgnoreQueryFilters()
+            .SingleAsync(v => v.Id == concurrentlyReplacedCurrentId);
+
+        await using (var concurrentWriter = CreateSqliteContext(connection, TenantId))
+        {
+            var row = await concurrentWriter.EntityFieldValues.SingleAsync(v =>
+                v.Id == concurrentlyReplacedCurrentId
+            );
+            row.ValueTargetEntityTypeKey = "organization.team";
+            row.ValueTargetEntityId = liveReplacementTarget;
+            await concurrentWriter.SaveChangesAsync();
+        }
+
+        var result = await Service(cleanupContext)
+            .ClearReferencesToAsync(TargetKey, deletedTarget, default);
+
+        result.CustomFieldValuesCleared.Should().Be(1);
+        result.EntityFieldValuesCleared.Should().Be(1);
+
+        await using var verify = CreateSqliteContext(connection, TenantId);
+        var verifyLegacy = await verify.CustomFieldValues.SingleAsync(v => v.Id == clearedLegacyId);
+        verifyLegacy.ValueTargetEntityTypeKey.Should().BeNull();
+        verifyLegacy.ValueTargetEntityId.Should().BeNull();
+
+        var verifyCleared = await verify.EntityFieldValues.SingleAsync(v =>
+            v.Id == clearedCurrentId
+        );
+        verifyCleared.ValueTargetEntityTypeKey.Should().BeNull();
+        verifyCleared.ValueTargetEntityId.Should().BeNull();
+
+        var verifyReplaced = await verify.EntityFieldValues.SingleAsync(v =>
+            v.Id == concurrentlyReplacedCurrentId
+        );
+        verifyReplaced.ValueTargetEntityTypeKey.Should().Be("organization.team");
+        verifyReplaced.ValueTargetEntityId.Should().Be(liveReplacementTarget);
     }
 }
