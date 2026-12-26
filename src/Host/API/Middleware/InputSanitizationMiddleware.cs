@@ -18,6 +18,8 @@ public class InputSanitizationOptions
         "/api/v1/webhooks/", // Webhook payloads need raw body for HMAC
         "/api/stripe-webhooks", // Stripe standard webhook — raw body required for HMAC
         "/api/stripe-connect-webhooks", // Stripe Connect webhook — raw body required for HMAC
+        "/api/paymob-webhooks", // Paymob webhook — raw body required for HMAC-SHA512
+        "/api/paypal-webhooks", // PayPal webhook — raw body required for signature verification
         "/connect/", // OpenIddict OIDC endpoints handle their own validation
     ];
 

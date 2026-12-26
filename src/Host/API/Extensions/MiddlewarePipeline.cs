@@ -325,24 +325,24 @@ public static class MiddlewarePipeline
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();
 
+        // Request logging for audit trail (outer to ETagMiddleware so 304 responses log as 304)
+        app.UseRequestLogging();
+
+        // ETag middleware wraps FieldProjectionMiddleware so ETags hash the projected FLS body
+        // and never leak hashes of restricted fields.
+        app.UseMiddleware<ETagMiddleware>();
+
         // Filter sensitive fields from responses based on user role
         app.UseMiddleware<FieldProjectionMiddleware>();
 
-        // Request logging for audit trail (after auth so we have user info)
-        app.UseRequestLogging();
-
         app.MapHealthCheckEndpoints();
-
-        // ETag middleware (wraps controller execution)
-        app.UseMiddleware<ETagMiddleware>();
 
         app.MapControllers();
 
         // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
         // Only map when metrics are enabled — MeterProvider is not registered otherwise
-        var observabilityOptions = configuration
-            .GetSection(ObservabilityOptions.SectionName)
-            .Get<ObservabilityOptions>()
+        var observabilityOptions =
+            configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>()
             ?? new ObservabilityOptions();
         if (observabilityOptions.EnableMetrics)
         {

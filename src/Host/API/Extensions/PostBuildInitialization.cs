@@ -67,47 +67,21 @@ public static class PostBuildInitialization
             .CreateLogger("SCRIPE.Startup");
 
         // ═══════════════════════════════════════════════════════════
-        // Entitlements safety check: warn if NoOpFeatureChecker is active
-        // NoOp makes ALL features appear enabled/unlimited — dangerous if
-        // the Entitlements module is supposed to be loaded but failed silently.
+        // Entitlements & signup safety guards:
+        // NoOpFeatureChecker makes ALL features appear enabled/unlimited;
+        // NoOpPublicEditionProvider silently empties public signup editions.
+        // Fail fast in Production; log critical outside Production.
         // ═══════════════════════════════════════════════════════════
-        var featureChecker = app.Services.GetService<IFeatureChecker>();
-        if (featureChecker is NoOpFeatureChecker)
-        {
-            startupLogger.LogCritical(
-                "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. "
-                    + "All features appear ENABLED and all quotas are UNLIMITED for every tenant. "
-                    + "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. "
-                    + "This is a production risk — subscriptions will NOT be enforced."
-            );
-        }
+        ValidateRequiredRuntimeProviders(
+            app.Services,
+            app.Environment,
+            startupLogger,
+            app.Configuration
+        );
 
-        // ═══════════════════════════════════════════════════════════
-        // Self-service signup guard (§3.10):
-        // The signup flow (RegisterTenantSelfServiceCommand + SelfServiceSignupController)
-        // calls IPublicEditionProvider to resolve which editions the user can select.
-        //
-        // ═══════════════════════════════════════════════════════════
-        // Scoped-service advisory checks:
-        // Both IPublicEditionProvider and ISignupSessionRepository are registered
-        // as *scoped* services, so they MUST be resolved from a temporary scope —
-        // resolving from the root provider throws InvalidOperationException.
-        // ═══════════════════════════════════════════════════════════
         using (var scope = app.Services.CreateScope())
         {
             var sp = scope.ServiceProvider;
-
-            var publicEditionProvider = sp.GetService<IPublicEditionProvider>();
-            if (publicEditionProvider is NoOpPublicEditionProvider)
-            {
-                startupLogger.LogCritical(
-                    "SIGNUP SAFETY: IPublicEditionProvider is NoOpPublicEditionProvider. "
-                        + "The self-service signup flow (/api/signup/*) will return an empty editions list — "
-                        + "users cannot select a subscription plan and signup will silently fail. "
-                        + "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") "
-                        + "or register a custom IPublicEditionProvider implementation."
-                );
-            }
 
             var stripeSecret = app.Configuration["Stripe:WebhookSecret"];
             if (!string.IsNullOrWhiteSpace(stripeSecret))
@@ -286,5 +260,81 @@ public static class PostBuildInitialization
         );
         startupLogger.LogDebug("Completed InitializeDatabaseSchemasAsync.");
         return;
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="IFeatureChecker"/> and (for roles hosting Entitlements or public
+    /// signup) <see cref="IPublicEditionProvider"/> do not resolve to fail-open NoOp
+    /// implementations. Always logs critical; throws in Production for required providers.
+    /// </summary>
+    public static void ValidateRequiredRuntimeProviders(
+        IServiceProvider rootServices,
+        IHostEnvironment environment,
+        ILogger startupLogger,
+        IConfiguration? configuration = null,
+        string? moduleName = null
+    )
+    {
+        var featureChecker = rootServices.GetService<IFeatureChecker>();
+        if (featureChecker is NoOpFeatureChecker)
+        {
+            const string message =
+                "ENTITLEMENTS SAFETY: IFeatureChecker is NoOpFeatureChecker. "
+                + "All features appear ENABLED and all quotas are UNLIMITED for every tenant. "
+                + "If the Entitlements module should be active, verify module loading, DB configuration, and DI registration. "
+                + "This is a production risk — subscriptions will NOT be enforced.";
+
+            startupLogger.LogCritical(message);
+            if (environment.IsProduction())
+            {
+                throw new InvalidOperationException(message);
+            }
+        }
+
+        using var scope = rootServices.CreateScope();
+        var publicEditionProvider = scope.ServiceProvider.GetService<IPublicEditionProvider>();
+        if (publicEditionProvider is NoOpPublicEditionProvider)
+        {
+            const string message =
+                "SIGNUP SAFETY: IPublicEditionProvider is NoOpPublicEditionProvider. "
+                + "The self-service signup flow (/api/signup/*) will return an empty editions list — "
+                + "users cannot select a subscription plan and signup will silently fail. "
+                + "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") "
+                + "or register a custom IPublicEditionProvider implementation.";
+
+            var effectiveModuleName =
+                moduleName ?? Environment.GetEnvironmentVariable("MODULE_NAME");
+            var isMonolith = string.IsNullOrWhiteSpace(effectiveModuleName);
+            var signupEnabled = configuration?.GetValue<bool>("Signup:Enabled", true) ?? true;
+            var configuredServices =
+                configuration is null || isMonolith
+                    ? []
+                    : configuration
+                        .GetSection($"Architecture:ServerRoles:{effectiveModuleName}:Services")
+                        .GetChildren()
+                        .Select(s => s.Value)
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .ToList();
+            var hostsSignupOrEntitlements =
+                isMonolith
+                || effectiveModuleName!.Equals("Entitlements", StringComparison.OrdinalIgnoreCase)
+                || configuredServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase)
+                || (
+                    signupEnabled
+                    && (
+                        effectiveModuleName.Equals("Auth", StringComparison.OrdinalIgnoreCase)
+                        || effectiveModuleName.Equals(
+                            "Identity",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                );
+
+            startupLogger.LogCritical(message);
+            if (environment.IsProduction() && hostsSignupOrEntitlements)
+            {
+                throw new InvalidOperationException(message);
+            }
+        }
     }
 }
