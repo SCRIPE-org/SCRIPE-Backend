@@ -15,7 +15,7 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 
 public sealed class UpdateContactRoleCommandHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();

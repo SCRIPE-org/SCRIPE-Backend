@@ -5,10 +5,10 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Validator for CreatePartyRelationshipCommand.
 /// </summary>
-public sealed class CreatePartyRelationshipCommandValidator
+public sealed class CreateContactRelationshipCommandValidator
     : AbstractValidator<CreatePartyRelationshipCommand>
 {
-    public CreatePartyRelationshipCommandValidator()
+    public CreateContactRelationshipCommandValidator()
     {
         RuleFor(v => v.SourceContactId).NotEmpty();
         RuleFor(v => v.TargetContactId).NotEmpty();

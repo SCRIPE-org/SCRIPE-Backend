@@ -11,7 +11,7 @@ namespace Contacts.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// ContactRole repository implementation
 /// </summary>
-public class ContactRoleRepository : Repository<ContactRole, Guid>, IPartyRoleRepository
+public class ContactRoleRepository : Repository<ContactRole, Guid>, IContactRoleRepository
 {
     /// <summary>
     /// Creates a repository for tenant-scoped Contact role persistence.

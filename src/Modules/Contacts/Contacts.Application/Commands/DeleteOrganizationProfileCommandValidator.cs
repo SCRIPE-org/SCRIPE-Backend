@@ -5,10 +5,10 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Validator for DeletePartyOrganizationCommand.
 /// </summary>
-public sealed class DeletePartyOrganizationCommandValidator
+public sealed class DeleteOrganizationProfileCommandValidator
     : AbstractValidator<DeletePartyOrganizationCommand>
 {
-    public DeletePartyOrganizationCommandValidator()
+    public DeleteOrganizationProfileCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
     }

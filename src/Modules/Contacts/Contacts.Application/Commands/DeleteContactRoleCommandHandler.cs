@@ -1,25 +1,26 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
 /// Handler for DeletePartyRoleCommand
 /// </summary>
-public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyRoleCommand, Result>
+public sealed class DeleteContactRoleCommandHandler
+    : IRequestHandler<DeletePartyRoleCommand, Result>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public DeletePartyRoleCommandHandler(
-        IPartyRoleRepository repository,
+    public DeleteContactRoleCommandHandler(
+        IContactRoleRepository repository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser

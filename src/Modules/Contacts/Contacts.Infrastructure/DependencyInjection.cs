@@ -103,7 +103,7 @@ public static class DependencyInjection
             ContactPointCreateReceiptRepository
         >();
         services.AddScoped<IOrganizationProfileRepository, PartyOrganizationRepository>();
-        services.AddScoped<IPartyRoleRepository, ContactRoleRepository>();
+        services.AddScoped<IContactRoleRepository, ContactRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();
         services.AddScoped<IContactRelationshipRepository, ContactRelationshipRepository>();
         services.AddScoped<IMergeCandidateRepository, MergeCandidateRepository>();

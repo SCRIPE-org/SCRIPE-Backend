@@ -257,8 +257,8 @@ public sealed class ContactsMalformedIdTests
     [Fact]
     public async Task GetPartyRoleById_ReturnsEmptyId_NotThrow()
     {
-        var handler = new GetPartyRoleByIdQueryHandler(
-            Substitute.For<IPartyRoleRepository>(),
+        var handler = new GetContactRoleByIdQueryHandler(
+            Substitute.For<IContactRoleRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
@@ -279,7 +279,7 @@ public sealed class ContactsMalformedIdTests
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdateContactRoleCommandHandler(
-            Substitute.For<IPartyRoleRepository>(),
+            Substitute.For<IContactRoleRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
@@ -305,8 +305,8 @@ public sealed class ContactsMalformedIdTests
     public async Task DeletePartyRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new DeletePartyRoleCommandHandler(
-            Substitute.For<IPartyRoleRepository>(),
+        var handler = new DeleteContactRoleCommandHandler(
+            Substitute.For<IContactRoleRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()

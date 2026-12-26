@@ -1,21 +1,18 @@
-using Core.Application.Abstractions;
-using Core.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
-using NSubstitute;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
 using Contacts.Infrastructure.Services;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using Xunit;
 
 namespace Contacts.Application.Tests;
 
-public sealed class CrmPartyFuzzySearchTests
+public sealed class CrmContactDirectoryFuzzySearchTests
 {
-    private static SqlServerContactsDbContext CreateContext(
-        Guid tenantId,
-        ICurrentUser currentUser
-    )
+    private static SqlServerContactsDbContext CreateContext(Guid tenantId, ICurrentUser currentUser)
     {
         var options = new DbContextOptionsBuilder<SqlServerContactsDbContext>()
             .UseInMemoryDatabase($"PartyFuzzy_{Guid.NewGuid():N}")

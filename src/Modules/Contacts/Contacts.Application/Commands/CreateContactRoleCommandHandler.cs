@@ -15,14 +15,14 @@ namespace Contacts.Application.Commands;
 public sealed class CreateContactRoleCommandHandler
     : IRequestHandler<CreatePartyRoleCommand, Result<Guid>>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
     public CreateContactRoleCommandHandler(
-        IPartyRoleRepository repository,
+        IContactRoleRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,

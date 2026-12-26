@@ -5,9 +5,9 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Validator for CreatePartyRoleCommand.
 /// </summary>
-public sealed class CreatePartyRoleCommandValidator : AbstractValidator<CreatePartyRoleCommand>
+public sealed class CreateContactRoleCommandValidator : AbstractValidator<CreatePartyRoleCommand>
 {
-    public CreatePartyRoleCommandValidator()
+    public CreateContactRoleCommandValidator()
     {
         RuleFor(v => v.ContactId).NotEmpty();
     }

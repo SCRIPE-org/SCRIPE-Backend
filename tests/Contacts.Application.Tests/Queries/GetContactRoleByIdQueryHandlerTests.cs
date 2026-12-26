@@ -1,30 +1,30 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class GetPartyRoleByIdQueryHandlerTests
+public sealed class GetContactRoleByIdQueryHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly GetPartyRoleByIdQueryHandler _handler;
+    private readonly GetContactRoleByIdQueryHandler _handler;
 
-    public GetPartyRoleByIdQueryHandlerTests()
+    public GetContactRoleByIdQueryHandlerTests()
     {
-        _handler = new GetPartyRoleByIdQueryHandler(_repository, _ids, _l);
+        _handler = new GetContactRoleByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]

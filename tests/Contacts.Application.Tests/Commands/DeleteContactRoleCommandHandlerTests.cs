@@ -1,30 +1,30 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class DeletePartyRoleCommandHandlerTests
+public sealed class DeleteContactRoleCommandHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly DeletePartyRoleCommandHandler _handler;
+    private readonly DeleteContactRoleCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public DeletePartyRoleCommandHandlerTests()
+    public DeleteContactRoleCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new DeletePartyRoleCommandHandler(_repository, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteContactRoleCommandHandler(_repository, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]

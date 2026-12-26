@@ -11,14 +11,14 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class DeletePartyPersonCommandHandlerTests
+public sealed class DeletePersonProfileCommandHandlerTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeletePartyPersonCommandHandler _handler;
 
-    public DeletePartyPersonCommandHandlerTests()
+    public DeletePersonProfileCommandHandlerTests()
     {
         _handler = new DeletePartyPersonCommandHandler(_repository, _l);
     }

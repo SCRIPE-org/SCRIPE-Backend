@@ -1,23 +1,23 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
 /// Handler for GetPartyRolesQuery
 /// </summary>
-public sealed class GetPartyRolesQueryHandler
+public sealed class GetContactRolesQueryHandler
     : IRequestHandler<GetPartyRolesQuery, Result<PagedResult<PartyRoleListResponse>>>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly SecureIdMapper _ids;
 
-    public GetPartyRolesQueryHandler(IPartyRoleRepository repository, SecureIdMapper ids)
+    public GetContactRolesQueryHandler(IContactRoleRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
         _ids = ids;
