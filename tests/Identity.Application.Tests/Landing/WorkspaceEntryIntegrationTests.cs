@@ -6,8 +6,8 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
+using Identity.Application.Queries.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -446,7 +446,7 @@ public sealed class WorkspaceEntryIntegrationTests
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenantId]);
 
-        var sec = Substitute.For<IAdminSecurityService>();
+        var sec = Substitute.For<IUserSecurityService>();
         sec.ExtractTokenData(admin)
             .Returns(
                 new TokenGenerationModel(

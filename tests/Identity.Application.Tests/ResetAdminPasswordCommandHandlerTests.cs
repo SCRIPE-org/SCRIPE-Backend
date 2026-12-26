@@ -30,8 +30,8 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         Substitute.For<IPasswordResetTokenRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache =

@@ -7,7 +7,7 @@ namespace Identity.Application.Abstractions;
 /// Service for extracting security-related data from admin roles for token generation.
 /// Centralizes logic for roles, permissions, FLS, and scoping extraction.
 /// </summary>
-public interface IAdminSecurityService
+public interface IUserSecurityService
 {
     /// <summary>
     /// Extracts all token generation data from an admin with loaded roles.

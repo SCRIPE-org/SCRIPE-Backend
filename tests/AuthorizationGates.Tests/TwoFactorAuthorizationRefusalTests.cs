@@ -109,7 +109,7 @@ public sealed class TwoFactorAuthorizationRefusalTests
             admins,
             enc,
             scope,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<IAuditHubSubscriptionRegistry>(),

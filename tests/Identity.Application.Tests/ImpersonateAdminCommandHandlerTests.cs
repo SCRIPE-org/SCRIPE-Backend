@@ -42,8 +42,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminSecurityService _securityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _securityService = Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();

@@ -6,8 +6,8 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -34,8 +34,8 @@ public class AdminLoginCommandHandlerTests
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -134,7 +134,10 @@ public class AdminLoginCommandHandlerTests
     /// <summary>
     /// Sets up mocks for a successful login flow.
     /// </summary>
-    private void SetupSuccessfulLogin(global::Identity.Domain.Entities.User admin, TokenGenerationModel? tokenData = null)
+    private void SetupSuccessfulLogin(
+        global::Identity.Domain.Entities.User admin,
+        TokenGenerationModel? tokenData = null
+    )
     {
         _adminRepo
             .GetByIdentifierForLoginAsync(

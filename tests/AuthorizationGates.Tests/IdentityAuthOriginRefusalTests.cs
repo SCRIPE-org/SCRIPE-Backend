@@ -212,7 +212,7 @@ public sealed class IdentityAuthOriginRefusalTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),

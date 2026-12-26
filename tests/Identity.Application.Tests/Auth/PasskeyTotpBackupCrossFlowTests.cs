@@ -206,7 +206,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),

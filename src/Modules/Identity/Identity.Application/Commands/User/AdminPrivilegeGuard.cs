@@ -134,11 +134,11 @@ internal static class AdminPrivilegeGuard
 
     /// <summary>
     /// Enforces caller non-impersonation, active tenant scope, protected-account defense, and
-    /// target privilege ceiling via <see cref="IAdminSecurityService"/>.
+    /// target privilege ceiling via <see cref="IUserSecurityService"/>.
     /// </summary>
     internal static async Task<Error?> ValidateAdminControlActionAsync(
         ICurrentUser? caller,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IDataScopeService dataScopeService,
         IAuditService auditService,
         Identity.Domain.Entities.User targetAdminWithRoles,

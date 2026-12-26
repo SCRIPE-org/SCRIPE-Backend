@@ -10,8 +10,8 @@ using Core.Application.Localization;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Mapping;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -36,7 +36,8 @@ public sealed class Fido2PasskeyServiceTests
 
     private static Fido2PasskeyService CreateService(WebAuthnOptions? optionsOverride = null)
     {
-        var opts = optionsOverride
+        var opts =
+            optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,
@@ -854,7 +855,7 @@ public sealed class Fido2PasskeyServiceTests
             .Returns("tenant-passkey-jwt");
         jwtService.GenerateRefreshToken().Returns("tenant-passkey-refresh");
 
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         securityService
             .ExtractTokenData(Arg.Any<Identity.Domain.Entities.User>())
             .Returns(

@@ -20,7 +20,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -46,7 +46,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
         IWorkspaceRepository workspaceRepository,

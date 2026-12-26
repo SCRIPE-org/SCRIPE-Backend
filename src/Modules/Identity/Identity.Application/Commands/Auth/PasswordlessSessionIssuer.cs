@@ -26,7 +26,7 @@ internal sealed class PasswordlessSessionIssuer
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IMapper _mapper;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
@@ -40,7 +40,7 @@ internal sealed class PasswordlessSessionIssuer
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
@@ -121,8 +121,8 @@ internal sealed class PasswordlessSessionIssuer
             return TokenResponse.TwoFactorChallenge(ticket, staySignedIn);
         }
 
-        var adminWithRoles = preloadedAdminWithRoles
-            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        var adminWithRoles =
+            preloadedAdminWithRoles ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
@@ -187,9 +187,7 @@ internal sealed class PasswordlessSessionIssuer
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
 
         return new TokenResponse(
             AccessToken: accessToken,

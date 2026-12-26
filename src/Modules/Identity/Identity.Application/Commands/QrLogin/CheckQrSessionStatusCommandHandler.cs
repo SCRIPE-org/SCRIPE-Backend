@@ -58,7 +58,7 @@ public sealed class CheckQrSessionStatusCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdEncryptionService idEncryptionService,

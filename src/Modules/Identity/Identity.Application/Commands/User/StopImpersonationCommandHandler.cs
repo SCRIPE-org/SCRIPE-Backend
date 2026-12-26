@@ -23,7 +23,7 @@ public sealed class StopImpersonationCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -39,7 +39,7 @@ public sealed class StopImpersonationCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         ICurrentUser currentUser,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,

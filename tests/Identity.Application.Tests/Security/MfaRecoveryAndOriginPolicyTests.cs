@@ -9,9 +9,9 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -72,7 +72,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var audit = Substitute.For<IAuditService>();
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
 
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(callerId);
@@ -269,7 +269,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         jwt.GenerateRefreshToken().Returns("rt-1");
         jwt.ExpiryMinutes.Returns(30);
 
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
         secSvc
             .ExtractTokenData(admin)
             .Returns(

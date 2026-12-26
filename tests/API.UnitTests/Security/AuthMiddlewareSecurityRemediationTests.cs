@@ -431,7 +431,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new AdminSecurityService());
             }
         );
 
@@ -572,7 +572,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new AdminSecurityService());
             }
         );
 
@@ -701,7 +701,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new AdminSecurityService());
             }
         );
         permCache

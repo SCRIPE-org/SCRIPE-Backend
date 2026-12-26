@@ -59,7 +59,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,

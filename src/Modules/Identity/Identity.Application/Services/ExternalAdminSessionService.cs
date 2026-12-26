@@ -16,7 +16,7 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
     private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
@@ -32,7 +32,7 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         ISubscriptionStatusProvider subscriptionStatusProvider,

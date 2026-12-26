@@ -73,7 +73,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IJwtService>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             _realIdEncryption,
             Microsoft.Extensions.Options.Options.Create(
@@ -406,7 +406,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             _realIdEncryption,
             Localizer(),
@@ -444,7 +444,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(

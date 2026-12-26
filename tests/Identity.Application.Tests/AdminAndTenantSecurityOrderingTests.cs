@@ -5,9 +5,9 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
 using Identity.Application.DTOs.Role;
 using Identity.Domain.Interfaces;
@@ -228,7 +228,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
             adminRepo,
             enc,
             scope,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<IAuditHubSubscriptionRegistry>(),

@@ -335,7 +335,7 @@ public sealed class AuthHostSecurityHardeningTests
             idEncryption,
             Substitute.For<IUserRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IMapper>(),
             Substitute.For<IGeoLocationService>(),

@@ -353,7 +353,7 @@ public sealed class OidcClientAndCallbackSecurityTests
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("ref-ok");
 
-        var sec = Substitute.For<IAdminSecurityService>();
+        var sec = Substitute.For<IUserSecurityService>();
         sec.ExtractTokenData(admin)
             .Returns(
                 new TokenGenerationModel(

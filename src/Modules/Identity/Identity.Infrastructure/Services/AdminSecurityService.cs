@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Services;
 /// Service for extracting security-related data from admin roles for token generation.
 /// Centralizes logic that was previously duplicated across auth handlers.
 /// </summary>
-public sealed partial class AdminSecurityService : IAdminSecurityService
+public sealed partial class AdminSecurityService : IUserSecurityService
 {
     /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User admin)
@@ -60,10 +60,11 @@ public sealed partial class AdminSecurityService : IAdminSecurityService
         // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
         if (tenantId.HasValue && !isSystemProtectedAdmin)
         {
-            var allowedPermissionIds = admin
-                .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
-                .Select(tp => tp.PermissionId)
-                .ToHashSet()
+            var allowedPermissionIds =
+                admin
+                    .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
+                    .Select(tp => tp.PermissionId)
+                    .ToHashSet()
                 ?? [];
 
             entitledGrants = entitledGrants

@@ -6,8 +6,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -25,8 +25,8 @@ public sealed class ForceChangePasswordCommandHandlerTests
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -73,7 +73,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid id, bool mustChangePassword, Guid? tenantId = null) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(
+        Guid id,
+        bool mustChangePassword,
+        Guid? tenantId = null
+    ) =>
         new()
         {
             Id = id,
@@ -100,7 +104,9 @@ public sealed class ForceChangePasswordCommandHandlerTests
             PermissionScopes: new Dictionary<string, string>(),
             IsSystemProtectedAdmin: false
         );
-        _adminSecurityService.ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>()).Returns(tokenData);
+        _adminSecurityService
+            .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns(tokenData);
         _jwtService
             .GenerateAdminToken(
                 admin.Id,

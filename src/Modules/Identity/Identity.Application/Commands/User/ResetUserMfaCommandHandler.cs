@@ -23,7 +23,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
@@ -43,7 +43,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
         IAuditHubSubscriptionRegistry auditHubSubscriptions,

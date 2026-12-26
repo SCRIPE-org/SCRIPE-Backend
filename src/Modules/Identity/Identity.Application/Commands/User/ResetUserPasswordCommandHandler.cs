@@ -34,7 +34,7 @@ public sealed partial class ResetUserPasswordCommandHandler
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ITenantUrlResolver _tenantUrlResolver;
     private readonly IEmailSender _emailSender;
@@ -57,7 +57,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         IPasswordResetTokenRepository passwordResetTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         ISecurityPolicyService securityPolicyService,
         ITenantUrlResolver tenantUrlResolver,
         IEmailSender emailSender,
@@ -191,8 +191,8 @@ public sealed partial class ResetUserPasswordCommandHandler
             );
         }
 
-        var policyTenantId = admin.TenantId
-            ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var policyTenantId =
+            admin.TenantId ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,

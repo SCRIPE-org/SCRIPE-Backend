@@ -4,12 +4,12 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Role;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Role;
-using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
+using Identity.Application.Queries.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -632,7 +632,7 @@ public sealed class AdminLandingSecurityAndScopingTests
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
 
         var dataScope = Substitute.For<IDataScopeService>();
-        var adminSec = Substitute.For<IAdminSecurityService>();
+        var adminSec = Substitute.For<IUserSecurityService>();
         adminSec
             .ExtractTokenData(admin)
             .Returns(
@@ -1383,7 +1383,9 @@ public sealed class AdminLandingSecurityAndScopingTests
         var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, failingCache);
 
         // Redis outage does not fail tenant drill-down while repository is healthy
-        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId))
+            .Should()
+            .BeTrue();
         await tenantRepo.Received(1).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
     }
 
@@ -1400,9 +1402,13 @@ public sealed class AdminLandingSecurityAndScopingTests
         var svc = new TenantHierarchyService(tenantRepo, memCache, invalidator, cachingStub);
 
         // First call warms distributed cache with active = true
-        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId))
+            .Should()
+            .BeTrue();
         // Second call hits warm distributed cache without querying repo again (still returns true)
-        (await svc.IsDescendantOrSameAsync(tenantId, tenantId)).Should().BeTrue();
+        (await svc.IsDescendantOrSameAsync(tenantId, tenantId))
+            .Should()
+            .BeTrue();
         await tenantRepo.Received(1).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
 
         // Local activity invalidation rotates TenantActivityStamp so the warm entry is bypassed immediately

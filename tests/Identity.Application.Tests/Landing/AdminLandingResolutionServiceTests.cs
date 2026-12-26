@@ -4,11 +4,11 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.User;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
+using Identity.Application.Queries.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -42,7 +42,7 @@ public sealed class AdminLandingResolutionServiceTests
         Substitute.For<ITenantMembershipRepository>();
     private readonly IRoleRepository _roles = Substitute.For<IRoleRepository>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
-    private readonly IAdminSecurityService _security = Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _security = Substitute.For<IUserSecurityService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ITenantHierarchyService _hierarchy = Substitute.For<ITenantHierarchyService>();
     private readonly ITenantMembershipContextResolver _membershipResolver =
@@ -173,7 +173,8 @@ public sealed class AdminLandingResolutionServiceTests
         string[]? permissions = null
     )
     {
-        var flags = unlockedFlags
+        var flags =
+            unlockedFlags
             ?? new HashSet<string>(
                 ["Venue.Enabled", "CRM.Enabled"],
                 StringComparer.OrdinalIgnoreCase

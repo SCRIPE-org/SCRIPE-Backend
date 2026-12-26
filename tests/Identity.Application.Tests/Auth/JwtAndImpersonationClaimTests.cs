@@ -237,7 +237,7 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -358,7 +358,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var auditService = Substitute.For<IAuditService>();
@@ -488,7 +488,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -604,7 +604,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var jwtService = Substitute.For<IJwtService>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -659,7 +659,7 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -706,7 +706,7 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -762,7 +762,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -862,7 +862,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -948,7 +948,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var auditService = Substitute.For<IAuditService>();
@@ -1032,7 +1032,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var jwtService = Substitute.For<IJwtService>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();

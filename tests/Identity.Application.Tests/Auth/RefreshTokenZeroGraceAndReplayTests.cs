@@ -46,7 +46,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSec = Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSec = Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
     private readonly IAccountRevocationCache _revCache = Substitute.For<IAccountRevocationCache>();
     private readonly ISubscriptionStatusProvider _subProvider =

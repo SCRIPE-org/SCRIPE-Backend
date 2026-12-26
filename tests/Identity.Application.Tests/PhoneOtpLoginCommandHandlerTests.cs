@@ -24,8 +24,8 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     private readonly ISmsSender _smsSender = Substitute.For<ISmsSender>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =

@@ -34,7 +34,7 @@ public sealed class SessionIssuerServiceSecurityTests
     private readonly IAdminPasskeyRepository _passkeyRepo =
         Substitute.For<IAdminPasskeyRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
-    private readonly IAdminSecurityService _adminSec = Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSec = Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
     private readonly ISecurityPolicyService _policySvc = Substitute.For<ISecurityPolicyService>();
     private readonly ITwoFactorPendingTicketService _tickets =

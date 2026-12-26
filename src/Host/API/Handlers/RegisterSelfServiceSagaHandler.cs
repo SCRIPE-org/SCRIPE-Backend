@@ -40,7 +40,7 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     IIdEncryptionService idEncryption,
     IUserRepository adminRepository,
     IJwtService jwtService,
-    IAdminSecurityService adminSecurityService,
+    IUserSecurityService adminSecurityService,
     IAdminPermissionCache permissionCache,
     IMapper mapper,
     IGeoLocationService geoLocation,

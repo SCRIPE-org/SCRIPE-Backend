@@ -60,7 +60,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         IOtpService otpService,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         IAuditService auditService,

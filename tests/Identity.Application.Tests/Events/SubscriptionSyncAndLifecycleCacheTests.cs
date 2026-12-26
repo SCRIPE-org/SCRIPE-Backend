@@ -9,8 +9,8 @@ using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Application.Abstractions;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Events;
 using Identity.Application.Queries.User;
 using Identity.Application.Tests.TestSupport;
@@ -311,7 +311,13 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetPagedAsync(1, 100)
-            .ReturnsForAnyArgs(((IReadOnlyList<global::Identity.Domain.Entities.User>)Array.Empty<global::Identity.Domain.Entities.User>(), 0));
+            .ReturnsForAnyArgs(
+                (
+                    (IReadOnlyList<global::Identity.Domain.Entities.User>)
+                        Array.Empty<global::Identity.Domain.Entities.User>(),
+                    0
+                )
+            );
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
@@ -461,7 +467,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             }
         );
 
-        var adminSecurityService = Substitute.For<IAdminSecurityService>();
+        var adminSecurityService = Substitute.For<IUserSecurityService>();
         adminSecurityService
             .ExtractTokenData(admin)
             .Returns(

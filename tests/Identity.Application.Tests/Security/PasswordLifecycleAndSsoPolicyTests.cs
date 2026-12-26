@@ -9,11 +9,11 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.Signup;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -391,7 +391,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Substitute.For<IJwtService>(),
             hasher,
             uow,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             enc,
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
@@ -411,13 +411,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var unactivatedRes = await handler.Handle(
-            new UserLoginCommand(
-                "pending_admin",
-                "Wrong#Pass123",
-                "enc-tenant",
-                null,
-                "127.0.0.1"
-            ),
+            new UserLoginCommand("pending_admin", "Wrong#Pass123", "enc-tenant", null, "127.0.0.1"),
             CancellationToken.None
         );
 

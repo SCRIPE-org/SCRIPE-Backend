@@ -4,8 +4,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -27,8 +27,8 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly GetCurrentPrincipalQueryHandler _handler;

@@ -87,7 +87,7 @@ public static partial class DependencyInjection
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
-        services.AddScoped<IAdminSecurityService, AdminSecurityService>();
+        services.AddScoped<IUserSecurityService, AdminSecurityService>();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
@@ -104,11 +104,14 @@ public static partial class DependencyInjection
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
         services
-            .AddHttpClient("WebhookDelivery", client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(30);
-                client.DefaultRequestHeaders.Add("Accept", "application/json");
-            })
+            .AddHttpClient(
+                "WebhookDelivery",
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    client.DefaultRequestHeaders.Add("Accept", "application/json");
+                }
+            )
             .ConfigurePrimaryHttpMessageHandler(() =>
                 SsrfSafeHttpClientHandlerFactory.Create(
                     pooledConnectionLifetime: TimeSpan.FromMinutes(5),

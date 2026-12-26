@@ -55,7 +55,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEmailSender _emailSender;
@@ -85,7 +85,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ITenantPasswordValidator passwordValidator,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         IEmailSender emailSender,

@@ -22,8 +22,8 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -319,7 +319,9 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
 
         _adminRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { platformAdmin, tenantAdmin });
+            .Returns(
+                new List<global::Identity.Domain.Entities.User> { platformAdmin, tenantAdmin }
+            );
         _idEncryption.Encrypt(tenantId).Returns("enc-acme");
 
         // Step 1: discovery returns picker and does NOT consume the link.

@@ -26,7 +26,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITenantPasswordValidator _passwordValidator;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IJwtService _jwtService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
@@ -51,7 +51,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         ITenantPasswordValidator passwordValidator,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IJwtService jwtService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
@@ -112,10 +112,9 @@ public sealed partial class ForceChangePasswordCommandHandler
             );
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-            _currentUser.Id.Value,
-            ct
-        ) ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+            ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (admin is null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -205,7 +204,8 @@ public sealed partial class ForceChangePasswordCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        var policyTenantId = admin.TenantId
+        var policyTenantId =
+            admin.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         if (_passwordMutationService is null)

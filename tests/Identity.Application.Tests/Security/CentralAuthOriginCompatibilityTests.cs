@@ -631,7 +631,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("rt-new");
 
-        var adminSec = Substitute.For<IAdminSecurityService>();
+        var adminSec = Substitute.For<IUserSecurityService>();
         adminSec
             .ExtractTokenData(Arg.Any<AdminEntity>())
             .Returns(new TokenGenerationModel([], [], TenantB, null, [], [], false));

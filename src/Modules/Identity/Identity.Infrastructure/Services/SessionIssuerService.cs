@@ -21,7 +21,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminPasskeyRepository _adminPasskeyRepository;
     private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
@@ -42,7 +42,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         IRefreshTokenRepository refreshTokenRepository,
         IAdminPasskeyRepository adminPasskeyRepository,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         ISecurityPolicyService securityPolicyService,
         ITwoFactorPendingTicketService twoFactorTickets,

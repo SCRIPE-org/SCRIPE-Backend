@@ -180,18 +180,19 @@ public sealed partial class AdminPermissionCache
 
             // Create a scope since this service is singleton while repositories are scoped.
             using var scope = _serviceProvider.CreateScope();
-            using var rlsScope = scope
-                .ServiceProvider.GetService<IRlsElevationScope>()
-                ?.Begin(
-                    RlsElevationReason.IdentityResolution,
-                    "AdminPermissionCache.LoadAndCacheAsync"
-                )
+            using var rlsScope =
+                scope
+                    .ServiceProvider.GetService<IRlsElevationScope>()
+                    ?.Begin(
+                        RlsElevationReason.IdentityResolution,
+                        "AdminPermissionCache.LoadAndCacheAsync"
+                    )
                 ?? RlsElevationScope.BeginAmbient(
                     RlsElevationReason.IdentityResolution,
                     "AdminPermissionCache.LoadAndCacheAsync"
                 );
             var adminRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
-            var securityService = scope.ServiceProvider.GetRequiredService<IAdminSecurityService>();
+            var securityService = scope.ServiceProvider.GetRequiredService<IUserSecurityService>();
 
             var admin = await adminRepository.GetWithRolesAsync(adminId, ct);
             if (admin == null)

@@ -87,7 +87,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             uow,
             webAuthn,
             Substitute.For<IJwtService>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<IAuditService>(),

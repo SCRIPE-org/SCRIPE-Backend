@@ -30,7 +30,7 @@ public sealed class ConsumeSignupSessionCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
@@ -47,7 +47,7 @@ public sealed class ConsumeSignupSessionCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         IMapper mapper,
