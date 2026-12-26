@@ -27,7 +27,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Persistence;
 using TestCommon.Authorization;
@@ -308,10 +308,10 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             "Media",
             retryOnFailure
         );
-        AddContext<PartyKernelDbContext, PostgreSqlPartyKernelDbContext>(
+        AddContext<ContactsDbContext, PostgreSqlContactsDbContext>(
             services,
             connStr,
-            "PartyKernel",
+            "Contacts",
             retryOnFailure
         );
         AddContext<AnalyticsDbContext, PostgreSqlAnalyticsDbContext>(

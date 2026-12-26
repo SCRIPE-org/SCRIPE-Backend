@@ -55,7 +55,7 @@ namespace CustomFields.Application.Tests.Commands;
 /// </summary>
 public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
 {
-    private const string OwnerTypeKey = "party.person";
+    private const string OwnerTypeKey = "contacts.person";
     private const string TargetTypeKey = "hrms.staff-member";
     private const string MediaKey = "media.file";
 
@@ -97,7 +97,7 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
 
     public SaveEntityCustomFieldValues_ReferenceGateTests()
     {
-        _entityTypes.Register(OwnerTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        _entityTypes.Register(OwnerTypeKey, "Contacts", "Party Person", "الشخص", "person-profiles");
         _entityTypes.Register(TargetTypeKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         // Registered exactly as MediaEntityTypeCatalog registers it (see MediaReferenceOwnerFenceTests'
         // own harness) -- the "medias" permission resource and no frontend screen -- so the allowlist
@@ -179,7 +179,7 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // The caller may update this owner record: the OWNER-side gate passes. Everything this file
         // asserts is therefore about the TARGET-side gate, which is the point -- permission to edit
         // the record holding the reference is not permission to point it anywhere.
-        _currentUser.HasPermission("party-people.update").Returns(true);
+        _currentUser.HasPermission("person-profiles.update").Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _currentUser.EffectiveTenantId.Returns(TenantId);
         _existence

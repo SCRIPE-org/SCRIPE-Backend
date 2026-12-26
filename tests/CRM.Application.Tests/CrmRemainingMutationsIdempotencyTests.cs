@@ -40,8 +40,8 @@ public class CrmRemainingMutationsIdempotencyTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
-    private readonly ICrmPartyReadService _partyReadService =
-        Substitute.For<ICrmPartyReadService>();
+    private readonly ICrmContactDirectoryReadService _partyReadService =
+        Substitute.For<ICrmContactDirectoryReadService>();
     private readonly List<CrmIdempotencyReceipt> _storedReceipts = new();
 
     public CrmRemainingMutationsIdempotencyTests()

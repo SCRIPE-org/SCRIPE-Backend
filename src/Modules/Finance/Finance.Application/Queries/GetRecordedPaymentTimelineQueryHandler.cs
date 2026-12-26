@@ -24,7 +24,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ILocalizer _l;
     private readonly IPaymentAllocationLineRepository? _allocationLines;
     private readonly IPaymentRefundLineRepository? _refundLines;
@@ -38,7 +38,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer,
         IPaymentAllocationLineRepository? allocationLines = null,
         IPaymentRefundLineRepository? refundLines = null
@@ -65,7 +65,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer localizer
     )
         : this(

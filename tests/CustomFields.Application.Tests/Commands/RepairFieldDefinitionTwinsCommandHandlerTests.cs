@@ -156,7 +156,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = labelEn,
             ValueType = type,
@@ -176,7 +176,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "shirt_size",
             LabelEn = labelEn,
             Status = FieldDefinitionStatus.Published,

@@ -23,7 +23,7 @@ public sealed class GetEntityTypesQueryHandlerTests
         var query = new GetEntityTypesQuery();
         var registeredItems = new List<EntityTypeItem>
         {
-            new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
+            new("contacts.person", "Contacts", "Party Person", "الشخص", "person-profiles"),
             new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members"),
         };
 
@@ -35,7 +35,7 @@ public sealed class GetEntityTypesQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(2);
-        result.Value[0].Key.Should().Be("party.person");
+        result.Value[0].Key.Should().Be("contacts.person");
         result.Value[0].DisplayNameEn.Should().Be("Party Person");
         result.Value[0].DisplayNameAr.Should().Be("الشخص");
         result.Value[1].Key.Should().Be("hrms.staff-member");
@@ -54,7 +54,7 @@ public sealed class GetEntityTypesQueryHandlerTests
             .Returns(
                 new List<EntityTypeItem>
                 {
-                    new("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"),
+                    new("contacts.person", "Contacts", "Party Person", "الشخص", "person-profiles"),
                     new("hrms.staff-member", "Hrms", "Staff Member", "الموظف", "staff-members"),
                 }
             );
@@ -62,7 +62,7 @@ public sealed class GetEntityTypesQueryHandlerTests
         var result = await _handler.Handle(new GetEntityTypesQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value[0].PermissionResource.Should().Be("party-people");
+        result.Value[0].PermissionResource.Should().Be("person-profiles");
         result.Value[1].PermissionResource.Should().Be("staff-members");
     }
 

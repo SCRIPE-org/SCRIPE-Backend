@@ -1408,27 +1408,27 @@ public sealed partial class CrmStructuredRoundTripTests
 
         var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
         var pipelineRepo = new CrmPipelineRepository(crmDb);
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(_ =>
-                Task.FromResult<IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>>(
-                    new Dictionary<Guid, CrmPartyMaskedSummaryDto>()
+                Task.FromResult<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>>(
+                    new Dictionary<Guid, CrmContactMaskedSummaryDto>()
                 )
             );
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(_ =>
-                Task.FromResult<CrmPartyBatchMatchResult?>(
-                    new CrmPartyBatchMatchResult(
+                Task.FromResult<CrmContactBatchMatchResult?>(
+                    new CrmContactBatchMatchResult(
                         new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase),
                         new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     )

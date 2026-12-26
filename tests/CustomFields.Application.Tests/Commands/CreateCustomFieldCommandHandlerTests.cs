@@ -109,7 +109,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         string? optionsAr = null
     ) =>
         new(
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             "مقاس القميص",
@@ -127,9 +127,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldReturnEncryptedId_WhenCreatedSuccessfully()
     {
         var command = ValidCommand();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
@@ -146,9 +146,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldStampCurrentTenant()
     {
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(tenantId);
 
@@ -165,7 +165,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered()
     {
-        _entityTypes.IsRegistered("party.person").Returns(false);
+        _entityTypes.IsRegistered("contacts.person").Returns(false);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
@@ -180,7 +180,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // Order regression test: the entity-type-registered check must run before the
         // quota check so an unknown key always fails with "unknown entity type", never
         // with a misleading quota error, regardless of tenant context.
-        _entityTypes.IsRegistered("party.person").Returns(false);
+        _entityTypes.IsRegistered("contacts.person").Returns(false);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
@@ -205,9 +205,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // "CustomFields.Fields.MaxPerTenant" for that fake tenant, which fell through to
         // the feature's hardcoded default value of "0". A platform-owned definition
         // is not consuming any one tenant's quota, so it skips the quota check.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
@@ -239,7 +239,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // No existing test exercises the actual "quota exceeded" branch for a real tenant --
         // prior coverage only proves the check is skipped for no-tenant (global) callers.
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -261,9 +261,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenKeyAlreadyExists()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
 
@@ -288,9 +288,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // UnauthorizedAccessException, KeyNotFoundException, and ArgumentException.
         // DbUpdateException is not in that list, so an uncaught one here still falls straight
         // through to GlobalExceptionMiddleware's uncontrolled-500 default arm.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
@@ -317,9 +317,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // DbUpdateException (e.g. a real connectivity/constraint failure unrelated to the
         // (tenant, entityType, key) uniqueness rule) must still propagate, not be silently
         // mapped to the wrong error.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
 
@@ -344,7 +344,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // a Super Admin, but that's not a security boundary on its own -- a tenant
         // principal sending it directly (stale UI or a deliberate cross-tenant-leak
         // attempt) must be rejected, not silently downgraded to tenant-scoped.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _currentUser.IsSuperAdmin.Returns(false);
 
@@ -362,7 +362,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // Admin authoring inside a tenant can create only a tenant definition;
         // publishing globally requires returning to platform context first.
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.IsSuperAdmin.Returns(true);
 
@@ -380,9 +380,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // for a Super Admin who is drilled into a tenant and leaves the override off --
         // still stamped with the ambient tenant, exactly like a tenant admin's own create.
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.IsSuperAdmin.Returns(true);
@@ -413,7 +413,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // (same non-throwing TryGet-backed contract every real consumer in this module
         // already follows), so a caller sending no Options for a bogus ValueType would
         // otherwise sail straight through to persistence.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
 
         var result = await _handler.Handle(
             ValidCommand((CustomFieldValueType)999),
@@ -431,7 +431,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenSelectFieldHasNoOptions()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
 
         var result = await _handler.Handle(
             ValidCommand(CustomFieldValueType.Select, options: null),
@@ -446,7 +446,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenNonSelectFieldHasOptions()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
 
         var result = await _handler.Handle(
             ValidCommand(CustomFieldValueType.Text, options: "a\nb"),
@@ -462,9 +462,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldCreateFieldDefinitionVersionAndOptions_Inline()
     {
         var command = ValidCommand(CustomFieldValueType.Select, options: "Small\nMedium");
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
 
@@ -494,13 +494,13 @@ public sealed class CreateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
@@ -529,11 +529,11 @@ public sealed class CreateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = otherTenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
         _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
@@ -555,11 +555,11 @@ public sealed class CreateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = tenantId,
-            EntityTypeKey = "party.organization",
+            EntityTypeKey = "contacts.organization",
         };
         var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
         _fieldGroups.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
@@ -582,13 +582,13 @@ public sealed class CreateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = ValidCommand() with { FieldGroupId = "encrypted-group-id" };
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-group-id").Returns(groupId);
@@ -617,17 +617,17 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldReject_WhenTheNewFieldWouldBeRequiredAndIsAlreadyRestrictedElsewhere()
     {
         var command = ValidCommand() with { IsRequired = true };
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "person-profiles")
             );
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _fieldRestrictions
-            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .GetFieldsRestrictedByAnyoneAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -641,17 +641,17 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldSucceed_WhenRequiredAndNothingRestrictsThisKey()
     {
         var command = ValidCommand() with { IsRequired = true };
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "person-profiles")
             );
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _fieldRestrictions
-            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .GetFieldsRestrictedByAnyoneAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -663,14 +663,14 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldNotCheckRestrictions_WhenTheFieldIsNotRequired()
     {
         var command = ValidCommand() with { IsRequired = false };
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "person-profiles")
             );
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -690,10 +690,10 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // proceed -- an unresolvable resource fails open on the CHECK, not on the
         // create.
         var command = ValidCommand() with { IsRequired = true };
-        _entityTypes.IsRegistered("party.person").Returns(true);
-        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
+        _entityTypes.Get("contacts.person").Returns((EntityTypeItem?)null);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -707,9 +707,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldPersistArabicOptions_ForATypeThatOwnsOptions()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         Entity? captured = null;
@@ -733,9 +733,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // Gated on the SAME ownership check as Options. Without it, a Text field would carry orphan
         // Arabic labels that resurface the moment someone flips its type to Select -- options nobody
         // configured, in a language the English list has no counterpart for.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "shirt_size", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         Entity? captured = null;
@@ -780,7 +780,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     {
         var captured = await CreateAndCaptureAsync(
             new CreateCustomFieldCommand(
-                "party.person",
+                "contacts.person",
                 "medical_note",
                 "Medical note",
                 null,
@@ -806,7 +806,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         // why an exporter honouring it would have emitted zero columns.
         var captured = await CreateAndCaptureAsync(
             new CreateCustomFieldCommand(
-                "party.person",
+                "contacts.person",
                 "shirt_size",
                 "Shirt size",
                 null,
@@ -850,9 +850,9 @@ public sealed class CreateCustomFieldCommandHandlerTests
             items
         );
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
-            .KeyExistsAsync("party.person", "priority", null, Arg.Any<CancellationToken>())
+            .KeyExistsAsync("contacts.person", "priority", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
 
@@ -905,7 +905,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
             .Returns(new List<OptionSetItem> { item1, item2 });
 
         var command = new CreateCustomFieldCommand(
-            "party.person",
+            "contacts.person",
             "priority",
             "Priority",
             null,
@@ -959,7 +959,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     public async Task Handle_ShouldReturnValidation_WhenOptionSetVersionIdProvidedForNonSelectField()
     {
         var command = new CreateCustomFieldCommand(
-            "party.person",
+            "contacts.person",
             "some_text",
             "Some Text",
             null,
@@ -972,7 +972,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
             OptionSetVersionId: "enc-osv-id"
         );
 
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _l["customFields.optionSetNotAllowedForType"]
             .Returns("Option sets can only be used with options-owning fields.");
 

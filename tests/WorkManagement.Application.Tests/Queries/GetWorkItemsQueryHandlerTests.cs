@@ -134,19 +134,19 @@ public sealed class GetWorkItemsQueryHandlerTests
             Page: 2,
             PageSize: 10,
             Search: "training",
-            OwnerEntityTypeKey: "party.person"
+            OwnerEntityTypeKey: "contacts.person"
         );
         var items = new List<Entity>();
 
         _repository
-            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>())
+            .GetPagedAsync(2, 10, "training", "contacts.person", Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await _repository
             .Received(1)
-            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>());
+            .GetPagedAsync(2, 10, "training", "contacts.person", Arg.Any<CancellationToken>());
     }
 
     [Fact]

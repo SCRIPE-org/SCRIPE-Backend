@@ -244,13 +244,13 @@ public sealed class GetVenueOverviewQueryHandlerTests
     [Fact]
     public async Task Handle_WhenPartyReaderConfigured_EnrichesResourceActivityWithCustomerName()
     {
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         var customerId = Guid.NewGuid();
         partyReader
             .GetByIdAsync(Arg.Any<Guid>(), customerId, Arg.Any<CancellationToken>())
             .Returns(
-                Result<PartySummary>.Success(
-                    new PartySummary(customerId, Guid.NewGuid(), "Mohamed Salah")
+                Result<ContactSummary>.Success(
+                    new ContactSummary(customerId, Guid.NewGuid(), "Mohamed Salah")
                 )
             );
         partyReader

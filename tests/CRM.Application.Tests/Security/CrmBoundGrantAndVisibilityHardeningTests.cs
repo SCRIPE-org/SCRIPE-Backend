@@ -550,7 +550,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         var policy = new CrmRecordVisibilityPolicy(db, caller, new BoundGrantEvaluator());
         var enc = CreatePassthroughEncryption();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var accRepo = new CrmAccountPartyRefRepository(db);
         var contactRepo = new CrmContactPartyRefRepository(db);
         var oppRepo = new CrmOpportunityRepository(db);
@@ -603,9 +603,9 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             [MakeGrant("crm.contacts.read", tenantId, RecordScopeKind.TenantAll)],
             "crm.contacts.read"
         );
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<bool>(),
@@ -636,7 +636,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         res.IsSuccess.Should().BeTrue();
         await partyRead
             .Received(1)
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 "vip@example.com",
                 "Person",
                 true,

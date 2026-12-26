@@ -35,7 +35,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly IWorkflowEngine _workflowEngine;
     private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
-    private readonly ICrmPartyReadService? _partyReadService;
+    private readonly ICrmContactDirectoryReadService? _partyReadService;
     private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
@@ -61,7 +61,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         ICrmSalesActivityRepository? activityRepository = null,
         IWorkflowEngine? workflowEngine = null,
         ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
-        ICrmPartyReadService? partyReadService = null,
+        ICrmContactDirectoryReadService? partyReadService = null,
         ICrmContactPartyRefRepository? contactPartyRefRepository = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
         CrmStageGovernanceDependencies? governanceDependencies = null

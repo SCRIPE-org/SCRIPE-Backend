@@ -2,10 +2,10 @@ namespace Core.Application.Abstractions;
 
 /// <summary>
 /// A single registered entity-type entry. Provides a stable, cross-module key
-/// (e.g. "party.person", "hrms.staff-member") plus display metadata, the
+/// (e.g. "contacts.person", "hrms.staff-member") plus display metadata, the
 /// owning module, and the permission resource that guards this entity type's
-/// data (including its custom-field values) — e.g. "party-people", so a
-/// value read/write authorizes against "party-people.view"/".update", never
+/// data (including its custom-field values) — e.g. "person-profiles", so a
+/// value read/write authorizes against "person-profiles.view"/".update", never
 /// against Custom Fields' own admin permission.
 /// </summary>
 public sealed class EntityTypeItem
@@ -56,7 +56,7 @@ public interface IEntityTypeRegistry
     /// </summary>
     /// <param name="permissionResource">
     /// The permission resource that guards this entity type's own data (e.g.
-    /// "party-people"). Required and validated non-empty — a registration that
+    /// "person-profiles"). Required and validated non-empty — a registration that
     /// omits it fails startup rather than defaulting to a permissive resource.
     /// </param>
     /// <param name="hasFrontendScreen">

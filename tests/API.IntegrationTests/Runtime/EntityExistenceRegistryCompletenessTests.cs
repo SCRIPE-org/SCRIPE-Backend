@@ -5,6 +5,9 @@ using Communication.Infrastructure.Providers;
 using Compliance.Application;
 using Compliance.Application.Services;
 using Compliance.Infrastructure.Providers;
+using Contacts.Application;
+using Contacts.Application.Services;
+using Contacts.Infrastructure.Providers;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -31,9 +34,6 @@ using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
 using OrganizationCore.Application.Services;
 using OrganizationCore.Infrastructure.Providers;
-using PartyKernel.Application;
-using PartyKernel.Application.Services;
-using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
 using Plugins.Infrastructure.Providers;
@@ -78,7 +78,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         var services = new ServiceCollection();
         services.AddCoreApplication();
         services.AddOrganizationCoreApplication();
-        services.AddPartyKernelApplication();
+        services.AddContactsApplication();
         services.AddHrmsApplication();
 
         // Each module ships its own IEntityTypeCatalog and self-registers it
@@ -102,7 +102,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IEntityExistenceChecker> AllCheckers() =>
         [
             new OrganizationCoreEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
-            new PartyKernelEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+            new ContactsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
             new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
             new WorkManagementEntityExistenceChecker(null!),
             new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
@@ -159,7 +159,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IModulePermissionProvider> AllPermissionProviders() =>
         [
             new OrganizationCorePermissionProvider(),
-            new PartyKernelPermissionProvider(),
+            new ContactsPermissionProvider(),
             new HrmsPermissionProvider(),
             new WorkManagementPermissionProvider(),
             new VenuePermissionProvider(),

@@ -47,18 +47,18 @@ public sealed class FieldVisibilityRuleValidatorTests
         );
 
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
                 new EntityTypeItem(
-                    "party.person",
-                    "PartyKernel",
+                    "contacts.person",
+                    "Contacts",
                     "Party Person",
                     "الشخص",
-                    "party-people"
+                    "person-profiles"
                 )
             );
         _definitions
-            .GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<CustomField> { Status(), Reason(), Notes() });
         _fieldRestrictions
             .GetFieldsRestrictedByAnyoneAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -76,7 +76,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         new()
         {
             Id = StatusId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "status",
             LabelEn = "Status",
             ValueType = CustomFieldValueType.Text,
@@ -87,7 +87,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         new()
         {
             Id = ReasonId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "reason",
             LabelEn = "Reason",
             ValueType = CustomFieldValueType.Text,
@@ -99,7 +99,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         new()
         {
             Id = NotesId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "notes",
             LabelEn = "Notes",
             ValueType = CustomFieldValueType.Text,
@@ -212,7 +212,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         // oracle for a value the caller must not see -- while evaluating over the filtered set instead
         // would make a presentation outcome vary by caller.
         _fieldRestrictions
-            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .GetFieldsRestrictedByAnyoneAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "status" });
 
         (await Validate(Reason(), Expression("status"))).Should().NotBeNull();
@@ -224,7 +224,7 @@ public sealed class FieldVisibilityRuleValidatorTests
         // The ONE guard here that fails open, and only because it is the only one depending on a
         // cross-module lookup that can legitimately be unresolvable. Ruling R18: the in-module
         // invariants deliberately do NOT inherit this escape hatch.
-        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+        _entityTypes.Get("contacts.person").Returns((EntityTypeItem?)null);
 
         (await Validate(Reason(), Expression("status"))).Should().BeNull();
         await _fieldRestrictions

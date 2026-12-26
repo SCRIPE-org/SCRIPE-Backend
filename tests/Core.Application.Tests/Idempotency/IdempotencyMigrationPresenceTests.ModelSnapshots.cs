@@ -145,7 +145,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
             "Marketplace.Infrastructure",
             "Media.Infrastructure",
             "OrganizationCore.Infrastructure",
-            "PartyKernel.Infrastructure",
+            "Contacts.Infrastructure",
             "Plugins.Infrastructure",
             "SportsCore.Infrastructure",
             "Venue.Infrastructure",

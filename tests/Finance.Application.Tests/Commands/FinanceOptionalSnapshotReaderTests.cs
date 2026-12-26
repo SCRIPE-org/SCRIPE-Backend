@@ -239,15 +239,15 @@ public sealed class FinanceOptionalSnapshotReaderTests
         return ids;
     }
 
-    private IPartyReader BuildParties()
+    private IContactReader BuildParties()
     {
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_customerId, _tenantId, "Customer")));
+            .Returns(Result.Success(new ContactSummary(_customerId, _tenantId, "Customer")));
         parties
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_payerId, _tenantId, "Payer")));
+            .Returns(Result.Success(new ContactSummary(_payerId, _tenantId, "Payer")));
         return parties;
     }
 

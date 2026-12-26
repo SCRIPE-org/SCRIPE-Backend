@@ -719,12 +719,12 @@ public sealed class FinanceOperationalScopeRefusalTests
         return scope;
     }
 
-    private static IPartyReader PartyReaderFor(Guid partyId)
+    private static IContactReader PartyReaderFor(Guid partyId)
     {
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, TenantA, "Test Party")));
+            .Returns(Result.Success(new ContactSummary(partyId, TenantA, "Test Party")));
         return parties;
     }
 
@@ -784,7 +784,7 @@ public sealed class FinanceOperationalScopeRefusalTests
 
     private IssueCustomerInvoiceCommandHandler BuildIssueInvoiceHandler(
         ICurrentUser caller,
-        IPartyReader parties,
+        IContactReader parties,
         IOperationalScopeAccessResolver scope
     ) =>
         new(
@@ -802,7 +802,7 @@ public sealed class FinanceOperationalScopeRefusalTests
 
     private RecordExternalPaymentCommandHandler BuildRecordPaymentHandler(
         ICurrentUser caller,
-        IPartyReader parties,
+        IContactReader parties,
         IOperationalScopeAccessResolver scope
     ) =>
         new(
@@ -919,7 +919,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             new FinanceOperationalScopeGuard(caller, scope),
             caller,
             _enc,
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _l
         );
 
@@ -940,7 +940,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             new FinanceOperationalScopeGuard(caller, scope),
             caller,
             _enc,
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _l
         );
     }
@@ -954,7 +954,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             new FinanceOperationalScopeGuard(caller, scope),
             caller,
             _enc,
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _l
         );
 
@@ -971,7 +971,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             new FinanceOperationalScopeGuard(caller, scope),
             caller,
             _enc,
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _l
         );
     }
@@ -992,7 +992,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             new FinanceOperationalScopeGuard(caller, scope),
             caller,
             _enc,
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _l
         );
     }

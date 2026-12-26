@@ -108,7 +108,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -130,7 +130,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         existingEntity.SortOrder.Should().Be(5);
         // Key and EntityTypeKey are immutable.
         existingEntity.Key.Should().Be("shirt_size");
-        existingEntity.EntityTypeKey.Should().Be("party.person");
+        existingEntity.EntityTypeKey.Should().Be("contacts.person");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -188,7 +188,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "position",
             LabelEn = "Position",
             ValueType = CustomFieldValueType.Select,
@@ -219,7 +219,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Global Label",
             ValueType = CustomFieldValueType.Text,
@@ -254,7 +254,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -319,7 +319,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "position",
             LabelEn = "Position",
             ValueType = CustomFieldValueType.Select,
@@ -433,7 +433,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "color",
             LabelEn = "Color",
             ValueType = CustomFieldValueType.Select,
@@ -555,7 +555,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "position",
             LabelEn = "Position",
             ValueType = CustomFieldValueType.Select,
@@ -678,7 +678,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "position",
             LabelEn = "Position",
             ValueType = CustomFieldValueType.Select,
@@ -840,7 +840,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             ValueType = CustomFieldValueType.Text,
@@ -928,7 +928,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             PlaceholderEn = "Old placeholder",
@@ -1000,7 +1000,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1048,7 +1048,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1116,7 +1116,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1192,7 +1192,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1288,7 +1288,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1307,7 +1307,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -1352,7 +1352,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1405,7 +1405,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1415,7 +1415,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = Guid.NewGuid(),
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -1453,7 +1453,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1463,7 +1463,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = _tenantId,
-            EntityTypeKey = "party.organization",
+            EntityTypeKey = "contacts.organization",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -1508,7 +1508,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1518,7 +1518,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = groupId,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
 
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(customField.Id);
@@ -1562,7 +1562,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1606,7 +1606,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Old Label",
             ValueType = CustomFieldValueType.Text,
@@ -1622,12 +1622,12 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "person-profiles")
             );
         _fieldRestrictions
-            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .GetFieldsRestrictedByAnyoneAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shirt_size" });
 
         var command = new UpdateCustomFieldCommand(
@@ -1661,12 +1661,12 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
         _entityTypes
-            .Get("party.person")
+            .Get("contacts.person")
             .Returns(
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party-people")
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "person-profiles")
             );
         _fieldRestrictions
-            .GetFieldsRestrictedByAnyoneAsync("party-people", Arg.Any<CancellationToken>())
+            .GetFieldsRestrictedByAnyoneAsync("person-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "some_other_field" });
 
         var command = new UpdateCustomFieldCommand(
@@ -1724,7 +1724,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
-        _entityTypes.Get("party.person").Returns((EntityTypeItem?)null);
+        _entityTypes.Get("contacts.person").Returns((EntityTypeItem?)null);
 
         var command = new UpdateCustomFieldCommand(
             _idEncryption.Encrypt(existing.Id),
@@ -1766,7 +1766,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = ReverseFieldId,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = key,
             LabelEn = "Reason",
             ValueType = CustomFieldValueType.Text,
@@ -1776,7 +1776,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(field.Id);
         _repository.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);
         _repository
-            .GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { field });
         _currentUser.TenantId.Returns(_tenantId);
         GrantDefinitionPermissions();
@@ -1927,7 +1927,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = id,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "medical_note",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.None,
@@ -1959,7 +1959,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = id,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "medical_note",
             ValueType = CustomFieldValueType.Text,
         };
@@ -1967,7 +1967,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = id,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "medical_note",
             LabelEn = "Medical note",
             Sensitivity = FieldSensitivity.None,
@@ -2001,7 +2001,7 @@ public sealed class UpdateCustomFieldCommandHandlerTests
         {
             Id = id,
             TenantId = _tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "medical_note",
             ValueType = CustomFieldValueType.Text,
             Sensitivity = FieldSensitivity.Restricted,

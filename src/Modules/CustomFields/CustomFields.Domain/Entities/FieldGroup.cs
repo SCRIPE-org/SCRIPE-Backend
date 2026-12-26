@@ -23,7 +23,7 @@ public class FieldGroup : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Null = platform/global group inherited by every tenant, same convention as CustomField.TenantId.</summary>
     public Guid? TenantId { get; set; }
 
-    /// <summary>Which entity type this group applies to, e.g. "party.person". Same registry as CustomField.EntityTypeKey.</summary>
+    /// <summary>Which entity type this group applies to, e.g. "contacts.person". Same registry as CustomField.EntityTypeKey.</summary>
     public string EntityTypeKey { get; set; } = null!;
 
     /// <summary>

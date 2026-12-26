@@ -37,8 +37,8 @@ public class LeadQualificationAndConversionTests
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmPartyWriteFacade _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryWriteFacade _partyWriteFacade;
 
     public LeadQualificationAndConversionTests()
     {
@@ -117,8 +117,8 @@ public class LeadQualificationAndConversionTests
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>());
 
-        _partyReadService = Substitute.For<ICrmPartyReadService>();
-        _partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
+        _partyReadService = Substitute.For<ICrmContactDirectoryReadService>();
+        _partyWriteFacade = Substitute.For<ICrmContactDirectoryWriteFacade>();
 
         // Default pipeline mock with 5 canonical stages
         var defaultPipeline = CreateMockPipeline();
@@ -564,9 +564,9 @@ public class LeadQualificationAndConversionTests
             .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(lead);
         _partyReadService
-            .GetPartySummaryAsync(orgPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(orgPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     orgPartyId,
                     "Al-Hilal FC",
                     "منظمة الهلال",
@@ -575,9 +575,9 @@ public class LeadQualificationAndConversionTests
                 )
             );
         _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     personPartyId,
                     "Fahad Al-Mubarak",
                     null,
@@ -610,7 +610,7 @@ public class LeadQualificationAndConversionTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _partyWriteFacade
             .DidNotReceive()
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -644,10 +644,10 @@ public class LeadQualificationAndConversionTests
             .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(lead);
         _partyWriteFacade
-            .EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>())
+            .EnsureOrganizationContactAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>())
             .Returns(generatedOrgId);
         _partyWriteFacade
-            .EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>())
+            .EnsurePersonContactAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>())
             .Returns(generatedPersonId);
 
         var handler = CreateLinkHandler();
@@ -673,10 +673,10 @@ public class LeadQualificationAndConversionTests
         // Verify write facade interactions
         await _partyWriteFacade
             .Received(1)
-            .EnsureOrganizationPartyAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>());
+            .EnsureOrganizationContactAsync("Riyadh Tennis Club", null, Arg.Any<CancellationToken>());
         await _partyWriteFacade
             .Received(1)
-            .EnsurePersonPartyAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>());
+            .EnsurePersonContactAsync("Tariq Mansoor", null, Arg.Any<CancellationToken>());
         await _partyWriteFacade
             .Received(1)
             .EnsureContactPointAsync(
@@ -726,8 +726,8 @@ public class LeadQualificationAndConversionTests
             .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(lead);
         _partyReadService
-            .GetPartySummaryAsync(missingOrgId, Arg.Any<CancellationToken>())
-            .Returns((CrmPartyMaskedSummaryDto?)null); // Not found!
+            .GetContactSummaryAsync(missingOrgId, Arg.Any<CancellationToken>())
+            .Returns((CrmContactMaskedSummaryDto?)null); // Not found!
 
         var handler = CreateLinkHandler();
 
@@ -788,14 +788,14 @@ public class LeadQualificationAndConversionTests
             });
 
         _partyWriteFacade
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Al-Hilal Training Academy",
                 null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(orgPartyId);
         _partyWriteFacade
-            .EnsurePersonPartyAsync("Nasser Al-Dawsari", null, Arg.Any<CancellationToken>())
+            .EnsurePersonContactAsync("Nasser Al-Dawsari", null, Arg.Any<CancellationToken>())
             .Returns(personPartyId);
 
         _correlationRepository
@@ -1728,14 +1728,14 @@ public class LeadQualificationAndConversionTests
             .GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>())
             .Returns(lead);
         _partyWriteFacade
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Qiddiya Sports Group",
                 null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(generatedOrgPartyId);
         _partyWriteFacade
-            .EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>())
+            .EnsurePersonContactAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>())
             .Returns(generatedPersonPartyId);
 
         var handler = CreateConvertHandler();
@@ -1765,14 +1765,14 @@ public class LeadQualificationAndConversionTests
 
         await _partyWriteFacade
             .Received(1)
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Qiddiya Sports Group",
                 null,
                 Arg.Any<CancellationToken>()
             );
         await _partyWriteFacade
             .Received(1)
-            .EnsurePersonPartyAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>());
+            .EnsurePersonContactAsync("Faisal Al-Saud", null, Arg.Any<CancellationToken>());
         await _partyWriteFacade
             .Received(1)
             .EnsureRelationshipAsync(

@@ -16,7 +16,7 @@ internal static partial class CrmEntityLookupSearchHandler
 {
     private static async Task<PagedResult<EntityLookupRow>> SearchAccountsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -56,7 +56,7 @@ internal static partial class CrmEntityLookupSearchHandler
             IReadOnlyList<Guid>? partyIds = null;
             if (canSearchName || canSearchEmail || canSearchPhone)
             {
-                partyIds = await partyReadService.SearchPartyIdsAsync(
+                partyIds = await partyReadService.SearchContactIdsAsync(
                     search,
                     "Organization",
                     canSearchName,
@@ -67,12 +67,12 @@ internal static partial class CrmEntityLookupSearchHandler
                 );
                 if (partyIds is null && canSearchName)
                 {
-                    var candidates = await partyReadService.FindCandidatePartiesAsync(
+                    var candidates = await partyReadService.FindCandidateContactsAsync(
                         search,
-                        CrmPartyReadPurpose.AccountDirectoryAndDetail,
+                        CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail,
                         ct
                     );
-                    partyIds = candidates.Select(c => c.PartyId).ToList();
+                    partyIds = candidates.Select(c => c.ContactId).ToList();
                 }
             }
 
@@ -126,7 +126,7 @@ internal static partial class CrmEntityLookupSearchHandler
 
     private static async Task<PagedResult<EntityLookupRow>> SearchContactsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -165,7 +165,7 @@ internal static partial class CrmEntityLookupSearchHandler
             IReadOnlyList<Guid>? partyIds = null;
             if (canSearchName || canSearchEmail || canSearchPhone)
             {
-                partyIds = await partyReadService.SearchPartyIdsAsync(
+                partyIds = await partyReadService.SearchContactIdsAsync(
                     search,
                     "Person",
                     canSearchName,
@@ -176,12 +176,12 @@ internal static partial class CrmEntityLookupSearchHandler
                 );
                 if (partyIds is null && canSearchName)
                 {
-                    var candidates = await partyReadService.FindCandidatePartiesAsync(
+                    var candidates = await partyReadService.FindCandidateContactsAsync(
                         search,
-                        CrmPartyReadPurpose.ContactDirectoryAndDetail,
+                        CrmContactDirectoryReadPurpose.ContactDirectoryAndDetail,
                         ct
                     );
-                    partyIds = candidates.Select(c => c.PartyId).ToList();
+                    partyIds = candidates.Select(c => c.ContactId).ToList();
                 }
             }
 

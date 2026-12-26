@@ -60,7 +60,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "tier",
             LabelEn = "Updated Tier",
             ValueType = CustomFieldValueType.Select,
@@ -71,7 +71,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "tier",
             LabelEn = "Old Tier",
             Status = FieldDefinitionStatus.Published,
@@ -179,7 +179,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = defId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -255,7 +255,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "vip",
                     LabelEn = "VIP",
                     ValueType = CustomFieldValueType.Text,
@@ -266,7 +266,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "vip",
                     LabelEn = "VIP",
                     Status = FieldDefinitionStatus.Published,
@@ -359,7 +359,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "tier",
             LabelEn = "Tier",
             ValueType = CustomFieldValueType.Text,
@@ -369,7 +369,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = twinId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "tier",
             LabelEn = "Tier",
             Status = FieldDefinitionStatus.Published,
@@ -502,7 +502,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "dob",
                     LabelEn = "DOB",
                     ValueType = CustomFieldValueType.Date,
@@ -513,7 +513,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "dob",
                     LabelEn = "DOB",
                     Status = FieldDefinitionStatus.Published,
@@ -536,7 +536,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                     Id = legacyUnchangedId,
                     TenantId = tenantId,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueDate = originalDate,
                 },
@@ -545,7 +545,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                     Id = legacyConcurrentId,
                     TenantId = tenantId,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueDate = concurrentNewDate,
                 }
@@ -555,7 +555,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = typedUnchangedId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -566,7 +566,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = typedConcurrentId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -709,7 +709,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "score",
                     LabelEn = "Score",
                     ValueType = CustomFieldValueType.Text,
@@ -720,7 +720,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "score",
                     LabelEn = "Score",
                     Status = FieldDefinitionStatus.Published,
@@ -793,7 +793,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "rating",
                     LabelEn = "Rating",
                     ValueType = CustomFieldValueType.Number,
@@ -804,7 +804,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "rating",
                     LabelEn = "Rating",
                     Status = FieldDefinitionStatus.Published,
@@ -828,7 +828,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -1009,7 +1009,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1020,7 +1020,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Draft,
@@ -1044,7 +1044,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = draftVersionId,
@@ -1205,7 +1205,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1216,7 +1216,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1240,7 +1240,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -1340,7 +1340,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = platformTwinId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Platform Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1352,7 +1352,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = tenantFieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Tenant Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1402,7 +1402,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1413,7 +1413,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1437,7 +1437,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,

@@ -836,7 +836,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
     [InlineData("GET", "/api/v1/sports/%20/disciplines")]
     [InlineData("POST", "/api/v1/academy/setup/sports/%20/enable")]
     [InlineData("POST", "/api/v1/academy/setup/sports/%20/disable")]
-    public async Task SportsControllers_WhitespaceRouteId_FailsClosedWith422EntityInvalidId(
+    public async Task SportsControllers_WhitespaceRouteId_FailsClosedWith400InvalidEncryptedGuid(
         string method,
         string path
     )
@@ -847,8 +847,8 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var resp = await host.Client.SendAsync(req);
         var body = await resp.Content.ReadAsStringAsync();
 
-        resp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        body.Should().Contain(ErrorCodes.InvalidId);
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body.Should().Contain("Invalid encrypted Guid ID.");
         host.DispatchedRequests.Should().BeEmpty();
     }
 

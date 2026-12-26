@@ -28,7 +28,7 @@ public class WorkItem : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>
     /// Stable entity-type key of the owning entity this task is about, e.g.
-    /// "party.person" or "hrms.staff-member" (validated against IEntityTypeRegistry).
+    /// "contacts.person" or "hrms.staff-member" (validated against IEntityTypeRegistry).
     /// Null for a standalone task not attached to any host entity.
     /// </summary>
     public string? OwnerEntityTypeKey { get; set; }

@@ -42,7 +42,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
     /// <summary>A second, unrelated entity type -- only scenario 6 (the reconcile entity-type
     /// filter) needs two distinct types' worth of rows to prove the filter actually filters.</summary>
-    private const string SecondEntityType = "party.person";
+    private const string SecondEntityType = "contacts.person";
 
     public ReadCutoverIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -671,8 +671,8 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             .WithPermissions(
                 "message-templates.view",
                 "message-templates.update",
-                "party-people.view",
-                "party-people.update"
+                "person-profiles.view",
+                "person-profiles.update"
             );
 
     /// <summary>
@@ -771,10 +771,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
         private static readonly EntityTypeItem PartyPerson = new(
             SecondEntityType,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

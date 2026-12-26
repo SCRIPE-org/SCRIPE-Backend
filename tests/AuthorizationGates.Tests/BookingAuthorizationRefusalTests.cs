@@ -387,7 +387,7 @@ public sealed class BookingAuthorizationRefusalTests
             Substitute.For<IReservationRepository>(),
             Substitute.For<ISchedulableResourceRepository>(),
             Substitute.For<IBookingStatusHistoryRepository>(),
-            Substitute.For<IPartyReader>(),
+            Substitute.For<IContactReader>(),
             _enc,
             Substitute.For<IVenueUnitOfWork>(),
             _l,

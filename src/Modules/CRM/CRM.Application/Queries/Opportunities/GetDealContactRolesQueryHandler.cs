@@ -20,7 +20,7 @@ public sealed class GetDealContactRolesQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _partyReadService;
     private readonly ICrmContactPartyRefRepository? _contactRepository;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
@@ -29,7 +29,7 @@ public sealed class GetDealContactRolesQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? partyReadService = null,
         ICrmContactPartyRefRepository? contactRepository = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
@@ -117,7 +117,7 @@ public sealed class GetDealContactRolesQueryHandler
                 )
                 : new Dictionary<
                     Guid,
-                    Core.Application.Abstractions.Crm.CrmPartyMaskedSummaryDto
+                    Core.Application.Abstractions.Crm.CrmContactMaskedSummaryDto
                 >();
 
         var restrictedContactFields =

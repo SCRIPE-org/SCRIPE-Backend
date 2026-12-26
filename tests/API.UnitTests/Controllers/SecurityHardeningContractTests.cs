@@ -205,10 +205,10 @@ public sealed class SecurityHardeningContractTests
             new Endpoint(
                 null,
                 new EndpointMetadataCollection(
-                    new ResourceAttribute("parties"),
-                    new ResourceAttribute("party-organizations"),
-                    new PermissionRequiredAttribute("parties.create"),
-                    new PermissionRequiredAttribute("party-organizations.create")
+                    new ResourceAttribute("contacts"),
+                    new ResourceAttribute("organization-profiles"),
+                    new PermissionRequiredAttribute("contacts.create"),
+                    new PermissionRequiredAttribute("organization-profiles.create")
                 ),
                 "Parties.CreateOrganization"
             )
@@ -217,11 +217,11 @@ public sealed class SecurityHardeningContractTests
         EndpointResourceResolver
             .Resolve(multiPermissionWithMethodResource)
             .Should()
-            .Be("party-organizations");
+            .Be("organization-profiles");
         EndpointResourceResolver
             .ResolveAll(multiPermissionWithMethodResource)
             .Should()
-            .BeEquivalentTo(["party-organizations", "parties"]);
+            .BeEquivalentTo(["organization-profiles", "contacts"]);
     }
 
     [Fact]
@@ -252,25 +252,29 @@ public sealed class SecurityHardeningContractTests
             .Should()
             .NotBeNull();
 
-        typeof(PartiesController)
+        typeof(global::API.Controllers.Contacts.ContactsController)
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("parties");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.BackfillSearchIndex))!
+            .Be("contacts");
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.BackfillSearchIndex)
+            )!
             .GetCustomAttribute<AdminOnlyAttribute>()
             .Should()
             .NotBeNull();
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreateOrganization))!
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.CreateOrganization)
+            )!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("party-organizations");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreatePerson))!
+            .Be("organization-profiles");
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(nameof(global::API.Controllers.Contacts.ContactsController.CreatePerson))!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("party-people");
+            .Be("person-profiles");
 
         typeof(CustomFieldsController)
             .GetCustomAttribute<ResourceAttribute>()

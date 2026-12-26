@@ -77,14 +77,14 @@ public sealed partial class CreateContactCommandHandler
         CancellationToken ct
     )
     {
-        CrmPartyMaskedSummaryDto? personSummary = null;
-        CrmPartyMaskedSummaryDto? accountSummary = null;
+        CrmContactMaskedSummaryDto? personSummary = null;
+        CrmContactMaskedSummaryDto? accountSummary = null;
         string? email = request.Email?.Trim();
         string? phone = request.Phone?.Trim();
         try
         {
-            personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
+            personSummary = await _partyReadService.GetContactSummaryAsync(contact.PersonPartyId, ct);
+            var contactPoints = await _partyReadService.GetContactPointsAsync(
                 contact.PersonPartyId,
                 ct
             );
@@ -103,7 +103,7 @@ public sealed partial class CreateContactCommandHandler
                     ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {
-                    accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
                 }
             }
         }
@@ -114,7 +114,7 @@ public sealed partial class CreateContactCommandHandler
 
         if (personSummary == null && !string.IsNullOrWhiteSpace(request.FullNameEn))
         {
-            personSummary = new CrmPartyMaskedSummaryDto(
+            personSummary = new CrmContactMaskedSummaryDto(
                 contact.PersonPartyId,
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),

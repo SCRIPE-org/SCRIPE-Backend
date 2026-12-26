@@ -33,7 +33,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmContactDirectoryWriteFacade? _partyWriteFacade;
     private readonly IWorkflowEngine _workflowEngine;
     private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
@@ -53,7 +53,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
         IWorkflowEngine? workflowEngine = null,
         CrmStageGovernanceDependencies? governanceDependencies = null
     )

@@ -27,8 +27,8 @@ public static partial class CrmContactDtoMapper
     public static CrmContactDto MapToDto(
         CrmContactPartyRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null,
         bool isReplay = false

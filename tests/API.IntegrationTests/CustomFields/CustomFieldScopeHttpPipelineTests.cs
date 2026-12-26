@@ -359,7 +359,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
     private static string CreateJson(string key, string? scopeOrLegacy) => $$"""
         {
-          "entityTypeKey":"party.person",
+          "entityTypeKey":"contacts.person",
           "key":"{{key}}",
           "labelEn":"HTTP scope probe",
           "valueType":"Text",

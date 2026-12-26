@@ -38,7 +38,7 @@ public sealed class CommercialAndPersonnelContractsTests
 
         ((int)CommercialSnapshotLineKind.ManualAdjustment).Should().Be(5);
         ((int)PersonnelSource.Hrms).Should().Be(0);
-        ((int)PersonnelSource.PartyKernel).Should().Be(1);
+        ((int)PersonnelSource.Contacts).Should().Be(1);
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class CommercialAndPersonnelContractsTests
             .Returns([]);
 
         var partyKernel = Substitute.For<IPersonnelDirectorySource>();
-        partyKernel.Source.Returns(PersonnelSource.PartyKernel);
+        partyKernel.Source.Returns(PersonnelSource.Contacts);
         partyKernel.RequiredFeatureFlag.Returns((string?)null);
         partyKernel
             .GetByIdAsync(tenantId, personId, Arg.Any<CancellationToken>())
@@ -333,7 +333,7 @@ public sealed class CommercialAndPersonnelContractsTests
                         "Coach Party",
                         null,
                         true,
-                        PersonnelSource.PartyKernel,
+                        PersonnelSource.Contacts,
                         userId,
                         personId
                     )
@@ -361,7 +361,7 @@ public sealed class CommercialAndPersonnelContractsTests
 
         var fallbackResult = await reader.GetByIdAsync(tenantId, personId);
         fallbackResult.IsSuccess.Should().BeTrue();
-        fallbackResult.Value.Source.Should().Be(PersonnelSource.PartyKernel);
+        fallbackResult.Value.Source.Should().Be(PersonnelSource.Contacts);
 
         var emptyTenantResult = await reader.GetByIdAsync(Guid.Empty, personId);
         emptyTenantResult.IsFailure.Should().BeTrue();

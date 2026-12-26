@@ -9,7 +9,7 @@ namespace Marketplace.Application.Services;
 /// explicit tenantId parameter is accepted for interface consistency but the ambient filter
 /// already does the real enforcement. DeveloperProfile.TenantId is non-nullable (simple case,
 /// no system-level/tenant-global rows to reason about). Same pattern as
-/// PartyKernelEntityExistenceChecker.
+/// ContactsEntityExistenceChecker.
 ///
 /// "marketplace.applisting" resolves AppListing by its own id directly, not by joining
 /// through DeveloperProfile -- AppListing has no TenantId column of its own (it is owned

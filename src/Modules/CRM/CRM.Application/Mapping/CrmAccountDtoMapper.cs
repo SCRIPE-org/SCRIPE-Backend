@@ -31,7 +31,7 @@ public static partial class CrmAccountDtoMapper
     public static CrmAccountDto MapToDto(
         CrmAccountPartyRef account,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0,
         bool isReplay = false,

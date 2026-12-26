@@ -46,7 +46,7 @@ public sealed class CrmSplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CRM",
             ]
@@ -68,7 +68,7 @@ public sealed class CrmSplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CRM",
             ]

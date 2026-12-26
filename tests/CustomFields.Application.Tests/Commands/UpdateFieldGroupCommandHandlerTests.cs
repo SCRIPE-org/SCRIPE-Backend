@@ -40,7 +40,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Old",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "New Label", "تسمية جديدة", 3);
@@ -101,7 +101,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Platform Group",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "Hacked Label", null, 0);
@@ -129,7 +129,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Platform Group",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "Updated Label", null, 0);

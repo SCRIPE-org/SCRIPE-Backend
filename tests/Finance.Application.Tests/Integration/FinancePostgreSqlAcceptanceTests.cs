@@ -2543,12 +2543,12 @@ public sealed class FinancePostgreSqlAcceptanceTests
     )
     {
         var currentUser = currentUserOverride ?? CurrentUser(tenantId);
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(tenantId, payerId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(
-                    Result.Success(new PartySummary(payerId, tenantId, "Synthetic payer"))
+                    Result.Success(new ContactSummary(payerId, tenantId, "Synthetic payer"))
                 )
             );
 

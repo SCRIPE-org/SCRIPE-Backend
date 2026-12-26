@@ -98,7 +98,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public EmailUrlPhonePercentRatingIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -908,7 +908,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     }
 
     /// <summary>
-    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// The caller these tests run as. Grants exactly <c>person-profiles.update</c>, the one
     /// permission SaveEntityCustomFieldValuesCommandHandler checks for this file's entity
     /// type. CreateCustomFieldCommandHandler needs nothing here because every command is
     /// built with IsGlobal false.
@@ -918,7 +918,7 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             .Authenticated()
             .WithUsername("email-url-phone-percent-rating-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
@@ -995,10 +995,10 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     {
         private static readonly EntityTypeItem PartyPerson = new(
             EntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

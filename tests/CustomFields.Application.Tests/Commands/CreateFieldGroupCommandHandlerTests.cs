@@ -36,13 +36,13 @@ public sealed class CreateFieldGroupCommandHandlerTests
     private static CreateFieldGroupCommand ValidCommand(
         bool isGlobal = false,
         string stableKey = "contact_details"
-    ) => new("party.person", stableKey, "Contact Details", "تفاصيل الاتصال", 0, isGlobal);
+    ) => new("contacts.person", stableKey, "Contact Details", "تفاصيل الاتصال", 0, isGlobal);
 
     [Fact]
     public async Task Handle_ShouldReturnEncryptedId_AndStampCurrentTenant_WhenCreatedSuccessfully()
     {
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         // Fix round 1 (T-4): Encrypt is stubbed for a SPECIFIC guid, not Arg.Any -- an
         // unconfigured NSubstitute call (e.g. the handler encrypting some other/default
@@ -74,7 +74,7 @@ public sealed class CreateFieldGroupCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered()
     {
-        _entityTypes.IsRegistered("party.person").Returns(false);
+        _entityTypes.IsRegistered("contacts.person").Returns(false);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
@@ -88,7 +88,7 @@ public sealed class CreateFieldGroupCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _currentUser.IsSuperAdmin.Returns(false);
 
@@ -105,7 +105,7 @@ public sealed class CreateFieldGroupCommandHandlerTests
     public async Task Handle_ShouldCreateGlobalGroup_WhenSuperAdminRequestsGlobal()
     {
         var tenantId = Guid.NewGuid();
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.IsSuperAdmin.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
@@ -132,10 +132,10 @@ public sealed class CreateFieldGroupCommandHandlerTests
         // non-null on SqlServer and Oracle and NULL-distinct on PostgreSql -- two platform groups
         // could otherwise share a key on every provider without the database objecting, and a schema
         // export would then contain two rows claiming the same identity.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
             .StableKeyExistsAsync(
-                "party.person",
+                "contacts.person",
                 "contact_details",
                 null,
                 Arg.Any<CancellationToken>()
@@ -156,18 +156,18 @@ public sealed class CreateFieldGroupCommandHandlerTests
     {
         // Pins that the guard actually passes the caller's key through. A guard that always checked
         // the same literal would pass this file's happy-path tests and protect nothing.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         await _handler.Handle(ValidCommand(stableKey: "compliance"), CancellationToken.None);
 
         await _repository
             .Received(1)
-            .StableKeyExistsAsync("party.person", "compliance", null, Arg.Any<CancellationToken>());
+            .StableKeyExistsAsync("contacts.person", "compliance", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldPersistTheStableKey()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
 
         await _handler.Handle(ValidCommand(stableKey: "compliance"), CancellationToken.None);

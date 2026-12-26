@@ -10,7 +10,7 @@ internal static partial class CrmPartyNameSortingHelper
     private static async Task<(
         IReadOnlyList<T> Items,
         int TotalCount,
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> Summaries
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> Summaries
     )> CollectAndSortByPartyNameAsync<T>(
         int page,
         int pageSize,
@@ -24,7 +24,7 @@ internal static partial class CrmPartyNameSortingHelper
         > fetchBatchAsync,
         Func<T, Guid> partyIdSelector,
         Func<T, Guid> idSelector,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         CancellationToken ct
     )
     {
@@ -56,8 +56,8 @@ internal static partial class CrmPartyNameSortingHelper
             .Distinct()
             .ToList();
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> summaries =
-            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> summaries =
+            new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         if (partyIds.Count > 0)
         {
             try
@@ -98,7 +98,7 @@ internal static partial class CrmPartyNameSortingHelper
     }
 
     private static string ResolvePartyName(
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> summaries,
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> summaries,
         Guid partyId,
         bool preferArabic
     )

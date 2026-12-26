@@ -275,8 +275,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                ModuleName = "PartyKernel",
-                EntityName = "PartyPerson",
+                ModuleName = "Contacts",
+                EntityName = "PersonProfile",
                 FieldName = "FullName",
                 Description = "Full legal and display name for registered athletes and contacts",
                 DataCategory = "Profile",
@@ -288,7 +288,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                ModuleName = "PartyKernel",
+                ModuleName = "Contacts",
                 EntityName = "ContactPoint",
                 FieldName = "Value",
                 Description = "Phone numbers and email addresses for operational notifications",

@@ -161,7 +161,7 @@ public sealed class VenueOverviewAndCalendarBatchingTests
                 )
             );
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         partyReader
             .GetDisplayNamesByIdsAsync(
                 tenantId,

@@ -43,7 +43,7 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 /// </summary>
 public sealed class CustomFieldReferenceTargetOwnershipDriftTests
 {
-    private const string OwnerEntityTypeKey = "party.person";
+    private const string OwnerEntityTypeKey = "contacts.person";
     private const string FieldKey = "line_manager";
     private const string StaffKey = "hrms.staff-member";
     private const string ThemeKey = "identity.theme";
@@ -59,10 +59,10 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         var registry = new Core.Application.Services.EntityTypeRegistry();
         registry.Register(
             OwnerEntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         registry.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         registry.Register(

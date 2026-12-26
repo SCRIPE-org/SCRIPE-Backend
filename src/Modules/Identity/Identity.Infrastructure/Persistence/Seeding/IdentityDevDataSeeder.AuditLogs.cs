@@ -98,7 +98,7 @@ public partial class IdentityDevDataSeeder
                 DurationMs = 64,
                 IsSuccess = true,
                 Timestamp = DateTime.UtcNow.AddDays(-3),
-                ModuleTag = "PartyKernel",
+                ModuleTag = "Contacts",
             },
             new()
             {

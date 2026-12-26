@@ -31,7 +31,7 @@ public sealed partial class UpdateOpportunityCommandHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _partyReadService;
 
     public UpdateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
@@ -44,7 +44,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? partyReadService = null
     )
     {
         _opportunityRepository = opportunityRepository;

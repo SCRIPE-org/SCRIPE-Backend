@@ -16,7 +16,7 @@ internal static class CrmAccountExportHelper
 {
     public static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         DataExchangeExportQuery query,
         ICurrentUser? currentUser = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
@@ -69,7 +69,7 @@ internal static class CrmAccountExportHelper
 
             IReadOnlyList<Guid>? partyMatches =
                 (canSearchOrgName || canSearchEmail || canSearchPhone)
-                    ? await partyReadService.SearchPartyIdsAsync(
+                    ? await partyReadService.SearchContactIdsAsync(
                         needle,
                         "Organization",
                         canSearchOrgName,
@@ -150,7 +150,7 @@ internal static class CrmAccountExportHelper
                     pagePartyIds,
                     ct
                 )
-                : new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+                : new Dictionary<Guid, CrmContactMaskedSummaryDto>();
             var contacts = needContacts
                 ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(
                     partyReadService,

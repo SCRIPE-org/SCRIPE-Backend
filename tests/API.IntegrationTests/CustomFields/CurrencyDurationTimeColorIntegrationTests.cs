@@ -98,7 +98,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public CurrencyDurationTimeColorIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -912,7 +912,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     }
 
     /// <summary>
-    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// The caller these tests run as. Grants exactly <c>person-profiles.update</c>, the one
     /// permission SaveEntityCustomFieldValuesCommandHandler checks for this file's entity
     /// type. CreateCustomFieldCommandHandler needs nothing here because every command is
     /// built with IsGlobal false.
@@ -922,7 +922,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             .Authenticated()
             .WithUsername("currency-duration-time-color-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
@@ -999,10 +999,10 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     {
         private static readonly EntityTypeItem PartyPerson = new(
             EntityTypeKey,
-            "PartyKernel",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(

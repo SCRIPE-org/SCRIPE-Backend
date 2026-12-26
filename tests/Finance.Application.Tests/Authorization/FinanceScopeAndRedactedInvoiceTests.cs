@@ -430,7 +430,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
 
         var invoices = Substitute.For<ICustomerInvoiceRepository>();
         var lines = Substitute.For<ICustomerInvoiceLineRepository>();
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         invoices
             .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
             .Returns(
@@ -787,10 +787,10 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         entityTypes.IsRegistered("academy.enrollment").Returns(true);
 
         var partyId = Guid.NewGuid();
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, TenantA, "Member")));
+            .Returns(Result.Success(new ContactSummary(partyId, TenantA, "Member")));
 
         var branches = Substitute.For<IBranchReader>();
         branches
@@ -1270,10 +1270,10 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             .Returns(false);
 
         var partyId = Guid.NewGuid();
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, TenantA, "Member")));
+            .Returns(Result.Success(new ContactSummary(partyId, TenantA, "Member")));
         var branches = Substitute.For<IBranchReader>();
         branches
             .GetByIdAsync(TenantA, BranchA, Arg.Any<CancellationToken>())
@@ -1463,7 +1463,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[consolidated], 1));
 
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetDisplayNamesByIdsAsync(
                 TenantA,

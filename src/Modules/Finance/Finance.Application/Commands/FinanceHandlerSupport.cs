@@ -65,7 +65,7 @@ internal static partial class FinanceHandlerSupport
         Guid tenantId,
         string encryptedId,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ILocalizer l,
         CancellationToken ct
     )
@@ -76,7 +76,7 @@ internal static partial class FinanceHandlerSupport
 
         var party = await parties.GetByIdAsync(tenantId, id.Value, ct);
         return party.IsSuccess
-            ? party.Value.PartyId
+            ? party.Value.ContactId
             : Error.NotFound(ErrorCodes.NotFound, l["finance.partyNotFound"]);
     }
 

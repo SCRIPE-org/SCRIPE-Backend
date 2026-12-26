@@ -143,7 +143,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
         // The caller is a legitimate, fully-provisioned reader of Communication's message
         // templates. That must buy exactly nothing against PartyKernel's people. This is the case
         // a fake answering true to every permission string could never fail on -- it would report
-        // the caller as holding "party-people.view" purely because it was asked.
+        // the caller as holding "person-profiles.view" purely because it was asked.
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)

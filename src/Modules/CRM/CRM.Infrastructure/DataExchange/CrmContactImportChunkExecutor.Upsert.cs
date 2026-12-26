@@ -14,8 +14,8 @@ internal static partial class CrmContactImportChunkExecutor
         PreValidatedContactRow valid,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
-        List<BatchPartyUpdateRequestItem> partyUpdates,
-        List<BatchPartyContactPointRequestItem> contactUpserts
+        List<BatchContactUpdateRequestItem> partyUpdates,
+        List<BatchContactPointRequestItem> contactUpserts
     )
     {
         if (
@@ -53,7 +53,7 @@ internal static partial class CrmContactImportChunkExecutor
         )
         {
             partyUpdates.Add(
-                new BatchPartyUpdateRequestItem(
+                new BatchContactUpdateRequestItem(
                     existing.PersonPartyId,
                     "Person",
                     valid.FullNameEn,

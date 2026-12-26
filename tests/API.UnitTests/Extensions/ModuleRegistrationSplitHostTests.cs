@@ -40,7 +40,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
         var dynamicName = new DynamicModuleName(moduleName, emptyConfig);
 
         dynamicName.Equals(moduleName, StringComparison.OrdinalIgnoreCase).Should().BeTrue();
-        dynamicName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        dynamicName.Equals("Contacts", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
         dynamicName
             .Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase)
             .Should()
@@ -62,7 +62,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     [Theory]
     [InlineData("Academy", "SportsCore")]
     [InlineData("Finance", "OrganizationCore")]
-    [InlineData("CatalogPricing", "PartyKernel")]
+    [InlineData("CatalogPricing", "Contacts")]
     public void UnconfiguredCompositeRole_LoadsFoundationAndReportsServerRole(
         string role,
         string foundation
@@ -78,7 +78,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     }
 
     [Theory]
-    [InlineData("CRM", "PartyKernel")]
+    [InlineData("CRM", "Contacts")]
     [InlineData("Hrms", "OrganizationCore")]
     public void UnconfiguredRole_MissingRequiredFoundation_StillRejectsStartup(
         string role,
@@ -103,7 +103,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CatalogPricing",
             ]
@@ -144,7 +144,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "Finance",
             ]
@@ -198,7 +198,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CatalogPricing",
                 "Finance",
@@ -238,7 +238,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     {
         var builder = CreateConfiguredBuilder(
             "Academy",
-            ["PartyKernel", "OrganizationCore", "SportsCore", "Academy"]
+            ["Contacts", "OrganizationCore", "SportsCore", "Academy"]
         );
 
         var act = () => builder.RegisterModules();
@@ -277,22 +277,22 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
             {
                 "Venue",
                 ["Venue", "OrganizationCore"],
-                "Venue module is active but PartyKernel is not"
+                "Venue module is active but Contacts is not"
             },
             {
                 "Venue",
-                ["Venue", "PartyKernel"],
+                ["Venue", "Contacts"],
                 "Venue module is active but OrganizationCore is not"
             },
-            { "CRM", ["CRM"], "CRM module is active but PartyKernel is not" },
+            { "CRM", ["CRM"], "CRM module is active but Contacts is not" },
             {
                 "Academy",
                 ["Academy", "SportsCore", "OrganizationCore"],
-                "Academy module is active but PartyKernel is not"
+                "Academy module is active but Contacts is not"
             },
             {
                 "Academy",
-                ["Academy", "SportsCore", "PartyKernel"],
+                ["Academy", "SportsCore", "Contacts"],
                 "Academy module is active but OrganizationCore is not"
             },
             { "Hrms", ["Hrms"], "Hrms module is active but OrganizationCore is not" },

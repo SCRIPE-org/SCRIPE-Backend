@@ -76,7 +76,7 @@ public sealed class VenueMenuProvider : IModuleMenuProvider
                         "/venue/customers",
                         "Users",
                         4,
-                        Resource: "parties"
+                        Resource: "contacts"
                     ),
                     new(
                         "venue-attention",

@@ -165,7 +165,7 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         var repo = CreateRepoStub([athlete]);
         var uow = Substitute.For<IAcademyUnitOfWork>();
         var numGen = Substitute.For<IAthleteNumberGenerator>();
-        var party = Substitute.For<IPartyKernelContract>();
+        var party = Substitute.For<IContactsContract>();
         var sports = Substitute.For<ISportsCoreContract>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker

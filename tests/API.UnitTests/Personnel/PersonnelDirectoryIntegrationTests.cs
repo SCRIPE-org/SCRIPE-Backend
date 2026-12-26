@@ -8,6 +8,11 @@ using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using AstraFlow.Assertions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Sports;
@@ -22,17 +27,12 @@ using Hrms.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence.Repositories;
-using PartyKernel.Infrastructure.Services;
 
 namespace API.UnitTests.Personnel;
 
 /// <summary>
 /// Verifies <see cref="HrmsPersonnelDirectoryReader"/> (primary),
-/// <see cref="PartyKernelPersonnelDirectoryReader"/> (fallback with fail-closed branch check),
+/// <see cref="ContactsPersonnelDirectoryReader"/> (fallback with fail-closed branch check),
 /// <see cref="CompositePersonnelDirectoryReader"/> switching behavior, and Academy coach/scope
 /// consumers working identically with and without HRMS enabled.
 /// </summary>
@@ -149,41 +149,41 @@ public sealed class PersonnelDirectoryIntegrationTests
         var foreignPartyId = Guid.NewGuid();
         var foreignPersonId = Guid.NewGuid();
 
-        db.Parties.AddRange(
-            new Party
+        db.Contacts.AddRange(
+            new Contact
             {
                 Id = partyAId,
                 TenantId = tenantA,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Nadia Mansour",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             },
-            new Party
+            new Contact
             {
                 Id = foreignPartyId,
                 TenantId = tenantB,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Foreign Person",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             }
         );
-        db.PartyPeople.AddRange(
-            new PartyPerson
+        db.PersonProfiles.AddRange(
+            new PersonProfile
             {
                 Id = personAId,
                 TenantId = tenantA,
-                PartyId = partyAId,
+                ContactId = partyAId,
                 FirstName = "Nadia",
                 LastName = "Mansour",
                 FullName = "Nadia Mansour",
             },
-            new PartyPerson
+            new PersonProfile
             {
                 Id = foreignPersonId,
                 TenantId = tenantB,
-                PartyId = foreignPartyId,
+                ContactId = foreignPartyId,
                 FirstName = "Foreign",
                 LastName = "Person",
                 FullName = "Foreign Person",
@@ -194,7 +194,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
-                PartyId = partyAId,
+                ContactId = partyAId,
                 Type = ContactPointType.Email,
                 Value = "nadia@party.test",
                 IsPrimary = true,
@@ -221,25 +221,25 @@ public sealed class PersonnelDirectoryIntegrationTests
 
         var personRepo = new PartyPersonRepository(db);
         var contactRepo = new ContactPointRepository(db);
-        var withBranchReader = new PartyKernelPersonnelDirectoryReader(
+        var withBranchReader = new ContactsPersonnelDirectoryReader(
             personRepo,
             contactRepo,
             branchReader
         );
-        var withoutBranchReader = new PartyKernelPersonnelDirectoryReader(
+        var withoutBranchReader = new ContactsPersonnelDirectoryReader(
             personRepo,
             contactRepo,
             branchReader: null
         );
 
-        withBranchReader.Source.Should().Be(PersonnelSource.PartyKernel);
+        withBranchReader.Source.Should().Be(PersonnelSource.Contacts);
         withBranchReader.RequiredFeatureFlag.Should().BeNull();
 
         var byPerson = await withBranchReader.GetByIdAsync(tenantA, personAId);
         byPerson.IsSuccess.Should().BeTrue();
-        byPerson.Value.Source.Should().Be(PersonnelSource.PartyKernel);
+        byPerson.Value.Source.Should().Be(PersonnelSource.Contacts);
         byPerson.Value.Email.Should().Be("nadia@party.test");
-        byPerson.Value.PartyId.Should().Be(partyAId);
+        byPerson.Value.ContactId.Should().Be(partyAId);
 
         var byParty = await withBranchReader.GetByIdAsync(tenantA, partyAId);
         byParty.IsSuccess.Should().BeTrue();
@@ -252,7 +252,8 @@ public sealed class PersonnelDirectoryIntegrationTests
         (await withBranchReader.GetActivePersonnelIdForUserAsync(tenantA, userId))
             .Should()
             .Be(personAId);
-        // #25.1 zero-circularity invariant: PartyKernel never reads Identity assignments
+        byPerson.Value.IdentityUserId.Should().Be(userId);
+        // #25.1 zero-circularity invariant: Contacts never reads Identity assignments
         (await withBranchReader.GetAssignedOrganizationUnitIdsForUserAsync(tenantA, userId))
             .Should()
             .BeEmpty();
@@ -277,9 +278,95 @@ public sealed class PersonnelDirectoryIntegrationTests
             .BeEmpty();
     }
 
+    [Fact]
+    public async Task ContactsPersonnelDirectoryReader_NeverTreatsCustomerAccountAsOperationalUser()
+    {
+        var tenantId = Guid.NewGuid();
+        var customerOnlyAccountId = Guid.NewGuid();
+        var dualCustomerAccountId = Guid.NewGuid();
+        var dualOperationalUserId = Guid.NewGuid();
+
+        var user = CreateTenantUser(tenantId, dualOperationalUserId);
+        await using var db = CreatePartyDb(user);
+
+        var customerOnlyContactId = Guid.NewGuid();
+        var customerOnlyPersonId = Guid.NewGuid();
+        var dualContactId = Guid.NewGuid();
+        var dualPersonId = Guid.NewGuid();
+
+        db.Contacts.AddRange(
+            new Contact
+            {
+                Id = customerOnlyContactId,
+                TenantId = tenantId,
+                Type = ContactType.Person,
+                DisplayName = "Customer Only",
+                IsActive = true,
+                LinkedCustomerAccountId = customerOnlyAccountId,
+                LinkedUserId = null,
+            },
+            new Contact
+            {
+                Id = dualContactId,
+                TenantId = tenantId,
+                Type = ContactType.Person,
+                DisplayName = "Dual Linked",
+                IsActive = true,
+                LinkedCustomerAccountId = dualCustomerAccountId,
+                LinkedUserId = dualOperationalUserId,
+            }
+        );
+        db.PersonProfiles.AddRange(
+            new PersonProfile
+            {
+                Id = customerOnlyPersonId,
+                TenantId = tenantId,
+                ContactId = customerOnlyContactId,
+                FirstName = "Customer",
+                LastName = "Only",
+                FullName = "Customer Only",
+            },
+            new PersonProfile
+            {
+                Id = dualPersonId,
+                TenantId = tenantId,
+                ContactId = dualContactId,
+                FirstName = "Dual",
+                LastName = "Linked",
+                FullName = "Dual Linked",
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var reader = new ContactsPersonnelDirectoryReader(
+            new PartyPersonRepository(db),
+            new ContactPointRepository(db),
+            branchReader: null
+        );
+
+        // CustomerAccount-only Contact must never resolve as an operational User
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, customerOnlyAccountId))
+            .Should()
+            .BeNull();
+        var customerOnlySummary = await reader.GetByIdAsync(tenantId, customerOnlyPersonId);
+        customerOnlySummary.IsSuccess.Should().BeTrue();
+        customerOnlySummary.Value.IdentityUserId.Should().BeNull();
+
+        // Dual-linked Contact resolves strictly by LinkedUserId, never LinkedCustomerAccountId
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, dualCustomerAccountId))
+            .Should()
+            .BeNull();
+        (await reader.GetActivePersonnelIdForUserAsync(tenantId, dualOperationalUserId))
+            .Should()
+            .Be(dualPersonId);
+        var dualSummary = await reader.GetByIdAsync(tenantId, dualPersonId);
+        dualSummary.IsSuccess.Should().BeTrue();
+        dualSummary.Value.IdentityUserId.Should().Be(dualOperationalUserId);
+    }
+
     [Theory]
     [InlineData(true, PersonnelSource.Hrms)]
-    [InlineData(false, PersonnelSource.PartyKernel)]
+    [InlineData(false, PersonnelSource.Contacts)]
     public async Task AcademyConsumers_WorkWithAndWithoutHrms_UsingCompositePersonnelDirectoryReader(
         bool hrmsEnabled,
         PersonnelSource expectedSource
@@ -320,23 +407,23 @@ public sealed class PersonnelDirectoryIntegrationTests
         await hrmsDb.SaveChangesAsync();
 
         await using var partyDb = CreatePartyDb(hrmsUser);
-        partyDb.Parties.Add(
-            new Party
+        partyDb.Contacts.Add(
+            new Contact
             {
                 Id = partyId,
                 TenantId = tenantId,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = "Party Coach",
                 IsActive = true,
-                LinkedCustomerAccountId = userId,
+                LinkedUserId = userId,
             }
         );
-        partyDb.PartyPeople.Add(
-            new PartyPerson
+        partyDb.PersonProfiles.Add(
+            new PersonProfile
             {
                 Id = personnelId,
                 TenantId = tenantId,
-                PartyId = partyId,
+                ContactId = partyId,
                 FirstName = "Party",
                 LastName = "Coach",
                 FullName = "Party Coach",
@@ -347,7 +434,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                PartyId = partyId,
+                ContactId = partyId,
                 Type = ContactPointType.Email,
                 Value = "party.coach@scripe.test",
                 IsPrimary = true,
@@ -366,7 +453,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         branchReader
             .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new BranchSummary(branchId, tenantId, "Main", "MN", true)));
-        var partySource = new PartyKernelPersonnelDirectoryReader(
+        var partySource = new ContactsPersonnelDirectoryReader(
             new PartyPersonRepository(partyDb),
             new ContactPointRepository(partyDb),
             branchReader
@@ -609,14 +696,14 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
     }
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(ICurrentUser currentUser)
+    private static PostgreSqlContactsDbContext CreatePartyDb(ICurrentUser currentUser)
     {
-        var options = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+        var options = new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
             .UseInMemoryDatabase($"pk-pd-{Guid.NewGuid():N}")
             .Options;
-        return new PostgreSqlPartyKernelDbContext(
+        return new PostgreSqlContactsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", Schema = "partykernel" },
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "contacts" },
             currentUser
         );
     }

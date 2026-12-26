@@ -38,8 +38,8 @@ public sealed class CrmWriteFieldSecurityTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-    private readonly ICrmPartyReadService _partyReadService =
-        Substitute.For<ICrmPartyReadService>();
+    private readonly ICrmContactDirectoryReadService _partyReadService =
+        Substitute.For<ICrmContactDirectoryReadService>();
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
         Substitute.For<ICrmRecordVisibilityPolicy>();
     private readonly IRestrictedFieldsResolver _restrictedFields =
@@ -126,8 +126,8 @@ public sealed class CrmWriteFieldSecurityTests
 
         var partyId = Guid.NewGuid();
         _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmPartyMaskedSummaryDto(partyId, "Acme", "أكمي", "Organization", true));
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(new CrmContactMaskedSummaryDto(partyId, "Acme", "أكمي", "Organization", true));
 
         var command = new CreateAccountCommand(PartyId: partyId.ToString("D"));
         var nextCalled = false;

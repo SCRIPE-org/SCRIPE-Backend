@@ -314,7 +314,7 @@ public sealed class RlsWriteForgeryProtectionTests
                         Id = cfGlobalId,
                         TenantId = null,
                         IsGloballyAvailable = true,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = $"global_cf_{suffix}",
                         LabelEn = $"Global CF {suffix}",
                         ValueType = CustomFieldValueType.Text,

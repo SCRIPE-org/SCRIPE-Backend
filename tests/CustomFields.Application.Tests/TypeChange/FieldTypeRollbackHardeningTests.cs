@@ -116,7 +116,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = _fieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "metric",
                 LabelEn = "Metric",
                 ValueType = type,
@@ -127,7 +127,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = _fieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "metric",
                 LabelEn = "Metric",
                 Status = FieldDefinitionStatus.Published,
@@ -158,7 +158,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -199,7 +199,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = valId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -253,7 +253,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = snapshotRowId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -278,7 +278,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = badPostId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -341,7 +341,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = snapshotRowId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -365,7 +365,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = postRowId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -415,7 +415,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = validRowId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,
@@ -425,7 +425,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
             {
                 Id = corruptRowId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = _fieldId,
                 FieldVersionId = verId,

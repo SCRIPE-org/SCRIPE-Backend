@@ -1,0 +1,140 @@
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Application.DTOs;
+using Contacts.Application.Queries;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers.Contacts;
+
+/// <summary>
+/// ContactRole management endpoints
+/// </summary>
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/contact-roles")]
+[BelongsToModule("Contacts")]
+[Tags("Contacts")]
+[API.Filters.Resource("contact-roles")]
+[Authorize]
+[EnableRateLimiting("per-user")]
+public class ContactRolesController : ControllerBase
+{
+    private readonly ISender _mediator;
+
+    public ContactRolesController(ISender mediator)
+    {
+        _mediator = mediator;
+    }
+
+    /// <summary>
+    /// Get paginated list of contactRoles
+    /// </summary>
+    [HttpGet]
+    [PermissionRequired("contact-roles.view")]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? contactId = null,
+        CancellationToken ct = default
+    )
+    {
+        PaginationBounds.Normalize(ref page, ref pageSize);
+
+        var query = new GetPartyRolesQuery(page, pageSize, search, contactId);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Get contactRole by ID
+    /// </summary>
+    [HttpGet("{id}")]
+    [PermissionRequired("contact-roles.view")]
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var query = new GetPartyRoleByIdQuery(id);
+        var result = await _mediator.Send(query, ct);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Create a new contactRole
+    /// </summary>
+    [HttpPost]
+    [PermissionRequired("contact-roles.create")]
+    public async Task<IActionResult> Create(
+        [FromBody] CreatePartyRoleRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ContactRoleCreateWireCommand(
+            request.ContactId,
+            request.RoleType,
+            request.ValidFrom,
+            request.ValidTo
+        );
+        var result = await _mediator.Send(command, ct);
+
+        if (!result.IsSuccess)
+        {
+            return this.ErrorResult(result.Error);
+        }
+
+        var encryptedId = result.Value;
+        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
+    }
+
+    /// <summary>
+    /// Update an existing contactRole
+    /// </summary>
+    [HttpPut("{id}")]
+    [PermissionRequired("contact-roles.update")]
+    public async Task<IActionResult> Update(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        [FromBody] UpdatePartyRoleRequest request,
+        CancellationToken ct = default
+    )
+    {
+        var command = new ContactRoleUpdateWireCommand(
+            id,
+            request.ContactId,
+            request.RoleType,
+            request.ValidFrom,
+            request.ValidTo,
+            request.RowVersion
+        );
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Delete a contactRole (soft delete)
+    /// </summary>
+    [HttpDelete("{id}")]
+    [PermissionRequired("contact-roles.delete")]
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
+    {
+        var command = new DeletePartyRoleCommand(id);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+}

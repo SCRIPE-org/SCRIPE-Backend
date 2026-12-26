@@ -785,11 +785,11 @@ public sealed class CrmSecurityContainmentRegressionTests
         db.SalesActivities.AddRange(ownAct, colleagueAct);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummaryAsync(ownAccPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(ownAccPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     ownAccPartyId,
                     "Visible Org",
                     null,
@@ -798,9 +798,9 @@ public sealed class CrmSecurityContainmentRegressionTests
                 )
             );
         partyRead
-            .GetPartySummaryAsync(otherAccPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(otherAccPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     otherAccPartyId,
                     "Hidden Org",
                     null,
@@ -809,17 +809,17 @@ public sealed class CrmSecurityContainmentRegressionTests
                 )
             );
         partyRead
-            .GetPartySummaryAsync(ownConPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(ownConPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(ownConPartyId, "Visible Person", null, "Person", true)
+                new CrmContactMaskedSummaryDto(ownConPartyId, "Visible Person", null, "Person", true)
             );
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [ownAccPartyId] = new(ownAccPartyId, "Visible Org", null, "Organization", true),
                     [otherAccPartyId] = new(
@@ -834,14 +834,14 @@ public sealed class CrmSecurityContainmentRegressionTests
                 }
             );
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 "Organization",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["Visible Org"] = ownAccPartyId,
@@ -851,14 +851,14 @@ public sealed class CrmSecurityContainmentRegressionTests
                 )
             );
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 "Person",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["Visible Person"] = ownConPartyId,
@@ -1245,7 +1245,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             db,
             pipeRepo,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             caller,
             visibility,
@@ -1352,7 +1352,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         // Activity bulk import enforces parent record visibility and Write FLS
         var actProvider = new CrmActivityDataExchangeProvider(
             db,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             caller,
             visibility,
@@ -1476,11 +1476,11 @@ public sealed class CrmSecurityContainmentRegressionTests
             )
             .Returns((Array.Empty<CrmOpportunity>(), 0));
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     partyId,
                     "Top Secret Org",
                     "شركة سرية",
@@ -1489,12 +1489,12 @@ public sealed class CrmSecurityContainmentRegressionTests
                 )
             );
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [partyId] = new(partyId, "Top Secret Org", "شركة سرية", "Organization", true),
                 }
@@ -1553,7 +1553,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         searchOracle.Value.Items.Should().BeEmpty();
         await partyRead
             .DidNotReceive()
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Is(true),
@@ -1645,20 +1645,20 @@ public sealed class CrmSecurityContainmentRegressionTests
             )
             .Returns((Array.Empty<CrmOpportunity>(), 0));
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [partyId] = new(partyId, "Ahly Sports Co", "الأهلي", "Organization", true),
                 }
             );
         partyRead
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 "Organization",
                 Arg.Any<string>(),
                 Arg.Any<bool>(),
@@ -1732,7 +1732,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var scope = EntityLookupScope.ForTenants([_tenantId]);
         var nullSecLookup = new CrmEntityLookupProvider(
             db,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             fls
         );
         var searchResult = await nullSecLookup.SearchAsync(
@@ -1807,7 +1807,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var nullOppProvider = new CrmOpportunityDataExchangeProvider(
             db,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmPartyReadService>()
+            Substitute.For<ICrmContactDirectoryReadService>()
         );
         var oppResult = await nullOppProvider.ExecuteChunkAsync(
             [

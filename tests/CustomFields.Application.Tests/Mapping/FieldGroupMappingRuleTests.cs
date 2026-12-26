@@ -38,7 +38,7 @@ public sealed class FieldGroupMappingRuleTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Contact Details",
             LabelAr = "تفاصيل الاتصال",
             SortOrder = 3,
@@ -47,7 +47,7 @@ public sealed class FieldGroupMappingRuleTests
         var response = _mapper.Map<FieldGroupResponse>(group);
 
         response.Id.Should().Be($"enc-{group.Id}");
-        response.EntityTypeKey.Should().Be("party.person");
+        response.EntityTypeKey.Should().Be("contacts.person");
         response.LabelEn.Should().Be("Contact Details");
         response.LabelAr.Should().Be("تفاصيل الاتصال");
         response.SortOrder.Should().Be(3);
@@ -64,14 +64,14 @@ public sealed class FieldGroupMappingRuleTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Global",
         };
         var tenantGroup = new FieldGroup
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Tenant-owned",
         };
 

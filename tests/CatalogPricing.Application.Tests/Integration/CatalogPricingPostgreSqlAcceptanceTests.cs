@@ -791,10 +791,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         ids.TryDecrypt("resource").Returns(graph.ResourceId);
         ids.TryDecrypt("party").Returns(graph.PayerPartyId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
-        var parties = Substitute.For<IPartyReader>();
+        var parties = Substitute.For<IContactReader>();
         parties
             .GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
-            .Returns(new PartySummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
+            .Returns(new ContactSummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
         var resources = Substitute.For<ISchedulableResourceReader>();
         resources
             .GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())

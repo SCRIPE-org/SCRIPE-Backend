@@ -33,8 +33,8 @@ public static partial class CrmContactMaps
     public static CrmContactModel ToModel(
         this CrmContactPartyRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     )
@@ -78,8 +78,8 @@ public static partial class CrmContactMaps
     public static ContactResponse ToContactResponse(
         this CrmContactPartyRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     ) => contact.ToModel(idEncryption, personSummary, accountSummary, email, phone).ToResponse();
@@ -90,8 +90,8 @@ public static partial class CrmContactMaps
     public static ContactListResponse ToContactListResponse(
         this CrmContactPartyRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     ) =>

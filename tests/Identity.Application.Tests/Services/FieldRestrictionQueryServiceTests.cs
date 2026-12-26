@@ -21,7 +21,7 @@ namespace Identity.Application.Tests.Services;
 /// </summary>
 public sealed class FieldRestrictionQueryServiceTests
 {
-    private const string Resource = "party-people";
+    private const string Resource = "person-profiles";
 
     private readonly IRolePermissionRepository _rolePermissions =
         Substitute.For<IRolePermissionRepository>();

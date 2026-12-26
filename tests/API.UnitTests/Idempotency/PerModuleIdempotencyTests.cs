@@ -193,7 +193,7 @@ public sealed class PerModuleIdempotencyTests
         { "Marketplace", "Listing" },
         { "Media", "MediaAsset" },
         { "OrganizationCore", "OrganizationUnit" },
-        { "PartyKernel", "Party" },
+        { "Contacts", "Party" },
         { "Plugins", "PluginRegistration" },
         { "Venue", "Court" },
         { "WorkManagement", "WorkItem" },

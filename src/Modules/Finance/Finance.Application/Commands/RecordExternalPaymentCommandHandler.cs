@@ -24,7 +24,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
     private readonly IFinanceUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ILocalizer _l;
     private readonly ILogger<RecordExternalPaymentCommandHandler> _logger;
@@ -39,7 +39,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<RecordExternalPaymentCommandHandler> logger,
@@ -68,7 +68,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<RecordExternalPaymentCommandHandler> logger

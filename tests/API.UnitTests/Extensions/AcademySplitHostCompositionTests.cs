@@ -46,7 +46,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Academy",
@@ -69,7 +69,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Academy",
@@ -82,7 +82,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
         personnelReader.Should().BeOfType<CompositePersonnelDirectoryReader>();
 
         var sources = provider.GetServices<IPersonnelDirectorySource>().ToList();
-        sources.Should().ContainSingle(s => s.Source == PersonnelSource.PartyKernel);
+        sources.Should().ContainSingle(s => s.Source == PersonnelSource.Contacts);
         sources.Should().NotContain(s => s.Source == PersonnelSource.Hrms);
 
         provider.GetService<IStaffReader>().Should().BeNull();
@@ -159,7 +159,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Hrms",
@@ -171,7 +171,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
 
         var sources = provider.GetServices<IPersonnelDirectorySource>().ToList();
         sources.Should().Contain(s => s.Source == PersonnelSource.Hrms);
-        sources.Should().Contain(s => s.Source == PersonnelSource.PartyKernel);
+        sources.Should().Contain(s => s.Source == PersonnelSource.Contacts);
 
         var reader = provider.GetRequiredService<IPersonnelDirectoryReader>();
         reader.Should().BeOfType<CompositePersonnelDirectoryReader>();

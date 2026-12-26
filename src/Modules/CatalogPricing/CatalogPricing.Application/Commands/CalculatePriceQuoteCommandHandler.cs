@@ -36,7 +36,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
     private readonly ICatalogPricingUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _parties;
     private readonly ISchedulableResourceReader? _resources;
     private readonly CatalogPricingOperationalScopeGuard _scope;
     private readonly IDateTimeProvider _clock;
@@ -62,7 +62,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         ICatalogPricingUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         CatalogPricingOperationalScopeGuard scope,
         IDateTimeProvider clock,
         ILocalizer localizer,
@@ -114,7 +114,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         ICatalogPricingUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader parties,
         ISchedulableResourceReader resources,
         CatalogPricingOperationalScopeGuard scope,
         IDateTimeProvider clock,
@@ -210,7 +210,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
             CalculationIdempotencyKey = idempotencyKey,
             OfferingId = offering.Id,
             SchedulableResourceId = parsed.ResourceId,
-            PartyId = party.Value.PartyId,
+            PartyId = party.Value.ContactId,
             Quantity = request.Quantity,
             RequestedStartUtc = request.RequestedStartUtc,
             RequestedEndUtc = request.RequestedEndUtc,

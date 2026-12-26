@@ -76,8 +76,8 @@ public partial class IdentityDevDataSeeder
             custom-fields.export custom-fields.view custom-fields.view-history
             custom-fields.view-sensitive custom-fields.view-usage dashboard.view
             datatransfer.jobs.view datatransfer.presets.view medias.view merge-candidates.view
-            notifications.view parties.audit parties.view party-organizations.view
-            party-people.view party-relationships.view party-roles.view security.view
+            notifications.view contacts.audit contacts.view organization-profiles.view
+            person-profiles.view contact-relationships.view contact-roles.view security.view
             """,
             (
                 "own",
@@ -116,15 +116,15 @@ public partial class IdentityDevDataSeeder
             datatransfer.presets.view departments.view integrations.create integrations.delete
             integrations.update integrations.view legal-entities.view medias.create
             medias.view merge-candidates.create merge-candidates.delete
-            merge-candidates.update merge-candidates.view notifications.view parties.audit
-            parties.create parties.delete parties.export parties.import parties.update
-            parties.view party-organizations.create party-organizations.delete
-            party-organizations.export party-organizations.import party-organizations.update
-            party-organizations.view party-people.create party-people.delete
-            party-people.export party-people.import party-people.update party-people.view
-            party-relationships.create party-relationships.delete party-relationships.update
-            party-relationships.view party-roles.create party-roles.delete party-roles.update
-            party-roles.view sites.view teams.view webhooks.create webhooks.delete
+            merge-candidates.update merge-candidates.view notifications.view contacts.audit
+            contacts.create contacts.delete contacts.export contacts.import contacts.update
+            contacts.view organization-profiles.create organization-profiles.delete
+            organization-profiles.export organization-profiles.import organization-profiles.update
+            organization-profiles.view person-profiles.create person-profiles.delete
+            person-profiles.export person-profiles.import person-profiles.update person-profiles.view
+            contact-relationships.create contact-relationships.delete contact-relationships.update
+            contact-relationships.view contact-roles.create contact-roles.delete contact-roles.update
+            contact-roles.view sites.view teams.view webhooks.create webhooks.delete
             webhooks.update webhooks.view work-items.view
             """,
             (

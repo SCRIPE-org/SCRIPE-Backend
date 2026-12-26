@@ -16,7 +16,7 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed class CrmEntityLookupProvider(
     CRMDbContext db,
-    ICrmPartyReadService partyReadService,
+    ICrmContactDirectoryReadService partyReadService,
     IRestrictedFieldsResolver restrictedFields,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null
@@ -111,7 +111,7 @@ public sealed class CrmEntityLookupProvider(
                 var canName =
                     !fls.Contains("OrganizationNameEn") && !fls.Contains("OrganizationNameAr");
                 var canTier = !fls.Contains("CommercialTierCode");
-                var summary = await partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                var summary = await partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
                 return new EntityLookupRow(
                     new EntityLookupItem(
                         acc.Id,
@@ -143,7 +143,7 @@ public sealed class CrmEntityLookupProvider(
                 );
                 var canName = !fls.Contains("FullNameEn") && !fls.Contains("FullNameAr");
                 var canTitle = !fls.Contains("JobTitleSnapshot");
-                var summary = await partyReadService.GetPartySummaryAsync(
+                var summary = await partyReadService.GetContactSummaryAsync(
                     contact.PersonPartyId,
                     ct
                 );

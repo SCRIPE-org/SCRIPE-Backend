@@ -33,7 +33,7 @@ public static partial class CrmAccountMaps
     public static CrmAccountModel ToModel(
         this CrmAccountPartyRef account,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     )
@@ -73,7 +73,7 @@ public static partial class CrmAccountMaps
     public static AccountResponse ToAccountResponse(
         this CrmAccountPartyRef account,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     ) =>
@@ -87,7 +87,7 @@ public static partial class CrmAccountMaps
     public static AccountListResponse ToAccountListResponse(
         this CrmAccountPartyRef account,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? partySummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     ) =>

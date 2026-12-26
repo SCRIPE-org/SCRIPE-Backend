@@ -17,6 +17,11 @@ namespace API.Extensions;
 /// </summary>
 public sealed class EncryptedGuidModelBinder : IModelBinder
 {
+    /// <summary>
+    /// Maximum accepted transport length for encrypted Guid references before decryption is attempted.
+    /// </summary>
+    public const int MaxEncryptedReferenceLength = 128;
+
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOptions<IdEncryptionOptions>? _options;
 
@@ -53,6 +58,12 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
         var value = valueProviderResult.FirstValue;
         var isNullable = Nullable.GetUnderlyingType(bindingContext.ModelType) != null;
 
+        if (value is not null && value.Length > MaxEncryptedReferenceLength)
+        {
+            bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
+            return Task.CompletedTask;
+        }
+
         if (string.IsNullOrWhiteSpace(value))
         {
             if (isNullable)
@@ -61,20 +72,21 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             }
             else
             {
-                bindingContext.Result = ModelBindingResult.Success(Guid.Empty);
+                bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
             }
             return Task.CompletedTask;
         }
 
-        var effectiveOptions = _options?.Value
+        var effectiveOptions =
+            _options?.Value
             ?? bindingContext
                 .HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()
                 ?.Value;
         var allowPlaintextFallback = effectiveOptions?.AllowPlaintextGuidRouteFallback ?? false;
 
-        if (allowPlaintextFallback && Guid.TryParse(value, out var plainGuid))
+        if (Guid.TryParse(value, out var plainGuid))
         {
-            if (plainGuid == Guid.Empty)
+            if (!allowPlaintextFallback || plainGuid == Guid.Empty)
             {
                 bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
                 return Task.CompletedTask;

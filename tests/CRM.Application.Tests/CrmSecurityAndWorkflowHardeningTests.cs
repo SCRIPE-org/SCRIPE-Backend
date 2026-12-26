@@ -577,7 +577,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var uow = Substitute.For<ICRMUnitOfWork>();
         var idemp = Substitute.For<ICrmIdempotencyStore>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
@@ -625,9 +625,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .Returns(pipeline);
         contactRepo.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         partyRead
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(personPartyId, "Nadia Karim", null, "Person", true)
+                new CrmContactMaskedSummaryDto(personPartyId, "Nadia Karim", null, "Person", true)
             );
         visibility
             .CanViewRecordAsync(
@@ -1116,7 +1116,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var enc = CreateStrictEncryptor();
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var uow = Substitute.For<ICRMUnitOfWork>();
 
@@ -1239,7 +1239,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
         var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var fls = CreateEmptyFlsResolver();
 
         var foreignAccountId = Guid.NewGuid();
@@ -1297,7 +1297,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var idemp = Substitute.For<ICrmIdempotencyStore>();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var fls = CreateEmptyFlsResolver();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -1517,7 +1517,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
         var visibility = CreateRealVisibilityPolicy();
 
@@ -1586,9 +1586,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         accountRepo.GetByIdAsync(accId, Arg.Any<CancellationToken>()).Returns(account);
         contactRepo.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         partyRead
-            .GetPartySummaryAsync(accPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(accPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
+                new CrmContactMaskedSummaryDto(
                     accPartyId,
                     "Al-Ahly Sports",
                     null,
@@ -1597,16 +1597,16 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                 )
             );
         partyRead
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactSummaryAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(personPartyId, "Sara Fathy", null, "Person", true)
+                new CrmContactMaskedSummaryDto(personPartyId, "Sara Fathy", null, "Person", true)
             );
         partyRead
-            .GetPartyContactPointsAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetContactPointsAsync(personPartyId, Arg.Any<CancellationToken>())
             .Returns(
                 new[]
                 {
-                    new CrmPartyContactPointDto(
+                    new CrmContactPointDto(
                         Guid.NewGuid(),
                         personPartyId,
                         "Email",
@@ -1614,7 +1614,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                         true,
                         true
                     ),
-                    new CrmPartyContactPointDto(
+                    new CrmContactPointDto(
                         Guid.NewGuid(),
                         personPartyId,
                         "Phone",
@@ -1807,7 +1807,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var leadRepo = Substitute.For<ICrmLeadRepository>();
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var customerAccountReader = Substitute.For<ICrmTenantUserLookupReader>();
         var teamReader = Substitute.For<ICrmTenantTeamLookupReader>();
         var visibility = CreateRealVisibilityPolicy();
@@ -1890,12 +1890,12 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, CrmAccountPartyRef> { [accId] = acc });
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [orgPartyId] = new(
                         orgPartyId,
@@ -1969,7 +1969,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var fls = CreateEmptyFlsResolver();
         var visibility = new CrmRecordVisibilityPolicy(null!);
         var uow = Substitute.For<ICRMUnitOfWork>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var idemp = Substitute.For<ICrmIdempotencyStore>();
 
         var noPermUser = FakeCurrentUser
@@ -2090,7 +2090,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var fls = CreateEmptyFlsResolver();
         var visibility = Substitute.For<ICrmRecordVisibilityPolicy>();
         var unitOfWork = Substitute.For<ICRMUnitOfWork>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var idempotency = Substitute.For<ICrmIdempotencyStore>();
         var noPermissionUser = FakeCurrentUser
             .Authenticated()
@@ -2220,7 +2220,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                 enc,
                 fls,
                 partyRead,
-                Substitute.For<ICrmPartyWriteFacade>()
+                Substitute.For<ICrmContactDirectoryWriteFacade>()
             ).Handle(
                 new LinkPartyToLeadCommand(
                     enc.Encrypt(Guid.NewGuid()),
@@ -2367,7 +2367,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     [Fact]
     public async Task LookupCandidateParties_ResolvesContactsFlsBeforeQuery_AndForwardsFilterAndIncludeFlags()
     {
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
         var enc = CreateStrictEncryptor();
 
@@ -2375,9 +2375,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var orgPartyId = Guid.NewGuid();
 
         partyRead
-            .FindCandidatePartiesAsync(
+            .FindCandidateContactsAsync(
                 Arg.Any<string>(),
-                Arg.Any<CrmPartyReadPurpose>(),
+                Arg.Any<CrmContactDirectoryReadPurpose>(),
                 Arg.Any<string?>(),
                 Arg.Any<bool>(),
                 Arg.Any<bool>(),
@@ -2389,7 +2389,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                 return kind == "Person"
                     ? new[]
                     {
-                        new CrmPartyMaskedSummaryDto(
+                        new CrmContactMaskedSummaryDto(
                             personPartyId,
                             "Sami Adel",
                             null,
@@ -2401,7 +2401,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                     }
                     : new[]
                     {
-                        new CrmPartyMaskedSummaryDto(
+                        new CrmContactMaskedSummaryDto(
                             orgPartyId,
                             "Ahly Club",
                             null,
@@ -2437,9 +2437,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         contactRes.Value[0].Phone.Should().BeNull();
         await partyRead
             .Received(1)
-            .FindCandidatePartiesAsync(
+            .FindCandidateContactsAsync(
                 "sami",
-                CrmPartyReadPurpose.ContactDirectoryAndDetail,
+                CrmContactDirectoryReadPurpose.ContactDirectoryAndDetail,
                 "Person",
                 false,
                 false,
@@ -2461,9 +2461,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         accountRes.Value[0].Phone.Should().BeNull();
         await partyRead
             .Received(1)
-            .FindCandidatePartiesAsync(
+            .FindCandidateContactsAsync(
                 "ahly",
-                CrmPartyReadPurpose.AccountDirectoryAndDetail,
+                CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail,
                 "Organization",
                 true,
                 false,
@@ -2567,7 +2567,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
 
         var provider = new CrmEntityLookupProvider(
             db,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             leadFls,
             caller,
             new CRM.Infrastructure.Services.CrmRecordVisibilityPolicy(db)
@@ -2734,7 +2734,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         // GetDealContactRolesQueryHandler must batch-load ContactPartyRefs via GetByPersonPartyIdsAsync (no N+1)
         var mockOppRepo = Substitute.For<ICrmOpportunityRepository>();
         var mockContactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var mockPartyRead = Substitute.For<ICrmPartyReadService>();
+        var mockPartyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var batchParty1 = Guid.NewGuid();
         var batchParty2 = Guid.NewGuid();
         var batchOpp = new CrmOpportunity
@@ -2770,12 +2770,12 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                 }
             );
         mockPartyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [batchParty1] = new(
                         batchParty1,
@@ -2891,7 +2891,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
         var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
         var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
+        var partyWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
 
         var dynamicLead = new CrmLead
         {
@@ -2917,10 +2917,10 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .Returns(leadPipeline);
         pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(dealPipeline);
         partyWrite
-            .EnsureOrganizationPartyAsync("Ahly Club", null, Arg.Any<CancellationToken>())
+            .EnsureOrganizationContactAsync("Ahly Club", null, Arg.Any<CancellationToken>())
             .Returns(orgPartyId);
         partyWrite
-            .EnsurePersonPartyAsync("Kareem Nabil", null, Arg.Any<CancellationToken>())
+            .EnsurePersonContactAsync("Kareem Nabil", null, Arg.Any<CancellationToken>())
             .Returns(personPartyId);
 
         CrmOpportunity? createdDynamicOpp = null;
@@ -3093,7 +3093,7 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
     public async Task GetAccountsQueryHandler_UsesBatchCountMethods_AndSqlRepositoriesReturnExactGroupByCounts()
     {
         var enc = CreateStrictEncryptor();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(_tenantId)
@@ -3210,12 +3210,12 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         var oppRepo = new CrmOpportunityRepository(db);
 
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [acc1.PartyId] = new(acc1.PartyId, "Alpha Corp", null, "Organization", true),
                     [acc2.PartyId] = new(acc2.PartyId, "Beta Corp", null, "Organization", true),

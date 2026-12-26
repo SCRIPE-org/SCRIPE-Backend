@@ -102,7 +102,7 @@ internal static class CrmAccountFlsHelper
 
     internal static CrmAccount360Dto BuildAccount360Dto(
         CrmAccountPartyRef account,
-        CrmPartyMaskedSummaryDto? partySummary,
+        CrmContactMaskedSummaryDto? partySummary,
         IIdEncryptionService idEncryption,
         IReadOnlySet<string>? restrictedFields,
         IReadOnlyList<CrmAccountContactItemDto> contacts,

@@ -133,7 +133,7 @@ public static class CrmReferenceValidationHelper
         Guid tenantId,
         Guid contactOrPartyId,
         ICrmContactPartyRefRepository? contactRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         CancellationToken ct
     )
     {
@@ -187,14 +187,14 @@ public static class CrmReferenceValidationHelper
 
         if (partyReadService != null)
         {
-            var summary = await partyReadService.GetPartySummaryAsync(contactOrPartyId, ct);
+            var summary = await partyReadService.GetContactSummaryAsync(contactOrPartyId, ct);
             if (summary != null && summary.IsActive)
             {
                 return Result.Success<(
                     Guid PersonPartyId,
                     Guid? ContactRefId,
                     Guid? PrimaryAccountId
-                )>((summary.PartyId, null, null));
+                )>((summary.ContactId, null, null));
             }
         }
 
@@ -207,7 +207,7 @@ public static class CrmReferenceValidationHelper
     public static async Task<Result<Guid>> ResolveTenantPartyAsync(
         Guid tenantId,
         Guid partyOrRefId,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountRepository,
         ICrmContactPartyRefRepository? contactRepository,
         CancellationToken ct
@@ -215,10 +215,10 @@ public static class CrmReferenceValidationHelper
     {
         if (partyReadService != null)
         {
-            var summary = await partyReadService.GetPartySummaryAsync(partyOrRefId, ct);
+            var summary = await partyReadService.GetContactSummaryAsync(partyOrRefId, ct);
             if (summary != null && summary.IsActive)
             {
-                return Result<Guid>.Success(summary.PartyId);
+                return Result<Guid>.Success(summary.ContactId);
             }
         }
 

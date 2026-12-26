@@ -1,3 +1,5 @@
+using Contacts.Domain.Entities;
+using Contacts.Infrastructure.Persistence;
 using Core.Infrastructure.Database;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -6,8 +8,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Infrastructure.Persistence;
 using OperationalUser = Identity.Domain.Entities.User;
 
 namespace API.UnitTests.Database;
@@ -41,7 +41,7 @@ public sealed class OperationalUserStorageMappingTests
         AssertColumn(identity, typeof(ExternalLogin), nameof(ExternalLogin.UserId), userId);
         AssertColumn(identity, typeof(OtpCode), nameof(OtpCode.UserId), userId);
         AssertColumn(identity, typeof(RefreshToken), nameof(RefreshToken.UserId), userId);
-        AssertColumn(partyKernel, typeof(Party), nameof(Party.LinkedUserId), linkedUserId);
+        AssertColumn(partyKernel, typeof(Contact), nameof(Contact.LinkedUserId), linkedUserId);
     }
 
     [Theory]
@@ -228,19 +228,19 @@ public sealed class OperationalUserStorageMappingTests
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
 
-    private static PartyKernelDbContext CreatePartyKernelContext(DatabaseProvider provider) =>
+    private static ContactsDbContext CreatePartyKernelContext(DatabaseProvider provider) =>
         provider switch
         {
-            DatabaseProvider.SqlServer => new SqlServerPartyKernelDbContext(
-                new DbContextOptionsBuilder<SqlServerPartyKernelDbContext>().UseSqlServer().Options,
+            DatabaseProvider.SqlServer => new SqlServerContactsDbContext(
+                new DbContextOptionsBuilder<SqlServerContactsDbContext>().UseSqlServer().Options,
                 new DatabaseOptions { Provider = provider.ToString() }
             ),
-            DatabaseProvider.Oracle => new OraclePartyKernelDbContext(
-                new DbContextOptionsBuilder<OraclePartyKernelDbContext>().UseOracle().Options,
+            DatabaseProvider.Oracle => new OracleContactsDbContext(
+                new DbContextOptionsBuilder<OracleContactsDbContext>().UseOracle().Options,
                 new DatabaseOptions { Provider = provider.ToString() }
             ),
-            DatabaseProvider.PostgreSql => new PostgreSqlPartyKernelDbContext(
-                new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>().UseNpgsql().Options,
+            DatabaseProvider.PostgreSql => new PostgreSqlContactsDbContext(
+                new DbContextOptionsBuilder<PostgreSqlContactsDbContext>().UseNpgsql().Options,
                 new DatabaseOptions { Provider = provider.ToString() }
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),

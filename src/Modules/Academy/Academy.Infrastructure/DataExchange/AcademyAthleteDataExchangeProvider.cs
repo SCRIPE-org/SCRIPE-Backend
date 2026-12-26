@@ -24,7 +24,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
     IAcademyRepository<AcademyAthlete> athleteRepository,
     IAcademyUnitOfWork unitOfWork,
     IAthleteNumberGenerator athleteNumberGenerator,
-    IPartyKernelContract partyContract,
+    IContactsContract partyContract,
     ISportsCoreContract sportsContract,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
@@ -244,7 +244,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                     DataExchangeImportMode.Update,
                     DataExchangeImportMode.Upsert,
                 ],
-                ParentEntityKeys: ["party.person"],
+                ParentEntityKeys: ["contacts.person"],
                 Columns: columns,
                 QuotaFeatureKey: "Academy.MaxAthletes"
             )
@@ -522,7 +522,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                 ? null
                 : AcademyDataExchangeHelpers.GetValue(row.Values, "PhoneNumber");
 
-            var partyRes = await partyContract.GetOrCreatePersonPartyAsync(
+            var partyRes = await partyContract.GetOrCreatePersonContactAsync(
                 context.TenantId,
                 $"{firstNameEn} {lastNameEn}",
                 firstNameEn,
@@ -554,7 +554,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                     row.Values,
                     "GuardianPhone"
                 )!;
-                var guardianRes = await partyContract.GetOrCreatePersonPartyAsync(
+                var guardianRes = await partyContract.GetOrCreatePersonContactAsync(
                     context.TenantId,
                     guardianName,
                     null,

@@ -868,10 +868,10 @@ public sealed class VenuePostgreSqlAcceptanceTests
         ids.TryDecrypt("encrypted-party").Returns(partyId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         partyReader
             .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, tenantId, "Synthetic customer")));
+            .Returns(Result.Success(new ContactSummary(partyId, tenantId, "Synthetic customer")));
 
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
@@ -4648,11 +4648,11 @@ public sealed class VenueSqlServerAcceptanceTests
         ids.TryDecrypt("encrypted-party").Returns(partyId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var partyReader = Substitute.For<IContactReader>();
         partyReader
             .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
             .Returns(
-                Result.Success(new PartySummary(partyId, tenantId, "Synthetic SQL Server customer"))
+                Result.Success(new ContactSummary(partyId, tenantId, "Synthetic SQL Server customer"))
             );
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker

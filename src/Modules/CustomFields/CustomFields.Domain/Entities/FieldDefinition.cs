@@ -19,7 +19,7 @@ public class FieldDefinition : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Null = platform/global definition inherited by every tenant, same convention as CustomField.TenantId.</summary>
     public Guid? TenantId { get; set; }
 
-    /// <summary>Which entity type this field extends, e.g. "party.person". Same registry as CustomField.EntityTypeKey.</summary>
+    /// <summary>Which entity type this field extends, e.g. "contacts.person". Same registry as CustomField.EntityTypeKey.</summary>
     public string EntityTypeKey { get; set; } = null!;
 
     /// <summary>Machine-readable identifier, unique within (TenantId, EntityTypeKey). Same role as CustomField.Key, renamed to match the blueprint's own field name.</summary>

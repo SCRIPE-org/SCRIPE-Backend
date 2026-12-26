@@ -53,7 +53,7 @@ public sealed class CustomFieldOptionsOwnershipDriftTests
         return user;
     }
 
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
     private const string FieldKey = "shirt_size";
 
     private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>

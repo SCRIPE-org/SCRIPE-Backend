@@ -3,6 +3,8 @@ using API.Controllers;
 using API.Middleware;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
+using Contacts.Application.DTOs;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
@@ -20,8 +22,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PartyKernel.Application.DTOs;
-using PartyKernel.Domain.Enums;
 
 namespace API.UnitTests.Security;
 
@@ -515,40 +515,29 @@ public sealed class MembershipPipelineAndColdCacheTests
     }
 
     [Fact]
-    public async Task PartiesController_Create_RefusesWhenDynamicCreatePermissionFeatureIsDisabled()
+    public async Task ContactsController_TypedCreatePermissions_FailClosedWhenFeatureIsDisabled()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.HasPermission("parties.create").Returns(true);
-
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(tenantId, "PartyKernel.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(tenantId, "Contacts.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
 
         var catalog = new PermissionCatalogCache([
-            new StubProvider(Def("parties", "create", "PartyKernel", "PartyKernel.Enabled")),
+            new StubProvider(Def("person-profiles", "create", "Contacts", "Contacts.Enabled")),
         ]);
 
-        var mediator = Substitute.For<ISender>();
-        var controller = new PartiesController(
-            mediator,
-            _idEncryption,
-            currentUser,
+        var enabled = await catalog.IsPermissionFeatureEnabledAsync(
+            "person-profiles.create",
             featureChecker,
-            catalog
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-        };
-
-        var result = await controller.Create(
-            new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Acme Player" },
+            tenantId,
             CancellationToken.None
         );
 
-        result.Should().BeOfType<ForbidResult>();
-        await mediator.DidNotReceiveWithAnyArgs().Send(default!, default);
+        enabled.Should().BeFalse();
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod("Create")
+            .Should()
+            .BeNull();
     }
 }

@@ -14,7 +14,7 @@ namespace Venue.Domain.Entities;
 /// reference this row by id; they do not compete with it for lifecycle ownership.
 ///
 /// Customer/booker/payer are cross-module Party ids (Semantic Separations §4.1) — validated via
-/// <c>IPartyReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
+/// <c>IContactReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
 /// <see cref="ResourceId"/> is a same-module ordinary FK to <see cref="SchedulableResource"/>.
 /// </summary>
 public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
@@ -49,7 +49,7 @@ public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// <summary>Units of the resource's capacity this reservation consumes (e.g. 1 for an exclusive court, N for a shared-capacity class). Must be &gt;= 1.</summary>
     public int Quantity { get; set; } = 1;
 
-    /// <summary>Cross-module Party id (fail-closed validated via IPartyReader) — who the booking is for.</summary>
+    /// <summary>Cross-module Party id (fail-closed validated via IContactReader) — who the booking is for.</summary>
     public Guid CustomerPartyId { get; set; }
 
     /// <summary>Cross-module Party id — who made the booking. Defaults to the customer when not distinct.</summary>

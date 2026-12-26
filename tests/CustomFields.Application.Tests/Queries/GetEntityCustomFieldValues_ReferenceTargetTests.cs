@@ -36,7 +36,7 @@ namespace CustomFields.Application.Tests.Queries;
 /// </summary>
 public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
 {
-    private const string OwnerTypeKey = "party.person";
+    private const string OwnerTypeKey = "contacts.person";
     private const string StaffKey = "hrms.staff-member";
     private const string UserKey = "identity.customer-account";
 
@@ -63,7 +63,7 @@ public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
 
     public GetEntityCustomFieldValues_ReferenceTargetTests()
     {
-        _entityTypes.Register(OwnerTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        _entityTypes.Register(OwnerTypeKey, "Contacts", "Party Person", "الشخص", "person-profiles");
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         _entityTypes.Register(
             UserKey,
@@ -73,7 +73,7 @@ public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
             "customer-accounts"
         );
 
-        _currentUser.HasPermission("party-people.view").Returns(true);
+        _currentUser.HasPermission("person-profiles.view").Returns(true);
         _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>());
 
         // Real registry with the REAL reference handlers: the whole assertion is that the read path and

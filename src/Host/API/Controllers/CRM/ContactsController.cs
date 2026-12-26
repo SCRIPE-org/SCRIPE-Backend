@@ -24,6 +24,7 @@ namespace API.Controllers.CRM;
 [Route("api/v{version:apiVersion}/crm/contacts")]
 [BelongsToModule("CRM")]
 [Resource("crm.contacts")]
+[Tags("CRM Contacts")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ContactsController : ControllerBase

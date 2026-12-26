@@ -181,7 +181,7 @@ public class EntityDeletedEventHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             FieldDefinitionId = Guid.NewGuid(),
             FieldVersionId = Guid.NewGuid(),
@@ -224,7 +224,7 @@ public class EntityDeletedEventHandlerTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 OwnerEntityId = Guid.NewGuid(),
                 FieldDefinitionId = Guid.NewGuid(),
                 FieldVersionId = Guid.NewGuid(),

@@ -26,8 +26,8 @@ public sealed partial class CreateAccountCommandHandler
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryWriteFacade? _partyWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
@@ -38,10 +38,10 @@ public sealed partial class CreateAccountCommandHandler
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )

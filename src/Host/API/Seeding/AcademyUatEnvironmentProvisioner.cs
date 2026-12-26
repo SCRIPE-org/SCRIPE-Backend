@@ -9,6 +9,9 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Services;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 // Core abstractions
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -37,9 +40,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Infrastructure.Persistence;
 using SportsCore.Domain.Entities;
 using SportsCore.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Persistence.Seeding;
@@ -265,8 +265,8 @@ public static class AcademyUatEnvironmentProvisioner
                 logger
             );
             await ExecuteRequiredStepAsync(
-                "PartyKernel",
-                () => ProvisionPartyKernelAsync(serviceProvider, logger, ct),
+                "Contacts",
+                () => ProvisionContactsAsync(serviceProvider, logger, ct),
                 logger
             );
             await ExecuteRequiredStepAsync(
@@ -1148,9 +1148,10 @@ public static class AcademyUatEnvironmentProvisioner
 
             // Ensure active subscription
             var allEditions = await context.Editions.IgnoreQueryFilters().ToListAsync(ct);
-            var edition = allEditions.FirstOrDefault(e =>
-                e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
-            )
+            var edition =
+                allEditions.FirstOrDefault(e =>
+                    e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
+                )
                 ?? allEditions.FirstOrDefault(e =>
                     e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
                 )
@@ -1569,15 +1570,15 @@ public static class AcademyUatEnvironmentProvisioner
         );
     }
 
-    // ── 5. PartyKernel (Guardians, Children, Adult Athlete) ──
-    private static async Task ProvisionPartyKernelAsync(
+    // ── 5. Contacts (Guardians, Children, Adult Athlete) ──
+    private static async Task ProvisionContactsAsync(
         IServiceProvider sp,
         ILogger logger,
         CancellationToken ct
     )
     {
         using var scope = sp.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PartyKernelDbContext>();
+        var context = scope.ServiceProvider.GetRequiredService<ContactsDbContext>();
 
         try
         {
@@ -1589,7 +1590,7 @@ public static class AcademyUatEnvironmentProvisioner
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "MigrateAsync PartyKernel");
+            logger.LogWarning(ex, "MigrateAsync Contacts");
         }
 
         // Guardian: Fahad Al-Mansour
@@ -1651,22 +1652,22 @@ public static class AcademyUatEnvironmentProvisioner
         // Guardian Relationships (Fahad -> Tariq, Fahad -> Sara)
         if (
             !await context
-                .PartyRelationships.IgnoreQueryFilters()
+                .ContactRelationships.IgnoreQueryFilters()
                 .AnyAsync(
                     r =>
-                        r.SourcePartyId == GuardianFahadPartyId
-                        && r.TargetPartyId == AthleteTariqPartyId,
+                        r.SourceContactId == GuardianFahadPartyId
+                        && r.TargetContactId == AthleteTariqPartyId,
                     ct
                 )
         )
         {
-            await context.PartyRelationships.AddAsync(
-                new PartyRelationship
+            await context.ContactRelationships.AddAsync(
+                new ContactRelationship
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
-                    SourcePartyId = GuardianFahadPartyId,
-                    TargetPartyId = AthleteTariqPartyId,
+                    SourceContactId = GuardianFahadPartyId,
+                    TargetContactId = AthleteTariqPartyId,
                     RelationshipType = PartyRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow.AddMonths(-12),
                     CreatedAt = DateTime.UtcNow,
@@ -1677,22 +1678,22 @@ public static class AcademyUatEnvironmentProvisioner
 
         if (
             !await context
-                .PartyRelationships.IgnoreQueryFilters()
+                .ContactRelationships.IgnoreQueryFilters()
                 .AnyAsync(
                     r =>
-                        r.SourcePartyId == GuardianFahadPartyId
-                        && r.TargetPartyId == AthleteSaraPartyId,
+                        r.SourceContactId == GuardianFahadPartyId
+                        && r.TargetContactId == AthleteSaraPartyId,
                     ct
                 )
         )
         {
-            await context.PartyRelationships.AddAsync(
-                new PartyRelationship
+            await context.ContactRelationships.AddAsync(
+                new ContactRelationship
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
-                    SourcePartyId = GuardianFahadPartyId,
-                    TargetPartyId = AthleteSaraPartyId,
+                    SourceContactId = GuardianFahadPartyId,
+                    TargetContactId = AthleteSaraPartyId,
                     RelationshipType = PartyRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow.AddMonths(-12),
                     CreatedAt = DateTime.UtcNow,
@@ -1703,12 +1704,12 @@ public static class AcademyUatEnvironmentProvisioner
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation(
-            "  [PartyKernel] Guardians, siblings, and family relationships established ✅"
+            "  [Contacts] Guardians, siblings, and family relationships established ✅"
         );
     }
 
     private static async Task EnsurePartyPersonAsync(
-        PartyKernelDbContext context,
+        ContactsDbContext context,
         Guid partyId,
         string display,
         string given,
@@ -1721,31 +1722,31 @@ public static class AcademyUatEnvironmentProvisioner
     )
     {
         var party = await context
-            .Parties.IgnoreQueryFilters()
+            .Contacts.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == partyId, ct);
         if (party == null)
         {
-            party = new Party
+            party = new Contact
             {
                 Id = partyId,
                 TenantId = UatTenantId,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = display,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.Parties.AddAsync(party, ct);
+            await context.Contacts.AddAsync(party, ct);
         }
 
         var person = await context
-            .PartyPeople.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.PartyId == partyId, ct);
+            .PersonProfiles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.ContactId == partyId, ct);
         if (person == null)
         {
-            person = new PartyPerson
+            person = new PersonProfile
             {
                 Id = Guid.NewGuid(),
                 TenantId = UatTenantId,
-                PartyId = partyId,
+                ContactId = partyId,
                 GivenName = given,
                 FamilyName = family,
                 FullName = $"{given} {family}",
@@ -1753,7 +1754,7 @@ public static class AcademyUatEnvironmentProvisioner
                 IsMinor = isMinor,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.PartyPeople.AddAsync(person, ct);
+            await context.PersonProfiles.AddAsync(person, ct);
         }
 
         if (!string.IsNullOrEmpty(phone))
@@ -1761,7 +1762,7 @@ public static class AcademyUatEnvironmentProvisioner
             if (
                 !await context
                     .ContactPoints.IgnoreQueryFilters()
-                    .AnyAsync(c => c.PartyId == partyId && c.Value == phone, ct)
+                    .AnyAsync(c => c.ContactId == partyId && c.Value == phone, ct)
             )
             {
                 await context.ContactPoints.AddAsync(
@@ -1769,7 +1770,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = Guid.NewGuid(),
                         TenantId = UatTenantId,
-                        PartyId = partyId,
+                        ContactId = partyId,
                         Type = ContactPointType.Phone,
                         Value = phone,
                         IsPrimary = true,
@@ -1785,7 +1786,7 @@ public static class AcademyUatEnvironmentProvisioner
             if (
                 !await context
                     .ContactPoints.IgnoreQueryFilters()
-                    .AnyAsync(c => c.PartyId == partyId && c.Value == email, ct)
+                    .AnyAsync(c => c.ContactId == partyId && c.Value == email, ct)
             )
             {
                 await context.ContactPoints.AddAsync(
@@ -1793,7 +1794,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = Guid.NewGuid(),
                         TenantId = UatTenantId,
-                        PartyId = partyId,
+                        ContactId = partyId,
                         Type = ContactPointType.Email,
                         Value = email,
                         IsPrimary = true,

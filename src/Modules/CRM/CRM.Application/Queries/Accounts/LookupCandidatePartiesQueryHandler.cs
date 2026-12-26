@@ -15,13 +15,13 @@ public sealed class LookupCandidatePartiesQueryHandler
         Result<IReadOnlyList<CrmCandidatePartyLookupDto>>
     >
 {
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _partyReadService;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public LookupCandidatePartiesQueryHandler(
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService partyReadService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -86,8 +86,8 @@ public sealed class LookupCandidatePartiesQueryHandler
 
         var purpose =
             normalizedFilterKind == "Person"
-                ? CrmPartyReadPurpose.ContactDirectoryAndDetail
-                : CrmPartyReadPurpose.AccountDirectoryAndDetail;
+                ? CrmContactDirectoryReadPurpose.ContactDirectoryAndDetail
+                : CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail;
 
         var restrictedContactFields =
             _restrictedFieldsResolver != null
@@ -102,7 +102,7 @@ public sealed class LookupCandidatePartiesQueryHandler
             string.Equals(f, "phone", StringComparison.OrdinalIgnoreCase)
         );
 
-        var candidates = await _partyReadService.FindCandidatePartiesAsync(
+        var candidates = await _partyReadService.FindCandidateContactsAsync(
             request.Search?.Trim() ?? string.Empty,
             purpose,
             normalizedFilterKind,
@@ -111,11 +111,11 @@ public sealed class LookupCandidatePartiesQueryHandler
             ct
         );
 
-        IEnumerable<CrmPartyMaskedSummaryDto> filtered = candidates;
+        IEnumerable<CrmContactMaskedSummaryDto> filtered = candidates;
         if (normalizedFilterKind != null)
         {
             filtered = filtered.Where(c =>
-                c.PartyKind.Equals(normalizedFilterKind, StringComparison.OrdinalIgnoreCase)
+                c.ContactKind.Equals(normalizedFilterKind, StringComparison.OrdinalIgnoreCase)
             );
         }
 
@@ -124,7 +124,7 @@ public sealed class LookupCandidatePartiesQueryHandler
             {
                 var email = emailMasked ? null : c.PrimaryEmail;
                 var phone = phoneMasked ? null : c.PrimaryPhone;
-                var subtitleParts = new List<string>(3) { c.PartyKind };
+                var subtitleParts = new List<string>(3) { c.ContactKind };
                 if (!string.IsNullOrWhiteSpace(email))
                 {
                     subtitleParts.Add(email);
@@ -135,10 +135,10 @@ public sealed class LookupCandidatePartiesQueryHandler
                 }
 
                 return new CrmCandidatePartyLookupDto(
-                    PartyId: _idEncryption.Encrypt(c.PartyId),
+                    PartyId: _idEncryption.Encrypt(c.ContactId),
                     LegalNameEn: c.LegalNameEn,
                     LegalNameAr: c.LegalNameAr,
-                    PartyKind: c.PartyKind,
+                    PartyKind: c.ContactKind,
                     IsVerified: c.IsActive,
                     Subtitle: string.Join(" · ", subtitleParts),
                     Email: email,

@@ -2047,11 +2047,11 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         return sports;
     }
 
-    private IPartyKernelContract BuildPartyContract()
+    private IContactsContract BuildPartyContract()
     {
-        var party = Substitute.For<IPartyKernelContract>();
+        var party = Substitute.For<IContactsContract>();
         party
-            .GetOrCreatePersonPartyAsync(
+            .GetOrCreatePersonContactAsync(
                 _tenantId,
                 Arg.Any<string>(),
                 Arg.Any<string?>(),

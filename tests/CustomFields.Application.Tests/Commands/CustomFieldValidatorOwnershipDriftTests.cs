@@ -51,7 +51,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         return user;
     }
 
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
     private const string FieldKey = "shirt_size";
 
     // The 7 fixed-format members -- must NEVER carry a ValidatorParam.

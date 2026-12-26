@@ -19,7 +19,7 @@ internal static class LeadStageDynamicInputApplier
         IIdEncryptionService idEncryption,
         ICrmAccountPartyRefRepository? accountPartyRefRepository,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmTenantUserLookupReader? tenantUserLookupReader,
         CancellationToken ct
     )
@@ -157,7 +157,7 @@ internal static class LeadStageDynamicInputApplier
         string rawPartyId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountPartyRefRepository,
         ICrmContactPartyRefRepository? contactPartyRefRepository,
         CancellationToken ct
@@ -196,16 +196,16 @@ internal static class LeadStageDynamicInputApplier
         lead.VerifiedPartyId = verifiedParty.Value;
         if (partyReadService != null)
         {
-            var partySummary = await partyReadService.GetPartySummaryAsync(verifiedParty.Value, ct);
+            var partySummary = await partyReadService.GetContactSummaryAsync(verifiedParty.Value, ct);
             if (
                 partySummary != null
                 && string.Equals(
-                    partySummary.PartyKind,
+                    partySummary.ContactKind,
                     "Organization",
                     StringComparison.OrdinalIgnoreCase
                 )
             )
-                lead.OrganizationPartyId ??= partySummary.PartyId;
+                lead.OrganizationPartyId ??= partySummary.ContactId;
             else
                 lead.PersonPartyId ??= verifiedParty.Value;
         }

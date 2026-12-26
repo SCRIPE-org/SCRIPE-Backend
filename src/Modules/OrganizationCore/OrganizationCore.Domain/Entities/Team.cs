@@ -28,7 +28,7 @@ public class Team : AggregateRoot<Guid>, ITenantAwareEntity
     /// Records that this team is being deleted, so modules holding a cross-module pointer at it —
     /// today only CustomFields, for <c>EntityReference</c> values — can clear that pointer. Call
     /// IMMEDIATELY BEFORE the repository delete, in the same unit of work; see
-    /// <c>PartyKernel.Domain.Entities.PartyPerson.RaiseDeletedEvent</c> for the ordering rationale.
+    /// <c>Contacts.Domain.Entities.PartyPerson.RaiseDeletedEvent</c> for the ordering rationale.
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
         AddDomainEvent(

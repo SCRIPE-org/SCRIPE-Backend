@@ -21,7 +21,7 @@ public sealed partial class CreateContactCommandHandler
         }
         else if (!string.IsNullOrWhiteSpace(request.FullNameEn) && _partyWriteFacade != null)
         {
-            var ensuredPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
+            var ensuredPersonId = await _partyWriteFacade.EnsurePersonContactAsync(
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
                 ct

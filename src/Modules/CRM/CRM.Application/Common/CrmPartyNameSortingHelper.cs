@@ -17,10 +17,10 @@ internal static partial class CrmPartyNameSortingHelper
     public static async Task<(
         IReadOnlyList<CrmAccountPartyRef> Items,
         int TotalCount,
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>? PreResolvedSummaries
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>? PreResolvedSummaries
     )> FetchAccountsPageAsync(
         ICrmAccountPartyRefRepository accountRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         int page,
         int pageSize,
         Expression<Func<CrmAccountPartyRef, bool>> visibilityPredicate,
@@ -162,7 +162,7 @@ internal static partial class CrmPartyNameSortingHelper
         int TotalCount
     )> FetchContactsPageAsync(
         ICrmContactPartyRefRepository contactRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         int page,
         int pageSize,
         Expression<Func<CrmContactPartyRef, bool>> visibilityPredicate,

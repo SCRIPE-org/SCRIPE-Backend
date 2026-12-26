@@ -161,9 +161,9 @@ public sealed class ImpersonateAdminCommandHandlerTests
         // let this through — the caller is restricted from `salary`, the target is not,
         // and impersonating them reads it.
         Arrange(
-            callerPermissions: ["party-people.view"],
-            targetPermissions: ["party-people.view"],
-            callerRestrictions: new() { ["party-people"] = ["salary"] },
+            callerPermissions: ["person-profiles.view"],
+            targetPermissions: ["person-profiles.view"],
+            callerRestrictions: new() { ["person-profiles"] = ["salary"] },
             targetRestrictions: new()
         );
 
@@ -180,8 +180,8 @@ public sealed class ImpersonateAdminCommandHandlerTests
     public async Task Handle_ShouldRefuse_WhenTheTargetHoldsAPermissionTheCallerLacks()
     {
         Arrange(
-            callerPermissions: ["party-people.view"],
-            targetPermissions: ["party-people.view", "users.delete"]
+            callerPermissions: ["person-profiles.view"],
+            targetPermissions: ["person-profiles.view", "users.delete"]
         );
 
         var result = await Act();
@@ -235,10 +235,10 @@ public sealed class ImpersonateAdminCommandHandlerTests
     public async Task Handle_ShouldAllow_WhenTheTargetIsEquallyRestrictedAndNoBroaderInPermissions()
     {
         Arrange(
-            callerPermissions: ["party-people.view", "users.impersonate"],
-            targetPermissions: ["party-people.view"],
-            callerRestrictions: new() { ["party-people"] = ["salary"] },
-            targetRestrictions: new() { ["party-people"] = ["salary"] }
+            callerPermissions: ["person-profiles.view", "users.impersonate"],
+            targetPermissions: ["person-profiles.view"],
+            callerRestrictions: new() { ["person-profiles"] = ["salary"] },
+            targetRestrictions: new() { ["person-profiles"] = ["salary"] }
         );
 
         var result = await Act();

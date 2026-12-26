@@ -10,8 +10,8 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 public static partial class MenuItemSeeder
 {
     /// <summary>
-    /// Safely retires the 6 raw join-table CRUD menu items in the "party-kernel" workspace
-    /// and ensures roles with access to "parties" also receive access to "contacts-overview".
+    /// Safely retires the 6 raw join-table CRUD menu items in the "contacts" workspace
+    /// and ensures roles with access to "contacts" also receive access to "contacts-overview".
     /// </summary>
     /// <param name="context">The Identity database context.</param>
     /// <param name="logger">The logger instance.</param>
@@ -25,7 +25,7 @@ public static partial class MenuItemSeeder
     {
         var partyWorkspace = await context
             .Workspaces.AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Key.ToLower() == "party-kernel", ct);
+            .FirstOrDefaultAsync(w => w.Key.ToLower() == "contacts", ct);
 
         if (partyWorkspace == null)
             return;
@@ -45,17 +45,17 @@ public static partial class MenuItemSeeder
             .FirstOrDefaultAsync(
                 m =>
                     m.WorkspaceId == partyWorkspace.Id
-                    && m.Slug.ToLower() == "parties"
+                    && m.Slug.ToLower() == "contacts-directory"
                     && !m.IsDeleted,
                 ct
             );
 
         var retiredSlugs = new[]
         {
-            "party-people",
-            "party-organizations",
-            "party-roles",
-            "party-relationships",
+            "person-profiles",
+            "organization-profiles",
+            "contact-roles",
+            "contact-relationships",
             "contact-points",
             "merge-candidates",
         };

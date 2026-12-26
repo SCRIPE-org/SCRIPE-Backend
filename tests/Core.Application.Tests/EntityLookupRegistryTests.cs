@@ -166,7 +166,7 @@ public class EntityLookupRegistryTests
         // Split-deployment: Hrms is registered in the shared catalog but not composed into this
         // host. Answering "0 staff members" would be a false statement that renders as a normal page.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        var registry = Build(new FakeProvider("party.person"));
+        var registry = Build(new FakeProvider("contacts.person"));
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -180,7 +180,7 @@ public class EntityLookupRegistryTests
     public async Task Permitted_caller_reaches_the_provider_that_handles_the_key()
     {
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        var wrong = new FakeProvider("party.person");
+        var wrong = new FakeProvider("contacts.person");
         var right = new FakeProvider(StaffKey, Owned(Item("Ahmed Ali")));
         var registry = Build(wrong, right);
 
@@ -550,15 +550,15 @@ public class EntityLookupRegistryTests
     public void Available_types_exclude_those_the_caller_cannot_view()
     {
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
+            "contacts.person",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        _currentUser.HasPermission("party-people.view").Returns(false);
-        var registry = Build(new FakeProvider(StaffKey), new FakeProvider("party.person"));
+        _currentUser.HasPermission("person-profiles.view").Returns(false);
+        var registry = Build(new FakeProvider(StaffKey), new FakeProvider("contacts.person"));
 
         var available = registry.GetAvailableTypes();
 
@@ -569,11 +569,11 @@ public class EntityLookupRegistryTests
     public void Available_types_exclude_those_with_no_live_provider()
     {
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
+            "contacts.person",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
@@ -677,16 +677,16 @@ public class EntityLookupRegistryTests
         // composed into this host. Reporting NotFound would tell an operator the record was deleted
         // and send them looking for a data problem that does not exist.
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
+            "contacts.person",
+            "Contacts",
             "Party Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
 
-        var result = await registry.ResolveAsync("party.person", Guid.NewGuid(), default);
+        var result = await registry.ResolveAsync("contacts.person", Guid.NewGuid(), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ModuleDependencyUnavailable);

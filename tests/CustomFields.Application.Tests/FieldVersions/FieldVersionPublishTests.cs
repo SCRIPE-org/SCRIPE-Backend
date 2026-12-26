@@ -153,7 +153,7 @@ public class FieldVersionPublishTests
             {
                 Id = _fieldId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "note",
                 LabelEn = "Note",
                 ValueType = CustomFieldValueType.Select,
@@ -168,7 +168,7 @@ public class FieldVersionPublishTests
             {
                 Id = _twinId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "note",
                 LabelEn = "Note",
             }

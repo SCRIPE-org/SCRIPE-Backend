@@ -11,7 +11,7 @@ namespace CRM.Infrastructure.DataExchange;
 internal static partial class CrmDataExchangeHelpers
 {
     public static void CollectContactPointUpdates(
-        List<BatchPartyContactPointRequestItem> target,
+        List<BatchContactPointRequestItem> target,
         Guid partyId,
         DataExchangeExecutionContext context,
         IReadOnlyDictionary<string, string?> values
@@ -25,7 +25,7 @@ internal static partial class CrmDataExchangeHelpers
             && NormalizeEmail(GetValue(values, "Email")) is { } email
         )
             target.Add(
-                new BatchPartyContactPointRequestItem(partyId, "Email", email, IsPrimary: true)
+                new BatchContactPointRequestItem(partyId, "Email", email, IsPrimary: true)
             );
 
         if (
@@ -33,12 +33,12 @@ internal static partial class CrmDataExchangeHelpers
             && NormalizePhone(GetValue(values, "Phone")) is { } phone
         )
             target.Add(
-                new BatchPartyContactPointRequestItem(partyId, "Phone", phone, IsPrimary: true)
+                new BatchContactPointRequestItem(partyId, "Phone", phone, IsPrimary: true)
             );
     }
 
     public static async Task EnsurePartyContactPointsAsync(
-        ICrmPartyWriteFacade partyWriteFacade,
+        ICrmContactDirectoryWriteFacade partyWriteFacade,
         Guid partyId,
         DataExchangeExecutionContext context,
         IReadOnlyDictionary<string, string?> values,

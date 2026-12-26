@@ -13,7 +13,7 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed partial class CrmActivityDataExchangeProvider(
     CRMDbContext db,
-    ICrmPartyReadService? partyReadService = null,
+    ICrmContactDirectoryReadService? partyReadService = null,
     IFeatureChecker? featureChecker = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,

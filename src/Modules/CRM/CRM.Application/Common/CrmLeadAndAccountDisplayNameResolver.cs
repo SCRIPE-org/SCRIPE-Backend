@@ -12,7 +12,7 @@ internal static class CrmLeadAndAccountDisplayNameResolver
     public static async Task<IReadOnlyDictionary<Guid, CrmRecordDisplayNames>> ResolveForLeadsAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmLead> leads,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         ICrmAccountPartyRefRepository? accountRepository,
         ICrmTenantUserLookupReader? userLookupReader,
         ICrmTenantTeamLookupReader? teamLookupReader,
@@ -105,7 +105,7 @@ internal static class CrmLeadAndAccountDisplayNameResolver
         CrmLead lead,
         Guid tenantId,
         IReadOnlyDictionary<Guid, CrmAccountPartyRef> accountsById,
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries,
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> partySummaries,
         IReadOnlyDictionary<Guid, string> userNames,
         IReadOnlyDictionary<Guid, string> teamNames
     )

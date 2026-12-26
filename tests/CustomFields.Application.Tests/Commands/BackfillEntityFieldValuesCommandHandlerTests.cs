@@ -147,7 +147,7 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             Id = id,
             TenantId = tenantId,
             CustomFieldId = customFieldId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             ValueText = valueText,
             ValueNumber = valueNumber,

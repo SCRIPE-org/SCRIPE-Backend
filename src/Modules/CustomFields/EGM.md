@@ -22,7 +22,7 @@ Sovereign extensible metadata and encrypted entity-attribute platform (`net10.0`
 - **Zero Peer `<ProjectReference>`**: Integrates with Media, Compliance, DataTransfer, and Identity strictly via Core contracts (`IMediaFileOwnershipReader`, `IEntityReadAuthorizer`, `IUserDataProvider`, `IUserDataAnonymizer`, `ICustomFieldBatchDataExchangeBridge`).
 
 ## Global Side Effects
-- Persists custom-field schemas, option sets, encrypted values, snapshots, encryption keys, and outbox records to `"customfields"` across SQL Server, PostgreSQL, and Oracle; runs `TenantKeyRewrapJob`, `FieldValueSnapshotPurgeJob`, and `CustomFieldsSoftDeleteCleanupJob`; handles `EntityDeleted` outbox events via `EntityReferenceCleanupService`; registers `/api/v1/custom-fields`.
+- Persists custom-field schemas, option sets, encrypted values, snapshots, encryption keys, and outbox records to `"customfields"` across SQL Server, PostgreSQL, and Oracle; runs `TenantKeyRewrapJob`, `FieldValueSnapshotPurgeJob`, and `CustomFieldsSoftDeleteCleanupJob`; handles `EntityDeleted` outbox events via `EntityReferenceCleanupService` (including `contacts.*` keys and `contacts.person` emitted with `PersonProfile.Id`); registers `/api/v1/custom-fields`.
 
 ## System Verification
 - Run: `scripe build backend`

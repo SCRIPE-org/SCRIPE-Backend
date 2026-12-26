@@ -49,10 +49,10 @@ public partial class IdentityDevDataSeeder
                 datatransfer.jobs.manage datatransfer.jobs.view datatransfer.presets.manage
                 datatransfer.presets.view emails.create emails.view facilities.view
                 medias.create medias.view message-templates.view notifications.create
-                notifications.view parties.create parties.update parties.view
-                party-organizations.create party-organizations.update
-                party-organizations.view party-people.create party-people.update
-                party-people.view staff-members.view teams.view work-items.create
+                notifications.view contacts.create contacts.update contacts.view
+                organization-profiles.create organization-profiles.update
+                organization-profiles.view person-profiles.create person-profiles.update
+                person-profiles.view staff-members.view teams.view work-items.create
                 work-items.delete work-items.update work-items.view
                 """
             )
@@ -76,8 +76,8 @@ public partial class IdentityDevDataSeeder
             datatransfer.presets.view emails.view facilities.view
             finance.payment-allocations.update finance.payments.create finance.payments.view
             finance.receipts.create finance.receivables.create finance.receivables.view
-            finance.refunds.approve notifications.view parties.view party-organizations.view
-            party-people.view reservations.view tenant_feature_definitions.create
+            finance.refunds.approve notifications.view contacts.view organization-profiles.view
+            person-profiles.view reservations.view tenant_feature_definitions.create
             tenant_feature_definitions.delete tenant_feature_definitions.update
             tenant_feature_definitions.view tenant_payment_gateways.configure
             tenant_payment_gateways.remove tenant_payment_gateways.update
@@ -117,8 +117,8 @@ public partial class IdentityDevDataSeeder
             crm.reports.read dashboard.view emails.create emails.view
             identity_context.devices_manage identity_context.scopes_manage
             identity_context.scopes_view identity_context.switch medias.view
-            notifications.view parties.create parties.view party-people.create
-            party-people.view profile.update profile.view tenants.view_self work-items.create
+            notifications.view contacts.create contacts.view person-profiles.create
+            person-profiles.view profile.update profile.view tenants.view_self work-items.create
             work-items.update work-items.view
             """,
             (
@@ -139,7 +139,7 @@ public partial class IdentityDevDataSeeder
             catalog-pricing.view-commercials.view dashboard.view
             finance.payment-allocations.update finance.receipts.create
             finance.receivables.create finance.receivables.view notifications.view
-            parties.view party-organizations.view reservations.view
+            contacts.view organization-profiles.view reservations.view
             tenant_payment_gateways.view tenant_plans.view tenant_stripe_connect.view
             user_subscriptions.view
             """,
@@ -170,8 +170,8 @@ public partial class IdentityDevDataSeeder
             crm.leads.read crm.leads.triage_unassigned crm.leads.update crm.leads.view crm.overview.read
             crm.pipelines.read dashboard.view identity_context.devices_manage
             identity_context.scopes_manage identity_context.scopes_view
-            identity_context.switch notifications.view parties.create parties.view
-            party-people.create party-people.view profile.update profile.view
+            identity_context.switch notifications.view contacts.create contacts.view
+            person-profiles.create person-profiles.view profile.update profile.view
             tenants.view_self work-items.create work-items.view
             """,
             (

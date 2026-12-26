@@ -99,7 +99,9 @@ public sealed class DataTransferCoreHardeningTests
             uploadedUrl.Should().Contain(key);
 
             // Second operation uses latched local storage without re-logging warning
-            (await storage.ExistsAsync("data-transfer", key)).Should().BeTrue();
+            (await storage.ExistsAsync("data-transfer", key))
+                .Should()
+                .BeTrue();
             await using (var downloaded = await storage.DownloadAsync("data-transfer", key))
             {
                 downloaded.Should().NotBeNull();
@@ -800,7 +802,7 @@ public sealed class DataTransferCoreHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                EntityKey = "party.organization",
+                EntityKey = "contacts.organization",
                 ExternalKey = "ORG-EXT-1",
                 InternalEntityId = existingOrgId,
             }
@@ -808,7 +810,7 @@ public sealed class DataTransferCoreHardeningTests
         await dtDb.SaveChangesAsync();
 
         var personProvider = new StubEntityProvider(
-            entityKey: "party.person",
+            entityKey: "contacts.person",
             displayNameEn: "People",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
@@ -827,7 +829,7 @@ public sealed class DataTransferCoreHardeningTests
         );
 
         var orgProvider = new StubEntityProvider(
-            entityKey: "party.organization",
+            entityKey: "contacts.organization",
             displayNameEn: "Organizations",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
@@ -847,22 +849,22 @@ public sealed class DataTransferCoreHardeningTests
 
         var capturedPayloads = new List<DataExchangeRowPayload>();
         var contactPointProvider = new StubEntityProvider(
-            entityKey: "party.contact-point",
+            entityKey: "contacts.contact-point",
             displayNameEn: "Contact Points",
             requiredFeatureKey: "Party.Enabled",
             moduleImportFeatureKey: "Party.Import",
             requiredImportPerm: "party.import",
-            parentKeys: ["party.person", "party.organization"],
+            parentKeys: ["contacts.person", "contacts.organization"],
             columns:
             [
                 new DataExchangeColumnDescriptor(
-                    "PartyRef",
+                    "ContactRef",
                     "Party Reference",
                     "مرجع الطرف",
                     DataExchangeColumnType.Lookup,
                     IsRequired: true,
                     IsNaturalKey: true,
-                    LookupEntityKey: "party.person,party.organization"
+                    LookupEntityKey: "contacts.person,contacts.organization"
                 ),
                 new DataExchangeColumnDescriptor(
                     "Type",
@@ -900,14 +902,14 @@ public sealed class DataTransferCoreHardeningTests
 
         lookupRegistry
             .ResolveByNaturalKeysBatchAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<IReadOnlyList<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Result.Success(personHits));
         lookupRegistry
             .ResolveByNaturalKeysBatchAsync(
-                "party.organization",
+                "contacts.organization",
                 Arg.Any<IReadOnlyList<string>>(),
                 Arg.Any<CancellationToken>()
             )
@@ -919,14 +921,14 @@ public sealed class DataTransferCoreHardeningTests
             dtDb,
             [personProvider, orgProvider, contactPointProvider],
             lookupRegistry: lookupRegistry,
-            registeredEntityKeys: ["party.person", "party.organization"]
+            registeredEntityKeys: ["contacts.person", "contacts.organization"]
         );
 
         // Two rows share PartyRef="Ahmed Zizo" with distinct Type+Value -> composite natural key must allow BOTH;
         // Third row references ORG-EXT-1 via ExternalLegacyKeyMaps in Upsert mode -> resolves to existingOrgId;
         // Fourth row duplicates Row 1 (PartyRef + Type + Value) -> rejected as DUPLICATE_COMPOSITE_KEY!
         var csvText =
-            "PartyRef,Type,Value\n"
+            "ContactRef,Type,Value\n"
             + "Ahmed Zizo,Email,zizo@zamalek.sc\n"
             + "Ahmed Zizo,Phone,+201000000001\n"
             + "ORG-EXT-1,Email,hq@zamalek.sc\n"
@@ -934,7 +936,7 @@ public sealed class DataTransferCoreHardeningTests
 
         using var csvStream = new MemoryStream(Encoding.UTF8.GetBytes(csvText));
         var inspected = await orchestrator.InspectUploadAsync(
-            "party.contact-point",
+            "contacts.contact-point",
             csvStream,
             "contacts.csv",
             multiSheet: false
@@ -943,7 +945,7 @@ public sealed class DataTransferCoreHardeningTests
 
         var mappings = new List<DataExchangeColumnMapping>
         {
-            new("PartyRef", "PartyRef"),
+            new("ContactRef", "ContactRef"),
             new("Type", "Type"),
             new("Value", "Value"),
         };
@@ -953,7 +955,7 @@ public sealed class DataTransferCoreHardeningTests
                 UploadId: inspected.Value.UploadId,
                 Format: "csv",
                 OriginalFileName: "contacts.csv",
-                EntityKey: "party.contact-point",
+                EntityKey: "contacts.contact-point",
                 IsMultiSheet: false,
                 Mode: DataExchangeImportMode.Upsert,
                 OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -970,9 +972,9 @@ public sealed class DataTransferCoreHardeningTests
         importRes.Value.RejectedRows.Should().Be(1);
 
         capturedPayloads.Should().HaveCount(3);
-        capturedPayloads[0].ResolvedLookups["PartyRef"].Should().Be(personId);
-        capturedPayloads[1].ResolvedLookups["PartyRef"].Should().Be(personId);
-        capturedPayloads[2].ResolvedLookups["PartyRef"].Should().Be(existingOrgId);
+        capturedPayloads[0].ResolvedLookups["ContactRef"].Should().Be(personId);
+        capturedPayloads[1].ResolvedLookups["ContactRef"].Should().Be(personId);
+        capturedPayloads[2].ResolvedLookups["ContactRef"].Should().Be(existingOrgId);
     }
 
     [Fact]
@@ -1654,8 +1656,8 @@ public sealed class DataTransferCoreHardeningTests
                 entityTypeRegistry.IsRegistered(key).Returns(true);
         }
 
-        var effectiveCustomFieldBridge = customFieldBridge
-            ?? new NoOpCustomFieldBatchDataExchangeBridge();
+        var effectiveCustomFieldBridge =
+            customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
         var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
         adminInfoResolver
@@ -1900,7 +1902,8 @@ public sealed class DataTransferCoreHardeningTests
         {
             _tenantId = tenantId;
             _allPermissions = allPermissions;
-            _permissions = permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
+            _permissions =
+                permissions?.ToHashSet(StringComparer.OrdinalIgnoreCase)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 

@@ -75,7 +75,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups.GetByIdAsync(group.Id, Arg.Any<CancellationToken>()).Returns(group);
 
@@ -96,7 +96,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups.GetByIdAsync(group.Id, Arg.Any<CancellationToken>()).Returns(group);
         definitions
@@ -131,7 +131,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups
             .FindAsync(Arg.Any<Expression<Func<FieldGroup, bool>>>(), Arg.Any<CancellationToken>())
@@ -154,7 +154,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups
             .FindAsync(Arg.Any<Expression<Func<FieldGroup, bool>>>(), Arg.Any<CancellationToken>())
@@ -193,7 +193,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups.GetByIdAsync(group.Id, Arg.Any<CancellationToken>()).Returns(group);
 
@@ -214,7 +214,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         groups.GetByIdAsync(group.Id, Arg.Any<CancellationToken>()).Returns(group);
 
@@ -262,7 +262,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "k",
         };
         fields.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);
@@ -284,7 +284,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "k",
         };
         fields.GetByIdAsync(field.Id, Arg.Any<CancellationToken>()).Returns(field);

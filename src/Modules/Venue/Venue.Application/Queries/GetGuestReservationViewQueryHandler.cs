@@ -24,7 +24,7 @@ public sealed class GetGuestReservationViewQueryHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _partyReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly ILogger<GetGuestReservationViewQueryHandler> _logger;
@@ -39,7 +39,7 @@ public sealed class GetGuestReservationViewQueryHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
         ILocalizer localizer,
         IFinanceReservationSummaryReader? financeReader = null,
@@ -67,7 +67,7 @@ public sealed class GetGuestReservationViewQueryHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader partyReader,
         IFinanceReservationSummaryReader? financeReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
         ILocalizer localizer

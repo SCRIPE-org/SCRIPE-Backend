@@ -8,7 +8,7 @@ namespace Core.Application.Abstractions.Personnel;
 public enum PersonnelSource
 {
     Hrms = 0,
-    PartyKernel = 1,
+    Contacts = 1,
 }
 
 /// <summary>
@@ -23,7 +23,7 @@ public sealed record PersonnelSummary(
     bool IsActive,
     PersonnelSource Source,
     Guid? IdentityUserId = null,
-    Guid? PartyId = null,
+    Guid? ContactId = null,
     Guid? PrimaryBranchId = null
 );
 

@@ -95,17 +95,17 @@ public sealed class CrmProvidersHardeningTests
         db.AccountPartyRefs.Add(existingAccount);
         await db.SaveChangesAsync();
 
-        var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 "Organization",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["Al Ahly SC"] = existingPartyId,
@@ -123,7 +123,7 @@ public sealed class CrmProvidersHardeningTests
             CreateEmptyFls()
         );
 
-        // 1. Duplicate Insert fails BEFORE EnsurePartiesBatchAsync
+        // 1. Duplicate Insert fails BEFORE EnsureContactsBatchAsync
         var dupInsertCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -144,7 +144,7 @@ public sealed class CrmProvidersHardeningTests
         var dupRes = await provider.ExecuteChunkAsync([dupRow], dupInsertCtx);
         dupRes.Outcomes[0].Success.Should().BeFalse();
         dupRes.Outcomes[0].ErrorCode.Should().Be("DUPLICATE_ACCOUNT");
-        await partyWrite.DidNotReceiveWithAnyArgs().EnsurePartiesBatchAsync(default!, default);
+        await partyWrite.DidNotReceiveWithAnyArgs().EnsureContactsBatchAsync(default!, default);
 
         // 2. Partial Update via ExternalKey without OrganizationNameEn updates tier & OrganizationNameAr
         var updateCtx = CreateContext(
@@ -172,13 +172,13 @@ public sealed class CrmProvidersHardeningTests
         (await provider.ValidateRowAsync(updateRow, updateCtx)).Should().BeEmpty();
         var updRes = await provider.ExecuteChunkAsync([updateRow], updateCtx);
         updRes.Outcomes[0].Success.Should().BeTrue();
-        await partyWrite.DidNotReceiveWithAnyArgs().EnsurePartiesBatchAsync(default!, default);
+        await partyWrite.DidNotReceiveWithAnyArgs().EnsureContactsBatchAsync(default!, default);
         await partyWrite
             .Received(1)
-            .UpdatePartiesBatchAsync(
-                Arg.Is<IReadOnlyList<BatchPartyUpdateRequestItem>>(l =>
+            .UpdateContactsBatchAsync(
+                Arg.Is<IReadOnlyList<BatchContactUpdateRequestItem>>(l =>
                     l.Count == 1
-                    && l[0].PartyId == existingPartyId
+                    && l[0].ContactId == existingPartyId
                     && l[0].LegalNameAr == "النادي الأهلي"
                 ),
                 Arg.Any<CancellationToken>()
@@ -226,7 +226,9 @@ public sealed class CrmProvidersHardeningTests
         );
 
         // Only active un-converted leads count toward CRM.MaxLeads
-        (await provider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
+        (await provider.GetCurrentUsageCountAsync(tenantId))
+            .Should()
+            .Be(1);
 
         // Conflicting Status=Disqualified + QualificationDecision=Qualified rejected
         var conflictCtx = CreateContext(
@@ -375,7 +377,7 @@ public sealed class CrmProvidersHardeningTests
         pipelineRepo
             .EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>())
             .Returns(defaultPipeline);
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(tenantId, "CRM.Pipelines.Custom", Arg.Any<CancellationToken>())
@@ -615,16 +617,16 @@ public sealed class CrmProvidersHardeningTests
         fls.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 "Organization",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["Target Beyond 2000 FC"] = targetAccPartyId,
@@ -633,14 +635,14 @@ public sealed class CrmProvidersHardeningTests
                 )
             );
         partyRead
-            .ResolvePartyIdsBatchAsync(
+            .ResolveContactIdsBatchAsync(
                 "Person",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["Dr. VIP Contact"] = targetConPartyId,
@@ -652,15 +654,15 @@ public sealed class CrmProvidersHardeningTests
                 )
             );
         partyRead
-            .GetPartySummariesBatchAsync(
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(_ =>
             {
-                IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> map = new Dictionary<
+                IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> map = new Dictionary<
                     Guid,
-                    CrmPartyMaskedSummaryDto
+                    CrmContactMaskedSummaryDto
                 >
                 {
                     [targetAccPartyId] = new(
@@ -681,27 +683,29 @@ public sealed class CrmProvidersHardeningTests
                 return Task.FromResult(map);
             });
         partyRead
-            .GetPartyContactPointsBatchAsync(
+            .GetContactPointsBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(_ =>
             {
-                IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> map =
-                    new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
-                    {
-                        [targetConPartyId] =
-                        [
-                            new(
-                                Guid.NewGuid(),
-                                targetConPartyId,
-                                "Email",
-                                "vip@beyond2000.test",
-                                true,
-                                true
-                            ),
-                        ],
-                    };
+                IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> map = new Dictionary<
+                    Guid,
+                    IReadOnlyList<CrmContactPointDto>
+                >
+                {
+                    [targetConPartyId] =
+                    [
+                        new(
+                            Guid.NewGuid(),
+                            targetConPartyId,
+                            "Email",
+                            "vip@beyond2000.test",
+                            true,
+                            true
+                        ),
+                    ],
+                };
                 return Task.FromResult(map);
             });
 

@@ -537,14 +537,14 @@ public sealed class CrmListSortingTests
         acc3.CreatedAt = baseTime.AddDays(2);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [partyZ] = new(partyZ, "Zeta Club", null, "Organization", true),
                     [partyA] = new(partyA, "Alpha Holdings", null, "Organization", true),
@@ -658,14 +658,14 @@ public sealed class CrmListSortingTests
         c3.CreatedAt = baseTime.AddDays(2);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [p1] = new(p1, "Tariq Mansour", null, "Person", true),
                     [p2] = new(p2, "Amina Khalil", null, "Person", true),
@@ -992,14 +992,14 @@ public sealed class CrmListSortingTests
         accA.CreatedAt = baseTime.AddDays(1);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
         partyRead
-            .GetPartySummariesAsync(
+            .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
                     [partyAlpha] = new(partyAlpha, "Alpha Hidden", null, "Organization", true),
                     [partyBravo] = new(partyBravo, "Bravo Visible", null, "Organization", true),

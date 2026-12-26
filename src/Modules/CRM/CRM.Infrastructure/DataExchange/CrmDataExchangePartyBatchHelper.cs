@@ -11,14 +11,14 @@ namespace CRM.Infrastructure.DataExchange;
 internal static class CrmDataExchangePartyBatchHelper
 {
     public static async Task<
-        Dictionary<Guid, CrmPartyMaskedSummaryDto>
+        Dictionary<Guid, CrmContactMaskedSummaryDto>
     > BatchResolvePartySummariesAsync(
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
     )
     {
-        var result = new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        var result = new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         if (partyReadService is null)
             return result;
 
@@ -26,7 +26,7 @@ internal static class CrmDataExchangePartyBatchHelper
         if (distinctIds.Count == 0)
             return result;
 
-        var batch = await partyReadService.GetPartySummariesBatchAsync(distinctIds, ct);
+        var batch = await partyReadService.GetContactSummariesBatchAsync(distinctIds, ct);
         if (batch is not null)
         {
             foreach (var (pid, summary) in batch)
@@ -39,7 +39,7 @@ internal static class CrmDataExchangePartyBatchHelper
 
         foreach (var pid in distinctIds)
         {
-            var summary = await partyReadService.GetPartySummaryAsync(pid, ct);
+            var summary = await partyReadService.GetContactSummaryAsync(pid, ct);
             if (summary is not null)
                 result[pid] = summary;
         }
@@ -48,7 +48,7 @@ internal static class CrmDataExchangePartyBatchHelper
     }
 
     public static async Task<Dictionary<Guid, string>> BatchResolvePartyNamesAsync(
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
     )
@@ -65,7 +65,7 @@ internal static class CrmDataExchangePartyBatchHelper
 
     public static async Task<Dictionary<Guid, string>> BatchResolveAccountNamesAsync(
         CRMDbContext db,
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         Guid tenantId,
         IEnumerable<Guid> accountIds,
         CancellationToken ct
@@ -105,7 +105,7 @@ internal static class CrmDataExchangePartyBatchHelper
     public static async Task<
         Dictionary<Guid, (string? Email, string? Phone)>
     > BatchResolvePartyPrimaryContactsAsync(
-        ICrmPartyReadService? partyReadService,
+        ICrmContactDirectoryReadService? partyReadService,
         IEnumerable<Guid> partyIds,
         CancellationToken ct
     )
@@ -118,7 +118,7 @@ internal static class CrmDataExchangePartyBatchHelper
         if (distinctIds.Count == 0)
             return result;
 
-        var batch = await partyReadService.GetPartyContactPointsBatchAsync(distinctIds, ct);
+        var batch = await partyReadService.GetContactPointsBatchAsync(distinctIds, ct);
         if (batch is not null)
         {
             foreach (var (pid, cps) in batch)
@@ -130,7 +130,7 @@ internal static class CrmDataExchangePartyBatchHelper
 
         foreach (var pid in distinctIds)
         {
-            var cps = await partyReadService.GetPartyContactPointsAsync(pid, ct);
+            var cps = await partyReadService.GetContactPointsAsync(pid, ct);
             result[pid] = ExtractPrimaryEmailAndPhone(cps);
         }
 
@@ -183,7 +183,7 @@ internal static class CrmDataExchangePartyBatchHelper
     }
 
     private static (string? Email, string? Phone) ExtractPrimaryEmailAndPhone(
-        IReadOnlyList<CrmPartyContactPointDto> cps
+        IReadOnlyList<CrmContactPointDto> cps
     )
     {
         var email = cps.Where(cp =>

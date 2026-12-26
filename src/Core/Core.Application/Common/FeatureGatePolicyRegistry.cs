@@ -377,7 +377,7 @@ public static class FeatureGatePolicyRegistry
         "CreateBranchCommand",
         "CreateDepartmentCommand",
         "CreateTeamCommand",
-        "CreatePartyCommand",
+        "CreateContactCommand",
         "CreateCustomFieldCommand",
         "CreateWorkItemCommand",
         "CreateApiKeyCommand",
