@@ -600,7 +600,7 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Core.Application.Features.Notification.Commands.SendNotificationCommandHandler)] =
             "tests/Communication.Application.Tests/SendNotificationCommandHandlerTests.cs::Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess",
         [typeof(Identity.Application.Commands.User.TransferUserCommandHandler)] =
-            "tests/Identity.Application.Tests/TransferAdminTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
+            "tests/Identity.Application.Tests/TransferUserTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
         [typeof(Identity.Application.Commands.Role.AssignPermissionsToRoleCommandHandler)] =
             "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::AssignPermissions_DeniesSystemRoleBeforePermissionMutation",
         [typeof(Identity.Application.Commands.Tenant.CreateTenantCommandHandler)] =
@@ -719,10 +719,10 @@ public sealed class AuthorizationRefusalCoverageTests
             + "the target FieldDefinition twin under platform RLS scope before advancing its concurrency "
             + "stamp; tenant callers creating rules on global fields skip the platform twin write.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
-            "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be "
-            + "created from the imported bundle. Covered by "
+            "Schema portability currently rejects every import before evaluating IsSuperAdmin. "
+            + "The containment response is covered by "
             + "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs"
-            + "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
+            + "::Handle_ShouldReturnStableConflictBeforeInspectingAValidBundle.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
             "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
         [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
@@ -775,15 +775,15 @@ public sealed class AuthorizationRefusalCoverageTests
         // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
         [typeof(Identity.Application.Commands.User.RemoveRoleFromUserCommandHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
-            + "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
+            + "::RemoveRoleFromUser_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
         [typeof(Identity.Application.Commands.User.TransferProtectionCommandHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
             + "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
         [typeof(Identity.Application.Queries.TenantDomain.GetTenantDomainsQueryHandler)] =
             "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
             + "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
 
         [typeof(Compliance.Application.Queries.Dsr.GetDsrByIdQueryHandler)] =

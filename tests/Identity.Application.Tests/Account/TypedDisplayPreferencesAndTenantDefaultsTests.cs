@@ -637,9 +637,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         currentRead.Value.AllowedUserPreferencePathsJson.Should().Be("""["appearance.theme"]""");
         currentRead.Value.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
 
-        // AdminSettingsOverridePolicyHelper honors legacy allowlist symmetrically (nested + flat)
+        // UserSettingsOverridePolicyHelper honors legacy allowlist symmetrically (nested + flat)
         // and forbids non-allowlisted paths in either vocabulary.
-        var allowedNestedErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+        var allowedNestedErr = await UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
             tenantId,
             """{"appearance":{"theme":"dark"}}""",
             featureChecker: null,
@@ -648,7 +648,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         );
         allowedNestedErr.Should().BeNull();
 
-        var allowedFlatErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+        var allowedFlatErr = await UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
             tenantId,
             """{"theme":"dark"}""",
             featureChecker: null,
@@ -658,7 +658,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         allowedFlatErr.Should().BeNull();
 
         var disallowedNestedErr =
-            await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+            await UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
                 tenantId,
                 """{"appearance":{"fontSize":"xl"}}""",
                 featureChecker: null,
@@ -668,7 +668,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         disallowedNestedErr.Should().NotBeNull();
         disallowedNestedErr!.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var disallowedFlatErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+        var disallowedFlatErr = await UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
             tenantId,
             """{"fontSize":"xl"}""",
             featureChecker: null,
