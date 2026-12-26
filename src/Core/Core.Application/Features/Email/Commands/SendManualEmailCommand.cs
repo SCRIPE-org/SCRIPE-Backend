@@ -217,7 +217,8 @@ public sealed class SendManualEmailCommandHandler
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
 
-        var scheduledAt = request.ScheduledAt
+        var scheduledAt =
+            request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
         var logEntry = new SentEmailLog
@@ -229,7 +230,7 @@ public sealed class SendManualEmailCommandHandler
             Body = body,
             Status = EmailDeliveryStatus.Pending,
             ScheduledAt = scheduledAt,
-            SentByAdminId = _currentUser.Id.Value,
+            SentByUserId = _currentUser.Id.Value,
             TemplateKey = request.TemplateKey,
             RecipientType = recipientType,
             RecipientId = recipientId,

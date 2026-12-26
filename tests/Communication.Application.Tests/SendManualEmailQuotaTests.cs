@@ -69,7 +69,7 @@ public sealed class SendManualEmailQuotaTests
         );
 
     [Theory]
-    [InlineData("Admin", 0)]
+    [InlineData("User", 0)]
     [InlineData("CustomerAccount", 1)]
     [InlineData("Custom", 2)]
     public async Task RecipientType_RoundTripsNamedCommandAndStoredNumber(string name, int number)
@@ -116,11 +116,11 @@ public sealed class SendManualEmailQuotaTests
     }
 
     [Theory]
-    [InlineData("User")]
-    [InlineData("uSeR")]
+    [InlineData("Admin")]
+    [InlineData("aDmIn")]
     [InlineData("1")]
     [InlineData("99")]
-    [InlineData("Admin, Custom")]
+    [InlineData("User, Custom")]
     public async Task RecipientType_InvalidNamesFailValidationAndNeverQueue(string value)
     {
         var tenant = Guid.NewGuid();

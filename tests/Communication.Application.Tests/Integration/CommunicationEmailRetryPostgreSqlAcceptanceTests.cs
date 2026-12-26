@@ -299,7 +299,7 @@ public sealed class CommunicationEmailRetryPostgreSqlAcceptanceTests
             To = $"retry-{Guid.NewGuid():N}@example.test",
             Subject = "Synthetic retry acceptance",
             Body = "Synthetic body",
-            SentByAdminId = Guid.NewGuid(),
+            SentByUserId = Guid.NewGuid(),
             TemplateKey = templateKey,
             Attachments = attachments,
             RetryCount = retryCount,
