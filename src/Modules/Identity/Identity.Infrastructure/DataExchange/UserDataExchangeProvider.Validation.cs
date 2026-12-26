@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Quota usage counting and pre-flight row validation routines for <see cref="AdminDataExchangeProvider"/>.
+/// Quota usage counting and pre-flight row validation routines for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     /// <inheritdoc />
     public ValueTask<int> GetCurrentUsageCountAsync(

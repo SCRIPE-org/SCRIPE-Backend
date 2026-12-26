@@ -14,7 +14,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// protected/superadmin immutability, quota reconciliation via <c>QuotaResourceTypes.User</c>,
 /// and three controlled bulk onboarding modes (<see cref="DataExchangeIdentityOnboardingMode"/>).
 /// </summary>
-public sealed partial class AdminDataExchangeProvider(
+public sealed partial class UserDataExchangeProvider(
     IdentityDbContext db,
     IRoleRepository roleRepository,
     IUserRepository adminRepository,
@@ -23,7 +23,7 @@ public sealed partial class AdminDataExchangeProvider(
     IEmailSender emailSender,
     ITenantUrlResolver urlResolver,
     ILocalizer localizer,
-    ILogger<AdminDataExchangeProvider> logger,
+    ILogger<UserDataExchangeProvider> logger,
     IEmailQueue? emailQueue = null
 ) : IEntityDataExchangeProvider
 {

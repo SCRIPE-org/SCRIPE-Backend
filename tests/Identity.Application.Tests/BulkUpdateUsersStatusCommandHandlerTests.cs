@@ -7,10 +7,10 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class BulkDeleteAdminsCommandHandlerTests
+public sealed class BulkUpdateUsersStatusCommandHandlerTests
 {
     [Fact]
-    public async Task Handle_ShouldResolveDeleteScopeAndForwardItToRepository()
+    public async Task Handle_ShouldRequestGuardianProtectionForManualDeactivation()
     {
         var adminRepository = Substitute.For<IUserRepository>();
         var auditService = Substitute.For<IAuditService>();
@@ -18,19 +18,22 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
         var dataScopeService = Substitute.For<IDataScopeService>();
         var tenantId = Guid.NewGuid();
         dataScopeService
-            .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { tenantId }));
         adminRepository
-            .BulkDeleteAsync(
+            .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
+                false,
+                true,
                 Arg.Any<string?>(),
                 Arg.Any<bool?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(1);
-
-        var handler = new BulkDeleteUsersCommandHandler(
+        var handler = new BulkUpdateUsersStatusCommandHandler(
             adminRepository,
             auditService,
             permissionCache,
@@ -38,17 +41,21 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
         );
 
         var result = await handler.Handle(
-            new BulkDeleteUsersCommand(Ids: [Guid.NewGuid()]),
+            new BulkUpdateUsersStatusCommand([Guid.NewGuid()], false),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
         await adminRepository
             .Received(1)
-            .BulkDeleteAsync(
+            .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
+                false,
+                true,
                 Arg.Any<string?>(),
                 Arg.Any<bool?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
                 Arg.Is<IReadOnlyList<Guid>?>(ids =>
                     ids != null && ids.SequenceEqual(new[] { tenantId })
                 ),
@@ -56,6 +63,6 @@ public sealed class BulkDeleteAdminsCommandHandlerTests
             );
         await dataScopeService
             .Received(1)
-            .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>());
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>());
     }
 }

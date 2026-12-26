@@ -205,7 +205,7 @@ public sealed class IdentityProvidersHardeningTests
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var emailQueue = Substitute.For<IEmailQueue>();
 
-        var provider = new AdminDataExchangeProvider(
+        var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
             adminRepo,
@@ -214,7 +214,7 @@ public sealed class IdentityProvidersHardeningTests
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance,
+            NullLogger<UserDataExchangeProvider>.Instance,
             emailQueue
         );
 
@@ -653,7 +653,7 @@ public sealed class IdentityProvidersHardeningTests
         localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         var emailQueue = Substitute.For<IEmailQueue>();
 
-        var provider = new AdminDataExchangeProvider(
+        var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
             adminRepo,
@@ -662,7 +662,7 @@ public sealed class IdentityProvidersHardeningTests
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance,
+            NullLogger<UserDataExchangeProvider>.Instance,
             emailQueue
         );
 

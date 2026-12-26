@@ -14,7 +14,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.DataExchange;
 
 /// <summary>
-/// Regression tests ensuring <see cref="AdminDataExchangeProvider"/> never exposes cross-tenant or
+/// Regression tests ensuring <see cref="UserDataExchangeProvider"/> never exposes cross-tenant or
 /// platform SuperAdmin existence/immutability oracles during bulk import lookups, while still
 /// tracking and persisting legitimate same-tenant administrator updates.
 /// </summary>
@@ -174,7 +174,7 @@ public sealed class UserImportCrossTenantOracleTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
 
-        var provider = new AdminDataExchangeProvider(
+        var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
             adminRepo,
@@ -183,7 +183,7 @@ public sealed class UserImportCrossTenantOracleTests
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance
+            NullLogger<UserDataExchangeProvider>.Instance
         );
 
         // 1. Update mode targeting SuperAdmin ID, Tenant B ID, and colliding cross-tenant Username must ALL fail identically as RECORD_NOT_FOUND (never PROTECTED_ADMIN_IMMUTABLE),

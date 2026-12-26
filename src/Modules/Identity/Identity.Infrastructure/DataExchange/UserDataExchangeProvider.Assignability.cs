@@ -5,10 +5,10 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Chunk-level role and user-group assignability preloading for <see cref="AdminDataExchangeProvider"/>.
+/// Chunk-level role and user-group assignability preloading for <see cref="UserDataExchangeProvider"/>.
 /// Pre-evaluates <c>SYSTEM_SUPER_ADMIN</c> exclusivity, tenant scope, and caller priority/permission bounds once per chunk.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private sealed record PreloadedChunkAssignability(
         IReadOnlyDictionary<Guid, string> RoleErrorsById,

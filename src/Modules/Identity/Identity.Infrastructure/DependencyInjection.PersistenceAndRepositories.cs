@@ -134,7 +134,7 @@ public static partial class DependencyInjection
 
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            AdminDataExchangeProvider
+            UserDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,

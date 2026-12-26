@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Streaming export query and field projection routines for <see cref="AdminDataExchangeProvider"/>.
+/// Streaming export query and field projection routines for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     /// <inheritdoc />
     public async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(

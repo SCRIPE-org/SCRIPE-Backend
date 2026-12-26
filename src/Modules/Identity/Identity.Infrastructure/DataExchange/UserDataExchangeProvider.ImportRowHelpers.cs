@@ -4,9 +4,9 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Boolean field parsing and preloaded role/group resolution helpers for <see cref="AdminDataExchangeProvider"/>.
+/// Boolean field parsing and preloaded role/group resolution helpers for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private static bool TryParseBoolField(
         DataExchangeRowPayload row,

@@ -17,7 +17,7 @@ namespace Identity.Application.Tests.Persistence;
 /// <see cref="RoleWorkspaceEntryPolicyRepository"/> and <see cref="AdminWorkspaceEntryPreferenceRepository"/>,
 /// verifying schema/FK/index invariants, soft-delete reactivation, and multi-context isolation.
 /// </summary>
-public sealed class AdminWorkspaceEntryPersistenceTests
+public sealed class UserWorkspaceEntryPersistenceTests
 {
     [Fact]
     public async Task ModelMetadata_EnforcesSchemaParity_CascadeOnlyOnOwners_NoActionOnTargets_AndShortIndexes()

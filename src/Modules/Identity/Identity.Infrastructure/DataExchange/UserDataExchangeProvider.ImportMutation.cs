@@ -4,9 +4,9 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Administrator creation mutation routine for <see cref="AdminDataExchangeProvider"/>.
+/// Administrator creation mutation routine for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private async Task<DataExchangeRowOutcome> CreateAdminFromRowAsync(
         DataExchangeRowPayload row,

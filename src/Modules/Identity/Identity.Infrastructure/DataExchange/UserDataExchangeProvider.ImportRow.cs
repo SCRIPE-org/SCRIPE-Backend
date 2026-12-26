@@ -4,9 +4,9 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Per-row import validation, matching, and dispatch orchestration for <see cref="AdminDataExchangeProvider"/>.
+/// Per-row import validation, matching, and dispatch orchestration for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private async Task<DataExchangeRowOutcome> ProcessImportRowAsync(
         DataExchangeRowPayload row,

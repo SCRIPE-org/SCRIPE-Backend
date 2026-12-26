@@ -17,7 +17,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests.Persistence;
 
-public sealed class AssignRoleToAdminPersistenceTests
+public sealed class AssignRoleToUserPersistenceTests
 {
     [Fact]
     public async Task Handle_ShouldPersistNewAdminRoleWithClientGuid_WithoutDbUpdateConcurrencyException()
@@ -256,7 +256,7 @@ public sealed class AssignRoleToAdminPersistenceTests
             var localizer = Substitute.For<ILocalizer>();
             localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-            var provider = new AdminDataExchangeProvider(
+            var provider = new UserDataExchangeProvider(
                 db,
                 new RoleRepository(db),
                 new UserRepository(db, currentUser),
@@ -265,7 +265,7 @@ public sealed class AssignRoleToAdminPersistenceTests
                 Substitute.For<IEmailSender>(),
                 Substitute.For<ITenantUrlResolver>(),
                 localizer,
-                NullLogger<AdminDataExchangeProvider>.Instance,
+                NullLogger<UserDataExchangeProvider>.Instance,
                 Substitute.For<IEmailQueue>()
             );
 

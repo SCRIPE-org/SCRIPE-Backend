@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Batch chunk import orchestration and invitation dispatch routines for <see cref="AdminDataExchangeProvider"/>.
+/// Batch chunk import orchestration and invitation dispatch routines for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private sealed record CollidingAdminProjection(
         Guid Id,

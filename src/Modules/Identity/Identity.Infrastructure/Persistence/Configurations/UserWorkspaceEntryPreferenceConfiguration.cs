@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// Omits explicit schema in <see cref="RelationalEntityTypeBuilderExtensions.ToTable{TEntity}(EntityTypeBuilder{TEntity}, string)"/>
 /// so <c>BaseDbContext</c> assigns <c>identity</c> (SQL Server / PostgreSQL) or <c>IDENTITY</c> (Oracle) uniformly.
 /// </summary>
-public class AdminWorkspaceEntryPreferenceConfiguration
+public class UserWorkspaceEntryPreferenceConfiguration
     : IEntityTypeConfiguration<UserWorkspaceEntryPreference>
 {
     /// <summary>

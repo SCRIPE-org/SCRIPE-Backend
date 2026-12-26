@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Chunk-level database lookup preloading for <see cref="AdminDataExchangeProvider"/>.
+/// Chunk-level database lookup preloading for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private async Task<(
         List<CollidingAdminProjection> CollidingAdmins,

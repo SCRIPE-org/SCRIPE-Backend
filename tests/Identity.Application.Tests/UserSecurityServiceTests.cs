@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class AdminSecurityServiceTests
+public sealed class UserSecurityServiceTests
 {
     private readonly AdminSecurityService _sut = new();
     private readonly Guid _tenantId = Guid.NewGuid();

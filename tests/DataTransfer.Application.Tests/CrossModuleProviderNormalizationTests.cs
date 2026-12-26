@@ -866,7 +866,7 @@ public sealed class CrossModuleProviderNormalizationTests
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var currentUser = new TestCurrentUser(tenantId);
 
-        var adminProvider = new AdminDataExchangeProvider(
+        var adminProvider = new UserDataExchangeProvider(
             identityDb,
             roleRepo,
             adminRepo,
@@ -875,7 +875,7 @@ public sealed class CrossModuleProviderNormalizationTests
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance
+            NullLogger<UserDataExchangeProvider>.Instance
         );
 
         var adminCtx = CreateContext(

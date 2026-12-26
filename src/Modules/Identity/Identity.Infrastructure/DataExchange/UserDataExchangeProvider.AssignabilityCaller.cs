@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Caller priority and effective permission boundary resolution for <see cref="AdminDataExchangeProvider"/>.
+/// Caller priority and effective permission boundary resolution for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
-public sealed partial class AdminDataExchangeProvider
+public sealed partial class UserDataExchangeProvider
 {
     private async Task<(
         int AssignerBestPriority,
@@ -153,21 +153,22 @@ public sealed partial class AdminDataExchangeProvider
                     context.CancellationToken
                 );
 
-            var activeAssignments = callerAdmin
-                ?.UserRoles.Where(ar =>
-                    ar.IsActive
-                    && !ar.IsDeleted
-                    && ar.Role is not null
-                    && !ar.Role.IsDeleted
-                    && ar.Role.IsActive
-                    && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                    && (
-                        !ar.TenantId.HasValue
-                        || ar.TenantId == context.TenantId
-                        || ar.InheritToChildren
+            var activeAssignments =
+                callerAdmin
+                    ?.UserRoles.Where(ar =>
+                        ar.IsActive
+                        && !ar.IsDeleted
+                        && ar.Role is not null
+                        && !ar.Role.IsDeleted
+                        && ar.Role.IsActive
+                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                        && (
+                            !ar.TenantId.HasValue
+                            || ar.TenantId == context.TenantId
+                            || ar.InheritToChildren
+                        )
                     )
-                )
-                .ToList()
+                    .ToList()
                 ?? [];
 
             assignerBestPriority = activeAssignments

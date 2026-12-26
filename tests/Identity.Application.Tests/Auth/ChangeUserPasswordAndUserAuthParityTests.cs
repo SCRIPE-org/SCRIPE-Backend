@@ -23,7 +23,7 @@ namespace Identity.Application.Tests.Auth;
 /// and <see cref="ForceCustomerAccountChangePasswordCommandHandler"/> parity, and mandatory MFA policy enforcement on
 /// <see cref="Disable2FACommandHandler"/> and <see cref="DisableCustomerAccount2FACommandHandler"/> (<c>MED-05</c>).
 /// </summary>
-public sealed class ChangeAdminPasswordAndUserAuthParityTests
+public sealed class ChangeUserPasswordAndUserAuthParityTests
 {
     private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _userRepo =
