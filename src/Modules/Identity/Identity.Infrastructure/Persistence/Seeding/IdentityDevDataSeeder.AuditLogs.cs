@@ -87,7 +87,7 @@ public partial class IdentityDevDataSeeder
                 TenantId = DevSeedConstants.AhlyTenantId,
                 EventType = AuditEventTypes.Update,
                 HttpMethod = "PUT",
-                Endpoint = "/api/v1/party-people/" + DevSeedConstants.AthleteOmarPartyId,
+                Endpoint = "/api/v1/person-profiles/" + DevSeedConstants.AthleteOmarPartyId,
                 EntityType = "Person",
                 EntityId = DevSeedConstants.AthleteOmarPartyId.ToString(),
                 UserId = DevSeedConstants.AhlySuperAdminId,

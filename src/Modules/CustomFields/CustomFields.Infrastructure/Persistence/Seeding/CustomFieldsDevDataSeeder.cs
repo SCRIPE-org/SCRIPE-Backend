@@ -55,7 +55,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 OwningModule = "Contacts",
                 DisplayNameEn = "Person",
                 DisplayNameAr = "شخص",
-                PermissionResource = "parties",
+                PermissionResource = "contacts",
                 HasFrontendScreen = true,
                 CreatedAt = utcNow,
             },

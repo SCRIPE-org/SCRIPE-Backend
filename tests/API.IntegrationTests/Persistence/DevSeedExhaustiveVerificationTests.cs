@@ -36,7 +36,7 @@ public class DevSeedExhaustiveVerificationTests
         return new PostgreSqlIdentityDbContext(optionsBuilder.Options, dbOptions);
     }
 
-    private ContactsDbContext CreatePartyKernelContext()
+    private ContactsDbContext CreateContactsContext()
     {
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlContactsDbContext>();
         optionsBuilder.UseNpgsql(ConnectionString);
@@ -44,7 +44,7 @@ public class DevSeedExhaustiveVerificationTests
         {
             Provider = "PostgreSql",
             ConnectionString = ConnectionString,
-            Schema = "party",
+            Schema = "contacts",
         };
         return new PostgreSqlContactsDbContext(optionsBuilder.Options, dbOptions);
     }
@@ -165,9 +165,9 @@ public class DevSeedExhaustiveVerificationTests
     }
 
     [Fact]
-    public async Task Verify_PartyKernel_Seed_Data()
+    public async Task Verify_Contacts_Seed_Data()
     {
-        await using var partyCtx = CreatePartyKernelContext();
+        await using var partyCtx = CreateContactsContext();
         if (!await partyCtx.Database.CanConnectAsync())
             return;
 
@@ -213,7 +213,7 @@ public class DevSeedExhaustiveVerificationTests
     public async Task Verify_Venue_Seed_Data_And_CrossModule_Linkage()
     {
         await using var venueCtx = CreateVenueContext();
-        await using var partyCtx = CreatePartyKernelContext();
+        await using var partyCtx = CreateContactsContext();
         if (!await venueCtx.Database.CanConnectAsync())
             return;
 
@@ -313,7 +313,7 @@ public class DevSeedExhaustiveVerificationTests
 
     /// <summary>
     /// Verifies SCRIPE internal tenant development dogfooding across Identity, OrganizationCore,
-    /// PartyKernel, Venue Demo Arena, and EGP-denominated CRM records while keeping the six
+    /// Contacts, Venue Demo Arena, and EGP-denominated CRM records while keeping the six
     /// commercial clubs in <see cref="DevSeedConstants.AllTenantIds"/> untouched.
     /// </summary>
     /// <returns>A task representing the asynchronous exhaustive dogfooding verification.</returns>
@@ -327,7 +327,7 @@ public class DevSeedExhaustiveVerificationTests
             return;
 
         await using var orgCtx = CreateOrganizationCoreContext();
-        await using var partyCtx = CreatePartyKernelContext();
+        await using var partyCtx = CreateContactsContext();
         await using var venueCtx = CreateVenueContext();
         await using var crmCtx = CreateCrmContext();
 
