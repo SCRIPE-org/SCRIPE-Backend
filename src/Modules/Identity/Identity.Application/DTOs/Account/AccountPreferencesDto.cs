@@ -44,5 +44,6 @@ public sealed record AccountPreferencesDto(
     string? StartupTargetFallbackReason = null,
     AccountRecordDisplayPreferencesDto? RecordDisplay = null,
     bool HighContrastEnabled = false,
-    string FontSizeScale = "medium"
+    string FontSizeScale = "medium",
+    bool SidebarCollapsedByDefault = false
 );

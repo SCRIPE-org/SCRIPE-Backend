@@ -141,7 +141,8 @@ public sealed class GetAccountPreferencesQueryHandler
             HighContrastEnabled: pref?.HighContrastEnabled ?? false,
             FontSizeScale: string.IsNullOrWhiteSpace(pref?.FontSizeScale)
                 ? "medium"
-                : pref.FontSizeScale
+                : pref.FontSizeScale,
+            SidebarCollapsedByDefault: pref?.SidebarCollapsedByDefault ?? false
         );
     }
 

@@ -80,7 +80,8 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         var requiresRowVersionOnExisting =
             p.RecordDisplay is not null
             || p.HighContrastEnabled.HasValue
-            || p.FontSizeScale is not null;
+            || p.FontSizeScale is not null
+            || p.SidebarCollapsedByDefault.HasValue;
 
         if (requiresRowVersionOnExisting)
         {
@@ -225,6 +226,8 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
             pref.HighContrastEnabled = p.HighContrastEnabled.Value;
         if (!string.IsNullOrWhiteSpace(p.FontSizeScale))
             pref.FontSizeScale = p.FontSizeScale.Trim().ToLowerInvariant();
+        if (p.SidebarCollapsedByDefault.HasValue)
+            pref.SidebarCollapsedByDefault = p.SidebarCollapsedByDefault.Value;
         if (p.TypographyScale.HasValue)
             pref.TypographyScale = Math.Clamp(p.TypographyScale.Value, 90, 140);
         if (!string.IsNullOrWhiteSpace(p.LanguageCode))
