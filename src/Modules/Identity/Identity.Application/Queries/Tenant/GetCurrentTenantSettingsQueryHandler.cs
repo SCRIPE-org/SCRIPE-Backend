@@ -102,6 +102,17 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 LoginBrandingJson = sysSettings?.LoginBrandingJson,
                 DraftBrandingJson = sysSettings?.DraftBrandingJson,
                 DashboardThemeJson = sysSettings?.DashboardThemeJson,
+                DefaultThemeMode = TenantDisplayDefaultsHelper.TryExtractThemeMode(
+                    sysSettings?.DashboardThemeJson
+                ),
+                DefaultLanguage = TenantDisplayDefaultsHelper.TryExtractLanguage(
+                    sysSettings?.DashboardThemeJson
+                ),
+                DefaultSidebarCollapsed = TenantDisplayDefaultsHelper.TryExtractSidebarCollapsed(
+                    sysSettings?.DashboardThemeJson
+                ) ?? false,
+                AllowAdminThemeOverride = true,
+                AllowUserPreferenceOverride = true,
                 DraftDashboardThemeJson = sysSettings?.DraftDashboardThemeJson,
                 SlotConfigJson = sysSettings?.SlotConfigJson,
                 TermsOfServiceUrl = sysSettings?.DefaultTermsOfServiceUrl,
@@ -167,9 +178,35 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             // Customization: tenant → system defaults
             LoginBrandingJson = settings?.LoginBrandingJson ?? systemSettings?.LoginBrandingJson,
             DashboardThemeJson = settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson,
+            DefaultThemeMode = TenantDisplayDefaultsHelper.ResolveThemeMode(
+                settings?.DefaultThemeMode,
+                settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson
+            ),
+            DefaultLanguage = TenantDisplayDefaultsHelper.ResolveLanguage(
+                settings?.DefaultLanguage,
+                settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson
+            ),
+            DefaultSidebarCollapsed = TenantDisplayDefaultsHelper.ResolveSidebarCollapsed(
+                settings?.DefaultSidebarCollapsed,
+                settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson
+            ),
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
-            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
-            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            AllowAdminThemeOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowAdminThemeOverride
+                ?? false,
+            AllowUserPreferenceOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowAdminThemeOverride
+                ?? false,
+            AllowedAdminSettingsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedAdminSettingsJson
+                ),
+            AllowedUserPreferencePathsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedAdminSettingsJson
+                ),
             DraftBrandingJson = settings?.DraftBrandingJson,
             DraftDashboardThemeJson = settings?.DraftDashboardThemeJson,
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,

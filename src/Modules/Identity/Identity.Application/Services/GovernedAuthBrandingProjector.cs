@@ -76,7 +76,18 @@ internal static partial class GovernedAuthBrandingProjector
             DisplayName: displayName,
             DarkLogoUrl: ExtractSafeDarkLogoUrl(loginBrandingJson),
             VerifiedDomain: null,
-            GovernedThemeMode: ExtractGovernedThemeMode(dashboardThemeJson, loginBrandingJson)
+            GovernedThemeMode: ExtractGovernedThemeMode(
+                typedDefaultThemeMode: null,
+                dashboardThemeJson,
+                loginBrandingJson
+            ),
+            DefaultThemeMode: TenantDisplayDefaultsHelper.TryExtractThemeMode(dashboardThemeJson),
+            DefaultLanguage: TenantDisplayDefaultsHelper.TryExtractLanguage(dashboardThemeJson),
+            DefaultSidebarCollapsed: TenantDisplayDefaultsHelper.TryExtractSidebarCollapsed(
+                dashboardThemeJson
+            ) ?? false,
+            AllowUserPreferenceOverride: true,
+            AllowedUserPreferencePathsJson: null
         );
     }
 
@@ -152,6 +163,40 @@ internal static partial class GovernedAuthBrandingProjector
                 10000
             );
 
+        var defaultThemeMode = isSafeMode
+            ? null
+            : TenantDisplayDefaultsHelper.ResolveThemeMode(
+                settings?.DefaultThemeMode,
+                dashboardThemeJson
+            );
+        var defaultLanguage = isSafeMode
+            ? null
+            : TenantDisplayDefaultsHelper.ResolveLanguage(
+                settings?.DefaultLanguage,
+                dashboardThemeJson
+            );
+        var defaultSidebarCollapsed =
+            !isSafeMode
+            && TenantDisplayDefaultsHelper.ResolveSidebarCollapsed(
+                settings?.DefaultSidebarCollapsed,
+                dashboardThemeJson
+            );
+        var effectiveAllowOverride =
+            !includeAdminOverrideMetadata
+            || (
+                settings is null
+                || TenantDisplayDefaultsHelper.ResolveAllowUserPreferenceOverride(
+                    settings.AllowUserPreferenceOverride,
+                    settings.AllowAdminThemeOverride
+                )
+            );
+        var effectiveAllowedPaths = includeAdminOverrideMetadata
+            ? TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                settings?.AllowedUserPreferencePathsJson,
+                settings?.AllowedAdminSettingsJson
+            )
+            : null;
+
         return new PublicTenantBrandingDto(
             TenantId: encryptedTenantId,
             Name: safeTenantName,
@@ -202,11 +247,8 @@ internal static partial class GovernedAuthBrandingProjector
                 ),
             SlotConfigJson: slotConfigJson,
             DashboardThemeJson: dashboardThemeJson,
-            AllowAdminThemeOverride: !includeAdminOverrideMetadata
-                || (settings?.AllowAdminThemeOverride ?? true),
-            AllowedAdminSettingsJson: includeAdminOverrideMetadata
-                ? settings?.AllowedAdminSettingsJson
-                : null,
+            AllowAdminThemeOverride: effectiveAllowOverride,
+            AllowedAdminSettingsJson: effectiveAllowedPaths,
             AuthPagesBrandingJson: authPagesBrandingJson,
             TermsOfServiceUrl: SanitizePublicUrl(
                 isSafeMode
@@ -232,7 +274,16 @@ internal static partial class GovernedAuthBrandingProjector
             VerifiedDomain: verifiedDomain,
             GovernedThemeMode: isSafeMode
                 ? "system"
-                : ExtractGovernedThemeMode(dashboardThemeJson, loginBrandingJson)
+                : ExtractGovernedThemeMode(
+                    settings?.DefaultThemeMode,
+                    dashboardThemeJson,
+                    loginBrandingJson
+                ),
+            DefaultThemeMode: defaultThemeMode,
+            DefaultLanguage: defaultLanguage,
+            DefaultSidebarCollapsed: defaultSidebarCollapsed,
+            AllowUserPreferenceOverride: effectiveAllowOverride,
+            AllowedUserPreferencePathsJson: effectiveAllowedPaths
         );
     }
 }

@@ -246,7 +246,12 @@ public sealed partial class CustomizationController : ControllerBase
             DraftAuthPagesBrandingJson: request.DraftAuthPagesBrandingJson,
             TermsOfServiceUrl: request.TermsOfServiceUrl,
             PrivacyPolicyUrl: request.PrivacyPolicyUrl,
-            DraftDashboardThemeJson: null
+            DraftDashboardThemeJson: null,
+            DefaultThemeMode: request.DefaultThemeMode,
+            DefaultLanguage: request.DefaultLanguage,
+            DefaultSidebarCollapsed: request.DefaultSidebarCollapsed,
+            AllowUserPreferenceOverride: request.AllowUserPreferenceOverride,
+            AllowedUserPreferencePathsJson: request.AllowedUserPreferencePathsJson
         )
         {
             RowVersion = request.RowVersion,

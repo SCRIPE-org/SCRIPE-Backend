@@ -184,7 +184,12 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
                 request.AuthPagesBrandingJson,
                 request.DraftAuthPagesBrandingJson,
                 request.TermsOfServiceUrl,
-                request.PrivacyPolicyUrl
+                request.PrivacyPolicyUrl,
+                request.DefaultThemeMode,
+                request.DefaultLanguage,
+                request.DefaultSidebarCollapsed,
+                request.AllowUserPreferenceOverride,
+                request.AllowedUserPreferencePathsJson
             ) is
             { } brandingErr
         )

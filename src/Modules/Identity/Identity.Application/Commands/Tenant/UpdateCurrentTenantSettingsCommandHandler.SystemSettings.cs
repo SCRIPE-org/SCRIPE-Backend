@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Services;
@@ -121,6 +123,11 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         )
             return draftThemeErr;
 
+        // Merge typed tenant display defaults into the retained SystemSettings.DashboardThemeJson
+        // payload (preserving existing keys, zero SystemSettings schema change).
+        if (MergeSystemTypedDisplayDefaults(sysSettings, request) is { } typedDefaultsErr)
+            return typedDefaultsErr;
+
         await _customizationRepo.UpsertSystemSettingsAsync(sysSettings, ct);
         sysSettings.AdvanceRowVersion();
         try
@@ -140,5 +147,80 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         }
 
         return Result.Success();
+    }
+
+    private static Error? MergeSystemTypedDisplayDefaults(
+        SystemSettings sysSettings,
+        UpdateCurrentTenantSettingsCommand request
+    )
+    {
+        if (
+            request.DefaultThemeMode is null
+            && request.DefaultLanguage is null
+            && !request.DefaultSidebarCollapsed.HasValue
+        )
+        {
+            return null;
+        }
+
+        string? normalizedTheme = null;
+        if (request.DefaultThemeMode is not null)
+        {
+            normalizedTheme = TenantDisplayDefaultsHelper.NormalizeThemeMode(
+                request.DefaultThemeMode
+            );
+            if (normalizedTheme is null)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Invalid DefaultThemeMode. Allowed values: light, dark, system."
+                );
+            }
+        }
+
+        string? normalizedLang = null;
+        if (request.DefaultLanguage is not null)
+        {
+            normalizedLang = TenantDisplayDefaultsHelper.NormalizeLanguage(request.DefaultLanguage);
+            if (normalizedLang is null)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Invalid DefaultLanguage. Allowed values: en, ar."
+                );
+            }
+        }
+
+        JsonObject root;
+        if (string.IsNullOrWhiteSpace(sysSettings.DashboardThemeJson))
+        {
+            root = new JsonObject();
+        }
+        else
+        {
+            try
+            {
+                root =
+                    JsonNode.Parse(sysSettings.DashboardThemeJson) as JsonObject
+                    ?? new JsonObject();
+            }
+            catch (JsonException)
+            {
+                root = new JsonObject();
+            }
+        }
+
+        if (normalizedTheme is not null)
+            root["theme"] = normalizedTheme;
+        if (normalizedLang is not null)
+            root["language"] = normalizedLang;
+        if (request.DefaultSidebarCollapsed.HasValue)
+            root["sidebarCollapsed"] = request.DefaultSidebarCollapsed.Value;
+
+        return BrandingJsonSanitizer.ValidateAndApplyThemeJson(
+            root.ToJsonString(),
+            nameof(sysSettings.DashboardThemeJson),
+            v => sysSettings.DashboardThemeJson = v
+        );
     }
 }

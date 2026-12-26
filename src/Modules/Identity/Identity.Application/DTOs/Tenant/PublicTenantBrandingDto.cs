@@ -70,5 +70,10 @@ public record PublicTenantBrandingDto(
     string? DisplayName = null,
     string? DarkLogoUrl = null,
     string? VerifiedDomain = null,
-    string GovernedThemeMode = "system"
+    string GovernedThemeMode = "system",
+    string? DefaultThemeMode = null,
+    string? DefaultLanguage = null,
+    bool DefaultSidebarCollapsed = false,
+    bool AllowUserPreferenceOverride = true,
+    string? AllowedUserPreferencePathsJson = null
 );
