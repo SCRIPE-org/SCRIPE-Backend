@@ -118,17 +118,20 @@ public sealed class GuestAccessFeatureGateTests
             .IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RevokeGuestAccessCommand_FeatureCheckBehavior_EnforcesVenueEnabled(
-        bool venueEnabled
-    )
+    [Fact]
+    public async Task RevokeGuestAccessCommand_RemainsExemptFromFeatureGateForSecurityCleanup()
     {
+        typeof(IRequireFeature)
+            .IsAssignableFrom(typeof(RevokeGuestAccessCommand))
+            .Should()
+            .BeFalse(
+                "commercial downgrade must not block operator revocation of active guest credentials"
+            );
+
         var tenantId = Guid.NewGuid();
         var (currentUser, featureChecker, localizer) = CreateBehaviorDependencies(
             tenantId,
-            venueEnabled
+            venueEnabled: false
         );
 
         var behavior = new FeatureCheckBehavior<RevokeGuestAccessCommand, Result<bool>>(
@@ -150,16 +153,173 @@ public sealed class GuestAccessFeatureGateTests
             CancellationToken.None
         );
 
-        result.IsSuccess.Should().Be(venueEnabled);
-        handlerInvoked.Should().Be(venueEnabled);
-        if (!venueEnabled)
-        {
-            result.Error.Type.Should().Be(ErrorType.Forbidden);
-        }
-
+        result.IsSuccess.Should().BeTrue();
+        handlerInvoked.Should().BeTrue();
         await featureChecker
-            .Received(1)
-            .IsEnabledAsync(tenantId, "Venue.Enabled", Arg.Any<CancellationToken>());
+            .DidNotReceive()
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task ExchangeGuestSession_WhenRequiredFeatureDisabled_ReturnsNotFound(
+        bool venueEnabled,
+        bool guestExperienceEnabled
+    )
+    {
+        var fixture = new GuestViewFixture();
+        const string rawToken = "exchange-raw-token";
+        var tokenHash = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(rawToken)
+            )
+        );
+        var access = new GuestReservationAccess
+        {
+            Id = fixture.AccessId,
+            TenantId = fixture.TenantId,
+            ReservationId = fixture.ReservationId,
+            TokenHash = tokenHash,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(2),
+            AllowedActions = "View",
+        };
+        fixture
+            .AccessRepository.GetByTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
+            .Returns(access);
+        fixture
+            .FeatureChecker.IsEnabledAsync(
+                fixture.TenantId,
+                "Venue.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(venueEnabled);
+        fixture
+            .FeatureChecker.IsEnabledAsync(
+                fixture.TenantId,
+                "Venue.GuestExperience.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(guestExperienceEnabled);
+
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.EncryptString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        var handler = new ExchangeGuestSessionCommandHandler(
+            fixture.AccessRepository,
+            fixture.ReservationRepository,
+            fixture.ResourceRepository,
+            fixture.ProfileReader,
+            fixture.FacilityRepository,
+            fixture.VenueProfileRepository,
+            fixture.ContactReader,
+            Substitute.For<IFinanceReservationSummaryReader>(),
+            fixture.FeatureChecker,
+            new GuestSessionTokenService(idEncryption),
+            Substitute.For<IVenueUnitOfWork>(),
+            NullLogger<ExchangeGuestSessionCommandHandler>.Instance,
+            fixture.Localizer
+        );
+
+        var result = await handler.Handle(
+            new ExchangeGuestSessionCommand(rawToken),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+        await fixture
+            .ReservationRepository.DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task CancelGuestReservation_WhenRequiredFeatureDisabled_ReturnsForbidden(
+        bool venueEnabled,
+        bool guestExperienceEnabled
+    )
+    {
+        var fixture = new GuestViewFixture();
+        fixture
+            .FeatureChecker.IsEnabledAsync(
+                fixture.TenantId,
+                "Venue.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(venueEnabled);
+        fixture
+            .FeatureChecker.IsEnabledAsync(
+                fixture.TenantId,
+                "Venue.GuestExperience.Enabled",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(guestExperienceEnabled);
+
+        var handler = fixture.CreateCancelHandler(fixture.FeatureChecker);
+
+        var result = await handler.Handle(
+            new CancelGuestReservationCommand(fixture.Session, "Guest request", "idem-cancel-gate"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        await fixture
+            .ReservationRepository.DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelGuestReservation_WhenFeatureCheckerMissing_FailsClosedWithForbidden()
+    {
+        var fixture = new GuestViewFixture();
+        var handler = fixture.CreateCancelHandler(featureChecker: null);
+
+        var result = await handler.Handle(
+            new CancelGuestReservationCommand(fixture.Session, "Guest request", "idem-cancel-null"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        await fixture
+            .ReservationRepository.DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelGuestReservation_WhenSessionInvalidAndFeaturesDisabled_StillReturnsNotFound()
+    {
+        var fixture = new GuestViewFixture();
+        fixture
+            .AccessRepository.GetByIdAsync(
+                fixture.Session.GuestAccessId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((GuestReservationAccess?)null);
+        fixture
+            .FeatureChecker.IsEnabledAsync(
+                fixture.TenantId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var handler = fixture.CreateCancelHandler(fixture.FeatureChecker);
+
+        var result = await handler.Handle(
+            new CancelGuestReservationCommand(fixture.Session, "Guest request", "idem-cancel-inv"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+        await fixture
+            .FeatureChecker.DidNotReceive()
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -435,6 +595,28 @@ public sealed class GuestAccessFeatureGateTests
                 financeReader: null,
                 capabilityResolver: null,
                 featureChecker: featureChecker
+            );
+
+        public CancelGuestReservationCommandHandler CreateCancelHandler(
+            IFeatureChecker? featureChecker
+        ) =>
+            new(
+                AccessRepository,
+                ReservationRepository,
+                ResourceRepository,
+                ProfileReader,
+                FacilityRepository,
+                VenueProfileRepository,
+                Substitute.For<IBookingHoldRepository>(),
+                Substitute.For<IBookingStatusHistoryRepository>(),
+                Substitute.For<ICapacityLedgerEntryRepository>(),
+                Substitute.For<IResourceCapacityBucketRepository>(),
+                Substitute.For<IBookingIdempotencyRecordRepository>(),
+                Substitute.For<IQuotaCounterService>(),
+                Substitute.For<IVenueUnitOfWork>(),
+                NullLogger<CancelGuestReservationCommandHandler>.Instance,
+                Localizer,
+                featureChecker
             );
     }
 }

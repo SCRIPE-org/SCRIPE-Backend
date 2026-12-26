@@ -592,7 +592,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -713,7 +714,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -845,7 +847,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -938,7 +941,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1028,7 +1032,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1753,7 +1758,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1949,7 +1955,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var cancelResult = await cancelHandler.Handle(
