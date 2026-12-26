@@ -14,8 +14,11 @@ namespace Venue.Application.Commands;
 public sealed record SendGuestLinkCommand(
     string EncryptedReservationId,
     string? RecipientEmail = null
-) : ICommand<SendGuestLinkResponse>, IInvalidatesCache, IIdempotentCommand
+) : ICommand<SendGuestLinkResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    /// <summary>Gets the feature flag required to execute this command.</summary>
+    public string RequiredFeatureName => "Venue.Enabled";
+
     /// <summary>Gets the resolved idempotency key for sending the guest link email.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
