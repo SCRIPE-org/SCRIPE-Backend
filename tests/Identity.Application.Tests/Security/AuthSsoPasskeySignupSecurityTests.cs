@@ -449,7 +449,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 }
             );
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
             .GetByCredentialIdAsync("Y3JlZC0x", Arg.Any<CancellationToken>())
             .Returns(passkey);

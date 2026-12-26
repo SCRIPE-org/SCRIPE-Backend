@@ -43,7 +43,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
@@ -71,7 +71,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         IDistributedLock? distributedLock = null,
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         ITenantRepository? tenantRepository = null
     )
     {
@@ -135,7 +135,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
         if (scopeError is not null)
             return scopeError;
 
-        var policyTenantId = adminWithRoles.TenantId
+        var policyTenantId =
+            adminWithRoles.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
@@ -145,8 +146,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
             ct
         );
 
-        var targetAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct)
-            ?? adminWithRoles;
+        var targetAdmin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
         if (!ReferenceEquals(targetAdmin, adminWithRoles))
         {
             targetAdmin.Tenant ??= adminWithRoles.Tenant;

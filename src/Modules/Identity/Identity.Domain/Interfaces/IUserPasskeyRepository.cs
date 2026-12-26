@@ -6,7 +6,7 @@ namespace Identity.Domain.Interfaces;
 /// <summary>
 /// Interface detailing the abstract methods and method signatures for handling admin passkey repository actions.
 /// </summary>
-public interface IAdminPasskeyRepository : IRepository<UserPasskey, Guid>
+public interface IUserPasskeyRepository : IRepository<UserPasskey, Guid>
 {
     /// <summary>
     /// Get a passkey by its credential ID (base64url encoded).
@@ -28,10 +28,7 @@ public interface IAdminPasskeyRepository : IRepository<UserPasskey, Guid>
     /// Get passkeys by admin user handle (base64url of admin ID).
     /// Used during discoverable credential authentication.
     /// </summary>
-    Task<List<UserPasskey>> GetByAdminUserHandleAsync(
-        Guid adminId,
-        CancellationToken ct = default
-    );
+    Task<List<UserPasskey>> GetByAdminUserHandleAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>Counts registered passkeys for an administrator.</summary>
     Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default);

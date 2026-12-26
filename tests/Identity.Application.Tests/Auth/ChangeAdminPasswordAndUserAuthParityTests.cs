@@ -4,9 +4,9 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
@@ -420,7 +420,7 @@ public sealed class ChangeAdminPasswordAndUserAuthParityTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "S1",
         };
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var multiTenantAdmin = new global::Identity.Domain.Entities.User
         {

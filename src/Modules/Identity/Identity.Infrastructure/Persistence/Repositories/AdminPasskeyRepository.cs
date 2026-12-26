@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Admin Passkey Repository component within the identity, billing, or system layers.
 /// </summary>
-public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IAdminPasskeyRepository
+public class AdminPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskeyRepository
 {
     /// <summary>
     /// Initializes a new instance of <see cref="AdminPasskeyRepository"/>.

@@ -157,7 +157,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
             .Returns(platformAdmin);
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc

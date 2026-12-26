@@ -165,7 +165,7 @@ public sealed class SessionRevocationAndTheftAlertTests
                     false
                 )
             );
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc

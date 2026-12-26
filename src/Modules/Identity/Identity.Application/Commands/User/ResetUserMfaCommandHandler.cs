@@ -33,7 +33,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<ResetUserMfaCommandHandler> _logger;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly ISudoService? _sudoService;
 
     /// <summary>
@@ -53,7 +53,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<ResetUserMfaCommandHandler> logger,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         ISudoService? sudoService = null
     )
     {

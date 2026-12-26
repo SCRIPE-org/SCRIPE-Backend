@@ -27,8 +27,8 @@ public sealed class PasskeyHandlersTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepository =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepository =
+        Substitute.For<IUserPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepository =
         Substitute.For<IWebAuthnChallengeRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();

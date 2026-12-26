@@ -230,7 +230,7 @@ public sealed class TotpReplayWindowAndLockingTests
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);

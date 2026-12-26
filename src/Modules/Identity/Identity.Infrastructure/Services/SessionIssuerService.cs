@@ -19,7 +19,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     private readonly IUserRepository _adminRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminPasskeyRepository _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository _adminPasskeyRepository;
     private readonly IJwtService _jwtService;
     private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -40,7 +40,7 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         IUserRepository adminRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminPasskeyRepository adminPasskeyRepository,
+        IUserPasskeyRepository adminPasskeyRepository,
         IJwtService jwtService,
         IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,

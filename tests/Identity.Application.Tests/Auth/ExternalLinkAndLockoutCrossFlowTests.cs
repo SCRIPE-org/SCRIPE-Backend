@@ -59,7 +59,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
 
         var adminUnlink = new UnlinkUserExternalAccountCommandHandler(
@@ -238,7 +238,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass!1234", "pw-hash").Returns(true);

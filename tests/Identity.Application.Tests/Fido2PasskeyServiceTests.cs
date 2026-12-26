@@ -611,7 +611,7 @@ public sealed class Fido2PasskeyServiceTests
             .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var webAuthnService = Substitute.For<IWebAuthnService>();

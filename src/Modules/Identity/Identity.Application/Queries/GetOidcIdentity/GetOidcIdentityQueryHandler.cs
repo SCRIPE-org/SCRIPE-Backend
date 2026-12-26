@@ -21,7 +21,7 @@ public sealed class GetOidcIdentityQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository? _adminPasskeyRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcIdentityQueryHandler"/>.
@@ -40,7 +40,7 @@ public sealed class GetOidcIdentityQueryHandler
         ITenantRepository tenantRepository,
         ILocalizer localizer,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? adminPasskeyRepository = null
+        IUserPasskeyRepository? adminPasskeyRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;

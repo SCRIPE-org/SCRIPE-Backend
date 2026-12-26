@@ -33,7 +33,7 @@ public sealed partial class Disable2FACommandHandler
     private readonly ILogger<Disable2FACommandHandler>? _logger;
     private readonly ICurrentUser? _currentUser;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly IRefreshTokenRepository? _refreshTokenRepository;
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
@@ -55,7 +55,7 @@ public sealed partial class Disable2FACommandHandler
         ILogger<Disable2FACommandHandler>? logger = null,
         ICurrentUser? currentUser = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
@@ -110,7 +110,8 @@ public sealed partial class Disable2FACommandHandler
         if (adminWithRoles is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        var policyTenantId = adminWithRoles.TenantId
+        var policyTenantId =
+            adminWithRoles.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(

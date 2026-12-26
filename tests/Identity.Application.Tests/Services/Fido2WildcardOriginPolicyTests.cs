@@ -37,7 +37,8 @@ public sealed class Fido2WildcardOriginPolicyTests
         WebAuthnOptions? optionsOverride = null
     )
     {
-        var opts = optionsOverride
+        var opts =
+            optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,
@@ -446,7 +447,7 @@ public sealed class Fido2WildcardOriginPolicyTests
     public async Task BeginPasskeyAuthenticationHandler_ReturnsValidationFailure_WhenOriginRejected()
     {
         var adminRepo = Substitute.For<IUserRepository>();
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var service = CreateService(req =>

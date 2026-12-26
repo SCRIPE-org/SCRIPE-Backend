@@ -102,7 +102,7 @@ public static partial class DependencyInjection
         >();
 
         // Auth Redesign: Passkey / QR Login / WebAuthn
-        services.AddScoped<IAdminPasskeyRepository, AdminPasskeyRepository>();
+        services.AddScoped<IUserPasskeyRepository, AdminPasskeyRepository>();
         services.AddScoped<IWebAuthnChallengeRepository, WebAuthnChallengeRepository>();
         services.AddScoped<IQrLoginSessionRepository, QrLoginSessionRepository>();
 

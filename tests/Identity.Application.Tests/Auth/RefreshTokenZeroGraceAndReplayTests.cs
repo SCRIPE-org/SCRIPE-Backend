@@ -565,7 +565,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                     adminRepo,
                     Substitute.For<ICustomerAccountRepository>(),
                     barrierRefreshRepo,
-                    Substitute.For<IAdminPasskeyRepository>(),
+                    Substitute.For<IUserPasskeyRepository>(),
                     jwtService,
                     new AdminSecurityService(),
                     permCache,

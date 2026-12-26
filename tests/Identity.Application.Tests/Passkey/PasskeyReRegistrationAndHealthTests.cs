@@ -59,7 +59,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
             .GetByCredentialIdAsync("Y3JlZC0x", Arg.Any<CancellationToken>())
             .Returns(passkey);
@@ -182,7 +182,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         var challenges = Substitute.For<IWebAuthnChallengeRepository>();
         var handler = new BiometricSudoVerifyHandler(
             currentUser,
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             challenges,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -302,7 +302,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         string optionsJson,
         string origin,
         byte[] credentialBytes,
-        IAdminPasskeyRepository? passkeyRepo = null,
+        IUserPasskeyRepository? passkeyRepo = null,
         IIdentityUnitOfWork? unitOfWork = null,
         bool verifyUniquenessCallback = false
     )
@@ -374,7 +374,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         var sudo = Substitute.For<ISudoService>();
         var handler = new CompletePasskeyRegistrationHandler(
             currentUser,
-            passkeyRepo ?? Substitute.For<IAdminPasskeyRepository>(),
+            passkeyRepo ?? Substitute.For<IUserPasskeyRepository>(),
             challengeRepo,
             unitOfWork ?? Substitute.For<IIdentityUnitOfWork>(),
             webAuthn,

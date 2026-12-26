@@ -38,8 +38,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly ITfaService _tfa = Substitute.For<ITfaService>();

@@ -37,7 +37,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly ILogger<ForceChangePasswordCommandHandler> _logger;
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository? _adminPasskeyRepository;
     private readonly IPasswordMutationService? _passwordMutationService;
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly ITenantRepository? _tenantRepository;
@@ -62,7 +62,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         ILogger<ForceChangePasswordCommandHandler> logger,
         IAccountRevocationCache? accountRevocationCache = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? adminPasskeyRepository = null,
+        IUserPasskeyRepository? adminPasskeyRepository = null,
         IPasswordMutationService? passwordMutationService = null,
         ISessionIssuerService? sessionIssuerService = null,
         ITenantRepository? tenantRepository = null

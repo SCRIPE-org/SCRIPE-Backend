@@ -39,8 +39,7 @@ public sealed class SudoEngineSecurityTests
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
     private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepo =
         Substitute.For<IWebAuthnChallengeRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();

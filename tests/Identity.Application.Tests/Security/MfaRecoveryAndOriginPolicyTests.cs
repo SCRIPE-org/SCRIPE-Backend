@@ -64,7 +64,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .Returns([tenantId]);
 
         var adminRepo = Substitute.For<IUserRepository>();
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var revCache = Substitute.For<IAccountRevocationCache>();
         var hubSubs = Substitute.For<IAuditHubSubscriptionRegistry>();
@@ -250,7 +250,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
 
         var jwt = Substitute.For<IJwtService>();

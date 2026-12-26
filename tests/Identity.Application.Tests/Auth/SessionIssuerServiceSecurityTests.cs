@@ -31,8 +31,7 @@ public sealed class SessionIssuerServiceSecurityTests
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IUserSecurityService _adminSec = Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
