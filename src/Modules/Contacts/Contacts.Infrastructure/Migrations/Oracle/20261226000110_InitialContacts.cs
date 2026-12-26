@@ -11,7 +11,7 @@ namespace Contacts.Infrastructure.Migrations.Oracle
     /// <c>CONTACTS</c> using canonical <c>UPPER_SNAKE_CASE</c> (fixing the legacy mixed-case
     /// <c>"PartyLookupSearchTerms"</c> VPD <c>ORA-20404</c> defect).
     /// Existing Oracle databases carrying <c>PARTYKERNEL</c> rows MUST upgrade via
-    /// <c>docs/runbooks/p03-oracle-remap-partykernel-to-contacts.md</c> (<c>REMAP_SCHEMA</c>) —
+    /// <c>docs/runbooks/contacts-oracle-schema-remap.md</c> (<c>REMAP_SCHEMA</c>) —
     /// never by running <c>InitialContacts.Up()</c> over an un-migrated <c>PARTYKERNEL</c> user.
     /// </summary>
     public partial class InitialContacts : Migration
@@ -39,7 +39,7 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     FROM ALL_TABLES
                     WHERE OWNER = 'CONTACTS' AND TABLE_NAME = 'CONTACTS';
                     IF v_legacy_exists > 0 AND v_contacts_exists = 0 THEN
-                        RAISE_APPLICATION_ERROR(-20201, 'Legacy PARTYKERNEL.PARTIES detected in this Oracle database. Upgrade via docs/runbooks/p03-oracle-remap-partykernel-to-contacts.md (expdp/impdp REMAP_SCHEMA=PARTYKERNEL:CONTACTS) instead of running clean-install InitialContacts.');
+                        RAISE_APPLICATION_ERROR(-20201, 'Legacy PARTYKERNEL.PARTIES detected in this Oracle database. Upgrade via docs/runbooks/contacts-oracle-schema-remap.md (expdp/impdp REMAP_SCHEMA=PARTYKERNEL:CONTACTS) instead of running clean-install InitialContacts.');
                     END IF;
                 END;
                 """
@@ -54,16 +54,35 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    ACTOR_KEY = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
-                    OPERATION = table.Column<string>(type: "VARCHAR2(128)", maxLength: 128, nullable: false),
-                    KEY_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
-                    PAYLOAD_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
+                    ACTOR_KEY = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    OPERATION = table.Column<string>(
+                        type: "VARCHAR2(128)",
+                        maxLength: 128,
+                        nullable: false
+                    ),
+                    KEY_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    PAYLOAD_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     STATUS = table.Column<short>(type: "NUMBER(5)", nullable: false),
                     SNAPSHOT_JSON = table.Column<string>(type: "CLOB", nullable: true),
                     IS_ENCRYPTED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     CREATED_AT_UTC = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     COMPLETED_AT_UTC = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    LEASE_EXPIRES_AT_UTC = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
+                    LEASE_EXPIRES_AT_UTC = table.Column<DateTime>(
+                        type: "TIMESTAMP",
+                        nullable: true
+                    ),
                     EXPIRES_AT_UTC = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                 },
                 constraints: table =>
@@ -78,7 +97,11 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     EVENT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    HANDLER_NAME = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
+                    HANDLER_NAME = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     PROCESSED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                 },
                 constraints: table =>
@@ -93,7 +116,11 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    TYPE = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: false),
+                    TYPE = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     CONTENT = table.Column<string>(type: "CLOB", nullable: false),
                     OCCURRED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     PROCESSED_ON = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -114,15 +141,30 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     TYPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    DISPLAY_NAME = table.Column<string>(type: "VARCHAR2(300)", maxLength: 300, nullable: false),
+                    DISPLAY_NAME = table.Column<string>(
+                        type: "VARCHAR2(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
                     LINKED_USER_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    LINKED_CUSTOMER_ACCOUNT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    ROW_VERSION = table.Column<byte[]>(type: "RAW(16)", maxLength: 16, nullable: true),
+                    LINKED_CUSTOMER_ACCOUNT_ID = table.Column<Guid>(
+                        type: "RAW(16)",
+                        nullable: true
+                    ),
+                    ROW_VERSION = table.Column<byte[]>(
+                        type: "RAW(16)",
+                        maxLength: 16,
+                        nullable: true
+                    ),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -147,7 +189,11 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -169,13 +215,21 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TYPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    VALUE = table.Column<string>(type: "VARCHAR2(300)", maxLength: 300, nullable: false),
+                    VALUE = table.Column<string>(
+                        type: "VARCHAR2(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
                     IS_PRIMARY = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -205,13 +259,26 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     PRIMARY_CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     DUPLICATE_CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     STATUS = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    MATCH_SCORE = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false),
-                    REASON = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    MATCH_SCORE = table.Column<decimal>(
+                        type: "DECIMAL(18,2)",
+                        precision: 18,
+                        scale: 2,
+                        nullable: false
+                    ),
+                    REASON = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -247,13 +314,25 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    LEGAL_NAME = table.Column<string>(type: "VARCHAR2(300)", maxLength: 300, nullable: false),
-                    TAX_ID = table.Column<string>(type: "VARCHAR2(100)", maxLength: 100, nullable: true),
+                    LEGAL_NAME = table.Column<string>(
+                        type: "VARCHAR2(300)",
+                        maxLength: 300,
+                        nullable: false
+                    ),
+                    TAX_ID = table.Column<string>(
+                        type: "VARCHAR2(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -280,14 +359,26 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    KEY_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
-                    REQUEST_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
+                    KEY_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    REQUEST_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -315,19 +406,47 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    FULL_NAME = table.Column<string>(type: "VARCHAR2(300)", maxLength: 300, nullable: true),
-                    GIVEN_NAME = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: true),
-                    MIDDLE_NAMES = table.Column<string>(type: "VARCHAR2(300)", maxLength: 300, nullable: true),
-                    FAMILY_NAME = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: true),
-                    FIRST_NAME = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: true),
-                    LAST_NAME = table.Column<string>(type: "VARCHAR2(150)", maxLength: 150, nullable: true),
+                    FULL_NAME = table.Column<string>(
+                        type: "VARCHAR2(300)",
+                        maxLength: 300,
+                        nullable: true
+                    ),
+                    GIVEN_NAME = table.Column<string>(
+                        type: "VARCHAR2(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    MIDDLE_NAMES = table.Column<string>(
+                        type: "VARCHAR2(300)",
+                        maxLength: 300,
+                        nullable: true
+                    ),
+                    FAMILY_NAME = table.Column<string>(
+                        type: "VARCHAR2(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    FIRST_NAME = table.Column<string>(
+                        type: "VARCHAR2(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
+                    LAST_NAME = table.Column<string>(
+                        type: "VARCHAR2(150)",
+                        maxLength: 150,
+                        nullable: true
+                    ),
                     DATE_OF_BIRTH = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     IS_MINOR = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -354,14 +473,26 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    KEY_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
-                    REQUEST_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
+                    KEY_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    REQUEST_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -397,7 +528,11 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -440,7 +575,11 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -467,14 +606,26 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    KEY_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
-                    REQUEST_HASH = table.Column<string>(type: "VARCHAR2(64)", maxLength: 64, nullable: false),
+                    KEY_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    REQUEST_HASH = table.Column<string>(
+                        type: "VARCHAR2(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
                     CONTACT_POINT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
@@ -500,15 +651,32 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     CONTACT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    FIELD_KEY = table.Column<string>(type: "VARCHAR2(30)", maxLength: 30, nullable: false),
+                    FIELD_KEY = table.Column<string>(
+                        type: "VARCHAR2(30)",
+                        maxLength: 30,
+                        nullable: false
+                    ),
                     PROFILE_VERSION = table.Column<int>(type: "NUMBER(10)", nullable: false),
-                    TERM = table.Column<string>(type: "VARCHAR2(12)", maxLength: 12, nullable: false),
+                    TERM = table.Column<string>(
+                        type: "VARCHAR2(12)",
+                        maxLength: 12,
+                        nullable: false
+                    ),
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     CONTACT_TYPE = table.Column<int>(type: "NUMBER(10)", nullable: false),
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CONTACT_LOOKUP_SEARCH_TERMS", x => new { x.CONTACT_ID, x.FIELD_KEY, x.PROFILE_VERSION, x.TERM });
+                    table.PrimaryKey(
+                        "PK_CONTACT_LOOKUP_SEARCH_TERMS",
+                        x => new
+                        {
+                            x.CONTACT_ID,
+                            x.FIELD_KEY,
+                            x.PROFILE_VERSION,
+                            x.TERM,
+                        }
+                    );
                     table.ForeignKey(
                         name: "FK_CONTACT_LOOKUP_SEARCH_TERMS_CONTACTS_CONTACT_ID",
                         column: x => x.CONTACT_ID,
@@ -520,33 +688,186 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                 }
             );
 
-            migrationBuilder.CreateIndex(name: "IX_idemp_rcpt_expires_at", schema: "CONTACTS", table: "IDEMPOTENCY_RECEIPTS", column: "EXPIRES_AT_UTC");
-            migrationBuilder.CreateIndex(name: "IX_idemp_rcpt_ten_act_op_key", schema: "CONTACTS", table: "IDEMPOTENCY_RECEIPTS", columns: new[] { "TENANT_ID", "ACTOR_KEY", "OPERATION", "KEY_HASH" }, unique: true);
-            migrationBuilder.CreateIndex(name: "IX_CONTACTS_InboxMessages_ProcessedOn", schema: "CONTACTS", table: "INBOX_MESSAGES", column: "PROCESSED_ON");
-            migrationBuilder.CreateIndex(name: "IX_CONTACTS_OutboxMessages_ProcessedOn", schema: "CONTACTS", table: "OUTBOX_MESSAGES", column: "PROCESSED_ON");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_POINTS_CONTACT_ID", schema: "CONTACTS", table: "CONTACT_POINTS", column: "CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_POINTS_TENANT_ID", schema: "CONTACTS", table: "CONTACT_POINTS", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_POINT_CREATE_RECEIPTS_CONTACT_POINT_ID", schema: "CONTACTS", table: "CONTACT_POINT_CREATE_RECEIPTS", column: "CONTACT_POINT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_POINT_CREATE_RECEIPTS_TENANT_ID_KEY_HASH", schema: "CONTACTS", table: "CONTACT_POINT_CREATE_RECEIPTS", columns: new[] { "TENANT_ID", "KEY_HASH" }, unique: true);
-            migrationBuilder.CreateIndex(name: "IX_MERGE_CANDIDATES_DUPLICATE_CONTACT_ID", schema: "CONTACTS", table: "MERGE_CANDIDATES", column: "DUPLICATE_CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_MERGE_CANDIDATES_PRIMARY_CONTACT_ID", schema: "CONTACTS", table: "MERGE_CANDIDATES", column: "PRIMARY_CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_MERGE_CANDIDATES_TENANT_ID", schema: "CONTACTS", table: "MERGE_CANDIDATES", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACTS_TENANT_ID", schema: "CONTACTS", table: "CONTACTS", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_ORGANIZATION_PROFILES_CONTACT_ID", schema: "CONTACTS", table: "ORGANIZATION_PROFILES", column: "CONTACT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_ORGANIZATION_PROFILES_TENANT_ID", schema: "CONTACTS", table: "ORGANIZATION_PROFILES", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_ORGANIZATION_PROFILE_CREATE_RECEIPTS_CONTACT_ID", schema: "CONTACTS", table: "ORGANIZATION_PROFILE_CREATE_RECEIPTS", column: "CONTACT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_ORGANIZATION_PROFILE_CREATE_RECEIPTS_TENANT_ID_KEY_HASH", schema: "CONTACTS", table: "ORGANIZATION_PROFILE_CREATE_RECEIPTS", columns: new[] { "TENANT_ID", "KEY_HASH" }, unique: true);
-            migrationBuilder.CreateIndex(name: "IX_PERSON_PROFILES_CONTACT_ID", schema: "CONTACTS", table: "PERSON_PROFILES", column: "CONTACT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_PERSON_PROFILES_TENANT_ID", schema: "CONTACTS", table: "PERSON_PROFILES", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_PERSON_PROFILE_CREATE_RECEIPTS_CONTACT_ID", schema: "CONTACTS", table: "PERSON_PROFILE_CREATE_RECEIPTS", column: "CONTACT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_PERSON_PROFILE_CREATE_RECEIPTS_TENANT_ID_KEY_HASH", schema: "CONTACTS", table: "PERSON_PROFILE_CREATE_RECEIPTS", columns: new[] { "TENANT_ID", "KEY_HASH" }, unique: true);
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_RELATIONSHIPS_SOURCE_CONTACT_ID", schema: "CONTACTS", table: "CONTACT_RELATIONSHIPS", column: "SOURCE_CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_RELATIONSHIPS_TARGET_CONTACT_ID", schema: "CONTACTS", table: "CONTACT_RELATIONSHIPS", column: "TARGET_CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_RELATIONSHIPS_TENANT_ID", schema: "CONTACTS", table: "CONTACT_RELATIONSHIPS", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_ROLES_CONTACT_ID", schema: "CONTACTS", table: "CONTACT_ROLES", column: "CONTACT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_ROLES_TENANT_ID", schema: "CONTACTS", table: "CONTACT_ROLES", column: "TENANT_ID");
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_TENANT_USAGES_TENANT_ID", schema: "CONTACTS", table: "CONTACT_TENANT_USAGES", column: "TENANT_ID", unique: true);
-            migrationBuilder.CreateIndex(name: "IX_CONTACT_LOOKUP_SEARCH_TERMS_TENANT_ID_CONTACT_TYPE_PROFILE_VERSION_FIELD_KEY_TERM_CONTACT_ID", schema: "CONTACTS", table: "CONTACT_LOOKUP_SEARCH_TERMS", columns: new[] { "TENANT_ID", "CONTACT_TYPE", "PROFILE_VERSION", "FIELD_KEY", "TERM", "CONTACT_ID" });
+            migrationBuilder.CreateIndex(
+                name: "IX_idemp_rcpt_expires_at",
+                schema: "CONTACTS",
+                table: "IDEMPOTENCY_RECEIPTS",
+                column: "EXPIRES_AT_UTC"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_idemp_rcpt_ten_act_op_key",
+                schema: "CONTACTS",
+                table: "IDEMPOTENCY_RECEIPTS",
+                columns: new[] { "TENANT_ID", "ACTOR_KEY", "OPERATION", "KEY_HASH" },
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACTS_InboxMessages_ProcessedOn",
+                schema: "CONTACTS",
+                table: "INBOX_MESSAGES",
+                column: "PROCESSED_ON"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACTS_OutboxMessages_ProcessedOn",
+                schema: "CONTACTS",
+                table: "OUTBOX_MESSAGES",
+                column: "PROCESSED_ON"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_POINTS_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_POINTS",
+                column: "CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_POINTS_TENANT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_POINTS",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_POINT_CREATE_RECEIPTS_CONTACT_POINT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_POINT_CREATE_RECEIPTS",
+                column: "CONTACT_POINT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_POINT_CREATE_RECEIPTS_TENANT_ID_KEY_HASH",
+                schema: "CONTACTS",
+                table: "CONTACT_POINT_CREATE_RECEIPTS",
+                columns: new[] { "TENANT_ID", "KEY_HASH" },
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_MERGE_CANDIDATES_DUPLICATE_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "MERGE_CANDIDATES",
+                column: "DUPLICATE_CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_MERGE_CANDIDATES_PRIMARY_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "MERGE_CANDIDATES",
+                column: "PRIMARY_CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_MERGE_CANDIDATES_TENANT_ID",
+                schema: "CONTACTS",
+                table: "MERGE_CANDIDATES",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACTS_TENANT_ID",
+                schema: "CONTACTS",
+                table: "CONTACTS",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_ORGANIZATION_PROFILES_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "ORGANIZATION_PROFILES",
+                column: "CONTACT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_ORGANIZATION_PROFILES_TENANT_ID",
+                schema: "CONTACTS",
+                table: "ORGANIZATION_PROFILES",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_ORGANIZATION_PROFILE_CREATE_RECEIPTS_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "ORGANIZATION_PROFILE_CREATE_RECEIPTS",
+                column: "CONTACT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_ORGANIZATION_PROFILE_CREATE_RECEIPTS_TENANT_ID_KEY_HASH",
+                schema: "CONTACTS",
+                table: "ORGANIZATION_PROFILE_CREATE_RECEIPTS",
+                columns: new[] { "TENANT_ID", "KEY_HASH" },
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_PERSON_PROFILES_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "PERSON_PROFILES",
+                column: "CONTACT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_PERSON_PROFILES_TENANT_ID",
+                schema: "CONTACTS",
+                table: "PERSON_PROFILES",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_PERSON_PROFILE_CREATE_RECEIPTS_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "PERSON_PROFILE_CREATE_RECEIPTS",
+                column: "CONTACT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_PERSON_PROFILE_CREATE_RECEIPTS_TENANT_ID_KEY_HASH",
+                schema: "CONTACTS",
+                table: "PERSON_PROFILE_CREATE_RECEIPTS",
+                columns: new[] { "TENANT_ID", "KEY_HASH" },
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_RELATIONSHIPS_SOURCE_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_RELATIONSHIPS",
+                column: "SOURCE_CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_RELATIONSHIPS_TARGET_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_RELATIONSHIPS",
+                column: "TARGET_CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_RELATIONSHIPS_TENANT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_RELATIONSHIPS",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_ROLES_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_ROLES",
+                column: "CONTACT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_ROLES_TENANT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_ROLES",
+                column: "TENANT_ID"
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_TENANT_USAGES_TENANT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_TENANT_USAGES",
+                column: "TENANT_ID",
+                unique: true
+            );
+            migrationBuilder.CreateIndex(
+                name: "IX_CONTACT_LOOKUP_SEARCH_TERMS_TENANT_ID_CONTACT_TYPE_PROFILE_VERSION_FIELD_KEY_TERM_CONTACT_ID",
+                schema: "CONTACTS",
+                table: "CONTACT_LOOKUP_SEARCH_TERMS",
+                columns: new[]
+                {
+                    "TENANT_ID",
+                    "CONTACT_TYPE",
+                    "PROFILE_VERSION",
+                    "FIELD_KEY",
+                    "TERM",
+                    "CONTACT_ID",
+                }
+            );
         }
 
         /// <inheritdoc />
@@ -578,7 +899,7 @@ namespace Contacts.Infrastructure.Migrations.Oracle
                         v_total := v_total + v_count;
                     END LOOP;
                     IF v_total > 0 THEN
-                        RAISE_APPLICATION_ERROR(-20202, 'Refusing InitialContacts.Down(): CONTACTS schema is non-empty. Use OR-A2 rollback runbook docs/runbooks/p03-oracle-remap-partykernel-to-contacts.md.');
+                        RAISE_APPLICATION_ERROR(-20202, 'Refusing InitialContacts.Down(): CONTACTS schema is non-empty. Use OR-A2 rollback runbook docs/runbooks/contacts-oracle-schema-remap.md.');
                     END IF;
                 END;
                 """
@@ -589,7 +910,10 @@ namespace Contacts.Infrastructure.Migrations.Oracle
             migrationBuilder.DropTable(name: "IDEMPOTENCY_RECEIPTS", schema: "CONTACTS");
             migrationBuilder.DropTable(name: "INBOX_MESSAGES", schema: "CONTACTS");
             migrationBuilder.DropTable(name: "MERGE_CANDIDATES", schema: "CONTACTS");
-            migrationBuilder.DropTable(name: "ORGANIZATION_PROFILE_CREATE_RECEIPTS", schema: "CONTACTS");
+            migrationBuilder.DropTable(
+                name: "ORGANIZATION_PROFILE_CREATE_RECEIPTS",
+                schema: "CONTACTS"
+            );
             migrationBuilder.DropTable(name: "ORGANIZATION_PROFILES", schema: "CONTACTS");
             migrationBuilder.DropTable(name: "OUTBOX_MESSAGES", schema: "CONTACTS");
             migrationBuilder.DropTable(name: "PERSON_PROFILE_CREATE_RECEIPTS", schema: "CONTACTS");

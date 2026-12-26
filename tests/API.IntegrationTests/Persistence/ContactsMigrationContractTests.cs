@@ -190,6 +190,9 @@ public sealed class ContactsMigrationContractTests
         sql.Should().NotContain("TRUNCATE", "rename migration must never truncate data");
         sql.Should().Contain("\"PartyLookupSearchTerms\"");
         sql.Should().Contain("IX_contact_lookup_search_terms_tenant_id_contact_type_profile_~");
+        sql.Should().Contain("migrationBuilder.RenameTable(");
+        sql.Should().Contain("migrationBuilder.RenameColumn(");
+        sql.Should().Contain("migrationBuilder.RenameIndex(");
 
         // Every raw Sql($"""...""") / Sql($$"""...""") / Sql("""...""") payload must terminate with a semicolon.
         var matches = Regex.Matches(
@@ -228,7 +231,9 @@ public sealed class ContactsMigrationContractTests
         sql.Should().Contain("THROW 51200");
         sql.Should().Contain("THROW 51201");
         sql.Should().Contain("THROW 51202");
-        sql.Should().Contain("ALTER SCHEMA [contacts] TRANSFER");
+        sql.Should().Contain("migrationBuilder.RenameTable(");
+        sql.Should().Contain("migrationBuilder.RenameColumn(");
+        sql.Should().Contain("migrationBuilder.RenameIndex(");
         sql.Should().NotContain("TRUNCATE");
     }
 

@@ -20,7 +20,7 @@ Multi-provider EF Core persistence (`contacts` schema with live search-term sync
 
 ## Invariants
 - **Transactional Search Index Parity**: `ContactsDbContext.SaveChanges[Async]` regenerates `contact_lookup_search_terms` (preserving `contact.TenantId`) whenever tracked contact/person/organization identity fields or active/deleted flags change.
-- **3-Provider Lineage & Oracle Baseline (`ADR-P03-02`)**: PostgreSQL and SQL Server preserve historical `#1–#5` plus `#6 RenamePartyKernelToContacts`; Oracle ships clean-install `#1 InitialContacts` targeting `CONTACTS` alongside the `OR-A2` `expdp`/`impdp REMAP_SCHEMA` runbook (`docs/runbooks/p03-oracle-remap-partykernel-to-contacts.md`).
+- **3-Provider Lineage & Oracle Baseline (`ADR-P03-02`)**: PostgreSQL and SQL Server preserve historical `#1–#5` plus `#6 RenamePartyKernelToContacts`; Oracle ships clean-install `#1 InitialContacts` targeting `CONTACTS` alongside the `OR-A2` `expdp`/`impdp REMAP_SCHEMA` runbook (`docs/runbooks/contacts-oracle-schema-remap.md`).
 - **Zero Peer `<ProjectReference>`**: `Contacts.Infrastructure.csproj` references only `Contacts.Application.csproj` and `Core.Infrastructure.csproj`.
 
 ## Side Effects
