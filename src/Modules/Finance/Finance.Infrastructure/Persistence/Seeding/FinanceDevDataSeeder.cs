@@ -696,7 +696,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "AHLY",
                 Currency = "EGP",
                 Rate = 1500m,
-                AdminId = DevSeedConstants.AhlySuperAdminId,
+                RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
             },
             new
             {
@@ -704,7 +704,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "CITY",
                 Currency = "GBP",
                 Rate = 85m,
-                AdminId = DevSeedConstants.CitySuperAdminId,
+                RecordedByActorId = DevSeedConstants.CitySuperAdminId,
             },
             new
             {
@@ -712,7 +712,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "FALCON",
                 Currency = "AED",
                 Rate = 350m,
-                AdminId = DevSeedConstants.FalconSuperAdminId,
+                RecordedByActorId = DevSeedConstants.FalconSuperAdminId,
             },
             new
             {
@@ -720,7 +720,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "APEX",
                 Currency = "USD",
                 Rate = 120m,
-                AdminId = DevSeedConstants.ApexSuperAdminId,
+                RecordedByActorId = DevSeedConstants.ApexSuperAdminId,
             },
             new
             {
@@ -728,7 +728,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "COMM",
                 Currency = "EGP",
                 Rate = 600m,
-                AdminId = DevSeedConstants.CommunitySuperAdminId,
+                RecordedByActorId = DevSeedConstants.CommunitySuperAdminId,
             },
             new
             {
@@ -736,7 +736,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "ACFC",
                 Currency = "EGP",
                 Rate = 950m,
-                AdminId = DevSeedConstants.ArabContractorsSuperAdminId,
+                RecordedByActorId = DevSeedConstants.ArabContractorsSuperAdminId,
             },
         };
 
@@ -932,7 +932,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                         SiteId = siteId,
                         DepartmentId = departmentId,
                         RecordedAtUtc = recordedAt,
-                        RecordedByActorId = tc.AdminId,
+                        RecordedByActorId = tc.RecordedByActorId,
                         IdempotencyKey = $"seed-pay-{tc.Code.ToLower()}-{100 + i}",
                         ExternalReference = $"TRX-{tc.Code}-{1000 + i}",
                         Reason = $"Settlement for invoice {invNumber}",

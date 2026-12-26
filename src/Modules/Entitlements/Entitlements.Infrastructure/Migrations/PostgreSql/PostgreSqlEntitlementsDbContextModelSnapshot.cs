@@ -171,9 +171,9 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("admin_id");
+                        .HasColumnName("user_id");
 
                     b.Property<string>("Cadence")
                         .IsRequired()
@@ -252,7 +252,7 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId")
+                    b.HasIndex("UserId")
                         .IsUnique();
 
                     b.HasIndex("Cadence");
