@@ -1,16 +1,20 @@
+using System.Net;
 using System.Text.Json;
 using API.Extensions;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Features;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -177,5 +181,119 @@ public sealed class HealthAndProductionGuardsTests
             );
 
         act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("Gateway", true, false)]
+    [InlineData("Entitlements", true, true)]
+    [InlineData("Identity", true, true)]
+    [InlineData("Identity", false, false)]
+    [InlineData("Auth", true, true)]
+    [InlineData("CustomComposite", true, true)]
+    public void ValidateRequiredRuntimeProviders_ScopesNoOpPublicEditionProviderByRole(
+        string moduleName,
+        bool signupEnabled,
+        bool shouldThrow
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IFeatureChecker>(_ => Substitute.For<IFeatureChecker>());
+        services.AddScoped<IPublicEditionProvider, NoOpPublicEditionProvider>();
+        using var provider = services.BuildServiceProvider();
+
+        var prodEnv = Substitute.For<IHostEnvironment>();
+        prodEnv.EnvironmentName.Returns(Environments.Production);
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Signup:Enabled"] = signupEnabled.ToString(),
+                    ["Architecture:ServerRoles:CustomComposite:Services:0"] = "Entitlements",
+                }
+            )
+            .Build();
+
+        var act = () =>
+            PostBuildInitialization.ValidateRequiredRuntimeProviders(
+                provider,
+                prodEnv,
+                NullLogger.Instance,
+                config,
+                moduleName
+            );
+
+        if (shouldThrow)
+        {
+            act.Should()
+                .Throw<InvalidOperationException>()
+                .WithMessage("*NoOpPublicEditionProvider*");
+        }
+        else
+        {
+            act.Should().NotThrow();
+        }
+    }
+
+    [Fact]
+    public void ValidateRequiredRuntimeProviders_StillThrowsForNoOpFeatureCheckerOnGateway()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IFeatureChecker, NoOpFeatureChecker>();
+        services.AddScoped<IPublicEditionProvider>(_ => Substitute.For<IPublicEditionProvider>());
+        using var provider = services.BuildServiceProvider();
+
+        var prodEnv = Substitute.For<IHostEnvironment>();
+        prodEnv.EnvironmentName.Returns(Environments.Production);
+
+        var act = () =>
+            PostBuildInitialization.ValidateRequiredRuntimeProviders(
+                provider,
+                prodEnv,
+                NullLogger.Instance,
+                moduleName: "Gateway"
+            );
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*NoOpFeatureChecker*");
+    }
+
+    [Fact]
+    public async Task ModuleHealthCheck_MicroserviceMode_ProbesAnonymousReadyEndpoint()
+    {
+        Uri? capturedUri = null;
+        var handler = new CaptureUriHandler(uri => capturedUri = uri);
+        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("http://identity:5001") };
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient("HealthCheck_Identity").Returns(httpClient);
+
+        var registry = new ModuleRegistry(NullLogger<ModuleRegistry>.Instance);
+        registry.Register("Identity", "/api/v1/identity", "1.0.0");
+        var arch = Options.Create(new ArchitectureOptions { Mode = "Microservice" });
+
+        var check = new ModuleHealthCheck(
+            registry,
+            arch,
+            NullLogger<ModuleHealthCheck>.Instance,
+            factory
+        );
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        result.Status.Should().Be(HealthStatus.Healthy);
+        capturedUri.Should().NotBeNull();
+        capturedUri!.PathAndQuery.Should().Be("/health/ready");
+    }
+
+    private sealed class CaptureUriHandler(Action<Uri> onRequest) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            if (request.RequestUri is not null)
+                onRequest(request.RequestUri);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
     }
 }

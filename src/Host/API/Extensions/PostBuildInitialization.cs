@@ -72,7 +72,12 @@ public static class PostBuildInitialization
         // NoOpPublicEditionProvider silently empties public signup editions.
         // Fail fast in Production; log critical outside Production.
         // ═══════════════════════════════════════════════════════════
-        ValidateRequiredRuntimeProviders(app.Services, app.Environment, startupLogger);
+        ValidateRequiredRuntimeProviders(
+            app.Services,
+            app.Environment,
+            startupLogger,
+            app.Configuration
+        );
 
         using (var scope = app.Services.CreateScope())
         {
@@ -258,14 +263,16 @@ public static class PostBuildInitialization
     }
 
     /// <summary>
-    /// Verifies that <see cref="IFeatureChecker"/> and <see cref="IPublicEditionProvider"/> do not
-    /// resolve to fail-open NoOp implementations. Always logs critical; throws in Production so
-    /// entitlements, quotas, and public signup cannot silently degrade.
+    /// Verifies that <see cref="IFeatureChecker"/> and (for roles hosting Entitlements or public
+    /// signup) <see cref="IPublicEditionProvider"/> do not resolve to fail-open NoOp
+    /// implementations. Always logs critical; throws in Production for required providers.
     /// </summary>
     public static void ValidateRequiredRuntimeProviders(
         IServiceProvider rootServices,
         IHostEnvironment environment,
-        ILogger startupLogger
+        ILogger startupLogger,
+        IConfiguration? configuration = null,
+        string? moduleName = null
     )
     {
         var featureChecker = rootServices.GetService<IFeatureChecker>();
@@ -295,8 +302,36 @@ public static class PostBuildInitialization
                 + "Load the Entitlements module (MODULE_NAME=\"\" or MODULE_NAME=\"Entitlements\") "
                 + "or register a custom IPublicEditionProvider implementation.";
 
+            var effectiveModuleName =
+                moduleName ?? Environment.GetEnvironmentVariable("MODULE_NAME");
+            var isMonolith = string.IsNullOrWhiteSpace(effectiveModuleName);
+            var signupEnabled = configuration?.GetValue<bool>("Signup:Enabled", true) ?? true;
+            var configuredServices =
+                configuration is null || isMonolith
+                    ? []
+                    : configuration
+                        .GetSection($"Architecture:ServerRoles:{effectiveModuleName}:Services")
+                        .GetChildren()
+                        .Select(s => s.Value)
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .ToList();
+            var hostsSignupOrEntitlements =
+                isMonolith
+                || effectiveModuleName!.Equals("Entitlements", StringComparison.OrdinalIgnoreCase)
+                || configuredServices.Contains("Entitlements", StringComparer.OrdinalIgnoreCase)
+                || (
+                    signupEnabled
+                    && (
+                        effectiveModuleName.Equals("Auth", StringComparison.OrdinalIgnoreCase)
+                        || effectiveModuleName.Equals(
+                            "Identity",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                );
+
             startupLogger.LogCritical(message);
-            if (environment.IsProduction())
+            if (environment.IsProduction() && hostsSignupOrEntitlements)
             {
                 throw new InvalidOperationException(message);
             }
