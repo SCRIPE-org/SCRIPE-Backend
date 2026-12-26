@@ -3,8 +3,11 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
+using Core.Application.Services;
 using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Commands.Dsr;
@@ -40,6 +43,16 @@ public sealed class CancelDsrCommandHandler(
         if (!cancellableStatuses.Contains(dsr.Status))
             return Result.Failure(
                 Error.Validation("DSR cannot be cancelled in its current status")
+            );
+
+        // A supplied reason becomes a history note. The system note needs no caller text.
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields))
+            return Result.Failure(
+                Error.Forbidden(
+                    ErrorCodes.FieldRestricted,
+                    "Write access denied for restricted fields on compliance_dsr."
+                )
             );
 
         var history = new DsrStatusHistory
