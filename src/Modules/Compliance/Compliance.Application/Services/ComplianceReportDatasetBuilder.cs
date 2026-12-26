@@ -22,7 +22,8 @@ public sealed class ComplianceReportDatasetBuilder(
     IRetentionPolicyRepository? retentionPolicyRepo = null,
     IRetentionExecutionRepository? retentionExecRepo = null,
     IDataInventoryRepository? dataInventoryRepo = null,
-    IIdEncryptionService? idEncryption = null
+    IIdEncryptionService? idEncryption = null,
+    IRestrictedFieldsResolver? restrictedFieldsResolver = null
 )
 {
     public const string ReportKeyValue = "compliance.audit-report";
@@ -629,6 +630,19 @@ public sealed class ComplianceReportDatasetBuilder(
             );
             inventoryCount = totalInventory;
 
+            // Inventory permissions apply to the source cells in every output format.
+            // Without a policy resolver the report may show counts, but no cell values.
+            var inventoryFields = restrictedFieldsResolver is null
+                ? null
+                : await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                    "compliance_data_inventory",
+                    ct
+                );
+            string Cell(string field, string value) =>
+                inventoryFields is null || inventoryFields.Contains(field)
+                    ? ComplianceReportExportRedactionHelper.RedactedPlaceholder
+                    : value;
+
             sections.Add(
                 new ReportTableSection(
                     Title: isAr
@@ -678,13 +692,14 @@ public sealed class ComplianceReportDatasetBuilder(
                             (IReadOnlyDictionary<string, string?>)
                                 new Dictionary<string, string?>
                                 {
-                                    ["module"] = i.ModuleName,
-                                    ["entity"] = i.EntityName,
-                                    ["field"] = i.FieldName,
-                                    ["category"] = i.DataCategory,
-                                    ["legalBasis"] = i.LegalBasis,
+                                    ["module"] = Cell(nameof(i.ModuleName), i.ModuleName),
+                                    ["entity"] = Cell(nameof(i.EntityName), i.EntityName),
+                                    ["field"] = Cell(nameof(i.FieldName), i.FieldName),
+                                    ["category"] = Cell(nameof(i.DataCategory), i.DataCategory),
+                                    ["legalBasis"] = Cell(nameof(i.LegalBasis), i.LegalBasis),
                                     ["flags"] =
-                                        $"Erasure={i.IsAnonymizedOnErasure};Export={i.IsIncludedInExport}",
+                                        $"Erasure={Cell(nameof(i.IsAnonymizedOnErasure), i.IsAnonymizedOnErasure.ToString())};"
+                                        + $"Export={Cell(nameof(i.IsIncludedInExport), i.IsIncludedInExport.ToString())}",
                                 }
                         )
                         .ToList(),
@@ -717,18 +732,16 @@ public sealed class ComplianceReportDatasetBuilder(
             ["reportType"] = projected.ReportType ?? redacted,
             ["title"] = projected.Title ?? redacted,
             ["regulation"] = projected.Regulation ?? redacted,
-            ["periodStart"] = projected.PeriodStart?.ToString(
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture
-            ) ?? redacted,
-            ["periodEnd"] = projected.PeriodEnd?.ToString(
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture
-            ) ?? redacted,
-            ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
+            ["periodStart"] =
+                projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 ?? redacted,
-            ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
+            ["periodEnd"] =
+                projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 ?? redacted,
+            ["generatedAt"] =
+                projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
+            ["exportedAt"] =
+                projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
             ["tenantId"] = projected.TenantId ?? redacted,
             ["status"] = projected.Status ?? redacted,
         };
@@ -770,18 +783,16 @@ public sealed class ComplianceReportDatasetBuilder(
                 ["reportType"] = projected.ReportType ?? redacted,
                 ["title"] = projected.Title ?? redacted,
                 ["regulation"] = projected.Regulation ?? redacted,
-                ["periodStart"] = projected.PeriodStart?.ToString(
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture
-                ) ?? redacted,
-                ["periodEnd"] = projected.PeriodEnd?.ToString(
-                    "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture
-                ) ?? redacted,
-                ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
+                ["periodStart"] =
+                    projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                     ?? redacted,
-                ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
+                ["periodEnd"] =
+                    projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                     ?? redacted,
+                ["generatedAt"] =
+                    projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
+                ["exportedAt"] =
+                    projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
                 ["tenantId"] = projected.TenantId ?? redacted,
                 ["status"] = projected.Status ?? redacted,
                 ["detailSummary"] =
@@ -806,22 +817,22 @@ public sealed class ComplianceReportDatasetBuilder(
                         ["reportType"] = projected.ReportType ?? redacted,
                         ["title"] = projected.Title ?? redacted,
                         ["regulation"] = projected.Regulation ?? redacted,
-                        ["periodStart"] = projected.PeriodStart?.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ) ?? redacted,
-                        ["periodEnd"] = projected.PeriodEnd?.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture
-                        ) ?? redacted,
-                        ["generatedAt"] = projected.GeneratedAt?.ToString(
-                            "O",
-                            CultureInfo.InvariantCulture
-                        ) ?? redacted,
-                        ["exportedAt"] = projected.ExportedAt?.ToString(
-                            "O",
-                            CultureInfo.InvariantCulture
-                        ) ?? redacted,
+                        ["periodStart"] =
+                            projected.PeriodStart?.ToString(
+                                "yyyy-MM-dd",
+                                CultureInfo.InvariantCulture
+                            ) ?? redacted,
+                        ["periodEnd"] =
+                            projected.PeriodEnd?.ToString(
+                                "yyyy-MM-dd",
+                                CultureInfo.InvariantCulture
+                            ) ?? redacted,
+                        ["generatedAt"] =
+                            projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
+                            ?? redacted,
+                        ["exportedAt"] =
+                            projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
+                            ?? redacted,
                         ["tenantId"] = projected.TenantId ?? redacted,
                         ["status"] = projected.Status ?? redacted,
                         ["detailSummary"] = summary,
