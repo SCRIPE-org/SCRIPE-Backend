@@ -32,7 +32,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedNavigationQueryHandler"/>.
@@ -55,7 +55,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         ITenantHierarchyService? tenantHierarchyService = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         _menuItemRepository = menuItemRepository;

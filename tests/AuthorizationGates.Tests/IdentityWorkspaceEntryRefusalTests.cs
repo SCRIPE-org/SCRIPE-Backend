@@ -128,7 +128,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var handler = new SetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             _l
@@ -165,7 +165,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var handler = new SetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             _l
@@ -207,7 +207,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var handler = new ResetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             _l
@@ -241,7 +241,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var handler = new ResetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             _l

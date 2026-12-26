@@ -212,7 +212,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         caller.ImpersonatorAdminId.Returns(Guid.NewGuid());
 
         var evalSvc = Substitute.For<IMenuAccessEvaluationService>();
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         var rolePolicyRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var l = CreateLocalizer();
@@ -279,7 +279,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var handler = new SetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             CreateLocalizer()
@@ -366,7 +366,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setNonSuper = new SetAdminWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l
@@ -374,7 +374,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var delNonSuper = new ResetAdminWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l
@@ -420,7 +420,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setTenantSuper = new SetAdminWorkspaceEntryCommandHandler(
             tenantSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l,
@@ -623,7 +623,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),
@@ -653,7 +653,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 tenantACaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),
@@ -690,7 +690,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             )
         )
         {
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(db);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
             var rolePolicyRepo = new RoleWorkspaceEntryPolicyRepository(db);
             var uow = new IdentityUnitOfWork(db);
             var delHandler = new ResetAdminWorkspaceEntryCommandHandler(
@@ -733,7 +733,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),

@@ -31,16 +31,17 @@ internal static partial class MenuAccessEvaluationLoader
         bool includeScopedRoles = false,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         var adminPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var platformOnlyPermissions = (
-            permissionCache is not null
-                ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
-                : null
-        ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var platformOnlyPermissions =
+            (
+                permissionCache is not null
+                    ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
+                    : null
+            ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var enabledWorkspaces = (await workspaceRepository.GetAllEnabledAsync(ct)) ?? [];
         var activeMenuItems = (await menuItemRepository.GetAllActiveAsync(ct)) ?? [];

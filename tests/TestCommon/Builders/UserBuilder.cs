@@ -4,9 +4,9 @@ namespace TestCommon.Builders;
 
 /// <summary>
 /// Fluent builder for creating Admin test entities.
-/// Usage: new AdminBuilder().WithEmail("admin@test.com").Blocked().Build()
+/// Usage: new UserBuilder().WithEmail("admin@test.com").Blocked().Build()
 /// </summary>
-public class AdminBuilder
+public class UserBuilder
 {
     private Guid _id = Guid.NewGuid();
     private string _username = "testadmin";
@@ -27,106 +27,106 @@ public class AdminBuilder
     private DateTime? _lastLoginAt;
     private bool _isAccountActivated = true;
 
-    public AdminBuilder WithId(Guid id)
+    public UserBuilder WithId(Guid id)
     {
         _id = id;
         return this;
     }
 
-    public AdminBuilder WithUsername(string username)
+    public UserBuilder WithUsername(string username)
     {
         _username = username;
         return this;
     }
 
-    public AdminBuilder WithEmail(string? email)
+    public UserBuilder WithEmail(string? email)
     {
         _email = email;
         return this;
     }
 
-    public AdminBuilder WithName(string first, string last)
+    public UserBuilder WithName(string first, string last)
     {
         _firstName = first;
         _lastName = last;
         return this;
     }
 
-    public AdminBuilder WithPasswordHash(string hash)
+    public UserBuilder WithPasswordHash(string hash)
     {
         _passwordHash = hash;
         return this;
     }
 
-    public AdminBuilder WithPhoneNumber(string phone)
+    public UserBuilder WithPhoneNumber(string phone)
     {
         _phoneNumber = phone;
         return this;
     }
 
-    public AdminBuilder InTenant(Guid tenantId)
+    public UserBuilder InTenant(Guid tenantId)
     {
         _tenantId = tenantId;
         return this;
     }
 
-    public AdminBuilder AsSuperAdmin()
+    public UserBuilder AsSuperAdmin()
     {
         _isSuperAdmin = true;
         _tenantId = null;
         return this;
     }
 
-    public AdminBuilder AsProtected()
+    public UserBuilder AsProtected()
     {
         _isProtected = true;
         return this;
     }
 
-    public AdminBuilder Blocked()
+    public UserBuilder Blocked()
     {
         _isBlocked = true;
         return this;
     }
 
-    public AdminBuilder LockedOut(DateTime until)
+    public UserBuilder LockedOut(DateTime until)
     {
         _lockoutEnd = until;
         return this;
     }
 
-    public AdminBuilder WithFailedAttempts(int count)
+    public UserBuilder WithFailedAttempts(int count)
     {
         _failedLoginAttempts = count;
         return this;
     }
 
-    public AdminBuilder With2FA(string secret = "JBSWY3DPEHPK3PXP")
+    public UserBuilder With2FA(string secret = "JBSWY3DPEHPK3PXP")
     {
         _isTwoFactorEnabled = true;
         _twoFactorSecret = secret;
         return this;
     }
 
-    public AdminBuilder WithBackupCodes(string json)
+    public UserBuilder WithBackupCodes(string json)
     {
         _backupCodesJson = json;
         return this;
     }
 
-    public AdminBuilder WithLastLogin(DateTime at)
+    public UserBuilder WithLastLogin(DateTime at)
     {
         _lastLoginAt = at;
         return this;
     }
 
-    public AdminBuilder WithNoTenant()
+    public UserBuilder WithNoTenant()
     {
         _tenantId = null;
         return this;
     }
 
-    public AdminBuilder NotAccountActivated()
+    public UserBuilder NotAccountActivated()
     {
         _isAccountActivated = false;
         return this;

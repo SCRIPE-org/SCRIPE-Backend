@@ -85,7 +85,7 @@ public sealed class WorkspaceEntryIntegrationTests
         polRepo
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([enforcedPol]);
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
             .GetByAdminAndContextAsync(
                 adminId,
@@ -475,7 +475,7 @@ public sealed class WorkspaceEntryIntegrationTests
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([ancestorPolicy, childPolicy]);
 
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
             .GetByAdminAndContextAsync(
                 targetAdminId,

@@ -97,8 +97,8 @@ public static partial class DependencyInjection
             RoleWorkspaceEntryPolicyRepository
         >();
         services.AddScoped<
-            IAdminWorkspaceEntryPreferenceRepository,
-            AdminWorkspaceEntryPreferenceRepository
+            IUserWorkspaceEntryPreferenceRepository,
+            UserWorkspaceEntryPreferenceRepository
         >();
 
         // Auth Redesign: Passkey / QR Login / WebAuthn

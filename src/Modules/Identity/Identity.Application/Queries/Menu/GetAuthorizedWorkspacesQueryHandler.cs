@@ -28,7 +28,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
     private readonly UserLandingResolutionService? _landingResolutionService;
 
     /// <summary>
@@ -49,7 +49,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
         UserLandingResolutionService? landingResolutionService = null
     )
     {

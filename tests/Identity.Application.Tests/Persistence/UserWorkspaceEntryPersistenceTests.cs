@@ -14,7 +14,7 @@ namespace Identity.Application.Tests.Persistence;
 
 /// <summary>
 /// End-to-end EF Core and SQLite relational persistence tests for
-/// <see cref="RoleWorkspaceEntryPolicyRepository"/> and <see cref="AdminWorkspaceEntryPreferenceRepository"/>,
+/// <see cref="RoleWorkspaceEntryPolicyRepository"/> and <see cref="UserWorkspaceEntryPreferenceRepository"/>,
 /// verifying schema/FK/index invariants, soft-delete reactivation, and multi-context isolation.
 /// </summary>
 public sealed class UserWorkspaceEntryPersistenceTests
@@ -191,7 +191,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var db = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(db);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(db);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
 
             var pol = RoleWorkspaceEntryPolicy.Create(roleId, wsId, leadsId, isEnforced: true);
             originalPolicyId = pol.Id;
@@ -220,7 +220,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(verifyDb);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(verifyDb);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(verifyDb);
 
             (await policyRepo.GetByRoleIdsAsync([roleId])).Should().ContainSingle();
             (await prefRepo.GetByAdminAndContextAsync(adminId, tenantCtx))
@@ -240,7 +240,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var db = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(db);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(db);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
 
             var pol = (await policyRepo.GetAsync(roleId, wsId))!;
             var pref = (await prefRepo.GetAsync(adminId, tenantCtx, wsId))!;
@@ -252,7 +252,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(verifyDb);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(verifyDb);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(verifyDb);
 
             (await policyRepo.GetByRoleIdsAsync([roleId])).Should().BeEmpty();
             (await policyRepo.GetAsync(roleId, wsId)).Should().BeNull();
@@ -272,7 +272,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var db = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(db);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(db);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
 
             var deletedPol = (await policyRepo.GetIncludingDeletedAsync(roleId, wsId))!;
             deletedPol.Reactivate(dealsId, isEnforced: false);
@@ -286,7 +286,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var policyRepo = new RoleWorkspaceEntryPolicyRepository(verifyDb);
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(verifyDb);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(verifyDb);
 
             var pol = (await policyRepo.GetByRoleIdsAsync([roleId]))
                 .Should()

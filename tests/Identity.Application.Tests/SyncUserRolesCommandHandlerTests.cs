@@ -12,7 +12,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class SyncAdminRolesCommandHandlerTests
+public sealed class SyncUserRolesCommandHandlerTests
 {
     // The null-tenant ownership guard (SyncAdminRolesCommandHandler's own TenantId.HasValue
     // check, immediately after loading the target admin) now refuses a caller with no tenant

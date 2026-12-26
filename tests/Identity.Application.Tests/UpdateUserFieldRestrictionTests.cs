@@ -32,7 +32,7 @@ namespace Identity.Application.Tests;
 /// Email be erased by <c>""</c>. This behavior must reject <c>""</c> exactly like any other
 /// non-default value.
 /// </summary>
-public sealed class UpdateAdminFieldRestrictionTests
+public sealed class UpdateUserFieldRestrictionTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -50,7 +50,7 @@ public sealed class UpdateAdminFieldRestrictionTests
     private const string EncryptedId = "encrypted-admin-id";
     private const string OriginalEmail = "original@example.test";
 
-    public UpdateAdminFieldRestrictionTests()
+    public UpdateUserFieldRestrictionTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]

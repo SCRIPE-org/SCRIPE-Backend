@@ -235,7 +235,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_DeactivatedAccount_ReturnsUnauthorized()
     {
-        var admin = new AdminBuilder().WithUsername("blocked").Blocked().Build();
+        var admin = new UserBuilder().WithUsername("blocked").Blocked().Build();
         _adminRepo
             .GetByIdentifierForLoginAsync("blocked", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -252,7 +252,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_LockedOutAccount_ReturnsUnauthorized()
     {
-        var admin = new AdminBuilder()
+        var admin = new UserBuilder()
             .WithUsername("locked")
             .LockedOut(DateTime.UtcNow.AddMinutes(10))
             .Build();
@@ -268,7 +268,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ExpiredLockout_ProceedsWithPasswordCheck()
     {
-        var admin = new AdminBuilder()
+        var admin = new UserBuilder()
             .WithUsername("expired-lock")
             .LockedOut(DateTime.UtcNow.AddMinutes(-1)) // Lockout expired
             .Build();
@@ -294,7 +294,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidPassword_ReturnsUnauthorized()
     {
-        var admin = new AdminBuilder().WithUsername("admin1").Build();
+        var admin = new UserBuilder().WithUsername("admin1").Build();
         _adminRepo
             .GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -308,7 +308,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidPassword_IncrementsFailedAttempts()
     {
-        var admin = new AdminBuilder().WithUsername("admin1").WithFailedAttempts(0).Build();
+        var admin = new UserBuilder().WithUsername("admin1").WithFailedAttempts(0).Build();
         _adminRepo
             .GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -323,7 +323,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_MaxFailedAttempts_LocksAccount()
     {
-        var admin = new AdminBuilder()
+        var admin = new UserBuilder()
             .WithUsername("admin1")
             .WithFailedAttempts(_securityOptions.MaxFailedAttempts - 1)
             .Build();
@@ -345,7 +345,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_TwoFactorEnabled_ReturnsChallengeResponse()
     {
-        var admin = new AdminBuilder().WithUsername("admin2fa").With2FA().Build();
+        var admin = new UserBuilder().WithUsername("admin2fa").With2FA().Build();
         _adminRepo
             .GetByIdentifierForLoginAsync(
                 "admin2fa",
@@ -369,7 +369,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_ReturnsTokens()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         SetupSuccessfulLogin(admin);
 
         var result = await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
@@ -383,7 +383,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_ResetsFailedAttempts()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").WithFailedAttempts(3).Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").WithFailedAttempts(3).Build();
         SetupSuccessfulLogin(admin);
 
         await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
@@ -395,7 +395,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_StoresRefreshToken()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         SetupSuccessfulLogin(admin);
 
         await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
@@ -413,7 +413,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_WithOversizedDeviceInfo_StillIssuesSession()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         SetupSuccessfulLogin(admin);
         var command = CreateCommand("goodadmin") with { DeviceInfo = new string('x', 501) };
 
@@ -431,7 +431,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_PrimesPermissionCache()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         var tokenData = CreateTokenData(
             roles: ["Admin"],
             permissions: ["users.view"],
@@ -456,7 +456,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_StaySignedInTrue_Sets7DaysExpiration()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         SetupSuccessfulLogin(admin);
         var command = CreateCommand("goodadmin", "Password@123", true);
 
@@ -479,7 +479,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_StaySignedInFalse_Sets24HoursExpiration()
     {
-        var admin = new AdminBuilder().WithUsername("goodadmin").Build();
+        var admin = new UserBuilder().WithUsername("goodadmin").Build();
         SetupSuccessfulLogin(admin);
         var command = CreateCommand("goodadmin", "Password@123", false);
 

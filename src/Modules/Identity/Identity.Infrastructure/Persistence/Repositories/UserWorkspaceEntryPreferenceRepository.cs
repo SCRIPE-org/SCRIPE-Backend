@@ -7,14 +7,14 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// EF Core repository implementation for <see cref="AdminWorkspaceEntryPreference"/>.
 /// </summary>
-public class AdminWorkspaceEntryPreferenceRepository : IAdminWorkspaceEntryPreferenceRepository
+public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPreferenceRepository
 {
     private readonly IdentityDbContext _context;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminWorkspaceEntryPreferenceRepository"/>.
+    /// Initializes a new instance of <see cref="UserWorkspaceEntryPreferenceRepository"/>.
     /// </summary>
-    public AdminWorkspaceEntryPreferenceRepository(IdentityDbContext context)
+    public UserWorkspaceEntryPreferenceRepository(IdentityDbContext context)
     {
         _context = context;
     }

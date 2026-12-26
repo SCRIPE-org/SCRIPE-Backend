@@ -25,7 +25,7 @@ namespace Identity.Application.Tests;
 /// TenantId (which may itself be null for a tenant-less global admin — that
 /// mirrors the admin's own scoping, not a "make this public" decision).
 /// </summary>
-public sealed class UpdateAdminAvatarCommandHandlerTests
+public sealed class UpdateUserAvatarCommandHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IImageService _imageService = Substitute.For<IImageService>();
@@ -36,7 +36,7 @@ public sealed class UpdateAdminAvatarCommandHandlerTests
         Substitute.For<IMediaFileRegistrar>();
     private readonly UpdateUserAvatarCommandHandler _handler;
 
-    public UpdateAdminAvatarCommandHandlerTests()
+    public UpdateUserAvatarCommandHandlerTests()
     {
         _handler = new UpdateUserAvatarCommandHandler(
             _adminRepository,

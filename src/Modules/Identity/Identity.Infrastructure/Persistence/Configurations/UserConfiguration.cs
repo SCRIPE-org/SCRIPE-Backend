@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for Admin records.
 /// </summary>
-public class AdminConfiguration : IEntityTypeConfiguration<global::Identity.Domain.Entities.User>
+public class UserConfiguration : IEntityTypeConfiguration<global::Identity.Domain.Entities.User>
 {
     /// <summary>
     /// Configures the <see cref="Admin"/> entity mapping.

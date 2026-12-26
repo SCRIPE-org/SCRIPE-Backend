@@ -36,7 +36,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
     private readonly IWorkspaceEntryDiagnosticsService? _workspaceEntryDiagnosticsService;
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         ITenantMembershipContextResolver? membershipContextResolver = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
         IWorkspaceEntryDiagnosticsService? workspaceEntryDiagnosticsService = null
     )
     {

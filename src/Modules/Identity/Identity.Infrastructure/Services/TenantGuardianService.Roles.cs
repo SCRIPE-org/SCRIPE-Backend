@@ -126,7 +126,7 @@ public partial class TenantGuardianService
 
         var superAdmins = await _db
             .Users.IgnoreQueryFilters()
-            .Where(new AdminByTenantSpec(tenantId))
+            .Where(new UserByTenantSpec(tenantId))
             .Where(new ActiveAndNotDeletedSpec<global::Identity.Domain.Entities.User>())
             .Where(new AdminWithSuperAdminRoleSpec())
             .Where(a =>
@@ -147,7 +147,7 @@ public partial class TenantGuardianService
         var superAdminIds = superAdmins.Select(s => s.Id).ToList();
         await _db
             .Users.IgnoreQueryFilters()
-            .Where(new AdminByTenantSpec(tenantId))
+            .Where(new UserByTenantSpec(tenantId))
             .Where(a => !a.IsDeleted && !superAdminIds.Contains(a.Id))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);
 

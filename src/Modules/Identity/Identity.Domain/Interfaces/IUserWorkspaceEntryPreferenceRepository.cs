@@ -6,7 +6,7 @@ namespace Identity.Domain.Interfaces;
 /// Repository contract for managing per-administrator personal workspace start-page preferences
 /// (<see cref="AdminWorkspaceEntryPreference"/>) scoped by operating context.
 /// </summary>
-public interface IAdminWorkspaceEntryPreferenceRepository
+public interface IUserWorkspaceEntryPreferenceRepository
 {
     /// <summary>
     /// Gets all active (non-deleted) workspace entry preferences for an administrator in a specific context

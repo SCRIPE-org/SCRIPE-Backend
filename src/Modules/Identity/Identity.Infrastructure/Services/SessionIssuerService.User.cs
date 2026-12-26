@@ -3,8 +3,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -44,7 +44,8 @@ public sealed partial class SessionIssuerService
         }
 
         using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueAdminSessionAsync");
-        var adminWithRoles = request.PreloadedAdminWithRoles
+        var adminWithRoles =
+            request.PreloadedAdminWithRoles
             ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
         {
@@ -52,7 +53,8 @@ public sealed partial class SessionIssuerService
         }
 
         var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-        var policyTenantId = request.PolicyTenantIdOverride
+        var policyTenantId =
+            request.PolicyTenantIdOverride
             ?? admin.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
