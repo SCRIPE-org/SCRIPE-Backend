@@ -237,7 +237,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         );
         missingCodeErr!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
-        // Non-federated sources (magic-link / user:login) cannot mint cross-origin handoff
+        // Non-federated sources (magic-link / customer_account:login) cannot mint cross-origin handoff
         var magicRes = await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             "https://ahly.admin.scripe.org",
             "/",

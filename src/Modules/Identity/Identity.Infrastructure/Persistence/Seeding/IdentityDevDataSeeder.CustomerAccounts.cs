@@ -206,7 +206,7 @@ public partial class IdentityDevDataSeeder
             await context.CustomerAccounts.AddRangeAsync(newUsers, ct);
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Seeded {Count} expanded multi-tenant portal users aligned with Contacts ✅",
+                "Seeded {Count} expanded multi-tenant customer accounts aligned with Contacts ✅",
                 newUsers.Count
             );
         }

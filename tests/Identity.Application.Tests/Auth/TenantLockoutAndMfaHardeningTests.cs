@@ -327,7 +327,12 @@ public sealed class TenantLockoutAndMfaHardeningTests
 
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         tickets
-            .IssueForCustomerAccountAsync(user.Id, "user:login", true, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                user.Id,
+                "customer_account:login",
+                true,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("user-2fa-ticket");
 
         var handler = new CustomerAccountLoginCommandHandler(

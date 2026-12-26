@@ -29,7 +29,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var credentials = new List<DataExchangeGeneratedCredential>();
         var pendingInviteEmails =
-            new List<(Guid UserId, string Email, string Username, string RawToken)>();
+            new List<(Guid CustomerAccountId, string Email, string Username, string RawToken)>();
         var createdCount = 0;
 
         var tenant = await db
@@ -184,7 +184,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
     private async Task DispatchPendingInviteEmailsAsync(
         Tenant? tenant,
         IReadOnlyList<(
-            Guid UserId,
+            Guid CustomerAccountId,
             string Email,
             string Username,
             string RawToken
@@ -237,8 +237,8 @@ public sealed partial class CustomerAccountDataExchangeProvider
             {
                 logger.LogWarning(
                     ex,
-                    "Failed dispatching DataExchange activation email for User {UserId}",
-                    invite.UserId
+                    "Failed dispatching DataExchange activation email for CustomerAccount {CustomerAccountId}",
+                    invite.CustomerAccountId
                 );
             }
         }

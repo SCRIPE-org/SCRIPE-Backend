@@ -28,7 +28,7 @@ public sealed class UnlinkCustomerAccountExternalAccountCommandHandler(
 
         var user = await customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
         if (user is null)
-            return Error.NotFound("User not found");
+            return Error.NotFound("Customer account not found");
 
         var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
         var hasPhoneOtp = user.IsPhoneVerified && !string.IsNullOrWhiteSpace(user.PhoneNumber);

@@ -3,7 +3,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Parameters controlling end-user session and token issuance across all user authentication channels.
+/// Parameters controlling customer account session and token issuance across all customer authentication channels.
 /// </summary>
 public sealed record CustomerAccountSessionIssueRequest(
     CustomerAccount CustomerAccount,
@@ -15,7 +15,7 @@ public sealed record CustomerAccountSessionIssueRequest(
     bool EnforceMfaChallenge = false,
     bool TrustIdpMfa = false,
     bool MfaSatisfied = false,
-    string TwoFactorSource = "user:login",
+    string TwoFactorSource = "customer_account:login",
     DateTimeOffset? IssuedAtUtc = null,
     bool CheckPasswordExpiry = false,
     bool EnforceConcurrentSessionLimit = true,

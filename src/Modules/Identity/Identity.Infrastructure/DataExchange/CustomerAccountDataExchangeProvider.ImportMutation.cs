@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// User creation and update mutation routines for <see cref="CustomerAccountDataExchangeProvider"/>.
+/// CustomerAccount creation and update mutation routines for <see cref="CustomerAccountDataExchangeProvider"/>.
 /// </summary>
 public sealed partial class CustomerAccountDataExchangeProvider
 {
@@ -22,7 +22,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         IDictionary<string, CustomerAccount> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
-            Guid UserId,
+            Guid CustomerAccountId,
             string Email,
             string Username,
             string RawToken
@@ -38,7 +38,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 row.ExternalKey,
                 "REQUIRED_FIELD",
                 "Username",
-                "Username is required for user creation."
+                "Username is required for customer account creation."
             );
 
         if (
