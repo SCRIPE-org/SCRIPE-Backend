@@ -127,7 +127,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         }
 
         catalogPerms.Should().HaveCount(615);
-        catalogPerms.Count(p => p.PlatformOnly).Should().Be(69);
+        catalogPerms.Count(p => p.PlatformOnly).Should().Be(71);
 
         var devSeeder = new IdentityDevDataSeeder();
         await devSeeder.SeedDevAsync(sp);

@@ -3,6 +3,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Marketplace.Application.DTOs;
+using Marketplace.Application.Services;
 using Marketplace.Domain.Entities;
 using Marketplace.Domain.Interfaces;
 
@@ -18,17 +19,21 @@ namespace Marketplace.Application.Queries;
 /// </summary>
 public sealed class GetDeveloperProfileByIdQueryHandler(
     IDeveloperProfileRepository repo,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetDeveloperProfileByIdQuery, Result<DeveloperProfileResponse>>
 {
-    /// <summary>Loads the profile by ID and maps to response DTO.</summary>
+    /// <summary>Loads the profile by ID with tenant isolation (D4 NotFound) and gated StripeConnectAccountId projection.</summary>
     public async Task<Result<DeveloperProfileResponse>> Handle(
         GetDeveloperProfileByIdQuery request,
         CancellationToken ct
     )
     {
         var profile = await repo.GetByIdAsync(request.Id, ct);
-        if (profile is null)
+        if (
+            profile is null
+            || !MarketplaceTenantScope.CanAccessTenant(currentUser, profile.TenantId)
+        )
             return Result.Failure<DeveloperProfileResponse>(
                 Error.NotFound("Developer profile not found")
             );
@@ -46,7 +51,7 @@ public sealed class GetDeveloperProfileByIdQueryHandler(
             p.SupportEmail,
             p.Bio,
             p.IsVerified,
-            p.StripeConnectAccountId,
+            MarketplaceTenantScope.ProjectStripeConnectAccountId(p, currentUser),
             p.AppListings?.Count ?? 0,
             p.CreatedAt
         );
@@ -58,20 +63,31 @@ public sealed class GetDeveloperProfileByIdQueryHandler(
 /// </summary>
 public sealed class GetDeveloperProfilesQueryHandler(
     IDeveloperProfileRepository repo,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetDeveloperProfilesQuery, Result<PagedResult<DeveloperProfileListResponse>>>
 {
-    /// <summary>Fetches a page of developer profiles and maps to list DTOs.</summary>
+    /// <summary>Fetches a page of developer profiles with strict tenant scoping.</summary>
     public async Task<Result<PagedResult<DeveloperProfileListResponse>>> Handle(
         GetDeveloperProfilesQuery request,
         CancellationToken ct
     )
     {
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue && !currentUser.IsSystemProtectedAdmin)
+            return Result.Failure<PagedResult<DeveloperProfileListResponse>>(
+                Error.Forbidden(
+                    "Marketplace.TenantContextRequired",
+                    "A valid tenant context or platform administrator role is required to view developer profiles."
+                )
+            );
+
         var (profiles, total) = await repo.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            ct
+            ct,
+            callerTenantId
         );
         var items = profiles
             .Select(p => new DeveloperProfileListResponse(
@@ -100,15 +116,21 @@ public sealed class GetDeveloperProfilesQueryHandler(
 /// </summary>
 public sealed class GetDeveloperProfileByTenantQueryHandler(
     IDeveloperProfileRepository repo,
-    IIdEncryptionService idEncryption
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetDeveloperProfileByTenantQuery, Result<DeveloperProfileResponse>>
 {
-    /// <summary>Looks up the developer profile for the specified tenant.</summary>
+    /// <summary>Looks up the developer profile for the specified tenant with D4 NotFound isolation.</summary>
     public async Task<Result<DeveloperProfileResponse>> Handle(
         GetDeveloperProfileByTenantQuery request,
         CancellationToken ct
     )
     {
+        if (!MarketplaceTenantScope.CanAccessTenant(currentUser, request.TenantId))
+            return Result.Failure<DeveloperProfileResponse>(
+                Error.NotFound("Developer profile not found for this tenant")
+            );
+
         var profile = await repo.GetByTenantIdAsync(request.TenantId, ct);
         if (profile is null)
             return Result.Failure<DeveloperProfileResponse>(
@@ -124,7 +146,7 @@ public sealed class GetDeveloperProfileByTenantQueryHandler(
                 profile.SupportEmail,
                 profile.Bio,
                 profile.IsVerified,
-                profile.StripeConnectAccountId,
+                MarketplaceTenantScope.ProjectStripeConnectAccountId(profile, currentUser),
                 profile.AppListings?.Count ?? 0,
                 profile.CreatedAt
             )
@@ -372,20 +394,45 @@ public sealed class GetAppCategoryByIdQueryHandler(
 /// </summary>
 public sealed class GetAppSubmissionsQueryHandler(
     IAppSubmissionRepository repo,
-    IIdEncryptionService idEncryption
+    IDeveloperProfileRepository devRepo,
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetAppSubmissionsQuery, Result<PagedResult<AppSubmissionResponse>>>
 {
-    /// <summary>Fetches paginated submissions with optional status filter.</summary>
+    /// <summary>Fetches paginated submissions scoped to the caller's developer profile (or full queue for platform admin).</summary>
     public async Task<Result<PagedResult<AppSubmissionResponse>>> Handle(
         GetAppSubmissionsQuery request,
         CancellationToken ct
     )
     {
+        Guid? developerProfileId = null;
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (callerTenantId.HasValue)
+        {
+            var callerProfile = await devRepo.GetByTenantIdAsync(callerTenantId.Value, ct);
+            if (callerProfile is null)
+                return Result.Success(
+                    new PagedResult<AppSubmissionResponse>([], 0, request.Page, request.PageSize)
+                );
+
+            developerProfileId = callerProfile.Id;
+        }
+        else if (!currentUser.IsSystemProtectedAdmin)
+        {
+            return Result.Failure<PagedResult<AppSubmissionResponse>>(
+                Error.Forbidden(
+                    "Marketplace.TenantContextRequired",
+                    "A valid tenant context or platform administrator role is required to view app submissions."
+                )
+            );
+        }
+
         var (submissions, total) = await repo.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Status,
-            ct
+            ct,
+            developerProfileId
         );
         var items = submissions
             .Select(s => new AppSubmissionResponse(
@@ -411,10 +458,12 @@ public sealed class GetAppSubmissionsQueryHandler(
 /// </summary>
 public sealed class GetAppSubmissionByIdQueryHandler(
     IAppSubmissionRepository repo,
-    IIdEncryptionService idEncryption
+    IDeveloperProfileRepository devRepo,
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetAppSubmissionByIdQuery, Result<AppSubmissionResponse>>
 {
-    /// <summary>Loads the submission with review task and maps to response DTO.</summary>
+    /// <summary>Loads the submission with review task and enforces owning-tenant isolation (D4 NotFound).</summary>
     public async Task<Result<AppSubmissionResponse>> Handle(
         GetAppSubmissionByIdQuery request,
         CancellationToken ct
@@ -423,6 +472,31 @@ public sealed class GetAppSubmissionByIdQueryHandler(
         var s = await repo.GetByIdWithDetailsAsync(request.Id, ct);
         if (s is null)
             return Result.Failure<AppSubmissionResponse>(Error.NotFound("Submission not found"));
+
+        // Avoid joining or querying StrictTenant DeveloperProfile under platform scope
+        // (CurrentTenantId == null), where EF tenant filters and DB-RLS intentionally hide it.
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue)
+        {
+            if (!currentUser.IsSystemProtectedAdmin)
+                return Result.Failure<AppSubmissionResponse>(
+                    Error.NotFound("Submission not found")
+                );
+        }
+        else
+        {
+            var callerProfile = await devRepo.GetByTenantIdAsync(callerTenantId.Value, ct);
+            if (
+                callerProfile is null
+                || s.AppListing is null
+                || callerProfile.Id != s.AppListing.DeveloperProfileId
+            )
+            {
+                return Result.Failure<AppSubmissionResponse>(
+                    Error.NotFound("Submission not found")
+                );
+            }
+        }
 
         return Result.Success(
             new AppSubmissionResponse(
@@ -571,15 +645,26 @@ public sealed class GetAppPurchasesQueryHandler(
 /// </summary>
 public sealed class GetDeveloperPayoutsQueryHandler(
     IDeveloperPayoutRepository repo,
-    IIdEncryptionService idEncryption
+    IDeveloperProfileRepository devRepo,
+    IIdEncryptionService idEncryption,
+    ICurrentUser currentUser
 ) : IRequestHandler<GetDeveloperPayoutsQuery, Result<PagedResult<DeveloperPayoutListResponse>>>
 {
-    /// <summary>Fetches paginated payouts for the specified developer.</summary>
+    /// <summary>Fetches paginated payouts for the specified developer after verifying tenant ownership (D4 NotFound).</summary>
     public async Task<Result<PagedResult<DeveloperPayoutListResponse>>> Handle(
         GetDeveloperPayoutsQuery request,
         CancellationToken ct
     )
     {
+        var profile = await devRepo.GetByIdAsync(request.DeveloperProfileId, ct);
+        if (
+            profile is null
+            || !MarketplaceTenantScope.CanAccessTenant(currentUser, profile.TenantId)
+        )
+            return Result.Failure<PagedResult<DeveloperPayoutListResponse>>(
+                Error.NotFound("Developer profile not found")
+            );
+
         var (payouts, total) = await repo.GetPagedByDeveloperAsync(
             request.DeveloperProfileId,
             request.Page,

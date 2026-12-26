@@ -49,19 +49,25 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
 
     /// <summary>
     /// Returns a paginated list of submissions for the admin review queue.
-    /// Optionally filters by submission status. Sorted by submission date descending.
+    /// Optionally filters by submission status and owning developer profile. Sorted by submission date descending.
     /// </summary>
     public async Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(
         int page,
         int pageSize,
         SubmissionStatus? status,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? developerProfileId = null
     )
     {
         var query = AsNoTracking()
             .Include(s => s.AppListing)
             .Include(s => s.ReviewTask)
             .AsQueryable();
+
+        if (developerProfileId.HasValue)
+            query = query.Where(s =>
+                s.AppListing != null && s.AppListing.DeveloperProfileId == developerProfileId.Value
+            );
 
         if (status.HasValue)
             query = query.Where(s => s.Status == status.Value);

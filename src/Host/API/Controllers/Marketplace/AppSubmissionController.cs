@@ -97,6 +97,7 @@ public class AppSubmissionController(ISender mediator, IIdEncryptionService idEn
 
     /// <summary>Approve a pending submission (auto-publishes the listing)</summary>
     [HttpPost("{id}/approve")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -122,6 +123,7 @@ public class AppSubmissionController(ISender mediator, IIdEncryptionService idEn
 
     /// <summary>Reject a pending submission with mandatory feedback</summary>
     [HttpPost("{id}/reject")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -147,6 +149,7 @@ public class AppSubmissionController(ISender mediator, IIdEncryptionService idEn
 
     /// <summary>Request revisions on a submission with specific feedback</summary>
     [HttpPost("{id}/request-revisions")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
     [PermissionRequired("appsubmissions.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

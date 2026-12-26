@@ -67,7 +67,9 @@ public sealed class UpdateAppCategoryFieldRestrictionTests
         };
         _repository.GetByIdAsync(_categoryId, Arg.Any<CancellationToken>()).Returns(_category);
 
-        _handler = new UpdateAppCategoryCommandHandler(_repository, _unitOfWork);
+        var platformAdmin = Substitute.For<ICurrentUser>();
+        platformAdmin.IsSystemProtectedAdmin.Returns(true);
+        _handler = new UpdateAppCategoryCommandHandler(_repository, platformAdmin, _unitOfWork);
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateAppCategoryCommand, Result<bool>>(
             _restrictedFieldsResolver,

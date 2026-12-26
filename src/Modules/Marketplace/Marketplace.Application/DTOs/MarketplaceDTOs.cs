@@ -27,7 +27,7 @@ public record DeveloperProfileResponse(
     string SupportEmail,
     string Bio,
     bool IsVerified,
-    string StripeConnectAccountId,
+    string? StripeConnectAccountId,
     int AppCount,
     DateTime CreatedAt
 );
