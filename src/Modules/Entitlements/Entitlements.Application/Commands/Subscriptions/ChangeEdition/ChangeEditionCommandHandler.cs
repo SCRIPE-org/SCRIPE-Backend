@@ -247,16 +247,18 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             );
             var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEditionId, ct);
 
-            var oldFeatureIds = oldEditionWithFeatures
-                ?.Features.Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet()
+            var oldFeatureIds =
+                oldEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
                 ?? new HashSet<Guid>();
 
-            var newFeatureIds = newEditionWithFeatures
-                ?.Features.Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet()
+            var newFeatureIds =
+                newEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
                 ?? new HashSet<Guid>();
 
             // Only clean overrides for features in OLD edition NOT in NEW edition
@@ -283,9 +285,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         );
 
         // Ã¢â€ â‚¬Ã¢â€ â‚¬ CALCULATE PRICING (after override cleanup so stale overrides don't leak) Ã¢â€ â‚¬Ã¢â€ â‚¬
-        var effectiveCurrency = request.Currency
-            ?? currentBase?.Currency
-            ?? Core.Domain.Enums.Currency.USD;
+        var effectiveCurrency =
+            request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
         var pricing = await _pricingService.CalculateAsync(
             newEditionId,
             effectiveCurrency,
@@ -482,7 +483,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 Id = Guid.NewGuid(),
                 SubscriptionId = newSubscription.Id,
                 TenantId = tenantId,
-                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                AdminCount = await _resourceCountProvider.GetUserCountAsync(tenantId, ct),
                 RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
                 SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
                 UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),

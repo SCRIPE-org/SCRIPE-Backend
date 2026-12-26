@@ -49,8 +49,8 @@ public sealed class TenantMapModel
     /// <summary>Gets or sets the direct child tenant count.</summary>
     public int ChildCount { get; set; }
 
-    /// <summary>Gets or sets the assigned administrator count.</summary>
-    public int AdminCount { get; set; }
+    /// <summary>Gets or sets the assigned operational user count.</summary>
+    public int UserCount { get; set; }
 
     /// <summary>Gets or sets the active edition name.</summary>
     public string? EditionName { get; set; }

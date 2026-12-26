@@ -18,7 +18,7 @@ public sealed record TenantResponse(
     string? SuspensionReason,
     DateTime CreatedAt,
     int ChildCount,
-    int AdminCount,
+    int UserCount,
     string? EditionName,
     DateTime? EditionEndDate,
     // ── Domain Info ──
