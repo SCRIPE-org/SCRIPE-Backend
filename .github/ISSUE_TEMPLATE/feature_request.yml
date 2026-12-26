@@ -16,7 +16,7 @@ body:
         - Identity
         - Entitlements
         - OrganizationCore
-        - PartyKernel
+        - Contacts
         - Hrms
     validations:
       required: true
