@@ -4,11 +4,11 @@ using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.UserGroup;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -139,7 +139,7 @@ public sealed class UserGroupsConcurrencyForwardingTests
         );
         byte[] rowVersion = [7, 6, 5, 4];
 
-        var updateResult = await controller.UpdateAdmin(
+        var updateResult = await controller.UpdateUser(
             "enc-admin",
             new UpdateUserRequest("A", "B", null, null, null, true) { RowVersion = rowVersion }
         );

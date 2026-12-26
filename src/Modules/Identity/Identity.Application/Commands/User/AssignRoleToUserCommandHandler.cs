@@ -150,11 +150,7 @@ public sealed class AssignRoleToUserCommandHandler
             ct
         );
         if (
-            !AdminMutationScopeGuard.CanMutateRoleTenant(
-                _currentUser,
-                tenantId,
-                accessibleTenantIds
-            )
+            !UserMutationScopeGuard.CanMutateRoleTenant(_currentUser, tenantId, accessibleTenantIds)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));

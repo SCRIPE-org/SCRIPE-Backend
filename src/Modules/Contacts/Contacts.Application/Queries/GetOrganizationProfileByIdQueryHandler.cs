@@ -1,27 +1,27 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyOrganizationByIdQuery
+/// Handler for GetOrganizationProfileByIdQuery
 /// </summary>
-public sealed class GetPartyOrganizationByIdQueryHandler
-    : IRequestHandler<GetPartyOrganizationByIdQuery, Result<PartyOrganizationResponse>>
+public sealed class GetOrganizationProfileByIdQueryHandler
+    : IRequestHandler<GetOrganizationProfileByIdQuery, Result<OrganizationProfileResponse>>
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetPartyOrganizationByIdQueryHandler(
-        IPartyOrganizationRepository repository,
+    public GetOrganizationProfileByIdQueryHandler(
+        IOrganizationProfileRepository repository,
         SecureIdMapper ids,
         ILocalizer localizer,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -33,8 +33,8 @@ public sealed class GetPartyOrganizationByIdQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PartyOrganizationResponse>> Handle(
-        GetPartyOrganizationByIdQuery request,
+    public async Task<Result<OrganizationProfileResponse>> Handle(
+        GetOrganizationProfileByIdQuery request,
         CancellationToken ct
     )
     {

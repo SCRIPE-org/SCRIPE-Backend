@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -37,17 +38,33 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
     /// </summary>
     public override async Task OnConnectedAsync()
     {
+        // Personal notification streams are only for authenticated operational User principals.
+        if (
+            Context.User?.Identity?.IsAuthenticated != true
+            || !AccountPrincipalTypes.TryReadSessionPrincipal(
+                Context.User,
+                out var isOperationalUser
+            )
+            || !isOperationalUser
+            // PATs carry the owner's family and admin claims but have independent scopes.
+            || Context.User.HasClaim("auth_method", "pat")
+            || Context.User.HasClaim("auth_method", "api_key")
+        )
+        {
+            Context.Abort();
+            return;
+        }
+
         var userId = GetUserId();
         if (userId.HasValue)
         {
             var tenantId = GetTenantId();
             var groupName = HubGroupNames.ForNotificationUser(tenantId, userId.Value);
+            await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
             if (Context.Items is not null)
             {
                 Context.Items[NotificationGroupItemKey] = groupName;
             }
-
-            await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
             _logger.LogDebug(
                 "NotificationHub: {ConnectionId} joined tenant-isolated group {GroupName}",
                 Context.ConnectionId,
@@ -58,6 +75,11 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
             var count = await _notificationService.GetUnreadCountAsync(userId.Value, tenantId);
             await Clients.Caller.UnreadCountUpdated(count);
         }
+        else
+        {
+            Context.Abort();
+            return;
+        }
 
         await base.OnConnectedAsync();
     }
@@ -67,22 +89,19 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
     /// </summary>
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var userId = GetUserId();
-        if (userId.HasValue)
+        // Only remove groups recorded after a successful join.
+        if (
+            Context.Items is not null
+            && Context.Items.TryGetValue(NotificationGroupItemKey, out var stored)
+            && stored is string storedGroup
+            && !string.IsNullOrWhiteSpace(storedGroup)
+        )
         {
-            var groupName =
-                Context.Items is not null
-                && Context.Items.TryGetValue(NotificationGroupItemKey, out var stored)
-                && stored is string storedGroup
-                && !string.IsNullOrWhiteSpace(storedGroup)
-                    ? storedGroup
-                    : HubGroupNames.ForNotificationUser(GetTenantId(), userId.Value);
-
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, storedGroup);
             _logger.LogDebug(
                 "NotificationHub: {ConnectionId} left tenant-isolated group {GroupName}",
                 Context.ConnectionId,
-                groupName
+                storedGroup
             );
         }
 

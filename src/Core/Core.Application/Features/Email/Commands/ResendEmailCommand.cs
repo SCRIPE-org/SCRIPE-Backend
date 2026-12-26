@@ -141,7 +141,7 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
             Body = original.Body,
             Status = EmailDeliveryStatus.Pending,
             ScheduledAt = DateTime.UtcNow,
-            SentByAdminId = _currentUser.Id.Value,
+            SentByUserId = _currentUser.Id.Value,
             TemplateKey = original.TemplateKey,
             RecipientType = original.RecipientType,
             RecipientId = original.RecipientId,

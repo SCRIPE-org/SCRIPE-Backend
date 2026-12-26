@@ -373,9 +373,9 @@ public sealed class DataExchangeFeatureTests
         var auditService = Substitute.For<IAuditService>();
         var blobStorage = new InMemoryTestBlobStorage();
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
         adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var adminPermissionCache = Substitute.For<IAdminPermissionCache>();

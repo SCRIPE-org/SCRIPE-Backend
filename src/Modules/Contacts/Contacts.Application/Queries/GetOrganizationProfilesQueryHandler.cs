@@ -1,28 +1,28 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyOrganizationsQuery
+/// Handler for GetOrganizationProfilesQuery
 /// </summary>
-public sealed class GetPartyOrganizationsQueryHandler
+public sealed class GetOrganizationProfilesQueryHandler
     : IRequestHandler<
-        GetPartyOrganizationsQuery,
-        Result<PagedResult<PartyOrganizationListResponse>>
+        GetOrganizationProfilesQuery,
+        Result<PagedResult<OrganizationProfileListResponse>>
     >
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetPartyOrganizationsQueryHandler(
-        IPartyOrganizationRepository repository,
+    public GetOrganizationProfilesQueryHandler(
+        IOrganizationProfileRepository repository,
         SecureIdMapper ids,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
@@ -32,8 +32,8 @@ public sealed class GetPartyOrganizationsQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<PartyOrganizationListResponse>>> Handle(
-        GetPartyOrganizationsQuery request,
+    public async Task<Result<PagedResult<OrganizationProfileListResponse>>> Handle(
+        GetOrganizationProfilesQuery request,
         CancellationToken ct
     )
     {
@@ -69,7 +69,7 @@ public sealed class GetPartyOrganizationsQueryHandler
             }
         }
 
-        return new PagedResult<PartyOrganizationListResponse>(
+        return new PagedResult<OrganizationProfileListResponse>(
             dtos,
             totalCount,
             request.Page,

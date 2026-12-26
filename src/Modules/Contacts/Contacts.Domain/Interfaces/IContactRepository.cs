@@ -1,10 +1,10 @@
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Interfaces;
 
-public sealed record PartyDirectorySummary(
+public sealed record ContactDirectorySummary(
     string? FullName,
     string? LegalName,
     string? PrimaryPhone,
@@ -48,11 +48,11 @@ public interface IContactRepository : IRepository<Contact, Guid>
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, search, typeFilter, sortBy, searchContactPoints, ct);
 
-    Task<IReadOnlyDictionary<Guid, PartyDirectorySummary>> GetDirectorySummariesAsync(
+    Task<IReadOnlyDictionary<Guid, ContactDirectorySummary>> GetDirectorySummariesAsync(
         IReadOnlyCollection<Guid> contactIds,
         CancellationToken ct = default
     ) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, PartyDirectorySummary>>(
-            new Dictionary<Guid, PartyDirectorySummary>()
+        Task.FromResult<IReadOnlyDictionary<Guid, ContactDirectorySummary>>(
+            new Dictionary<Guid, ContactDirectorySummary>()
         );
 }

@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.Providers;
 /// Admin override and shared admin/tenant pool feature and quota declarations.
 /// Retired Dashboard Builder feature flags were removed under SCRIPE-834;
 /// <c>Identity.DashboardBuilder.AdminOverride.Enabled</c> is retained solely while
-/// <c>AdminSettingsOverridePolicyHelper</c> and <c>Admin.AdminSettingsJson</c> remain live.
+/// <c>UserSettingsOverridePolicyHelper</c> and <c>Admin.AdminSettingsJson</c> remain live.
 /// </summary>
 public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
 {

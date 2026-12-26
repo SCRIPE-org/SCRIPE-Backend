@@ -20,5 +20,5 @@ public interface IRoleAuditService
     Task LogRoleLifecycleAsync(RoleLifecycleAuditEvent evt, CancellationToken ct = default);
 
     /// <summary>Logs a scoped synchronization of all role assignments for an administrator.</summary>
-    Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default);
+    Task LogAdminRolesSyncAsync(UserRolesSyncAuditEvent evt, CancellationToken ct = default);
 }

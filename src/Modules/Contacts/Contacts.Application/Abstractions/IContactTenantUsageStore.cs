@@ -4,7 +4,7 @@ namespace Contacts.Application.Abstractions;
 /// Tracks active Contact roots for quota enforcement. Reservations are persisted with the Contact
 /// mutation by the same Contacts DbContext and SaveChanges transaction.
 /// </summary>
-public interface IPartyTenantUsageStore
+public interface IContactTenantUsageStore
 {
     /// <summary>Atomically stages one usage slot when the tenant is below its effective maximum.</summary>
     Task<bool> TryReserveAsync(Guid tenantId, int maximum, CancellationToken ct = default);

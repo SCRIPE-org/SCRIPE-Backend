@@ -24,7 +24,7 @@ namespace Identity.Application.Tests;
 ///
 /// <para>
 /// <c>identity.admin</c> is a different case as of Wave 4.2 — it IS a lookup target now, served by
-/// <see cref="IdentityAdminLookupProvider"/> and tested next door. The assertions here that name it
+/// <see cref="IdentityUserLookupProvider"/> and tested next door. The assertions here that name it
 /// still hold and still matter, but they now pin CLASS BOUNDARIES rather than an absent capability:
 /// this provider must not answer for admins, because its scope handling assumes a non-nullable tenant
 /// (<c>Admin.TenantId</c> is nullable) and its <c>Project</c> reads <c>User</c>'s own properties
@@ -163,7 +163,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public void It_handles_only_identity_user()
     {
-        // NOT identity.admin -- which IdentityAdminLookupProvider handles instead, because
+        // NOT identity.admin -- which IdentityUserLookupProvider handles instead, because
         // Admin.TenantId is nullable and this class's scope handling and IsActive derivation both
         // assume otherwise. NOT identity.theme: a shared marketplace catalog row with no tenant
         // scoping whatsoever. NOT identity.user-group: safe, but a group is not a person.
@@ -521,7 +521,7 @@ public class IdentityCustomerAccountLookupProviderTests
         // LockoutEnd tracks a transient failed-login lockout, not an admin deactivation, and no DTO
         // renders it. Folding it into IsActive would let a picker publish "this account is currently
         // being brute-forced" to anyone holding customer-accounts.view -- the same reasoning
-        // IdentityAdminLookupProvider applies to Admin.LockoutEnd.
+        // IdentityUserLookupProvider applies to Admin.LockoutEnd.
         var user = MakeUser("Sara", "Nabil");
         user.LockoutEnd = DateTime.UtcNow.AddHours(1);
         _users

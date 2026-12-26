@@ -13,6 +13,6 @@ public static partial class DependencyInjection
     private static void AddIdentityRuntimeSecurity(this IServiceCollection services)
     {
         services.AddScoped<IPersonalAccessTokenAuthenticator, PersonalAccessTokenAuthenticator>();
-        services.AddScoped<IAdminCidrAllowlistEvaluator, AdminCidrAllowlistService>();
+        services.AddScoped<IUserCidrAllowlistEvaluator, UserCidrAllowlistService>();
     }
 }

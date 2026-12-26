@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Response DTO for an active admin session
+/// Response DTO for an active operational user session
 /// </summary>
 public sealed record ActiveSessionResponse(
     string Id,
@@ -11,5 +11,5 @@ public sealed record ActiveSessionResponse(
     DateTime ExpiresAt,
     bool IsCurrent,
     bool IsImpersonated = false,
-    string? ImpersonatorAdminId = null
+    string? ImpersonatorUserId = null
 );

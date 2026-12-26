@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyChildIdBoundaryTests
+public sealed class ContactChildIdBoundaryTests
 {
     private readonly IIdEncryptionService _ids = new IdEncryptionService(
         Options.Create(new IdEncryptionOptions())
@@ -39,8 +39,8 @@ public sealed class PartyChildIdBoundaryTests
         var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
-            GetPartyRoleByIdQuery query => query.Id,
-            GetPartyRelationshipByIdQuery query => query.Id,
+            GetContactRoleByIdQuery query => query.Id,
+            GetContactRelationshipByIdQuery query => query.Id,
             GetMergeCandidateByIdQuery query => query.Id,
             _ => throw new InvalidOperationException("Unexpected dispatch"),
         };
@@ -71,11 +71,11 @@ public sealed class PartyChildIdBoundaryTests
         var request = Assert.Single(innerCalls);
         switch (request)
         {
-            case UpdatePartyRoleCommand command:
+            case UpdateContactRoleCommand command:
                 Assert.Equal(id, command.Id);
                 Assert.Equal(first, command.ContactId);
                 break;
-            case UpdatePartyRelationshipCommand command:
+            case UpdateContactRelationshipCommand command:
                 Assert.Equal(id, command.Id);
                 Assert.Equal(first, command.SourceContactId);
                 Assert.Equal(second, command.TargetContactId);
@@ -105,8 +105,8 @@ public sealed class PartyChildIdBoundaryTests
         var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
-            DeletePartyRoleCommand command => command.Id,
-            DeletePartyRelationshipCommand command => command.Id,
+            DeleteContactRoleCommand command => command.Id,
+            DeleteContactRelationshipCommand command => command.Id,
             DeleteMergeCandidateCommand command => command.Id,
             _ => throw new InvalidOperationException("Unexpected dispatch"),
         };
@@ -229,17 +229,17 @@ public sealed class PartyChildIdBoundaryTests
             );
 
         sender
-            .Send(Arg.Any<CreatePartyRoleCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreateContactRoleCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyRoleCommand>());
+                innerCalls.Add(ci.Arg<CreateContactRoleCommand>());
                 return Result.Success(CreatedId);
             });
         sender
-            .Send(Arg.Any<CreatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreateContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<CreateContactRelationshipCommand>());
                 return Result.Success(CreatedId);
             });
         sender
@@ -250,17 +250,17 @@ public sealed class PartyChildIdBoundaryTests
                 return Result.Success(CreatedId);
             });
         sender
-            .Send(Arg.Any<UpdatePartyRoleCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdateContactRoleCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyRoleCommand>());
+                innerCalls.Add(ci.Arg<UpdateContactRoleCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<UpdatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdateContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<UpdateContactRelationshipCommand>());
                 return Result.Success();
             });
         sender
@@ -271,17 +271,17 @@ public sealed class PartyChildIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyRoleCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteContactRoleCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyRoleCommand>());
+                innerCalls.Add(ci.Arg<DeleteContactRoleCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<DeleteContactRelationshipCommand>());
                 return Result.Success();
             });
         sender
@@ -292,12 +292,12 @@ public sealed class PartyChildIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<GetPartyRoleByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetContactRoleByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyRoleByIdQuery>());
+                innerCalls.Add(ci.Arg<GetContactRoleByIdQuery>());
                 return Result.Success(
-                    new PartyRoleResponse(
+                    new ContactRoleResponse(
                         "mapped-encrypted-id",
                         "parent-token",
                         "Payer",
@@ -309,12 +309,12 @@ public sealed class PartyChildIdBoundaryTests
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyRelationshipByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetContactRelationshipByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyRelationshipByIdQuery>());
+                innerCalls.Add(ci.Arg<GetContactRelationshipByIdQuery>());
                 return Result.Success(
-                    new PartyRelationshipResponse(
+                    new ContactRelationshipResponse(
                         "mapped-encrypted-id",
                         "source-token",
                         "target-token",
@@ -359,40 +359,40 @@ public sealed class PartyChildIdBoundaryTests
         {
             ("role", "read") => new ContactRolesController(sender).GetById(id),
             ("role", "create") => new ContactRolesController(sender).Create(
-                new CreatePartyRoleRequest
+                new CreateContactRoleRequest
                 {
                     ContactId = first,
-                    RoleType = PartyRoleType.Payer,
+                    RoleType = ContactRoleType.Payer,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
             ("role", "update") => new ContactRolesController(sender).Update(
                 id,
-                new UpdatePartyRoleRequest
+                new UpdateContactRoleRequest
                 {
                     ContactId = first,
-                    RoleType = PartyRoleType.Payer,
+                    RoleType = ContactRoleType.Payer,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
             ("role", "delete") => new ContactRolesController(sender).Delete(id),
             ("relationship", "read") => new ContactRelationshipsController(sender).GetById(id),
             ("relationship", "create") => new ContactRelationshipsController(sender).Create(
-                new CreatePartyRelationshipRequest
+                new CreateContactRelationshipRequest
                 {
                     SourceContactId = first,
                     TargetContactId = second,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
             ("relationship", "update") => new ContactRelationshipsController(sender).Update(
                 id,
-                new UpdatePartyRelationshipRequest
+                new UpdateContactRelationshipRequest
                 {
                     SourceContactId = first,
                     TargetContactId = second,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),

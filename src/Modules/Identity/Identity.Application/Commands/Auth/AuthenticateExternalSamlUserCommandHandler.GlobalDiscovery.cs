@@ -3,7 +3,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -123,7 +123,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return await EvaluateCandidateAsync(provider, request, email, platformAdmin, ct);
         }
 
-        var trusted = new List<(AdminEntity Admin, ExternalLogin? Login, bool NeedsLink)>();
+        var trusted = new List<(DomainUser Admin, ExternalLogin? Login, bool NeedsLink)>();
         var sawSubjectMismatch = false;
 
         foreach (var candidate in crossTenant.Where(a => !a.IsDeleted))
@@ -214,7 +214,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string email,
-        AdminEntity candidate,
+        DomainUser candidate,
         CancellationToken ct
     )
     {

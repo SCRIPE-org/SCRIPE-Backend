@@ -232,7 +232,7 @@ public sealed class TenantSuperAdminPriorityTests
             signupPasswordValidator,
             Substitute.For<IPasswordMutationService>(),
             unitOfWork,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             idEncryption,
             Substitute.For<IEmailSender>(),

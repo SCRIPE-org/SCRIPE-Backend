@@ -17,7 +17,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         IDictionary<string, CustomerAccount> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
-            Guid UserId,
+            Guid CustomerAccountId,
             string Email,
             string Username,
             string RawToken
@@ -113,7 +113,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 row.ExternalKey,
                 "DUPLICATE_NATURAL_KEY",
                 "Username",
-                "A user with this username or email already exists."
+                "A customer account with this username or email already exists."
             );
         if (context.Mode == DataExchangeImportMode.Update && existing is null)
             return new DataExchangeRowOutcome(
@@ -124,7 +124,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 row.ExternalKey,
                 "RECORD_NOT_FOUND",
                 "Username",
-                "Matching tenant user was not found for Update mode."
+                "Matching tenant customer account was not found for Update mode."
             );
 
         DateTime? birthDate = null;

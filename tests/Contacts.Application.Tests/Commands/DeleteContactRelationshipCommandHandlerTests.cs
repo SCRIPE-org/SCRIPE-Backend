@@ -1,31 +1,31 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class DeletePartyRelationshipCommandHandlerTests
+public sealed class DeleteContactRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly DeletePartyRelationshipCommandHandler _handler;
+    private readonly DeleteContactRelationshipCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public DeletePartyRelationshipCommandHandlerTests()
+    public DeleteContactRelationshipCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new DeletePartyRelationshipCommandHandler(
+        _handler = new DeleteContactRelationshipCommandHandler(
             _repository,
             _unitOfWork,
             _l,
@@ -38,7 +38,7 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRelationshipCommand(decryptedGuid);
+        var command = new DeleteContactRelationshipCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository
@@ -59,7 +59,7 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyRelationshipCommand(Guid.Empty);
+        var command = new DeleteContactRelationshipCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -77,7 +77,7 @@ public sealed class DeletePartyRelationshipCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRelationshipCommand(decryptedGuid);
+        var command = new DeleteContactRelationshipCommand(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

@@ -3,7 +3,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// ContactRole list response DTO (used in paginated lists)
 /// </summary>
-public sealed record PartyRoleListResponse(
+public sealed record ContactRoleListResponse(
     string Id,
     string ContactId,
     string RoleType,

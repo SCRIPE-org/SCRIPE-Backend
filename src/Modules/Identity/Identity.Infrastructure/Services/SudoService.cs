@@ -44,7 +44,7 @@ public sealed partial class SudoService : ISudoService
 
     private readonly IDistributedCache _distributedCache;
     private readonly IUserRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -69,7 +69,7 @@ public sealed partial class SudoService : ISudoService
     public SudoService(
         IDistributedCache distributedCache,
         IUserRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,

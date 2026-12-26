@@ -16,7 +16,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -48,7 +48,7 @@ public sealed partial class UserLoginCommandHandler
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecurityOptions _securityOptions;
@@ -75,7 +75,7 @@ public sealed partial class UserLoginCommandHandler
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         IOptions<SecurityOptions> securityOptions,

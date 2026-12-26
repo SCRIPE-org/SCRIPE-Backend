@@ -67,7 +67,7 @@ public sealed class UpdateCurrentAdminSettingsCommandHandler
 
         var targetTenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId;
         if (
-            await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+            await UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
                 targetTenantId,
                 request.AdminSettingsJson,
                 _featureChecker,

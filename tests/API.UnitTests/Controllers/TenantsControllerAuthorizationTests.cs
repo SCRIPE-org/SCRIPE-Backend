@@ -48,7 +48,7 @@ public sealed class TenantsControllerAuthorizationTests
             SuspensionReason: null,
             CreatedAt: DateTime.UtcNow,
             ChildCount: 0,
-            AdminCount: 1,
+            UserCount: 1,
             EditionName: "Free",
             EditionEndDate: null
         );

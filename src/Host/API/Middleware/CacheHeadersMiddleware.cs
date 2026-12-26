@@ -17,7 +17,7 @@ public sealed partial class CacheHeadersMiddleware
         "/api/files/videos",
         "/api/files/pdfs",
         "/api/files/profile-images",
-        "/api/files/admin-images",
+        "/api/files/user-images",
     ];
 
     private static readonly string[] SessionCookieNames =
@@ -135,8 +135,9 @@ public sealed partial class CacheHeadersMiddleware
         || AdminChangePasswordPathRegex().IsMatch(path);
 
     private static bool IsPrivateMediaOrDownloadPath(string path) =>
-        Array.Exists(PrivateMediaPrefixes, prefix =>
-            path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        Array.Exists(
+            PrivateMediaPrefixes,
+            prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         ) || DownloadsApiRegex().IsMatch(path);
 
     private static bool IsApiOrPrivateMediaPath(string path) =>

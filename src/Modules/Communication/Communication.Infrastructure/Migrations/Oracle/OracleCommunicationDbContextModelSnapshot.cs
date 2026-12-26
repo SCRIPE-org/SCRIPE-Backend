@@ -657,9 +657,9 @@ namespace Communication.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("SENT_AT");
 
-                    b.Property<Guid>("SentByAdminId")
+                    b.Property<Guid>("SentByUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("SENT_BY_ADMIN_ID");
+                        .HasColumnName("SENT_BY_USER_ID");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")

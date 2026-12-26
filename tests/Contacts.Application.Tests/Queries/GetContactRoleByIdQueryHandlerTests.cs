@@ -1,37 +1,37 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class GetPartyRoleByIdQueryHandlerTests
+public sealed class GetContactRoleByIdQueryHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly GetPartyRoleByIdQueryHandler _handler;
+    private readonly GetContactRoleByIdQueryHandler _handler;
 
-    public GetPartyRoleByIdQueryHandlerTests()
+    public GetContactRoleByIdQueryHandlerTests()
     {
-        _handler = new GetPartyRoleByIdQueryHandler(_repository, _ids, _l);
+        _handler = new GetContactRoleByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRoleByIdQuery(decryptedGuid);
+        var query = new GetContactRoleByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = existingEntity.ToResponse(_ids);
 
@@ -48,7 +48,7 @@ public sealed class GetPartyRoleByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var query = new GetPartyRoleByIdQuery(Guid.Empty);
+        var query = new GetContactRoleByIdQuery(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -60,7 +60,7 @@ public sealed class GetPartyRoleByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRoleByIdQuery(decryptedGuid);
+        var query = new GetContactRoleByIdQuery(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

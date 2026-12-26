@@ -15,8 +15,8 @@ using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace API.UnitTests.Security;
@@ -74,7 +74,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             Name = "Club A",
             IsActive = true,
         };
-        var admin = new AdminEntity
+        var admin = new DomainUser
         {
             Id = Guid.NewGuid(),
             Username = "admin-a",
@@ -145,7 +145,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),

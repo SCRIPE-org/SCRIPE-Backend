@@ -17,7 +17,7 @@ public record DsrApprovedEvent(
     Guid TenantId,
     Guid SubjectId,
     string RequestType,
-    Guid ApprovedByAdminId
+    Guid ApprovedByUserId
 ) : DomainEvent;
 
 /// <summary>

@@ -19,7 +19,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
     private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
@@ -28,8 +28,8 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly UserLandingResolutionService? _landingResolutionService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedWorkspacesQueryHandler"/>.
@@ -40,7 +40,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
         IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,
@@ -49,8 +49,8 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
-        AdminLandingResolutionService? landingResolutionService = null
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
+        UserLandingResolutionService? landingResolutionService = null
     )
     {
         _workspaceRepository = workspaceRepository;
@@ -112,11 +112,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             ct
         );
 
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
-        var isSuperAdminImmune = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
+        var isSuperAdminImmune = UserLandingResolutionService.ComputeIsSuperAdminImmune(
             evaluation,
             adminTenantId,
             _currentUser.ClaimTenantId,

@@ -22,7 +22,7 @@ public static class DependencyInjection
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
         services.AddScoped<LandingTargetValidator>();
-        services.AddScoped<AdminLandingResolutionService>();
+        services.AddScoped<UserLandingResolutionService>();
         services.AddScoped<IWorkspaceEntryDiagnosticsService, WorkspaceEntryDiagnosticsService>();
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluator,
@@ -75,7 +75,7 @@ public static class DependencyInjection
         // deliberately ignores the ambient tenant filter where the user one does not, and the two
         // projections derive IsActive from different columns. Both are registered against the same
         // service type; EntityLookupRegistry resolves whichever declares the requested key.
-        services.AddScoped<IEntityLookupProvider, IdentityAdminLookupProvider>();
+        services.AddScoped<IEntityLookupProvider, IdentityUserLookupProvider>();
 
         // ── Tier 1 field-level security (cross-module, R6) ──────────────────────
         services.AddScoped<IFieldRestrictionQuery, FieldRestrictionQueryService>();

@@ -369,7 +369,7 @@ public sealed class RuntimeSecurityEnforcementTests
         var admin = await adminRepo.GetWithRolesAsync(delegateId);
         admin.Should().NotBeNull();
 
-        var tokenData = new AdminSecurityService().ExtractTokenData(admin!);
+        var tokenData = new UserSecurityService().ExtractTokenData(admin!);
         tokenData.Permissions.Should().Contain("venue.view");
         tokenData.Permissions.Should().Contain("venue.update");
         tokenData.Permissions.Should().Contain("bookings.override");
@@ -412,7 +412,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 }
             );
 
-        var cidrEvaluator = Substitute.For<IAdminCidrAllowlistEvaluator>();
+        var cidrEvaluator = Substitute.For<IUserCidrAllowlistEvaluator>();
         var sender = Substitute.For<ISender>();
         sender
             .Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())

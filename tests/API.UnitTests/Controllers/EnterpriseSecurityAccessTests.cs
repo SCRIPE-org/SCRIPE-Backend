@@ -469,7 +469,7 @@ public sealed class EnterpriseSecurityAccessTests
         IAccountRevocationCache revocationCache,
         Guid accountId,
         DateTime issuedAtUtc,
-        Guid? impersonatorAdminId = null
+        Guid? impersonatorUserId = null
     )
     {
         var services = new ServiceCollection();
@@ -504,9 +504,9 @@ public sealed class EnterpriseSecurityAccessTests
             new("admin", "true"),
             new(JwtRegisteredClaimNames.Jti, "jti-helper-test"),
         };
-        if (impersonatorAdminId.HasValue)
+        if (impersonatorUserId.HasValue)
         {
-            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+            claims.Add(new Claim("imp", impersonatorUserId.Value.ToString("D")));
         }
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         var scheme = new AuthenticationScheme(

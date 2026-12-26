@@ -1,26 +1,26 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRoleByIdQuery
+/// Handler for GetContactRoleByIdQuery
 /// </summary>
-public sealed class GetPartyRoleByIdQueryHandler
-    : IRequestHandler<GetPartyRoleByIdQuery, Result<PartyRoleResponse>>
+public sealed class GetContactRoleByIdQueryHandler
+    : IRequestHandler<GetContactRoleByIdQuery, Result<ContactRoleResponse>>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
-    public GetPartyRoleByIdQueryHandler(
-        IPartyRoleRepository repository,
+    public GetContactRoleByIdQueryHandler(
+        IContactRoleRepository repository,
         SecureIdMapper ids,
         ILocalizer localizer
     )
@@ -30,8 +30,8 @@ public sealed class GetPartyRoleByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyRoleResponse>> Handle(
-        GetPartyRoleByIdQuery request,
+    public async Task<Result<ContactRoleResponse>> Handle(
+        GetContactRoleByIdQuery request,
         CancellationToken ct
     )
     {

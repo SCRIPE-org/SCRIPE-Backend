@@ -24,7 +24,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
     : IRequestHandler<CompletePasskeyRegistrationCommand, Result<PasskeyRegistrationResult>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -43,7 +43,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
     /// </summary>
     public CompletePasskeyRegistrationHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,

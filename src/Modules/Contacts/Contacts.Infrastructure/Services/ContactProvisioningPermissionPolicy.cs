@@ -7,7 +7,7 @@ namespace Contacts.Infrastructure.Services;
 /// Maps party-kernel capabilities and authorized integration caller scopes without scattering
 /// module permission strings across persistence write helpers.
 /// </summary>
-internal static class PartyProvisioningPermissionPolicy
+internal static class ContactProvisioningPermissionPolicy
 {
     private static readonly string[] PersonCapabilityPermissions =
     [

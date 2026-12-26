@@ -145,7 +145,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             uow,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),

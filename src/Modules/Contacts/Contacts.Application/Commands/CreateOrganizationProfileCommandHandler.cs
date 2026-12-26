@@ -1,29 +1,29 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyOrganizationCommand
+/// Handler for CreateOrganizationProfileCommand
 /// </summary>
-public sealed class CreatePartyOrganizationCommandHandler
-    : IRequestHandler<CreatePartyOrganizationCommand, Result<Guid>>
+public sealed class CreateOrganizationProfileCommandHandler
+    : IRequestHandler<CreateOrganizationProfileCommand, Result<Guid>>
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyOrganizationCommandHandler(
-        IPartyOrganizationRepository repository,
+    public CreateOrganizationProfileCommandHandler(
+        IOrganizationProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -38,7 +38,7 @@ public sealed class CreatePartyOrganizationCommandHandler
     }
 
     public async Task<Result<Guid>> Handle(
-        CreatePartyOrganizationCommand request,
+        CreateOrganizationProfileCommand request,
         CancellationToken ct
     )
     {
@@ -60,7 +60,7 @@ public sealed class CreatePartyOrganizationCommandHandler
 
         // Type invariant: OrganizationProfile is the Organization-side child table. Without this,
         // a Type=Person party could acquire an Organization child row (and vice versa via
-        // CreatePartyPersonCommandHandler), even though ContactType models the two as mutually
+        // CreatePersonProfileCommandHandler), even though ContactType models the two as mutually
         // exclusive.
         if (party.Type != ContactType.Organization)
         {
@@ -70,11 +70,14 @@ public sealed class CreatePartyOrganizationCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyOrganizationConfiguration.cs)
+        // Pre-empt the DB's real unique index on ContactId (OrganizationProfileConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         if (await _repository.ContactIdExistsAsync(request.ContactId, tenantId.Value, ct: ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("organizationProfile"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("organizationProfile")
+            );
         }
 
         var entity = new OrganizationProfile

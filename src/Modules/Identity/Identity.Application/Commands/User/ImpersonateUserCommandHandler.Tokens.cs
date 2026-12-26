@@ -20,7 +20,7 @@ public sealed partial class ImpersonateUserCommandHandler
             admin.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            impersonatorAdminId: effectiveImpersonatorId
+            impersonatorUserId: effectiveImpersonatorId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshToken = new RefreshToken

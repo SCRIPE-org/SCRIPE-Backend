@@ -1,0 +1,26 @@
+using System.Linq.Expressions;
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Specifications;
+
+/// <summary>
+/// Filters non-deleted <see cref="AdminRole"/> entities excluding a specific role.
+/// </summary>
+public sealed class UserRoleExcludingRoleSpec : Specification<UserRole>
+{
+    private readonly Guid _excludedRoleId;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserRoleExcludingRoleSpec"/>.
+    /// </summary>
+    /// <param name="excludedRoleId">The role identifier to exclude from results.</param>
+    public UserRoleExcludingRoleSpec(Guid excludedRoleId) => _excludedRoleId = excludedRoleId;
+
+    /// <summary>
+    /// Builds the predicate expression matching non-deleted admin role assignments excluding the specified role.
+    /// </summary>
+    /// <returns>An expression matching <see cref="AdminRole"/> entities other than the excluded role.</returns>
+    public override Expression<Func<UserRole, bool>> ToExpression() =>
+        ar => !ar.IsDeleted && ar.RoleId != _excludedRoleId;
+}

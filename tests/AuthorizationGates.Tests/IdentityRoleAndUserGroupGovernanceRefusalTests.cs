@@ -13,7 +13,6 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Authorization;
-using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 using UserGroupEntity = Identity.Domain.Entities.UserGroup;
@@ -34,11 +33,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     private readonly PassthroughLocalizer _l = new();
     private readonly FakeIdEncryptionService _enc = new();
 
-    private static AdminEntity AdminWithPriority(
-        Guid adminId,
-        int priority,
-        bool isActiveRole = true
-    )
+    private static User AdminWithPriority(Guid adminId, int priority, bool isActiveRole = true)
     {
         var role = new RoleEntity
         {
@@ -51,7 +46,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             IsActive = isActiveRole,
             IsDeleted = false,
         };
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = adminId,
             TenantId = TenantA,

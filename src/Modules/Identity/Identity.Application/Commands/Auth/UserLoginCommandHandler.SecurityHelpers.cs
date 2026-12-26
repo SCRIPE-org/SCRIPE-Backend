@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -28,7 +28,7 @@ public partial class UserLoginCommandHandler
     }
 
     private async Task<Result<TokenResponse>> IssueLegacyDirectAdminSessionAsync(
-        AdminEntity admin,
+        DomainUser admin,
         UserLoginCommand request,
         long dbQueryMs,
         long pwdHashMs,
@@ -118,7 +118,7 @@ public partial class UserLoginCommandHandler
     }
 
     private WorkspaceChoiceDto ToWorkspaceChoiceDto(
-        AdminEntity admin,
+        DomainUser admin,
         bool pwdVerified,
         bool isLocked,
         DateTime? lockedUntil

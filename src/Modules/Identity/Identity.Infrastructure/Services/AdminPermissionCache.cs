@@ -19,7 +19,7 @@ namespace Identity.Infrastructure.Services;
 /// - PRIMED on login, token refresh, impersonation (via <see cref="PrimeCache"/>)
 /// - INVALIDATED on role/permission changes (via <see cref="InvalidateAdmin"/> / <see cref="InvalidateByRole"/>)
 /// - AUTO-EXPIRES after 10 minutes (sliding) / 30 minutes (absolute)
-/// - CACHE MISS loads from DB via <see cref="IUserRepository"/> and <see cref="IAdminSecurityService"/>
+/// - CACHE MISS loads from DB via <see cref="IUserRepository"/> and <see cref="IUserSecurityService"/>
 /// </summary>
 public sealed partial class AdminPermissionCache : IAdminPermissionCache
 {

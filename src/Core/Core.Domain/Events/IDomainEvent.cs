@@ -17,17 +17,17 @@ namespace Core.Domain.Events;
 /// Example:
 /// <code>
 /// // Domain event
-/// public sealed record AdminCreatedEvent(Guid AdminId, string Email) : DomainEvent;
+/// public sealed record UserCreatedEvent(Guid AdminId, string Email) : DomainEvent;
 ///
 /// // Handler — no adapter needed
-/// public sealed class AdminCreatedEventHandler : INotificationHandler&lt;AdminCreatedEvent&gt;
+/// public sealed class UserCreatedEventHandler : INotificationHandler&lt;UserCreatedEvent&gt;
 /// {
-///     public async Task Handle(AdminCreatedEvent notification, CancellationToken ct)
+///     public async Task Handle(UserCreatedEvent notification, CancellationToken ct)
 ///         => await _emailService.SendWelcomeEmailAsync(notification.Email, ct);
 /// }
 ///
 /// // Publishing — direct, no wrapper
-/// await _publisher.Publish(new AdminCreatedEvent(admin.Id, admin.Email), ct);
+/// await _publisher.Publish(new UserCreatedEvent(admin.Id, admin.Email), ct);
 /// </code>
 /// </para>
 /// </summary>

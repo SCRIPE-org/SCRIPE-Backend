@@ -25,7 +25,7 @@ namespace Compliance.Application.Tests;
 /// never ran and the DSR genuinely never changed.
 ///
 /// Only <see cref="ReviewDsrCommand.Resolution"/> is exercised as a restriction candidate.
-/// <see cref="ReviewDsrCommand.ReviewingAdminId"/> is deliberately NOT tested as restrictable --
+/// <see cref="ReviewDsrCommand.ReviewingUserId"/> is deliberately NOT tested as restrictable --
 /// <c>ComplianceDsrController.ReviewDsr</c> always constructs it from <c>currentUser.Id</c>
 /// (never from the request DTO, confirmed by reading the controller action), so it is a real
 /// non-empty Guid on every call and marking it restricted would block the endpoint outright with
@@ -47,7 +47,7 @@ public sealed class ReviewDsrFieldRestrictionTests
 
     private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid DsrId = Guid.NewGuid();
-    private static readonly Guid ReviewingAdminId = Guid.NewGuid();
+    private static readonly Guid ReviewingUserId = Guid.NewGuid();
     private const string OriginalResolution = "original resolution";
 
     public ReviewDsrFieldRestrictionTests()
@@ -59,7 +59,7 @@ public sealed class ReviewDsrFieldRestrictionTests
         {
             Id = DsrId,
             TenantId = TenantId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectId = Guid.NewGuid(),
             SubjectEmail = "subject@example.test",
             RequestType = DsrRequestType.Export,
@@ -94,7 +94,7 @@ public sealed class ReviewDsrFieldRestrictionTests
         );
 
     private static ReviewDsrCommand Command(string? resolution) =>
-        new(DsrId, true, ReviewingAdminId, resolution);
+        new(DsrId, true, ReviewingUserId, resolution);
 
     // (a) Resolution restricted, real value sent -> Forbidden, DSR unchanged, no save.
     [Fact]

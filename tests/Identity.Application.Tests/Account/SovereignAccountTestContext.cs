@@ -4,8 +4,8 @@ using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -28,7 +28,7 @@ public sealed class SovereignAccountTestContext
     public IUserRepository AdminRepo { get; } = Substitute.For<IUserRepository>();
 
     /// <summary>Gets the substituted passkey repository.</summary>
-    public IAdminPasskeyRepository PasskeyRepo { get; } = Substitute.For<IAdminPasskeyRepository>();
+    public IUserPasskeyRepository PasskeyRepo { get; } = Substitute.For<IUserPasskeyRepository>();
 
     /// <summary>Gets the substituted WebAuthn challenge repository.</summary>
     public IWebAuthnChallengeRepository ChallengeRepo { get; } =

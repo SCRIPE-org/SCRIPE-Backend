@@ -1,27 +1,27 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.Contact;
 
-public sealed class GetPartyByIdQueryHandlerTests
+public sealed class GetContactByIdQueryHandlerTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetContactByIdQueryHandler _handler;
 
-    public GetPartyByIdQueryHandlerTests()
+    public GetContactByIdQueryHandlerTests()
     {
         _handler = new GetContactByIdQueryHandler(_repository, _ids, _l);
     }

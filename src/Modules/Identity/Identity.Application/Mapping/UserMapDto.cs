@@ -37,15 +37,15 @@ public sealed class UserMapDto
     public bool IsActive { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp of the last login.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityNullableDateTime))]
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>Gets or sets the UTC creation timestamp.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityDateTime))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp of the last modification.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityNullableDateTime))]
     public DateTime? ModifiedAt { get; set; }
 
     /// <summary>Gets or sets internal notes for the admin.</summary>
@@ -53,11 +53,11 @@ public sealed class UserMapDto
     public string? Notes { get; set; }
 
     /// <summary>Gets or sets assigned roles.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityRoles))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityRoles))]
     public IReadOnlyList<UserRoleResponse> Roles { get; set; } = [];
 
     /// <summary>Gets or sets resolved permission codes.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityStrings))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityStrings))]
     public IReadOnlyList<string> Permissions { get; set; } = [];
 
     /// <summary>Gets or sets the encrypted tenant identifier.</summary>
@@ -79,11 +79,11 @@ public sealed class UserMapDto
     public bool IsTwoFactorEnabled { get; set; }
 
     /// <summary>Gets or sets the number of remaining 2FA backup codes.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityNullableInt))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityNullableInt))]
     public int? BackupCodesRemaining { get; set; }
 
     /// <summary>Gets or sets restricted field metadata per resource.</summary>
-    [AstraValueConverter(typeof(AdminMaps), nameof(AdminMaps.IdentityRestrictedFields))]
+    [AstraValueConverter(typeof(UserMaps), nameof(UserMaps.IdentityRestrictedFields))]
     public IReadOnlyDictionary<string, List<string>>? RestrictedFields { get; set; }
 
     /// <summary>Gets or sets the operational staff code.</summary>

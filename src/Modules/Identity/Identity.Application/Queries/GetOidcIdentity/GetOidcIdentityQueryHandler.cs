@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.GetOidcIdentity;
 
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetOidcIdentityQuery"/> query.
-/// Validates the refresh token and verifies that the associated Admin or User is active,
+/// Validates the refresh token and verifies that the associated User or CustomerAccount is active,
 /// not soft-deleted, not locked out, and belongs to an active non-suspended tenant.
 /// </summary>
 public sealed class GetOidcIdentityQueryHandler
@@ -21,7 +21,7 @@ public sealed class GetOidcIdentityQueryHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository? _adminPasskeyRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcIdentityQueryHandler"/>.
@@ -40,7 +40,7 @@ public sealed class GetOidcIdentityQueryHandler
         ITenantRepository tenantRepository,
         ILocalizer localizer,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? adminPasskeyRepository = null
+        IUserPasskeyRepository? adminPasskeyRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;

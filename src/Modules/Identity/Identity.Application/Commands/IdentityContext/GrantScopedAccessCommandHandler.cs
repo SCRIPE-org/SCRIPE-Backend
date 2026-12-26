@@ -129,7 +129,7 @@ public sealed partial class GrantScopedAccessCommandHandler
                         "identity_context.scopes_manage",
                         ct
                     );
-                    if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                    if (!UserMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
                     {
                         return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
                     }

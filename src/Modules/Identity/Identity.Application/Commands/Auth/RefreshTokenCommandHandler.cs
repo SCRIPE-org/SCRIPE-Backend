@@ -25,7 +25,7 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
@@ -48,7 +48,7 @@ public sealed partial class RefreshTokenCommandHandler
         ICustomerAccountRepository customerAccountRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
@@ -84,7 +84,7 @@ public sealed partial class RefreshTokenCommandHandler
     }
 
     /// <summary>
-    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for users or customer accounts.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,

@@ -97,15 +97,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             );
 
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns([
-                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
-            ]);
+            .Returns([new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en")]);
 
         var count = await _service.ProcessDueRemindersAsync(nowUtc);
 
@@ -229,7 +227,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 )
             );
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
@@ -397,7 +395,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
                 )
             );
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
@@ -449,7 +447,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         // IUserReader returns only users authorized for this specific branch
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
@@ -497,7 +495,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         var enAdminId = Guid.NewGuid();
 
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
@@ -563,15 +561,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         var opsAdminId = Guid.NewGuid();
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns([
-                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
-            ]);
+            .Returns([new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en")]);
 
         var expectedKey =
             $"academy:session:{session.Id:N}:completed:{session.StartUtc:yyyyMMddHHmmss}:{opsAdminId:N}";
@@ -637,15 +633,13 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         var opsAdminId = Guid.NewGuid();
         _adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns([
-                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en"),
-            ]);
+            .Returns([new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en")]);
 
         var result = await _service.NotifySessionCompletedAsync(_tenantId, session.Id);
 

@@ -4,7 +4,7 @@ namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
 /// Data model containing all extracted token generation data from admin roles.
-/// Used by IAdminSecurityService to centralize token data extraction.
+/// Used by IUserSecurityService to centralize token data extraction.
 /// </summary>
 public sealed record TokenGenerationModel(
     List<string> Roles,

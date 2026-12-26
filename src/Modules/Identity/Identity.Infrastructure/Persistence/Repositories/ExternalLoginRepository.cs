@@ -49,7 +49,7 @@ public partial class ExternalLoginRepository
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(new ExternalLoginByAdminSpec(adminId))
+            .Where(new ExternalLoginByUserSpec(adminId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
@@ -75,7 +75,7 @@ public partial class ExternalLoginRepository
     )
     {
         return await AsNoTracking()
-            .Where(new ExternalLoginByAdminAndProviderSpec(adminId, providerName))
+            .Where(new ExternalLoginByUserAndProviderSpec(adminId, providerName))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -97,7 +97,7 @@ public partial class ExternalLoginRepository
     /// <inheritdoc />
     public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new ExternalLoginByAdminSpec(adminId)).CountAsync(ct);
+        return await AsNoTracking().Where(new ExternalLoginByUserSpec(adminId)).CountAsync(ct);
     }
 
     /// <inheritdoc />

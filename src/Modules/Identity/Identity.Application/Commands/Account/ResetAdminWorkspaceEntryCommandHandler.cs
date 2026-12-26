@@ -18,7 +18,7 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IMenuAccessEvaluationService _menuEvaluationService;
-    private readonly IAdminWorkspaceEntryPreferenceRepository _preferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository _preferenceRepository;
     private readonly IRoleWorkspaceEntryPolicyRepository _rolePolicyRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -30,7 +30,7 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
     public ResetAdminWorkspaceEntryCommandHandler(
         ICurrentUser currentUser,
         IMenuAccessEvaluationService menuEvaluationService,
-        IAdminWorkspaceEntryPreferenceRepository preferenceRepository,
+        IUserWorkspaceEntryPreferenceRepository preferenceRepository,
         IRoleWorkspaceEntryPolicyRepository rolePolicyRepository,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,

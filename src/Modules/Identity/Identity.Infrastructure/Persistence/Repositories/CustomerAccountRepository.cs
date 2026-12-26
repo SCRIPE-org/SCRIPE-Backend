@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository for managing <see cref="User"/> accounts and authentication queries.
+/// EF Core repository for managing <see cref="CustomerAccount"/> accounts and authentication queries.
 /// </summary>
 public partial class CustomerAccountRepository
     : Repository<CustomerAccount, Guid>,

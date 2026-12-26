@@ -6,7 +6,7 @@ namespace Contacts.Infrastructure.Services;
 /// Provider-agnostic multilingual and typo-tolerant name matcher for bounded Contacts candidates.
 /// Combines substring matching, <see cref="MultilingualSearchMatcher"/>, and per-token edit distance.
 /// </summary>
-internal static class PartyFuzzySearchMatcher
+internal static class ContactFuzzySearchMatcher
 {
     public static bool IsMatch(string? candidateEn, string? candidateAr, string queryTerm)
     {

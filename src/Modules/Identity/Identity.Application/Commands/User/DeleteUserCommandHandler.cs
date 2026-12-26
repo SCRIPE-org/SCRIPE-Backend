@@ -72,7 +72,7 @@ public sealed class DeleteUserCommandHandler : IRequestHandler<DeleteUserCommand
             "users.delete",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(scopedAdmin, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(scopedAdmin, accessibleTenantIds))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }

@@ -16,7 +16,7 @@ public partial class RoleRepository
     public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
-        return await context.UserRoles.Where(new AdminRoleByRoleSpec(roleId)).CountAsync(ct);
+        return await context.UserRoles.Where(new UserRoleByRoleSpec(roleId)).CountAsync(ct);
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public partial class RoleRepository
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .UserRoles.Where(new AdminRoleByRoleSpec(roleId))
+            .UserRoles.Where(new UserRoleByRoleSpec(roleId))
             .Select(ar => ar.UserId)
             .Distinct()
             .ToListAsync(ct);

@@ -15,7 +15,7 @@ using NSubstitute;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyApiIdBoundaryTests
+public sealed class ContactApiIdBoundaryTests
 {
     private readonly IdEncryptionService _ids = new(Options.Create(new IdEncryptionOptions()));
 
@@ -99,7 +99,7 @@ public sealed class PartyApiIdBoundaryTests
             var controllerResult = kind switch
             {
                 "person-profile" => await new PersonProfilesController(sender).Create(
-                    new CreatePartyPersonRequest
+                    new CreatePersonProfileRequest
                     {
                         ContactId = bad,
                         FirstName = "Name",
@@ -107,7 +107,7 @@ public sealed class PartyApiIdBoundaryTests
                     }
                 ),
                 "organization-profile" => await new OrganizationProfilesController(sender).Create(
-                    new CreatePartyOrganizationRequest { ContactId = bad, LegalName = "Name" }
+                    new CreateOrganizationProfileRequest { ContactId = bad, LegalName = "Name" }
                 ),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
@@ -190,21 +190,21 @@ public sealed class PartyApiIdBoundaryTests
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyProfileByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetContactProfileByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyProfileByIdQuery>());
+                innerCalls.Add(ci.Arg<GetContactProfileByIdQuery>());
                 return Result.Success(
-                    new PartyProfileResponse(token, "Person", "Name", "Name", null)
+                    new ContactProfileResponse(token, "Person", "Name", "Name", null)
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyPersonByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetPersonProfileByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyPersonByIdQuery>());
+                innerCalls.Add(ci.Arg<GetPersonProfileByIdQuery>());
                 return Result.Success(
-                    new PartyPersonResponse(
+                    new PersonProfileResponse(
                         token,
                         token,
                         "Name",
@@ -217,12 +217,19 @@ public sealed class PartyApiIdBoundaryTests
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyOrganizationByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetOrganizationProfileByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyOrganizationByIdQuery>());
+                innerCalls.Add(ci.Arg<GetOrganizationProfileByIdQuery>());
                 return Result.Success(
-                    new PartyOrganizationResponse(token, token, "Name", null, DateTime.UtcNow, null)
+                    new OrganizationProfileResponse(
+                        token,
+                        token,
+                        "Name",
+                        null,
+                        DateTime.UtcNow,
+                        null
+                    )
                 );
             });
         sender
@@ -240,17 +247,17 @@ public sealed class PartyApiIdBoundaryTests
                 return CreateResult();
             });
         sender
-            .Send(Arg.Any<CreatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreatePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<CreatePersonProfileCommand>());
                 return CreateResult();
             });
         sender
-            .Send(Arg.Any<CreatePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreateOrganizationProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyOrganizationCommand>());
+                innerCalls.Add(ci.Arg<CreateOrganizationProfileCommand>());
                 return CreateResult();
             });
         sender
@@ -261,17 +268,17 @@ public sealed class PartyApiIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<UpdatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdatePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<UpdatePersonProfileCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<UpdatePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdateOrganizationProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyOrganizationCommand>());
+                innerCalls.Add(ci.Arg<UpdateOrganizationProfileCommand>());
                 return Result.Success();
             });
         sender
@@ -282,17 +289,17 @@ public sealed class PartyApiIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeletePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<DeletePersonProfileCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteOrganizationProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyOrganizationCommand>());
+                innerCalls.Add(ci.Arg<DeleteOrganizationProfileCommand>());
                 return Result.Success();
             });
 
@@ -317,7 +324,7 @@ public sealed class PartyApiIdBoundaryTests
             ),
             "person-update" => people.Update(
                 id,
-                new UpdatePartyPersonRequest
+                new UpdatePersonProfileRequest
                 {
                     ContactId = partyToken,
                     FirstName = "Name",
@@ -326,7 +333,7 @@ public sealed class PartyApiIdBoundaryTests
             ),
             "organization-update" => organizations.Update(
                 id,
-                new UpdatePartyOrganizationRequest { ContactId = partyToken, LegalName = "Name" }
+                new UpdateOrganizationProfileRequest { ContactId = partyToken, LegalName = "Name" }
             ),
             "party-delete" => party.Delete(id),
             "person-delete" => people.Delete(id),
@@ -344,7 +351,7 @@ public sealed class PartyApiIdBoundaryTests
                 .CreateOrganization(new CreateOrganizationRequest { LegalName = "Name" }),
             "person-profile" => WithHttpContext(new PersonProfilesController(sender))
                 .Create(
-                    new CreatePartyPersonRequest
+                    new CreatePersonProfileRequest
                     {
                         ContactId = _ids.Encrypt(Guid.NewGuid()),
                         FirstName = "Name",
@@ -353,7 +360,7 @@ public sealed class PartyApiIdBoundaryTests
                 ),
             "organization-profile" => WithHttpContext(new OrganizationProfilesController(sender))
                 .Create(
-                    new CreatePartyOrganizationRequest
+                    new CreateOrganizationProfileRequest
                     {
                         ContactId = _ids.Encrypt(Guid.NewGuid()),
                         LegalName = "Name",

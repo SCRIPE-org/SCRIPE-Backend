@@ -1,16 +1,16 @@
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Single and batch contact-point persistence helpers for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static partial class PartyContactPointUpsertHelper
+internal static partial class ContactPointUpsertHelper
 {
     public static async Task EnsureContactPointInternalAsync(
         ContactsDbContext dbContext,
@@ -24,7 +24,7 @@ internal static partial class PartyContactPointUpsertHelper
     )
     {
         var cpType = ParseContactPointType(kind, value);
-        var normalizedValue = PartyDataExchangeHelpers.NormalizeContactValue(cpType, value);
+        var normalizedValue = ContactDataExchangeHelpers.NormalizeContactValue(cpType, value);
         if (normalizedValue is null)
             return;
 
@@ -121,7 +121,7 @@ internal static partial class PartyContactPointUpsertHelper
                 continue;
 
             var cpType = ParseContactPointType(item.Kind, item.Value);
-            var cleanValue = PartyDataExchangeHelpers.NormalizeContactValue(cpType, item.Value);
+            var cleanValue = ContactDataExchangeHelpers.NormalizeContactValue(cpType, item.Value);
             if (cleanValue is not null)
                 normalized.Add((item.ContactId, cpType, cleanValue, item.IsPrimary));
         }

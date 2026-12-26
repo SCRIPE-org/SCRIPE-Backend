@@ -8,10 +8,10 @@ using Identity.Application.DTOs.Account;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command for admin to update their own B2B enterprise profile (self-service) and custom fields.
+/// Command for user to update their own B2B enterprise profile (self-service) and custom fields.
 /// </summary>
 public sealed record UpdateAccountDossierCommand(
-    Guid AdminId,
+    Guid UserId,
     string? FirstName,
     string? LastName,
     string? PhoneNumber,

@@ -1,17 +1,17 @@
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyEntityLookupReaderRelationalTests
+public sealed class ContactEntityLookupReaderRelationalTests
 {
     [Fact]
     public async Task Search_applies_exact_multi_tenant_scope_before_count_and_page_and_never_returns_profile_ids_cross_tenant()
@@ -36,7 +36,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(Guid.NewGuid());
-        var reader = new PartyEntityLookupReader(context);
+        var reader = new ContactEntityLookupReader(context);
         var scope = EntityLookupScope.ForTenants([tenantA]);
         var visibility = PersonFields();
         var page = await reader.SearchAsync(
@@ -49,7 +49,9 @@ public sealed class PartyEntityLookupReaderRelationalTests
         Assert.Equal(1, page.TotalCount);
         Assert.Equal(personAId, Assert.Single(page.Items).Item.Id);
         Assert.Equal(tenantA, page.Items[0].TenantId);
-        Assert.Null(await reader.ResolveAsync(ContactType.Person, Guid.NewGuid(), scope, visibility));
+        Assert.Null(
+            await reader.ResolveAsync(ContactType.Person, Guid.NewGuid(), scope, visibility)
+        );
     }
 
     [Fact]
@@ -70,7 +72,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(Guid.Empty);
-        var page = await new PartyEntityLookupReader(context).SearchAsync(
+        var page = await new ContactEntityLookupReader(context).SearchAsync(
             ContactType.Organization,
             new EntityLookupRequest("contacts.organization", null, 1, 10),
             EntityLookupScope.PlatformWide,
@@ -95,7 +97,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var reader = new PartyEntityLookupReader(context);
+        var reader = new ContactEntityLookupReader(context);
         var visibility = OrganizationFields() with { DisplayName = false };
         var scope = EntityLookupScope.ForTenants([tenant]);
         var hiddenSearch = await reader.SearchAsync(
@@ -148,7 +150,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var page = await new PartyEntityLookupReader(context).SearchAsync(
+        var page = await new ContactEntityLookupReader(context).SearchAsync(
             ContactType.Person,
             new EntityLookupRequest("contacts.person", "needle", 1, 20),
             EntityLookupScope.ForTenants([tenant]),
@@ -183,7 +185,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var reader = new PartyEntityLookupReader(context);
+        var reader = new ContactEntityLookupReader(context);
         var scope = EntityLookupScope.ForTenants([tenant]);
         var arabicResult = await reader.SearchAsync(
             ContactType.Person,
@@ -240,7 +242,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var page = await new PartyEntityLookupReader(context).SearchAsync(
+        var page = await new ContactEntityLookupReader(context).SearchAsync(
             ContactType.Person,
             new EntityLookupRequest("contacts.person", "Mariam Saleh", 1, 10),
             EntityLookupScope.ForTenants([tenant]),
@@ -279,7 +281,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var reader = new PartyEntityLookupReader(context);
+        var reader = new ContactEntityLookupReader(context);
         var scope = EntityLookupScope.ForTenants([tenant]);
         var stale = await reader.SearchAsync(
             ContactType.Person,
@@ -326,7 +328,7 @@ public sealed class PartyEntityLookupReaderRelationalTests
         }
 
         await using var context = db.CreateContext(tenant);
-        var reader = new PartyEntityLookupReader(context);
+        var reader = new ContactEntityLookupReader(context);
         Assert.Equal(2, await reader.BackfillAsync(2));
         Assert.Equal(1, await reader.BackfillAsync(2));
         Assert.Equal(0, await reader.BackfillAsync(2));
@@ -359,7 +361,12 @@ public sealed class PartyEntityLookupReaderRelationalTests
             DisplayName = displayName,
         };
 
-    private static PersonProfile NewPerson(Guid? tenantId, Guid contactId, Guid id, string fullName) =>
+    private static PersonProfile NewPerson(
+        Guid? tenantId,
+        Guid contactId,
+        Guid id,
+        string fullName
+    ) =>
         new()
         {
             Id = id,
@@ -403,13 +410,13 @@ public sealed class PartyEntityLookupReaderRelationalTests
 
         public ContactsDbContext CreateContext(Guid tenantId)
         {
-            var options = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>()
+            var options = new DbContextOptionsBuilder<SqliteContactsDbContext>()
                 .UseSqlite(_connectionString)
                 .Options;
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -419,8 +426,8 @@ public sealed class PartyEntityLookupReaderRelationalTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

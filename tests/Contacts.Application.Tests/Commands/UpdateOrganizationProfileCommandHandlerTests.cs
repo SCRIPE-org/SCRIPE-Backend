@@ -1,30 +1,30 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
-public sealed class UpdatePartyOrganizationCommandHandlerTests
+public sealed class UpdateOrganizationProfileCommandHandlerTests
 {
-    private readonly IPartyOrganizationRepository _repository =
-        Substitute.For<IPartyOrganizationRepository>();
+    private readonly IOrganizationProfileRepository _repository =
+        Substitute.For<IOrganizationProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly UpdatePartyOrganizationCommandHandler _handler;
+    private readonly UpdateOrganizationProfileCommandHandler _handler;
 
-    public UpdatePartyOrganizationCommandHandlerTests()
+    public UpdateOrganizationProfileCommandHandlerTests()
     {
-        _handler = new UpdatePartyOrganizationCommandHandler(
+        _handler = new UpdateOrganizationProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -51,7 +51,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         _partyRepository
             .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = newPartyId, Type = ContactType.Organization });
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -70,7 +70,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -81,7 +81,9 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -91,7 +93,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -102,7 +104,9 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -115,7 +119,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -129,7 +133,9 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -149,7 +155,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         _partyRepository
             .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = newPartyId, Type = ContactType.Person });
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -160,7 +166,9 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -193,7 +201,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
             .ContactIdExistsAsync(newPartyId, tenantId, id, Arg.Any<CancellationToken>())
             .Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -204,7 +212,9 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -226,7 +236,7 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
             .Returns(new Contact { Id = otherPartyId, Type = ContactType.Organization });
 
         var result = await _handler.Handle(
-            new UpdatePartyOrganizationCommand(childId, otherPartyId, "Changed LLC", null),
+            new UpdateOrganizationProfileCommand(childId, otherPartyId, "Changed LLC", null),
             CancellationToken.None
         );
 
@@ -234,6 +244,8 @@ public sealed class UpdatePartyOrganizationCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.ContactId.Should().Be(originalPartyId);
         existing.LegalName.Should().Be("Original LLC");
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

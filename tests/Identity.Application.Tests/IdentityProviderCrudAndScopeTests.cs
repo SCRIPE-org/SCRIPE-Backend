@@ -565,7 +565,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     TenantId = null,
                 }
             );
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
 
@@ -824,7 +824,7 @@ public sealed class IdentityProviderCrudAndScopeTests
         var handler = new BeginPasskeyRegistrationHandler(
             user,
             Substitute.For<IUserRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),

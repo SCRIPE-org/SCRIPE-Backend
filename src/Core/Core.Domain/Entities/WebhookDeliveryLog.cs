@@ -45,7 +45,7 @@ public class WebhookDeliveryLog
     // ─── Event Data ───────────────────────────────────────────────────
 
     /// <summary>
-    /// Event type string, e.g. "admin.created", "tenant.updated".
+    /// Event type string, e.g. "user.created", "tenant.updated".
     /// </summary>
     [Required]
     [MaxLength(200)]

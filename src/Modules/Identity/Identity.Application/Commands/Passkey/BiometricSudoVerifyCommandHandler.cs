@@ -23,7 +23,7 @@ public sealed partial class BiometricSudoVerifyHandler
     : IRequestHandler<BiometricSudoVerifyCommand, Result<SudoVerifyResult>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -39,7 +39,7 @@ public sealed partial class BiometricSudoVerifyHandler
     /// </summary>
     public BiometricSudoVerifyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,

@@ -1,7 +1,7 @@
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Microsoft.EntityFrameworkCore;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -100,7 +100,7 @@ public sealed class CrmContactDirectoryReadService : ICrmContactDirectoryReadSer
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
             return Array.Empty<CrmContactMaskedSummaryDto>();
 
-        return await PartyCandidateSearchEngine.FindCandidateContactsAsync(
+        return await ContactCandidateSearchEngine.FindCandidateContactsAsync(
             _dbContext,
             tenantId.Value,
             searchTerm,
@@ -116,7 +116,9 @@ public sealed class CrmContactDirectoryReadService : ICrmContactDirectoryReadSer
         CancellationToken cancellationToken = default
     ) => GetContactSummariesBatchAsync(contactIds, cancellationToken);
 
-    public Task<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>> GetContactSummariesBatchAsync(
+    public Task<
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>
+    > GetContactSummariesBatchAsync(
         IReadOnlyCollection<Guid> contactIds,
         CancellationToken cancellationToken = default
     ) =>
@@ -154,7 +156,7 @@ public sealed class CrmContactDirectoryReadService : ICrmContactDirectoryReadSer
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
             return Array.Empty<Guid>();
 
-        return await PartyCandidateSearchEngine.SearchContactIdsAsync(
+        return await ContactCandidateSearchEngine.SearchContactIdsAsync(
             _dbContext,
             tenantId.Value,
             searchTerm,
@@ -183,7 +185,7 @@ public sealed class CrmContactDirectoryReadService : ICrmContactDirectoryReadSer
             );
         }
 
-        return await PartyNaturalKeyBatchResolver.ResolveContactIdsBatchAsync(
+        return await ContactNaturalKeyBatchResolver.ResolveContactIdsBatchAsync(
             _dbContext,
             tenantId.Value,
             contactKind,

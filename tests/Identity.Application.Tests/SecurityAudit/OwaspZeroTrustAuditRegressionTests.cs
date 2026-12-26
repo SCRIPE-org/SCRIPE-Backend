@@ -252,7 +252,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
 
         var adminRepo = Substitute.For<IUserRepository>();
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
-        var sessionSvc = Substitute.For<IExternalAdminSessionService>();
+        var sessionSvc = Substitute.For<IExternalUserSessionService>();
         var loc = Substitute.For<ILocalizer>();
         loc[Arg.Any<string>(), Arg.Any<object>()].Returns("invalid_id");
 

@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.User;
 
 /// <summary>
 /// Handler for stopping admin impersonation.
-/// Reads ImpersonatorAdminId from the current refresh token to restore the original admin session.
+/// Reads ImpersonatorUserId from the current refresh token to restore the original admin session.
 /// </summary>
 public sealed class StopImpersonationCommandHandler
     : IRequestHandler<StopImpersonationCommand, Result<TokenResponse>>
@@ -23,7 +23,7 @@ public sealed class StopImpersonationCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -39,7 +39,7 @@ public sealed class StopImpersonationCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         ICurrentUser currentUser,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -69,7 +69,7 @@ public sealed class StopImpersonationCommandHandler
         CancellationToken ct
     )
     {
-        // 1. Find the current refresh token to get ImpersonatorAdminId
+        // 1. Find the current refresh token to get ImpersonatorUserId
         var currentToken = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
 
         if (currentToken == null || !currentToken.IsActive)

@@ -157,7 +157,7 @@ public sealed class CreateWorkItemCommandHandler
         }
 
         // F-29: AssignedToId is documented as "an Identity actor id reference" without
-        // distinguishing Admin vs. User, so both read-only cross-module adapters are
+        // distinguishing User vs. CustomerAccount, so both read-only cross-module adapters are
         // tried (Admin first, then User) before failing closed -- same shape as
         // CreateStaffMemberCommandHandler's IdentityUserId check (Hrms) and
         // CreatePartyCommandHandler's LinkedAdminId/LinkedCustomerAccountId checks (PartyKernel,

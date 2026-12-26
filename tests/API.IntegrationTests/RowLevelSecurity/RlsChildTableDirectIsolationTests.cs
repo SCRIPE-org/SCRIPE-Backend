@@ -257,7 +257,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     {
                         Id = dsrAId,
                         TenantId = tenantA,
-                        SubjectType = SubjectType.Admin,
+                        SubjectType = SubjectType.User,
                         SubjectId = adminAId,
                         SubjectEmail = $"c-dsr-a-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
@@ -268,7 +268,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     {
                         Id = dsrBId,
                         TenantId = tenantB,
-                        SubjectType = SubjectType.Admin,
+                        SubjectType = SubjectType.User,
                         SubjectId = adminBId,
                         SubjectEmail = $"c-dsr-b-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,

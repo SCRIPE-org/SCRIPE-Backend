@@ -52,8 +52,8 @@ public sealed class RevokeTeamMemberCommandHandler
     public async Task<Result> Handle(RevokeTeamMemberCommand request, CancellationToken ct)
     {
         var teamId = GetTeamMembersQueryHandler.ResolveGuid(request.TeamId, _idEncryption);
-        var adminId = GetTeamMembersQueryHandler.ResolveGuid(request.AdminId, _idEncryption);
-        if (!teamId.HasValue || !adminId.HasValue)
+        var userId = GetTeamMembersQueryHandler.ResolveGuid(request.UserId, _idEncryption);
+        if (!teamId.HasValue || !userId.HasValue)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Team membership not found.");
         }
@@ -93,11 +93,7 @@ public sealed class RevokeTeamMemberCommandHandler
             }
         }
 
-        var existing = await _membershipRepository.GetByTeamAndAdminAsync(
-            team.Id,
-            adminId.Value,
-            ct
-        );
+        var existing = await _membershipRepository.GetByTeamAndUserAsync(team.Id, userId.Value, ct);
         if (existing is null)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Team membership not found.");
@@ -110,7 +106,7 @@ public sealed class RevokeTeamMemberCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
             _scopeCacheStamp,
-            adminId.Value,
+            userId.Value,
             team.TenantId.Value,
             _logger
         );

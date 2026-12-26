@@ -22,7 +22,7 @@ public sealed class GetAccountContextQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISudoService _sudoService;
     private readonly IMapper _mapper;
@@ -42,7 +42,7 @@ public sealed class GetAccountContextQueryHandler
         ICurrentUser currentUser,
         IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISudoService sudoService,
         IMapper mapper,

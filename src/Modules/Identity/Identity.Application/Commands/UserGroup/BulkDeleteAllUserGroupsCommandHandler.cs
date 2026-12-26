@@ -64,12 +64,9 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
         if (
-            request.CascadeAdmins
+            request.CascadeUsers
             && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant(
-                "users.delete",
-                tenantId ?? currentUser.TenantId
-            )
+            && !currentUser.HasPermissionForTenant("users.delete", tenantId ?? currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
@@ -122,7 +119,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
         if (selfEvasionCheck.IsFailure)
             return selfEvasionCheck.Error;
 
-        if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
@@ -131,7 +128,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
                 cancellationToken,
                 failClosedWhenCallerMissing: true
             );
-            var checkedCascadeAdmins = new HashSet<Guid>();
+            var checkedCascadeUsers = new HashSet<Guid>();
 
             foreach (var gid in ids)
             {
@@ -141,12 +138,12 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
                 if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(grp, currentUser))
                     return AccountScopePolicyHelper.Forbidden(localizer);
 
-                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
+                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                     grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,
-                    checkedCascadeAdmins,
+                    checkedCascadeUsers,
                     cancellationToken
                 );
                 if (cascadeCheck.IsFailure)
@@ -154,7 +151,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
             }
         }
 
-        var count = await repository.BulkDeleteAsync(ids, request.CascadeAdmins, cancellationToken);
+        var count = await repository.BulkDeleteAsync(ids, request.CascadeUsers, cancellationToken);
         if (count > 0)
             permissionCache?.InvalidateAll();
 

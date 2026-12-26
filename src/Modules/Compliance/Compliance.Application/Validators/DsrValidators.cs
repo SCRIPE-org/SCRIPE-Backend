@@ -30,7 +30,7 @@ public sealed class ReviewDsrCommandValidator : AbstractValidator<ReviewDsrComma
     public ReviewDsrCommandValidator()
     {
         RuleFor(v => v.DsrId).NotEmpty();
-        RuleFor(v => v.ReviewingAdminId).NotEmpty();
+        RuleFor(v => v.ReviewingUserId).NotEmpty();
         RuleFor(v => v.Resolution).MaximumLength(200).When(v => v.Resolution != null);
     }
 }
@@ -43,7 +43,7 @@ public sealed class CancelDsrCommandValidator : AbstractValidator<CancelDsrComma
     public CancelDsrCommandValidator()
     {
         RuleFor(v => v.DsrId).NotEmpty();
-        RuleFor(v => v.CancelledByAdminId).NotEmpty();
+        RuleFor(v => v.CancelledByUserId).NotEmpty();
         RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }
 }
@@ -56,6 +56,6 @@ public sealed class ConfirmErasureCommandValidator : AbstractValidator<ConfirmEr
     public ConfirmErasureCommandValidator()
     {
         RuleFor(v => v.DsrId).NotEmpty();
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.ConfirmedByUserId).NotEmpty();
     }
 }

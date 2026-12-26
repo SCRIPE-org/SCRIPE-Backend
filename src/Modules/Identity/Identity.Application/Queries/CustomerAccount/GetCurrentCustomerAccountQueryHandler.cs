@@ -69,7 +69,7 @@ public sealed class GetCurrentCustomerAccountQueryHandler
         var user = await _customerAccountRepository.GetByIdAsync(accountId, ct);
         if (user == null || user.IsDeleted || !user.IsActive || user.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
 
         return _mapper.Map<CustomerAccountResponse>(user);

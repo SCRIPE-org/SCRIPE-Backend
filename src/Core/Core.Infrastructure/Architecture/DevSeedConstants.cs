@@ -75,13 +75,13 @@ public static class DevSeedConstants
     /// <summary>Derives the PartyKernel organization party identifier for Nile Sporting Ventures SAE in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoClubOrgPartyId(Guid scripeTenantId) =>
+    public static Guid GetScripeDemoClubOrgContactId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeDemoClubOrgParty", 1);
 
     /// <summary>Derives the PartyKernel organization party identifier for the Egyptian Federation of Padel in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoFederationOrgPartyId(Guid scripeTenantId) =>
+    public static Guid GetScripeDemoFederationOrgContactId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeDemoFederationOrgParty", 1);
 
     /// <summary>Derives the PartyKernel person party identifier for the primary SCRIPE B2B stakeholder contact.</summary>
@@ -327,19 +327,19 @@ public static class DevSeedConstants
 
     // ── Well-Known Cross-Tenant Shared Contact / Party IDs ──
     // 1. Head Coach (Ahly + City FC)
-    public static readonly Guid CoachTarekPartyId = new("78872cff-8984-418b-ba43-942e191b207b");
+    public static readonly Guid CoachTarekContactId = new("78872cff-8984-418b-ba43-942e191b207b");
 
     // 2. Sports Medicine & Physio Specialist (Falcon + Apex)
-    public static readonly Guid PhysioSarahPartyId = new("92523b9e-7574-4e03-b458-543a4d9d8451");
+    public static readonly Guid PhysioSarahContactId = new("92523b9e-7574-4e03-b458-543a4d9d8451");
 
     // 3. Multi-club Youth Athlete (Ahly + Falcon)
-    public static readonly Guid AthleteOmarPartyId = new("5ee44dc2-f445-47f8-b75e-d1f7aa52006f");
+    public static readonly Guid AthleteOmarContactId = new("5ee44dc2-f445-47f8-b75e-d1f7aa52006f");
 
     // 4. Equipment & Apparel Vendor Organization (Ahly + City FC)
     public static readonly Guid VendorProSportPartyId = new("055c95af-f7ce-4fc9-8bd3-483d2c3ba141");
 
     // 5. Parent of Omar Farouk
-    public static readonly Guid ParentFaroukPartyId = new("f32f5610-c672-4cc1-b78c-d8d62fddc945");
+    public static readonly Guid ParentFaroukContactId = new("f32f5610-c672-4cc1-b78c-d8d62fddc945");
 
     // 6. Tennis & Padel Pro (Falcon)
     public static readonly Guid CoachKarimPartyId = new("85aae206-f7f6-43d8-9f5e-14ec82f477ec");

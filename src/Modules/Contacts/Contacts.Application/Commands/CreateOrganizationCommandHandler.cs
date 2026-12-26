@@ -17,9 +17,9 @@ public sealed class CreateOrganizationCommandHandler
     : IRequestHandler<CreateOrganizationCommand, Result<Guid>>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyOrganizationRepository _organizations;
-    private readonly IPartyOrganizationCreateReceiptRepository _receipts;
-    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly IOrganizationProfileRepository _organizations;
+    private readonly IOrganizationProfileCreateReceiptRepository _receipts;
+    private readonly IContactTenantUsageStore _partyUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -30,9 +30,9 @@ public sealed class CreateOrganizationCommandHandler
 
     public CreateOrganizationCommandHandler(
         IContactRepository parties,
-        IPartyOrganizationRepository organizations,
-        IPartyOrganizationCreateReceiptRepository receipts,
-        IPartyTenantUsageStore partyUsage,
+        IOrganizationProfileRepository organizations,
+        IOrganizationProfileCreateReceiptRepository receipts,
+        IContactTenantUsageStore partyUsage,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,

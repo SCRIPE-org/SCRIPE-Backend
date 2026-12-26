@@ -603,7 +603,7 @@ public sealed class CrossModuleProviderNormalizationTests
         var tenantId = Guid.NewGuid();
         using var partyDb = CreatePartyDb(tenantId);
 
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
         var personCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -666,7 +666,7 @@ public sealed class CrossModuleProviderNormalizationTests
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
 
         // PartyOrganization
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
         var orgCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -699,7 +699,7 @@ public sealed class CrossModuleProviderNormalizationTests
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
 
         // PartyContactPoint: adding a new primary Email contact demotes the existing primary Email on the same PartyId
-        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+        var cpProvider = new ContactPointDataExchangeProvider(partyDb);
         var cpCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
@@ -866,7 +866,7 @@ public sealed class CrossModuleProviderNormalizationTests
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var currentUser = new TestCurrentUser(tenantId);
 
-        var adminProvider = new AdminDataExchangeProvider(
+        var adminProvider = new UserDataExchangeProvider(
             identityDb,
             roleRepo,
             adminRepo,
@@ -875,7 +875,7 @@ public sealed class CrossModuleProviderNormalizationTests
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance
+            NullLogger<UserDataExchangeProvider>.Instance
         );
 
         var adminCtx = CreateContext(
@@ -973,7 +973,7 @@ public sealed class CrossModuleProviderNormalizationTests
             new CrmRecordVisibilityPolicy(crmDb),
             CreateEmptyFls()
         );
-        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+        var cpProvider = new ContactPointDataExchangeProvider(partyDb);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");

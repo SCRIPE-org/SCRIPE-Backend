@@ -22,7 +22,6 @@ public sealed class CustomerAccountWebhookSelectorTests
             "customer_account.created",
             "*",
             "user.created",
-            "admin.created",
             "user.*",
             "customer_account.*",
             "customer_account.updated",

@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
+public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
 {
     [PostgreSqlFact]
     public async Task Concurrent_person_and_organization_creates_persist_canonical_profiles_and_person_names_without_splitting()
@@ -198,9 +198,9 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         var unitOfWork = new ContactsUnitOfWork(context);
         return new CreatePersonCommandHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
-            new PartyPersonCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, unitOfWork),
+            new PersonProfileRepository(context),
+            new PersonProfileCreateReceiptRepository(context),
+            new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
             UnlimitedPartyFeature(tenantId),
@@ -217,9 +217,9 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         var unitOfWork = new ContactsUnitOfWork(context);
         return new CreateOrganizationCommandHandler(
             new ContactRepository(context),
-            new PartyOrganizationRepository(context),
-            new PartyOrganizationCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, unitOfWork),
+            new OrganizationProfileRepository(context),
+            new OrganizationProfileCreateReceiptRepository(context),
+            new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
             UnlimitedPartyFeature(tenantId)

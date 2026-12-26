@@ -92,7 +92,7 @@ public sealed class OidcStartAndBrowserBindingTests
         var controller = CreateOidcController(mediator, new DefaultHttpContext());
 
         var response = adminFlow
-            ? await controller.GetAdminProviders(tenantId, "inherit")
+            ? await controller.GetUserProviders(tenantId, "inherit")
             : await controller.GetCustomerAccountProviders(tenantId, "inherit");
 
         Assert.IsType<OkObjectResult>(response);

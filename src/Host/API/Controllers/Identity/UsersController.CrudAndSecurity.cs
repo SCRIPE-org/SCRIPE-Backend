@@ -1,9 +1,9 @@
 using API.Extensions;
 using Core.Application.Authorization;
-using global::Identity.Application.Commands.User;
 using global::Identity.Application.Commands.Auth;
-using global::Identity.Application.DTOs.User;
+using global::Identity.Application.Commands.User;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.DTOs.User;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -21,7 +21,7 @@ public sealed partial class UsersController
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateAdmin([FromBody] CreateUserRequest request)
+    public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
     {
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
@@ -47,7 +47,7 @@ public sealed partial class UsersController
 
         return this.ToIdempotentCreatedAtActionResult(
             result,
-            nameof(GetAdmin),
+            nameof(GetUser),
             id => new { id },
             id => new { id }
         );
@@ -62,7 +62,7 @@ public sealed partial class UsersController
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateCurrentTenantAdmin([FromBody] CreateUserRequest request)
+    public async Task<IActionResult> CreateCurrentTenantUser([FromBody] CreateUserRequest request)
     {
         var currentTenantId = _currentUser.TenantId;
 
@@ -82,7 +82,7 @@ public sealed partial class UsersController
 
         return this.ToIdempotentCreatedAtActionResult(
             result,
-            nameof(GetAdmin),
+            nameof(GetUser),
             id => new { id },
             id => new { id }
         );
@@ -95,7 +95,7 @@ public sealed partial class UsersController
     [PermissionRequired("users.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateAdmin(string id, [FromBody] UpdateUserRequest request)
+    public async Task<IActionResult> UpdateUser(string id, [FromBody] UpdateUserRequest request)
     {
         var command = new UpdateUserCommand(
             id,
@@ -122,7 +122,7 @@ public sealed partial class UsersController
     [PermissionRequired("users.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteAdmin(string id)
+    public async Task<IActionResult> DeleteUser(string id)
     {
         var command = new DeleteUserCommand(id);
         var result = await _mediator.Send(command);
@@ -138,7 +138,7 @@ public sealed partial class UsersController
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> SetAdminActive(string id, [FromBody] bool isActive)
+    public async Task<IActionResult> SetUserActive(string id, [FromBody] bool isActive)
     {
         var command = new SetUserActiveCommand(id, isActive);
         var result = await _mediator.Send(command);

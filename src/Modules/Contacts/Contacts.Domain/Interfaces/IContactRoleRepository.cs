@@ -1,12 +1,12 @@
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Interfaces;
 
 /// <summary>
 /// ContactRole repository interface
 /// </summary>
-public interface IPartyRoleRepository : IRepository<ContactRole, Guid>
+public interface IContactRoleRepository : IRepository<ContactRole, Guid>
 {
     /// <summary>
     /// Get paginated list of contactRoles with optional search

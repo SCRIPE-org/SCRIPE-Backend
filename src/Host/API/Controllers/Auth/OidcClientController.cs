@@ -18,7 +18,7 @@ namespace API.Controllers;
 /// <summary>
 /// OIDC Client endpoints for SSO login.
 /// Public endpoints — no authentication required.
-/// Used by both Admin and User login pages to initiate and handle SSO login.
+/// Used by both operational User and CustomerAccount login pages to initiate and handle SSO login.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -69,7 +69,7 @@ public sealed partial class OidcClientController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAdminProviders(
+    public async Task<IActionResult> GetUserProviders(
         [FromQuery]
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? tenantId = null,

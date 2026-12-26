@@ -926,9 +926,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
         adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var adminPermissionCache = Substitute.For<IAdminPermissionCache>();

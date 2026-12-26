@@ -61,7 +61,7 @@ public sealed class CrossTenantMembershipIsolationTests
         var crmLeadPermId = Guid.NewGuid();
         var crmOppPermId = Guid.NewGuid();
         var adminsPermId = Guid.NewGuid();
-        var partiesPermId = Guid.NewGuid();
+        var contactsPermId = Guid.NewGuid();
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId: null);
         db.Tenants.AddRange(
@@ -114,8 +114,8 @@ public sealed class CrossTenantMembershipIsolationTests
             },
             new Permission
             {
-                Id = partiesPermId,
-                Resource = "parties",
+                Id = contactsPermId,
+                Resource = "contacts",
                 Action = "view",
                 RequiredModule = "Contacts",
                 IsActive = true,
@@ -153,7 +153,7 @@ public sealed class CrossTenantMembershipIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantB,
-                PermissionId = partiesPermId,
+                PermissionId = contactsPermId,
                 AssignedBy = adminId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
@@ -297,7 +297,7 @@ public sealed class CrossTenantMembershipIsolationTests
             {
                 Id = Guid.NewGuid(),
                 UserGroupId = otherGroup.Id,
-                PermissionCode = "parties",
+                PermissionCode = "contacts",
                 RestrictedFieldsJson = "[\"nationalId\"]",
             }
         );
@@ -319,7 +319,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("crm.opportunities", "read", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("users", "view", "Identity", isGloballyAvailable: true),
-                Def("parties", "view", "Contacts", isGloballyAvailable: true)
+                Def("contacts", "view", "Contacts", isGloballyAvailable: true)
             ),
         ]);
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -342,7 +342,7 @@ public sealed class CrossTenantMembershipIsolationTests
         explicitCtx.RestrictedFields.Should().NotBeNull();
         explicitCtx.RestrictedFields!.Should().ContainKey("users");
         explicitCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
-        explicitCtx.RestrictedFields!.Should().NotContainKey("parties");
+        explicitCtx.RestrictedFields!.Should().NotContainKey("contacts");
         explicitCtx.RestrictedFields!.Should().NotContainKey("crm.opportunities");
 
         // 2. Mirrored mode (EffectiveRoleCode == null): Home A + Target B group restrictions apply, Tenant C excluded
@@ -356,7 +356,7 @@ public sealed class CrossTenantMembershipIsolationTests
             .RestrictedFields!["crm.opportunities"]
             .Should()
             .BeEquivalentTo(["estimatedAmount"]);
-        mirroredCtx.RestrictedFields!.Should().NotContainKey("parties");
+        mirroredCtx.RestrictedFields!.Should().NotContainKey("contacts");
 
         // 3. Adversarial: SUPER_ADMIN EffectiveRoleCode resolves empty; expired membership resolves null
         membership.EffectiveRoleCode = "SUPER_ADMIN";

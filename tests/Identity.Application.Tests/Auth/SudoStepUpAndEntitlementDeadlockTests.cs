@@ -5,9 +5,9 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -265,7 +265,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         var passkeys = new List<UserPasskey>();
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
@@ -373,7 +373,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         policySvc
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(CreatePolicy(tenantId, require2Fa: true));
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var tfa = Substitute.For<ITfaService>();
         tfa.VerifyCode("SEC", "123456").Returns(true);
@@ -515,7 +515,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             .Returns((IReadOnlyList<Guid>?)null);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash("InitialPass!9").Returns("hashed-init");
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var sudoSvc = Substitute.For<ISudoService>();
 
         var handler = new ChangeUserPasswordCommandHandler(

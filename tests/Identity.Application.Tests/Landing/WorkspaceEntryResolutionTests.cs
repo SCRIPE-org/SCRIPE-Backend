@@ -108,7 +108,7 @@ public sealed class WorkspaceEntryResolutionTests
             adminPrefs: [personalPref]
         );
         var crmEval1 = t1Eval.Workspaces.Single();
-        var r1 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var r1 = UserLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t1Eval,
             hasTenantContext: true,
@@ -122,8 +122,11 @@ public sealed class WorkspaceEntryResolutionTests
         r1.EnforcingRoleName.Should().Be("Sales Locked");
 
         // Tier 2 beats Tier 3 & Tier 4 when no Tier 1 enforced policy exists
-        var t2Eval = t1Eval with { RoleWorkspaceEntryPolicies = [defaultPolicy] };
-        var r2 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var t2Eval = t1Eval with
+        {
+            RoleWorkspaceEntryPolicies = [defaultPolicy],
+        };
+        var r2 = UserLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t2Eval,
             hasTenantContext: true,
@@ -145,7 +148,7 @@ public sealed class WorkspaceEntryResolutionTests
             leads.Id
         );
         var t3Eval = t2Eval with { AdminWorkspaceEntryPreferences = [otherTenantPref] };
-        var r3 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var r3 = UserLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t3Eval,
             hasTenantContext: true,
@@ -157,8 +160,11 @@ public sealed class WorkspaceEntryResolutionTests
         r3.EffectiveHomeMenuSlug.Should().Be("crm-pipelines");
 
         // Tier 4 beats Tier 5 when WorkspaceHome is authorized & visible
-        var t4Eval = t3Eval with { RoleWorkspaceEntryPolicies = [] };
-        var r4 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var t4Eval = t3Eval with
+        {
+            RoleWorkspaceEntryPolicies = [],
+        };
+        var r4 = UserLandingResolutionService.ComputeWorkspaceEntry(
             crmEval1,
             t4Eval,
             hasTenantContext: true,
@@ -178,7 +184,7 @@ public sealed class WorkspaceEntryResolutionTests
             tenantId,
             permissions: ["crm.leads.view", "crm.deals.view"]
         );
-        var r5 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var r5 = UserLandingResolutionService.ComputeWorkspaceEntry(
             t5Eval.Workspaces.Single(),
             t5Eval,
             hasTenantContext: true,
@@ -198,7 +204,7 @@ public sealed class WorkspaceEntryResolutionTests
             tenantId,
             permissions: ["crm.leads.view"]
         );
-        var r6 = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var r6 = UserLandingResolutionService.ComputeWorkspaceEntry(
             t6Eval.Workspaces.Single(),
             t6Eval,
             hasTenantContext: true,
@@ -246,7 +252,7 @@ public sealed class WorkspaceEntryResolutionTests
             ]
         );
 
-        var res = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var res = UserLandingResolutionService.ComputeWorkspaceEntry(
             eval.Workspaces.Single(),
             eval,
             hasTenantContext: true,
@@ -306,7 +312,7 @@ public sealed class WorkspaceEntryResolutionTests
             isSuperAdmin: true,
             claimTenantId: homeTenantId
         );
-        var isImmuneDrill = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var isImmuneDrill = UserLandingResolutionService.ComputeIsSuperAdminImmune(
             drillEval,
             childTenantId,
             homeTenantId,
@@ -315,7 +321,7 @@ public sealed class WorkspaceEntryResolutionTests
             isMembershipContext: false
         );
         isImmuneDrill.Should().BeTrue();
-        var drillRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var drillRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             drillEval.Workspaces.Single(),
             drillEval,
             hasTenantContext: true,
@@ -336,7 +342,7 @@ public sealed class WorkspaceEntryResolutionTests
             crmDeals.Id
         );
         var drillPrefEval = drillEval with { AdminWorkspaceEntryPreferences = [personalPref] };
-        var drillPrefRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var drillPrefRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             drillPrefEval.Workspaces.Single(),
             drillPrefEval,
             hasTenantContext: true,
@@ -347,7 +353,7 @@ public sealed class WorkspaceEntryResolutionTests
         drillPrefRes.EffectiveHomeSource.Should().Be("PersonalOverride");
 
         // MembershipMode strips Super Admin immunity -> RoleEnforced wins
-        var isImmuneMember = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var isImmuneMember = UserLandingResolutionService.ComputeIsSuperAdminImmune(
             drillPrefEval,
             childTenantId,
             homeTenantId,
@@ -356,7 +362,7 @@ public sealed class WorkspaceEntryResolutionTests
             isMembershipContext: true
         );
         isImmuneMember.Should().BeFalse();
-        var memberRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var memberRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             drillPrefEval.Workspaces.Single(),
             drillPrefEval,
             hasTenantContext: true,
@@ -410,7 +416,7 @@ public sealed class WorkspaceEntryResolutionTests
         );
         var crmWsEval = suspendedEval.Workspaces.Single(w => w.Workspace.Key == "crm");
 
-        var suspendedRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var suspendedRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             crmWsEval,
             suspendedEval,
             hasTenantContext: true,
@@ -435,7 +441,7 @@ public sealed class WorkspaceEntryResolutionTests
             rolePolicies: [crossWorkspacePolicy],
             adminPrefs: [personalPref]
         );
-        var recoveredRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var recoveredRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             recoveredEval.Workspaces.Single(w => w.Workspace.Key == "crm"),
             recoveredEval,
             hasTenantContext: true,
@@ -488,8 +494,8 @@ public sealed class WorkspaceEntryResolutionTests
             permissions: ["crm.home.view", "crm.leads.view", "crm.deals.view"],
             rolePolicies: [crmPolicy]
         );
-        var svc = new AdminLandingResolutionService(
-            NullLogger<AdminLandingResolutionService>.Instance
+        var svc = new UserLandingResolutionService(
+            NullLogger<UserLandingResolutionService>.Instance
         );
 
         // workspace:crm login target delegates into 6-tier CRM entry -> /crm/leads
@@ -585,7 +591,7 @@ public sealed class WorkspaceEntryResolutionTests
             permissions: ["plat.overview.view", "tenants.view", "billing.view"],
             adminPrefs: [platformPref]
         );
-        var visibleRes = AdminLandingResolutionService.ComputeWorkspaceEntry(
+        var visibleRes = UserLandingResolutionService.ComputeWorkspaceEntry(
             evalVisible.Workspaces.Single(),
             evalVisible,
             hasTenantContext: false,

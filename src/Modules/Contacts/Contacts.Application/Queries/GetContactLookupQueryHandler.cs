@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.Abstractions;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
@@ -12,15 +12,15 @@ namespace Contacts.Application.Queries;
 /// Enforces tenant presence at the application boundary and encrypts canonical Contact IDs before
 /// returning the narrow selection projection.
 /// </summary>
-public sealed class GetPartyContactLookupQueryHandler(
-    IPartyContactLookupReader reader,
+public sealed class GetContactLookupQueryHandler(
+    IContactLookupReader reader,
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
     IRestrictedFieldsResolver restrictedFieldsResolver
-) : IRequestHandler<GetPartyContactLookupQuery, Result<PagedResult<PartyContactLookupResponse>>>
+) : IRequestHandler<GetContactLookupQuery, Result<PagedResult<ContactLookupResponse>>>
 {
-    public async Task<Result<PagedResult<PartyContactLookupResponse>>> Handle(
-        GetPartyContactLookupQuery request,
+    public async Task<Result<PagedResult<ContactLookupResponse>>> Handle(
+        GetContactLookupQuery request,
         CancellationToken ct
     )
     {
@@ -34,7 +34,7 @@ public sealed class GetPartyContactLookupQueryHandler(
 
         if (
             request.Page < 1
-            || request.PageSize is < 1 or > PagedResult<PartyContactLookupResponse>.MaxPageSize
+            || request.PageSize is < 1 or > PagedResult<ContactLookupResponse>.MaxPageSize
             || (long)(request.Page - 1) > int.MaxValue / request.PageSize
             || request.Search?.Length > EntityLookupRequest.MaxSearchLength
         )
@@ -94,7 +94,7 @@ public sealed class GetPartyContactLookupQueryHandler(
             ct
         );
         var projected = page
-            .Items.Select(item => new PartyContactLookupResponse(
+            .Items.Select(item => new ContactLookupResponse(
                 idEncryption.Encrypt(item.ContactId),
                 item.Type.ToString(),
                 item.DisplayName,
@@ -103,7 +103,7 @@ public sealed class GetPartyContactLookupQueryHandler(
             ))
             .ToList();
 
-        return new PagedResult<PartyContactLookupResponse>(
+        return new PagedResult<ContactLookupResponse>(
             projected,
             page.TotalCount,
             request.Page,

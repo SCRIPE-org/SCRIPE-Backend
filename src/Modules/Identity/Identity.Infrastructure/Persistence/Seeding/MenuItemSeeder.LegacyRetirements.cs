@@ -17,7 +17,7 @@ public static partial class MenuItemSeeder
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>A task representing the asynchronous retirement operation.</returns>
-    public static async Task RetireLegacyPartyKernelMenuItemsAsync(
+    public static async Task RetireLegacyContactsMenuItemsAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct

@@ -49,9 +49,9 @@ public sealed class RecycleBinController : ControllerBase
     /// <summary>
     /// Restores a single soft-deleted item by entity type and encrypted identifier.
     /// </summary>
-    /// <param name="entityType">Entity type: tenant, admin, user, or role.</param>
+    /// <param name="entityType">Entity type: tenant, user, customeraccount, role, or usergroup.</param>
     /// <param name="id">Encrypted entity identifier.</param>
-    /// <param name="restoreAdmins">Whether associated tenant administrators should also be restored.</param>
+    /// <param name="restoreUsers">Whether associated group users should also be restored.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>An empty 200 OK response when restoration succeeds.</returns>
     [HttpPost("{entityType}/{id}/restore")]
@@ -59,12 +59,12 @@ public sealed class RecycleBinController : ControllerBase
     public async Task<IActionResult> RestoreItem(
         string entityType,
         string id,
-        [FromQuery] bool restoreAdmins = false,
+        [FromQuery] bool restoreUsers = false,
         CancellationToken ct = default
     )
     {
         var result = await _mediator.Send(
-            new RestoreDeletedItemCommand(entityType, id, restoreAdmins),
+            new RestoreDeletedItemCommand(entityType, id, restoreUsers),
             ct
         );
         return this.ToIdempotentOkResult(result);
@@ -84,7 +84,7 @@ public sealed class RecycleBinController : ControllerBase
     )
     {
         var command = new BulkRestoreDeletedItemsCommand(
-            items.Select(i => new BulkRestoreItem(i.EntityType, i.Id, i.RestoreAdmins)).ToList()
+            items.Select(i => new BulkRestoreItem(i.EntityType, i.Id, i.RestoreUsers)).ToList()
         );
         var result = await _mediator.Send(command, ct);
         return this.ToIdempotentOkResult(result, restoredCount => new { restoredCount });

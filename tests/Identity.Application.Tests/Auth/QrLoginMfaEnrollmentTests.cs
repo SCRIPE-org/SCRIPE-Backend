@@ -99,7 +99,7 @@ public sealed class QrLoginMfaEnrollmentTests
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<ITwoFactorPendingTicketService>(),
             idEncryption,

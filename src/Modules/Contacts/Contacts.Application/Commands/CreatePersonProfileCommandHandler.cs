@@ -1,29 +1,29 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyPersonCommand
+/// Handler for CreatePersonProfileCommand
 /// </summary>
-public sealed class CreatePartyPersonCommandHandler
-    : IRequestHandler<CreatePartyPersonCommand, Result<Guid>>
+public sealed class CreatePersonProfileCommandHandler
+    : IRequestHandler<CreatePersonProfileCommand, Result<Guid>>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyPersonCommandHandler(
-        IPartyPersonRepository repository,
+    public CreatePersonProfileCommandHandler(
+        IPersonProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -37,7 +37,7 @@ public sealed class CreatePartyPersonCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<Guid>> Handle(CreatePartyPersonCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(CreatePersonProfileCommand request, CancellationToken ct)
     {
         // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
@@ -57,7 +57,7 @@ public sealed class CreatePartyPersonCommandHandler
 
         // Type invariant: PersonProfile is the Person-side child table. Without this, a
         // Type=Organization party could acquire a Person child row (and vice versa via
-        // CreatePartyOrganizationCommandHandler), even though ContactType models the two as
+        // CreateOrganizationProfileCommandHandler), even though ContactType models the two as
         // mutually exclusive.
         if (party.Type != ContactType.Person)
         {
@@ -67,7 +67,7 @@ public sealed class CreatePartyPersonCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyPersonConfiguration.cs) with a
+        // Pre-empt the DB's real unique index on ContactId (PersonProfileConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         if (await _repository.ContactIdExistsAsync(request.ContactId, tenantId.Value, ct: ct))
         {

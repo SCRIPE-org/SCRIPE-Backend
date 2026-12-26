@@ -1,26 +1,26 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyPersonByIdQuery
+/// Handler for GetPersonProfileByIdQuery
 /// </summary>
-public sealed class GetPartyPersonByIdQueryHandler
-    : IRequestHandler<GetPartyPersonByIdQuery, Result<PartyPersonResponse>>
+public sealed class GetPersonProfileByIdQueryHandler
+    : IRequestHandler<GetPersonProfileByIdQuery, Result<PersonProfileResponse>>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
-    public GetPartyPersonByIdQueryHandler(
-        IPartyPersonRepository repository,
+    public GetPersonProfileByIdQueryHandler(
+        IPersonProfileRepository repository,
         SecureIdMapper ids,
         ILocalizer localizer
     )
@@ -30,8 +30,8 @@ public sealed class GetPartyPersonByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyPersonResponse>> Handle(
-        GetPartyPersonByIdQuery request,
+    public async Task<Result<PersonProfileResponse>> Handle(
+        GetPersonProfileByIdQuery request,
         CancellationToken ct
     )
     {

@@ -22,7 +22,7 @@ public sealed class UploadService : IUploadService
         "image",
         "tenant-logo",
         "profile-image",
-        "admin-image",
+        "user-image",
         "video",
         "pdf",
         "document",
@@ -132,7 +132,8 @@ public sealed class UploadService : IUploadService
     )
     {
         PurgeExpiredSessions();
-        var session = GetOwnedSession(uploadId)
+        var session =
+            GetOwnedSession(uploadId)
             ?? throw new InvalidOperationException($"Upload {uploadId} not found");
 
         if (offset < 0 || offset != session.UploadedBytes)

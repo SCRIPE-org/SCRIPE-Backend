@@ -100,12 +100,12 @@ public sealed class RestoreDeletedItemCommandHandler
         return entityType switch
         {
             "tenant" => await RestoreTenantAsync(id, callerTenantId, isProtected, ct),
-            "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
+            "user" => await RestoreAdminAsync(id, callerTenantId, ct),
             "customeraccount" => await RestoreCustomerAccountAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
             "usergroup" => await RestoreUserGroupAsync(
                 id,
-                request.RestoreAdmins,
+                request.RestoreUsers,
                 callerTenantId,
                 ct
             ),
@@ -195,14 +195,14 @@ public sealed class RestoreDeletedItemCommandHandler
 
     private async Task<Result> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins,
+        bool restoreUsers,
         Guid? callerTenantId,
         CancellationToken ct
     )
     {
         var entity = await _recycleBinRepository.RestoreUserGroupAsync(
             id,
-            restoreAdmins,
+            restoreUsers,
             callerTenantId,
             ct
         );
@@ -212,7 +212,7 @@ public sealed class RestoreDeletedItemCommandHandler
                 _l["recycleBin.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
-        if (restoreAdmins)
+        if (restoreUsers)
             _permissionCache.InvalidateAll();
 
         return Result.Success();

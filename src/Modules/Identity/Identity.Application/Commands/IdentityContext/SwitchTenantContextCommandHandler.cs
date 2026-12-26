@@ -22,7 +22,7 @@ public sealed class SwitchTenantContextCommandHandler
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly IUserRepository? _adminRepository;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SwitchTenantContextCommandHandler"/> class.
@@ -35,7 +35,7 @@ public sealed class SwitchTenantContextCommandHandler
         ILocalizer l,
         ISecurityPolicyService? securityPolicyService = null,
         IUserRepository? adminRepository = null,
-        IAdminPasskeyRepository? passkeyRepository = null
+        IUserPasskeyRepository? passkeyRepository = null
     )
     {
         _memberships = memberships;
@@ -91,10 +91,11 @@ public sealed class SwitchTenantContextCommandHandler
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(targetTenantId, ct);
             if (policy.Mfa.Require2FA)
             {
-                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-                    _currentUser.Id.Value,
-                    ct
-                )
+                var admin =
+                    await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                        _currentUser.Id.Value,
+                        ct
+                    )
                     ?? await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct)
                     ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
                 var hasPasskey =

@@ -656,9 +656,9 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
 
-                    b.Property<Guid>("SentByAdminId")
+                    b.Property<Guid>("SentByUserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("sent_by_admin_id");
+                        .HasColumnName("sent_by_user_id");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

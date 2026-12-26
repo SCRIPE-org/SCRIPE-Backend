@@ -77,10 +77,10 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Safely attaches a detached <see cref="User"/> without severing tracked navigations,
+    /// Safely attaches a detached <see cref="CustomerAccount"/> without severing tracked navigations,
     /// marking only mutated password and lockout scalar fields as modified.
     /// </summary>
-    void MarkPasswordCredentialsUpdated(CustomerAccount user);
+    void MarkPasswordCredentialsUpdated(CustomerAccount customerAccount);
 
     /// <summary>
     /// Loads a tracked, non-deleted user together with its owning Tenant by ID,

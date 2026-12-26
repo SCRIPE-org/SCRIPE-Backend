@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.Account;
 /// <summary>
 /// Aggregate context response for GET /api/v1/account/context.
 /// </summary>
-/// <param name="Admin">Core administrator profile details.</param>
+/// <param name="User">Core user profile details.</param>
 /// <param name="TelemetryHud">Header telemetry summary for the Account Console.</param>
 /// <param name="ThemeMode">Preferred UI theme mode.</param>
 /// <param name="AccentHue">Preferred UI accent hue token.</param>
@@ -15,7 +15,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="OperatingTimezone">Preferred IANA operating timezone identifier.</param>
 /// <param name="NumeralSystem">Preferred numeral rendering system.</param>
 public sealed record AccountContextDto(
-    UserResponse Admin,
+    UserResponse User,
     AccountTelemetryHudDto TelemetryHud,
     string ThemeMode,
     string AccentHue,

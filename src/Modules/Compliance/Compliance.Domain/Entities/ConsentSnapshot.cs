@@ -14,7 +14,7 @@ public class ConsentSnapshot : AuditableEntity<Guid>
 
     public SubjectType SubjectType { get; set; }
 
-    /// <summary>ID of the Admin or User — NOT a FK (cross-module reference).</summary>
+    /// <summary>ID of the User or CustomerAccount — NOT a FK (cross-module reference).</summary>
     public Guid SubjectId { get; set; }
 
     public Guid PurposeId { get; set; }

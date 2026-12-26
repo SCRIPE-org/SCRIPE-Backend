@@ -149,7 +149,7 @@ public sealed class NavigationWorkspacesAndRoutesCachingTests
         var currentUser = Substitute.For<ICurrentUser>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
 
         currentUser.IsAuthenticated.Returns(true);
         currentUser.Id.Returns(adminId);

@@ -107,7 +107,9 @@ public partial class UserRepository
     /// <summary>
     /// Excludes protected and last tenant super-admin accounts from bulk mutations.
     /// </summary>
-    internal static IQueryable<global::Identity.Domain.Entities.User> ApplyTenantGuardianProtection(IQueryable<global::Identity.Domain.Entities.User> query)
+    internal static IQueryable<global::Identity.Domain.Entities.User> ApplyTenantGuardianProtection(
+        IQueryable<global::Identity.Domain.Entities.User> query
+    )
     {
         return query.Where(admin => !admin.IsProtected && !admin.IsLastSuperAdminInTenant);
     }
@@ -127,7 +129,11 @@ public partial class UserRepository
 
         // Preserve guardian protection flags for un-deletion; permanent cleanup clears them.
         return await AsQueryable()
-            .Where(new NotDeletedSpec<global::Identity.Domain.Entities.User>().And(new AdminByTenantScopeSpec(tenantIdList)))
+            .Where(
+                new NotDeletedSpec<global::Identity.Domain.Entities.User>().And(
+                    new UserByTenantScopeSpec(tenantIdList)
+                )
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters
@@ -155,10 +161,10 @@ public partial class UserRepository
         }
 
         if (!string.IsNullOrEmpty(search))
-            query = query.Where(new AdminSearchSpec(search));
+            query = query.Where(new UserSearchSpec(search));
 
         if (statusFilter.HasValue)
-            query = query.Where(new AdminStatusSpec(statusFilter.Value));
+            query = query.Where(new UserStatusSpec(statusFilter.Value));
 
         return query;
     }

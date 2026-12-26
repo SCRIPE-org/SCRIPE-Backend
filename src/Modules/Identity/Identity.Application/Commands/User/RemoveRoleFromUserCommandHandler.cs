@@ -112,11 +112,7 @@ public sealed class RemoveRoleFromUserCommandHandler
             ct
         );
         if (
-            !AdminMutationScopeGuard.CanMutateRoleTenant(
-                _currentUser,
-                tenantId,
-                accessibleTenantIds
-            )
+            !UserMutationScopeGuard.CanMutateRoleTenant(_currentUser, tenantId, accessibleTenantIds)
         )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
@@ -132,7 +128,8 @@ public sealed class RemoveRoleFromUserCommandHandler
             return AccountScopePolicyHelper.Forbidden(_l);
 
         // Last SuperAdmin protection & caller privilege validation
-        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
+        var role =
+            await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role != null)
         {

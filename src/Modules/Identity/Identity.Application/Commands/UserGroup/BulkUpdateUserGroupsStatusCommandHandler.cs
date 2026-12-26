@@ -37,7 +37,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
         if (
-            request.CascadeAdmins
+            request.CascadeUsers
             && !currentUser.IsSystemProtectedAdmin
             && !currentUser.HasPermissionForTenant("users.update", currentUser.TenantId)
         )
@@ -79,9 +79,9 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
                 : null;
 
         var affectedAdminIds = new HashSet<Guid>();
-        var checkedCascadeAdmins = new HashSet<Guid>();
+        var checkedCascadeUsers = new HashSet<Guid>();
         int? callerMinPriority = null;
-        if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
         {
             callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
@@ -115,16 +115,16 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
                 affectedAdminIds.Add(member.UserId);
 
             if (
-                request.CascadeAdmins
+                request.CascadeUsers
                 && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
             )
             {
-                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
+                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                     grp.UserGroupMemberships,
                     callerMinPriority,
                     adminRepository,
                     localizer,
-                    checkedCascadeAdmins,
+                    checkedCascadeUsers,
                     cancellationToken
                 );
                 if (cascadeCheck.IsFailure)
@@ -135,7 +135,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         var count = await repository.BulkUpdateStatusAsync(
             decryptedIds,
             request.IsActive,
-            request.CascadeAdmins,
+            request.CascadeUsers,
             cancellationToken
         );
         if (count > 0 && permissionCache != null)

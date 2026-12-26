@@ -3,11 +3,11 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for DeletePartyRoleCommand.
+/// Validator for DeleteContactRoleCommand.
 /// </summary>
-public sealed class DeletePartyRoleCommandValidator : AbstractValidator<DeletePartyRoleCommand>
+public sealed class DeleteContactRoleCommandValidator : AbstractValidator<DeleteContactRoleCommand>
 {
-    public DeletePartyRoleCommandValidator()
+    public DeleteContactRoleCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
     }

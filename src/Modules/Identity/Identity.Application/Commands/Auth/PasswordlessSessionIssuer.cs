@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -26,7 +26,7 @@ internal sealed class PasswordlessSessionIssuer
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IMapper _mapper;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
@@ -40,7 +40,7 @@ internal sealed class PasswordlessSessionIssuer
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
@@ -73,14 +73,14 @@ internal sealed class PasswordlessSessionIssuer
     /// </param>
     /// <param name="preloadedAdminWithRoles">The admin with its role graph when the caller already loaded it (avoids a second query).</param>
     public async Task<Result<TokenResponse>> IssueAsync(
-        AdminEntity admin,
+        DomainUser admin,
         string twoFactorSource,
         bool staySignedIn,
         string? deviceInfo,
         string? ipAddress,
         CancellationToken ct,
         bool secondFactorSatisfied = false,
-        AdminEntity? preloadedAdminWithRoles = null
+        DomainUser? preloadedAdminWithRoles = null
     )
     {
         if (_sessionIssuerService is not null)
@@ -121,8 +121,8 @@ internal sealed class PasswordlessSessionIssuer
             return TokenResponse.TwoFactorChallenge(ticket, staySignedIn);
         }
 
-        var adminWithRoles = preloadedAdminWithRoles
-            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        var adminWithRoles =
+            preloadedAdminWithRoles ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
 
@@ -187,9 +187,7 @@ internal sealed class PasswordlessSessionIssuer
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
 
         return new TokenResponse(
             AccessToken: accessToken,

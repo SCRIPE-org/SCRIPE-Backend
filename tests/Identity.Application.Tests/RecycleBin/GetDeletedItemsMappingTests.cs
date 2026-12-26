@@ -95,14 +95,15 @@ public sealed class GetDeletedItemsMappingTests
         var result = await handler.Handle(new GetDeletedItemsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        var adminDtos = result.Value.Admins;
-        adminDtos.Should().HaveCount(2);
+        var userDtos = result.Value.Users;
+        userDtos.Should().HaveCount(2);
 
-        var primaryDto = adminDtos.Single(d => d.Id == $"enc_{adminId:N}");
+        var primaryDto = userDtos.Single(d => d.Id == $"enc_{adminId:N}");
+        primaryDto.EntityType.Should().Be("User");
         primaryDto.Email.Should().Be("omar.director@alahly.example");
         primaryDto.Email.Should().NotBe("admin_handle_only");
 
-        var fallbackDto = adminDtos.Single(d => d.Name == "Fallback Admin");
+        var fallbackDto = userDtos.Single(d => d.Name == "Fallback Admin");
         fallbackDto.Email.Should().Be("fallback.user@alahly.example");
     }
 
@@ -191,7 +192,7 @@ public sealed class GetDeletedItemsMappingTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Tenants.Should().BeEmpty();
         result
-            .Value.Admins.Select(a => a.Email)
+            .Value.Users.Select(a => a.Email)
             .Should()
             .BeEquivalentTo(["admin.a@club-a.example", "admin.b@club-b.example"]);
         result

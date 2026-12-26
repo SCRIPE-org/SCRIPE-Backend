@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Account;
 public sealed partial class CreateAccountGovernanceActionCommandHandler
 {
     private async Task<Result<AccountDelegationItemDto>> HandleBreakGlassAsync(
-        AdminEntity caller,
+        DomainUser caller,
         string grantorName,
         CreateAccountGovernanceActionRequest p,
         AccountScopePolicyHelper.CallerCapabilityContext capability,
@@ -59,9 +59,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var existingDelegations = (
-            await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)
-        ) ?? [];
+        var existingDelegations =
+            (await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)) ?? [];
 
         if (
             existingDelegations.Any(d =>

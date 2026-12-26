@@ -65,7 +65,7 @@ public sealed class JwtService : IJwtService
         Guid? tenantId,
         string? hierarchyPath = null,
         bool mustChangePassword = false,
-        Guid? impersonatorAdminId = null,
+        Guid? impersonatorUserId = null,
         bool requireMfaEnrollment = false,
         DateTimeOffset? issuedAtUtc = null,
         int? expiryMinutesOverride = null
@@ -80,9 +80,9 @@ public sealed class JwtService : IJwtService
             new("admin", "true"),
         };
 
-        if (impersonatorAdminId.HasValue && impersonatorAdminId.Value != Guid.Empty)
+        if (impersonatorUserId.HasValue && impersonatorUserId.Value != Guid.Empty)
         {
-            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+            claims.Add(new Claim("imp", impersonatorUserId.Value.ToString("D")));
         }
 
         if (tenantId.HasValue)

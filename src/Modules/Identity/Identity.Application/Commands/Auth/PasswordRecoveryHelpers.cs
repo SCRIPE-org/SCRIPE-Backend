@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Identity.Application.Abstractions;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -26,7 +26,7 @@ internal static class PasswordRecoveryHelpers
         return Convert.ToBase64String(rawBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    internal static bool IsEligibleAdmin(AdminEntity admin) =>
+    internal static bool IsEligibleAdmin(DomainUser admin) =>
         !admin.IsDeleted
         && admin.IsActive
         && admin.IsAccountActivated

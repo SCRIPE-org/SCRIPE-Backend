@@ -9,9 +9,9 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -23,7 +23,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -64,7 +63,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .Returns([tenantId]);
 
         var adminRepo = Substitute.For<IUserRepository>();
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var revCache = Substitute.For<IAccountRevocationCache>();
         var hubSubs = Substitute.For<IAuditHubSubscriptionRegistry>();
@@ -72,7 +71,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var audit = Substitute.For<IAuditService>();
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
 
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(callerId);
@@ -104,7 +103,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         );
 
         // 1. IsProtected blocked
-        var protectedTarget = new AdminEntity
+        var protectedTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -124,7 +123,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         protectedRes.Error.Code.Should().Be(ErrorCodes.AdminProtected);
 
         // 2. Privilege ceiling blocked (target holds a permission caller lacks)
-        var privilegedTarget = new AdminEntity
+        var privilegedTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -158,7 +157,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         ceilingRes.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
 
         // 3. Valid reset with RevokePasskeys = true
-        var validTarget = new AdminEntity
+        var validTarget = new User
         {
             Id = targetId,
             TenantId = tenantId,
@@ -225,7 +224,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var l = CreateLocalizer();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = adminId,
             TenantId = tenantId,
@@ -250,7 +249,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
 
         var jwt = Substitute.For<IJwtService>();
@@ -269,7 +268,7 @@ public sealed class MfaRecoveryAndOriginPolicyTests
         jwt.GenerateRefreshToken().Returns("rt-1");
         jwt.ExpiryMinutes.Returns(30);
 
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
         secSvc
             .ExtractTokenData(admin)
             .Returns(

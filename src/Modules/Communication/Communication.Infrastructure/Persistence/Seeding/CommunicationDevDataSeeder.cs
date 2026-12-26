@@ -25,7 +25,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("CommunicationDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
-        var adminInfoResolver = scope.ServiceProvider.GetService<IAdminInfoResolver>();
+        var adminInfoResolver = scope.ServiceProvider.GetService<IUserInfoResolver>();
         var platformSuperAdminId = adminInfoResolver is not null
             ? await adminInfoResolver.GetPlatformSuperAdminIdAsync(ct)
             : null;

@@ -26,12 +26,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
     private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IAuditService _auditService;
@@ -52,12 +52,12 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     public VerifyPasskeyAuthenticationHandler(
         IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         IAuditService auditService,
@@ -183,10 +183,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        if (
-            consumedChallenge.UserId.HasValue
-            && consumedChallenge.UserId.Value != passkey.UserId
-        )
+        if (consumedChallenge.UserId.HasValue && consumedChallenge.UserId.Value != passkey.UserId)
         {
             _logger.LogWarning(
                 "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to admin {ChallengeAdminId} does not match passkey owner {OwnerAdminId}.",

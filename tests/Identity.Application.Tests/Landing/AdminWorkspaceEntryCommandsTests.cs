@@ -209,10 +209,10 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(Guid.NewGuid());
         caller.IsImpersonating.Returns(true);
-        caller.ImpersonatorAdminId.Returns(Guid.NewGuid());
+        caller.ImpersonatorUserId.Returns(Guid.NewGuid());
 
         var evalSvc = Substitute.For<IMenuAccessEvaluationService>();
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         var rolePolicyRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var l = CreateLocalizer();
@@ -237,7 +237,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setResult = await setHandler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -279,7 +279,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var handler = new SetAdminWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             CreateLocalizer()
@@ -298,7 +298,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         foreach (var (wsKey, target) in invalidTargets)
         {
             var res = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(wsKey, new SetAdminWorkspaceEntryRequest(target)),
+                new SetAdminWorkspaceEntryCommand(wsKey, new SetUserWorkspaceEntryRequest(target)),
                 CancellationToken.None
             );
             res.IsFailure.Should().BeTrue($"target {wsKey}/{target} should be rejected");
@@ -319,7 +319,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var dynRes = await handler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "analytics",
-                new SetAdminWorkspaceEntryRequest("menu:analytics-detail")
+                new SetUserWorkspaceEntryRequest("menu:analytics-detail")
             ),
             CancellationToken.None
         );
@@ -366,7 +366,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setNonSuper = new SetAdminWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l
@@ -374,7 +374,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var delNonSuper = new ResetAdminWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l
@@ -383,7 +383,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setBlocked = await setNonSuper.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -420,7 +420,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setTenantSuper = new SetAdminWorkspaceEntryCommandHandler(
             tenantSuperCaller,
             evalSvc,
-            Substitute.For<IAdminWorkspaceEntryPreferenceRepository>(),
+            Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
             rolePolicyRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             l,
@@ -430,7 +430,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var allowed = await setTenantSuper.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -623,7 +623,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),
@@ -632,7 +632,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var created = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                    new SetUserWorkspaceEntryRequest("menu:crm-leads")
                 ),
                 CancellationToken.None
             );
@@ -653,7 +653,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 tenantACaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),
@@ -662,7 +662,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var tenantCreated = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-deals")
+                    new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
                 CancellationToken.None
             );
@@ -673,7 +673,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var conflict = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-leads", [9, 9, 9])
+                    new SetUserWorkspaceEntryRequest("menu:crm-leads", [9, 9, 9])
                 ),
                 CancellationToken.None
             );
@@ -690,7 +690,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             )
         )
         {
-            var prefRepo = new AdminWorkspaceEntryPreferenceRepository(db);
+            var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
             var rolePolicyRepo = new RoleWorkspaceEntryPolicyRepository(db);
             var uow = new IdentityUnitOfWork(db);
             var delHandler = new ResetAdminWorkspaceEntryCommandHandler(
@@ -733,7 +733,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var handler = new SetAdminWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
-                new AdminWorkspaceEntryPreferenceRepository(db),
+                new UserWorkspaceEntryPreferenceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 CreateLocalizer(),
@@ -742,7 +742,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var reactivated = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-deals")
+                    new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
                 CancellationToken.None
             );

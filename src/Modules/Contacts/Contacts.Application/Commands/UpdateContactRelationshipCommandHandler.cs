@@ -1,27 +1,27 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyRelationshipCommand
+/// Handler for UpdateContactRelationshipCommand
 /// </summary>
-public sealed class UpdatePartyRelationshipCommandHandler
-    : IRequestHandler<UpdatePartyRelationshipCommand, Result>
+public sealed class UpdateContactRelationshipCommandHandler
+    : IRequestHandler<UpdateContactRelationshipCommand, Result>
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public UpdatePartyRelationshipCommandHandler(
-        IPartyRelationshipRepository repository,
+    public UpdateContactRelationshipCommandHandler(
+        IContactRelationshipRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -35,7 +35,7 @@ public sealed class UpdatePartyRelationshipCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(UpdatePartyRelationshipCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateContactRelationshipCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
@@ -88,7 +88,7 @@ public sealed class UpdatePartyRelationshipCommandHandler
         }
 
         if (
-            request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian
+            request.RelationshipType == Domain.Enums.ContactRelationshipType.Guardian
             && (
                 sourceParty.Type == Domain.Enums.ContactType.Organization
                 || targetParty.Type == Domain.Enums.ContactType.Organization

@@ -97,7 +97,7 @@ public sealed class SessionRevocationAndTheftAlertTests
             Substitute.For<ICustomerAccountRepository>(),
             CreateRealJwtService(),
             uow,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             permCache,
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),
@@ -151,7 +151,7 @@ public sealed class SessionRevocationAndTheftAlertTests
         };
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var adminSec = Substitute.For<IAdminSecurityService>();
+        var adminSec = Substitute.For<IUserSecurityService>();
         adminSec
             .ExtractTokenData(admin)
             .Returns(
@@ -165,7 +165,7 @@ public sealed class SessionRevocationAndTheftAlertTests
                     false
                 )
             );
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc

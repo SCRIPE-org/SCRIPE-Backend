@@ -28,19 +28,22 @@ public sealed class CustomerAccountReader : ICustomerAccountReader
     /// <inheritdoc />
     public async Task<Result<CustomerAccountSummary>> GetByIdAsync(
         Guid tenantId,
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
-        var user = await _repository.GetByIdAsync(userId, ct);
+        var account = await _repository.GetByIdAsync(customerAccountId, ct);
 
         // Identical outcome for "does not exist" and "exists in a different tenant" —
         // never let a foreign reference be distinguishable from an absent one.
-        if (user is null || user.TenantId != tenantId)
+        if (account is null || account.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "The referenced customer account was not found."
+            );
         }
 
-        return new CustomerAccountSummary(user.Id, tenantId, user.Username, user.Email);
+        return new CustomerAccountSummary(account.Id, tenantId, account.Username, account.Email);
     }
 }

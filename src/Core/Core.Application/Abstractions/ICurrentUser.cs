@@ -8,7 +8,7 @@ namespace Core.Application.Abstractions;
 public interface ICurrentUser
 {
     /// <summary>
-    /// User or Admin ID
+    /// User or CustomerAccount ID
     /// </summary>
     Guid? Id { get; }
 
@@ -173,12 +173,12 @@ public interface ICurrentUser
     /// <summary>
     /// Identifier of the administrator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
     /// </summary>
-    Guid? ImpersonatorAdminId => null;
+    Guid? ImpersonatorUserId => null;
 
     /// <summary>
     /// Whether the current session is an active administrator impersonation session.
     /// </summary>
-    bool IsImpersonating => ImpersonatorAdminId.HasValue;
+    bool IsImpersonating => ImpersonatorUserId.HasValue;
 
     /// <summary>
     /// Whether the current principal carries the <c>mcp=true</c> must-change-password claim.

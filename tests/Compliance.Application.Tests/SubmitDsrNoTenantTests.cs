@@ -71,7 +71,7 @@ public sealed class SubmitDsrNoTenantTests
     private static SubmitDsrCommand Command(Guid? tenantId) =>
         new(
             TenantId: tenantId,
-            SubjectType: SubjectType.Admin,
+            SubjectType: SubjectType.User,
             SubjectId: Guid.NewGuid(),
             SubjectEmail: "subject@example.test",
             RequestType: DsrRequestType.Export,

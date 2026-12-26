@@ -1,12 +1,12 @@
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Interfaces;
 
 /// <summary>
 /// OrganizationProfile repository interface
 /// </summary>
-public interface IPartyOrganizationRepository : IRepository<OrganizationProfile, Guid>
+public interface IOrganizationProfileRepository : IRepository<OrganizationProfile, Guid>
 {
     Task<OrganizationProfile?> GetByContactIdAsync(Guid contactId, CancellationToken ct = default);
     Task<OrganizationProfile?> GetByContactIdForUpdateAsync(

@@ -68,7 +68,7 @@ public partial class IdentityDevDataSeeder
                     "+201011113336",
                     p =>
                         (p.Resource == "venue-dashboard" && p.Action == "view")
-                        || (p.Resource == "parties" && p.Action == "view")
+                        || (p.Resource == "contacts" && p.Action == "view")
                 )
             );
         }

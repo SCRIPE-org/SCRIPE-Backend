@@ -49,7 +49,7 @@ public sealed class AccountBranchScopeParityTests
         _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminClubMembershipReadModel(
+                new UserClubMembershipReadModel(
                     Guid.NewGuid(),
                     tenantId,
                     "Membership Club Name That Must Not Be A Branch",

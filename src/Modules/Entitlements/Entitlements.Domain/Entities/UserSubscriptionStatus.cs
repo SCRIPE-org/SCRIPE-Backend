@@ -17,7 +17,7 @@ public enum UserSubscriptionStatus
     /// <summary>Payment failed, in grace period — limited access.</summary>
     PastDue = 3,
 
-    /// <summary>Explicitly cancelled by admin or user.</summary>
+    /// <summary>Explicitly cancelled by an operational user or customer account.</summary>
     Cancelled = 4,
 
     /// <summary>Subscription period ended and was not renewed.</summary>

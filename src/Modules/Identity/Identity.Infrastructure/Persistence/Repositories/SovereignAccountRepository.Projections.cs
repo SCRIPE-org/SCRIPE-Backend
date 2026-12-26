@@ -11,7 +11,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public sealed partial class SovereignAccountRepository
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminClubMembershipReadModel>> GetClubMembershipsAsync(
+    public async Task<IReadOnlyList<UserClubMembershipReadModel>> GetClubMembershipsAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -50,13 +50,13 @@ public sealed partial class SovereignAccountRepository
             })
             .ToDictionaryAsync(t => t.Id, ct);
 
-        var result = new List<AdminClubMembershipReadModel>();
+        var result = new List<UserClubMembershipReadModel>();
         for (var i = 0; i < memberships.Count; i++)
         {
             var m = memberships[i];
             tenants.TryGetValue(m.MemberTenantId, out var t);
             result.Add(
-                new AdminClubMembershipReadModel(
+                new UserClubMembershipReadModel(
                     m.Id,
                     m.MemberTenantId,
                     t?.Name ?? "Enterprise Organization",
@@ -93,7 +93,7 @@ public sealed partial class SovereignAccountRepository
             if (admin?.TenantId is Guid tid)
             {
                 result.Add(
-                    new AdminClubMembershipReadModel(
+                    new UserClubMembershipReadModel(
                         admin.Id,
                         tid,
                         admin.TenantName ?? admin.ClubAffiliation ?? "Enterprise Organization",

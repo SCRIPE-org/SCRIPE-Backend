@@ -26,7 +26,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
             Username = "tariq",
         };
         var securityProfile = new UserSecurityProfile { UserId = adminId, TenantId = tenantId };
-        var memberships = new List<AdminClubMembershipReadModel>
+        var memberships = new List<UserClubMembershipReadModel>
         {
             new(
                 MembershipId: Guid.NewGuid(),
@@ -105,7 +105,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
         ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
         ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
         ctx.SovereignRepo.GetResourceUsageCountsAsync(
                 adminId,
                 tenantId,
@@ -175,12 +175,14 @@ public sealed class AccountDossierAndQuotasBatchingTests
         var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        var usersQuota = Assert.Single(result.Value.Quotas, q =>
-            q.QuotaCode == "Identity.CustomerAccounts.MaxPerTenant"
+        var usersQuota = Assert.Single(
+            result.Value.Quotas,
+            q => q.QuotaCode == "Identity.CustomerAccounts.MaxPerTenant"
         );
         Assert.Equal(20, usersQuota.CurrentUsage);
-        var venueQuota = Assert.Single(result.Value.Quotas, q =>
-            q.QuotaCode == "Venue.MaxReservationsPerMonth"
+        var venueQuota = Assert.Single(
+            result.Value.Quotas,
+            q => q.QuotaCode == "Venue.MaxReservationsPerMonth"
         );
         Assert.Equal(45, venueQuota.CurrentUsage);
 

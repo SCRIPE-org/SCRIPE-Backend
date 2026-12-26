@@ -32,7 +32,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
-    private readonly IAdminCidrAllowlistEvaluator? _cidrEvaluator;
+    private readonly IUserCidrAllowlistEvaluator? _cidrEvaluator;
     private readonly ILogger<UpdateAccountSecurityCommandHandler>? _logger;
 
     /// <summary>
@@ -52,7 +52,7 @@ public sealed class UpdateAccountSecurityCommandHandler
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         ISudoService? sudoService = null,
         ILogger<UpdateAccountSecurityCommandHandler>? logger = null,
-        IAdminCidrAllowlistEvaluator? cidrEvaluator = null
+        IUserCidrAllowlistEvaluator? cidrEvaluator = null
     )
     {
         _currentUser = currentUser;

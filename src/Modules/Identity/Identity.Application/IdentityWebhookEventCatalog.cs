@@ -13,13 +13,13 @@ internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
 {
     public void Register(IWebhookEventRegistry registry)
     {
-        // ─── Admin Lifecycle ───────────────────────────────────────
-        registry.Register("admin.created", "Admin", "New admin account created");
-        registry.Register("admin.updated", "Admin", "Admin profile or status changed");
-        registry.Register("admin.deleted", "Admin", "Admin soft-deleted");
-        registry.Register("admin.blocked", "Admin", "Admin account blocked");
-        registry.Register("admin.unblocked", "Admin", "Admin account unblocked");
-        registry.Register("admin.invited", "Admin", "Admin invited to platform");
+        // ─── User Lifecycle ────────────────────────────────────────
+        registry.Register("user.created", "User", "New operational user account created");
+        registry.Register("user.updated", "User", "Operational user profile or status changed");
+        registry.Register("user.deleted", "User", "Operational user soft-deleted");
+        registry.Register("user.blocked", "User", "Operational user account blocked");
+        registry.Register("user.unblocked", "User", "Operational user account unblocked");
+        registry.Register("user.invited", "User", "Operational user invited to platform");
 
         // ─── Role Lifecycle ────────────────────────────────────────
         registry.Register("role.created", "Role", "New role created");

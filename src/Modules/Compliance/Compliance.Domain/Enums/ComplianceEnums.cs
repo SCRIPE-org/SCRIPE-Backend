@@ -5,8 +5,8 @@ namespace Compliance.Domain.Enums;
 /// </summary>
 public enum SubjectType
 {
-    Admin = 0,
-    User = 1,
+    User = 0,
+    CustomerAccount = 1,
 }
 
 /// <summary>

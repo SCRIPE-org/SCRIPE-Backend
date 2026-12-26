@@ -1,22 +1,23 @@
-﻿using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
-using Contacts.Application.Abstractions;
+﻿using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 public sealed class CreatePersonCommandHandlerTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
-    private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts =
-        Substitute.For<IPartyPersonCreateReceiptRepository>();
-    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
+    private readonly IPersonProfileCreateReceiptRepository _receipts =
+        Substitute.For<IPersonProfileCreateReceiptRepository>();
+    private readonly IContactTenantUsageStore _partyUsage =
+        Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
@@ -57,7 +58,10 @@ public sealed class CreatePersonCommandHandlerTests
         PersonProfile? person = null;
         PersonProfileCreateReceipt? receipt = null;
         await _parties.AddAsync(Arg.Do<Contact>(x => party = x), Arg.Any<CancellationToken>());
-        await _people.AddAsync(Arg.Do<PersonProfile>(x => person = x), Arg.Any<CancellationToken>());
+        await _people.AddAsync(
+            Arg.Do<PersonProfile>(x => person = x),
+            Arg.Any<CancellationToken>()
+        );
         await _receipts.AddAsync(
             Arg.Do<PersonProfileCreateReceipt>(x => receipt = x),
             Arg.Any<CancellationToken>()
@@ -90,7 +94,10 @@ public sealed class CreatePersonCommandHandlerTests
         Contact? party = null;
         PersonProfile? person = null;
         await _parties.AddAsync(Arg.Do<Contact>(x => party = x), Arg.Any<CancellationToken>());
-        await _people.AddAsync(Arg.Do<PersonProfile>(x => person = x), Arg.Any<CancellationToken>());
+        await _people.AddAsync(
+            Arg.Do<PersonProfile>(x => person = x),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(
             new CreatePersonCommand("Nour El Din", "Nour", "Nour", "El", "Din", "id-key"),
@@ -185,7 +192,9 @@ public sealed class CreatePersonCommandHandlerTests
         await _receipts
             .DidNotReceive()
             .FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -215,7 +224,9 @@ public sealed class CreatePersonCommandHandlerTests
         await _people
             .DidNotReceive()
             .AddAsync(Arg.Any<PersonProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -248,11 +259,7 @@ public sealed class CreatePersonCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         _features
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(1);
         _partyUsage.TryReserveAsync(tenantId, 1, Arg.Any<CancellationToken>()).Returns(false);
 

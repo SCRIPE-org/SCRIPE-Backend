@@ -1,24 +1,25 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 public sealed class CreateOrganizationCommandHandlerTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
-    private readonly IPartyOrganizationRepository _organizations =
-        Substitute.For<IPartyOrganizationRepository>();
-    private readonly IPartyOrganizationCreateReceiptRepository _receipts =
-        Substitute.For<IPartyOrganizationCreateReceiptRepository>();
-    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly IOrganizationProfileRepository _organizations =
+        Substitute.For<IOrganizationProfileRepository>();
+    private readonly IOrganizationProfileCreateReceiptRepository _receipts =
+        Substitute.For<IOrganizationProfileCreateReceiptRepository>();
+    private readonly IContactTenantUsageStore _partyUsage =
+        Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -128,7 +129,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -157,7 +160,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _featureChecker
             .DidNotReceive()
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -179,7 +184,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -187,11 +194,7 @@ public sealed class CreateOrganizationCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         _featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(0);
         _partyUsage.TryReserveAsync(tenantId, 0, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -206,7 +209,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -228,7 +233,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -236,11 +243,7 @@ public sealed class CreateOrganizationCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         _featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "Contacts.Contacts.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(5);
         _partyUsage.TryReserveAsync(tenantId, 5, Arg.Any<CancellationToken>()).Returns(false);
 
@@ -255,7 +258,9 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

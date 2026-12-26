@@ -73,7 +73,7 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
             "users.update",
             cancellationToken
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }

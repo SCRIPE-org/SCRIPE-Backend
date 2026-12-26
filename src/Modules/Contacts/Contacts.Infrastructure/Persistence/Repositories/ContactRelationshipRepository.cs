@@ -1,25 +1,25 @@
-using Core.Domain.Specifications;
-using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
 using Contacts.Domain.Specifications;
 using Contacts.Infrastructure.Persistence;
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// ContactRelationship repository implementation
 /// </summary>
-public class PartyRelationshipRepository
+public class ContactRelationshipRepository
     : Repository<ContactRelationship, Guid>,
-        IPartyRelationshipRepository
+        IContactRelationshipRepository
 {
     /// <summary>
     /// Creates a repository for tenant-scoped Contact relationship persistence.
     /// </summary>
     /// <param name="context">The scoped Contacts persistence context.</param>
-    public PartyRelationshipRepository(ContactsDbContext context)
+    public ContactRelationshipRepository(ContactsDbContext context)
         : base(context) { }
 
     /// <summary>
@@ -82,7 +82,7 @@ public class PartyRelationshipRepository
 
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(new PartyRelationshipSearchSpec(search));
+            query = query.Where(new ContactRelationshipSearchSpec(search));
         }
 
         var totalCount = await query.CountAsync(ct);

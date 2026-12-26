@@ -49,7 +49,7 @@ public sealed class CancelDsrCommandHandler(
             TenantId = dsr.TenantId,
             FromStatus = dsr.Status,
             ToStatus = DsrStatus.Cancelled,
-            ChangedByAdminId = request.CancelledByAdminId,
+            ChangedByUserId = request.CancelledByUserId,
             Notes = request.Reason ?? "Cancelled",
             OccurredAt = DateTime.UtcNow,
         };

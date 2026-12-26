@@ -171,9 +171,9 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ADMIN_ID");
+                        .HasColumnName("USER_ID");
 
                     b.Property<string>("Cadence")
                         .IsRequired()
@@ -252,7 +252,7 @@ namespace Entitlements.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId")
+                    b.HasIndex("UserId")
                         .IsUnique();
 
                     b.HasIndex("Cadence");

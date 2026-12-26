@@ -9,7 +9,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.User;
 
@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.User;
 /// </summary>
 public sealed partial class ChangeUserPasswordCommandHandler
 {
-    private async Task<Error?> ValidateDataScopeAsync(AdminEntity admin, CancellationToken ct)
+    private async Task<Error?> ValidateDataScopeAsync(DomainUser admin, CancellationToken ct)
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.update",
@@ -49,8 +49,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
     }
 
     private async Task<Result<TokenResponse>> RotateWithAuthoritativeServicesAsync(
-        AdminEntity trackedAdmin,
-        AdminEntity adminWithRoles,
+        DomainUser trackedAdmin,
+        DomainUser adminWithRoles,
         Guid? policyTenantId,
         ChangeUserPasswordCommand request,
         CancellationToken ct
@@ -197,7 +197,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
     }
 
     private async Task<Result<TokenResponse>> RotateLegacyFallbackAsync(
-        AdminEntity admin,
+        DomainUser admin,
         Guid id,
         string newPassword,
         CancellationToken ct

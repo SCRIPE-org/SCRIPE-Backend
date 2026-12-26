@@ -64,7 +64,7 @@ public sealed partial class RefreshTokenCommandHandler
                     ReplaceRefreshToken: token,
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
-                    ImpersonatorAdminId: token.ImpersonatorUserId,
+                    ImpersonatorUserId: token.ImpersonatorUserId,
                     CheckPasswordExpiry: !token.ImpersonatorUserId.HasValue,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
@@ -205,7 +205,8 @@ public sealed partial class RefreshTokenCommandHandler
         Result<Identity.Domain.Entities.CustomerAccount>
     > LoadEligibleCustomerAccountAsync(Guid userId, CancellationToken ct)
     {
-        var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
+        var user =
+            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
             ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));

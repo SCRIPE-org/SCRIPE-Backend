@@ -112,7 +112,7 @@ public sealed class GetTenantStatsQueryHandler
 
         return new TenantStatsResponse
         {
-            AdminsCount = adminsCount,
+            UsersCount = adminsCount,
             RolesCount = rolesCount,
             SubTenantsCount = subTenantsCount,
             PermissionsCount = permissionsCount,

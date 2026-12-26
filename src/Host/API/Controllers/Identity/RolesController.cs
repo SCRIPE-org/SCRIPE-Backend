@@ -155,14 +155,14 @@ public sealed partial class RolesController : ControllerBase
     }
 
     /// <summary>
-    /// Get count of admins assigned to this role
+    /// Get count of operational users assigned to this role
     /// Used for delete warning dialog
     /// </summary>
-    [HttpGet("{id}/admin-count")]
+    [HttpGet("{id}/user-count")]
     [PermissionRequired("roles.view")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAdminCount(string id)
+    public async Task<IActionResult> GetUserCount(string id)
     {
         var result = await _mediator.Send(new GetRoleAdminCountQuery(id));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -28,7 +28,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     /// Provisions the tenant, default subdomain, settings, system roles, and pre-activated owner admin in one transaction.
     /// </summary>
     private async Task<
-        Result<(Guid TenantId, string TenantCode, Guid AdminId, AdminEntity SuperAdminUser)>
+        Result<(Guid TenantId, string TenantCode, Guid AdminId, DomainUser SuperAdminUser)>
     > ProvisionTenantWorkspaceAsync(
         RegisterTenantSelfServiceCommand request,
         string email,
@@ -47,7 +47,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         var superAdminRoleId = Guid.NewGuid();
         var defaultRoleId = Guid.NewGuid();
         var tenantCode = subdomain.ToUpperInvariant();
-        AdminEntity superAdminUser = null!;
+        DomainUser superAdminUser = null!;
 
         // Narrow TOCTOU window: the CodeExistsAsync check in Step 2 above and the INSERT
         // below are not atomic, so two concurrent requests for the same subdomain can both
@@ -140,7 +140,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                         : requestUsername.ToLowerInvariant();
                     var username = $"{tenantCode}_{resolvedUsername}";
 
-                    superAdminUser = new AdminEntity
+                    superAdminUser = new DomainUser
                     {
                         Id = adminId,
                         Username = username,

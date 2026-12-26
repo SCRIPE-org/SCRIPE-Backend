@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.RecycleBin;
 /// </summary>
 public record DeletedItemsResponse(
     List<DeletedItemDto> Tenants,
-    List<DeletedItemDto> Admins,
+    List<DeletedItemDto> Users,
     List<DeletedItemDto> CustomerAccounts,
     List<DeletedItemDto> Roles,
     List<DeletedItemDto> UserGroups,

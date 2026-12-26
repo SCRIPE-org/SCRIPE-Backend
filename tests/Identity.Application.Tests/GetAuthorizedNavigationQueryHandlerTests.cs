@@ -20,8 +20,8 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminWorkspacePinRepository _pinRepository =
-        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IUserWorkspacePinRepository _pinRepository =
+        Substitute.For<IUserWorkspacePinRepository>();
     private readonly GetAuthorizedNavigationQueryHandler _handler;
 
     public GetAuthorizedNavigationQueryHandlerTests()

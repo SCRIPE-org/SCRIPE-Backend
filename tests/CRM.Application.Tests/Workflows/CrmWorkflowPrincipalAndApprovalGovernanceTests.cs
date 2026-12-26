@@ -410,7 +410,7 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
 
         var teamReader = Substitute.For<ITeamMembershipReader>();
         teamReader
-            .GetTeamLeadAdminIdAsync(tenantId, teamId, Arg.Any<CancellationToken>())
+            .GetTeamLeadUserIdAsync(tenantId, teamId, Arg.Any<CancellationToken>())
             .Returns(teamLeadId);
 
         var (resolvedManager, resolvedLead) =

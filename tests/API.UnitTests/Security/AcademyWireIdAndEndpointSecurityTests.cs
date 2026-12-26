@@ -2318,7 +2318,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
         var adminReader = Substitute.For<IUserReader>();
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 tenantId,
                 "academy-sessions.view",
                 branchId,

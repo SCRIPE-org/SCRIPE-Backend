@@ -1,11 +1,11 @@
 using System;
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -53,7 +53,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         }
 
         // Contact is tenant-owned. Platform scope can surface legacy rows with no
-        // TenantId, but there is no tenant against which linked Admin/User
+        // TenantId, but there is no tenant against which linked User/CustomerAccount
         // references can be validated. Fail closed rather than mutate an
         // unscoped identity through this command.
         if (!entity.TenantId.HasValue || entity.TenantId.Value == Guid.Empty)
@@ -62,7 +62,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         }
         var tenantId = entity.TenantId.Value;
 
-        // Cross-module references: Admin/User live in Identity, which Contacts cannot
+        // Cross-module references: User/CustomerAccount live in Identity, which Contacts cannot
         // reference directly (rule 9). Validated via the read-only IUserReader/ICustomerAccountReader
         // adapters against the party's own tenant — see F-18b. A party with no tenant
         // cannot be safely updated through this tenant-facing command.

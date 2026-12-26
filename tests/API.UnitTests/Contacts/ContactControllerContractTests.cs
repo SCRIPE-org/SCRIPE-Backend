@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyControllerContractTests
+public sealed class ContactControllerContractTests
 {
     [Fact]
     public void CreatePerson_UsesTypedRouteAndRequiresBothCreationPermissions()

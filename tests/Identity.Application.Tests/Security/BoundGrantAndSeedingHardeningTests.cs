@@ -22,7 +22,7 @@ namespace Identity.Application.Tests.Security;
 /// Adversarial regression suite verifying:
 /// 1) DataScopeService returns empty tenant list when denied in ContextTenantId drill-down.
 /// 2) FieldLevelSecurityMergeHelper never drops write-only role FLS restrictions when a read-only role is present.
-/// 3) AdminSecurityService blocks tenantless non-protected PlatformAll escalation and projects ScopeGrant + OperationalScopeGrant constraints.
+/// 3) UserSecurityService blocks tenantless non-protected PlatformAll escalation and projects ScopeGrant + OperationalScopeGrant constraints.
 /// 4) RolePermissionAssignmentValidator and RoleAssignabilityGuard enforce fail-closed RecordScope ceilings.
 /// 5) PermissionChecker enforces OrdinalIgnoreCase matching and blocks SystemProtected bypass on PAT / Membership context.
 /// </summary>
@@ -148,7 +148,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             ],
         };
 
-        var sut = new AdminSecurityService();
+        var sut = new UserSecurityService();
         var tokenData = sut.ExtractTokenData(admin);
         tokenData.BoundGrants.Should().BeEmpty();
 

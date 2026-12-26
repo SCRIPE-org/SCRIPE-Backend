@@ -5,7 +5,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -21,7 +21,7 @@ public sealed partial class Verify2FACommandHandler
         Verify2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
-        AdminEntity admin,
+        DomainUser admin,
         CancellationToken ct
     )
     {
@@ -55,7 +55,7 @@ public sealed partial class Verify2FACommandHandler
 
     private async Task<Verify2FAResult> FinalizeVerify2FAResultAsync(
         Verify2FAResult directResult,
-        AdminEntity admin,
+        DomainUser admin,
         TwoFactorPendingTicket? ticket,
         PostMfaHandoffHelper.ValidatedHandoffOrigin? handoffOrigin,
         CancellationToken ct
@@ -101,7 +101,7 @@ public sealed partial class Verify2FACommandHandler
     }
 
     private async Task<Result<Verify2FAResult>> IssueFallbackAdmin2FASessionAsync(
-        AdminEntity admin,
+        DomainUser admin,
         bool staySignedIn,
         TwoFactorPendingTicket? ticket,
         PostMfaHandoffHelper.ValidatedHandoffOrigin? handoffOrigin,

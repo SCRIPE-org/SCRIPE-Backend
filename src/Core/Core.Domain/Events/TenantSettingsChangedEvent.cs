@@ -5,4 +5,4 @@ namespace Core.Domain.Events;
 /// are modified. The Entitlements module can subscribe to this event to detect
 /// quota changes that may need reconciliation.
 /// </summary>
-public sealed record TenantSettingsChangedEvent(Guid TenantId, Guid ChangedByAdminId) : DomainEvent;
+public sealed record TenantSettingsChangedEvent(Guid TenantId, Guid ChangedByUserId) : DomainEvent;

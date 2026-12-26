@@ -50,7 +50,7 @@ public sealed class AccountFeatureQuotaTests
             admin,
             idps:
             [
-                new AdminIdentityProviderLinkReadModel(
+                new UserIdentityProviderLinkReadModel(
                     Guid.NewGuid(),
                     "Azure AD",
                     "azure-ad",
@@ -404,7 +404,7 @@ public sealed class AccountFeatureQuotaTests
     private void SetupContextMocks(
         Guid adminId,
         global::Identity.Domain.Entities.User admin,
-        IReadOnlyList<AdminIdentityProviderLinkReadModel> idps
+        IReadOnlyList<UserIdentityProviderLinkReadModel> idps
     )
     {
         _ctx.CurrentUser.Id.Returns(adminId);
@@ -421,7 +421,11 @@ public sealed class AccountFeatureQuotaTests
             .Returns(idps);
     }
 
-    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, global::Identity.Domain.Entities.User admin)
+    private void SetupIntegrationsActor(
+        Guid adminId,
+        Guid tenantId,
+        global::Identity.Domain.Entities.User admin
+    )
     {
         var crmPerm = new Permission
         {
@@ -556,7 +560,11 @@ public sealed class AccountFeatureQuotaTests
             _quotaCounter
         );
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(
+        Guid id,
+        Guid? tenantId,
+        bool isSuperAdmin
+    ) =>
         new()
         {
             Id = id,

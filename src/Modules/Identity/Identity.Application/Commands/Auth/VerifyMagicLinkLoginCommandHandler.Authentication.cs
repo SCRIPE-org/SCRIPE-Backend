@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -53,7 +53,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
 
     // ── Shared authentication logic ───────────────────────────────────────────────
     private async Task<Result<TokenResponse>> AuthenticateAdminAsync(
-        AdminEntity admin,
+        DomainUser admin,
         string tokenHash,
         VerifyMagicLinkLoginCommand request,
         CancellationToken ct

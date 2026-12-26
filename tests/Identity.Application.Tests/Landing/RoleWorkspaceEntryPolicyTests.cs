@@ -418,7 +418,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         caller.ClaimTenantId.Returns(TenantA);
         caller.IsSuperAdmin.Returns(true);
         caller.IsSystemProtectedAdmin.Returns(true);
-        caller.ImpersonatorAdminId.Returns(impersonatorId);
+        caller.ImpersonatorUserId.Returns(impersonatorId);
         caller.HasPermissionForTenant(Arg.Any<string>(), TenantA).Returns(true);
 
         var auditSvc = Substitute.For<IAuditService>();

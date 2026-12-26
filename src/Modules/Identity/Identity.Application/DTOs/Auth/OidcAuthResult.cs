@@ -45,7 +45,7 @@ public sealed record OidcAuthResult(
     /// Maps the shared external-admin login outcome (full session or pending second factor) onto an OIDC result.
     /// </summary>
     public static OidcAuthResult FromExternalLogin(
-        Identity.Application.Abstractions.ExternalAdminLoginOutcome session,
+        Identity.Application.Abstractions.ExternalUserLoginOutcome session,
         string? providerName,
         string? email
     ) =>

@@ -136,7 +136,7 @@ public sealed class AccountSetupImageTests
                 Arg.Any<long>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns("/FileHost/admins-images/johndoe.webp?v=123");
+            .Returns("/FileHost/profile-images/johndoe.webp?v=123");
 
         var handlerWithImages = CreateActivateHandler(imageService, mediaRegistrar);
 
@@ -156,7 +156,7 @@ public sealed class AccountSetupImageTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeTrue();
-        admin.ProfileImageUrl.Should().Be("/FileHost/admins-images/johndoe.webp?v=123");
+        admin.ProfileImageUrl.Should().Be("/FileHost/profile-images/johndoe.webp?v=123");
 
         await imageService
             .Received(1)
@@ -175,7 +175,7 @@ public sealed class AccountSetupImageTests
             .RegisterAsync(
                 Arg.Is<MediaFileRegistration>(r =>
                     r.Name == "johndoe"
-                    && r.StoragePath == "/FileHost/admins-images/johndoe.webp?v=123"
+                    && r.StoragePath == "/FileHost/profile-images/johndoe.webp?v=123"
                 ),
                 Arg.Any<CancellationToken>()
             );

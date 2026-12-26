@@ -1,10 +1,10 @@
-using Core.Domain.Specifications;
-using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
 using Contacts.Infrastructure.Persistence;
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
@@ -351,14 +351,16 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
         return (items, totalCount);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, PartyDirectorySummary>> GetDirectorySummariesAsync(
+    public async Task<
+        IReadOnlyDictionary<Guid, ContactDirectorySummary>
+    > GetDirectorySummariesAsync(
         IReadOnlyCollection<Guid> contactIds,
         CancellationToken ct = default
     )
     {
         if (contactIds.Count == 0)
         {
-            return new Dictionary<Guid, PartyDirectorySummary>();
+            return new Dictionary<Guid, ContactDirectorySummary>();
         }
 
         var people = await _dbContext
@@ -442,7 +444,7 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
                             .ToList()
             );
 
-        var result = new Dictionary<Guid, PartyDirectorySummary>(contactIds.Count);
+        var result = new Dictionary<Guid, ContactDirectorySummary>(contactIds.Count);
         foreach (var contactId in contactIds)
         {
             personByParty.TryGetValue(contactId, out var fullName);
@@ -450,7 +452,7 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
             contactsByParty.TryGetValue(contactId, out var contactPair);
             rolesByParty.TryGetValue(contactId, out var roleList);
 
-            result[contactId] = new PartyDirectorySummary(
+            result[contactId] = new ContactDirectorySummary(
                 fullName,
                 legalName,
                 contactPair.Phone,

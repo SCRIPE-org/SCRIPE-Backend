@@ -129,7 +129,7 @@ public sealed class CustomDomainOriginHardeningTests
                     Email = adminB.Email,
                 }
             );
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 adminB.Id,
@@ -142,7 +142,7 @@ public sealed class CustomDomainOriginHardeningTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-mfa-b",
                         AccessToken: string.Empty,
@@ -249,7 +249,7 @@ public sealed class CustomDomainOriginHardeningTests
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),

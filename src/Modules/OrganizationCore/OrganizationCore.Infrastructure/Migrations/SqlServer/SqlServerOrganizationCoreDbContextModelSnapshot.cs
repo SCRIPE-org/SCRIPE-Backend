@@ -654,9 +654,9 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AdminId");
+                        .HasColumnName("UserId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -729,14 +729,14 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("TenantId", "AdminId");
+                    b.HasIndex("TenantId", "UserId");
 
                     b.HasIndex("TenantId", "TeamId");
 
-                    b.HasIndex("TenantId", "AdminId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+                    b.HasIndex("TenantId", "UserId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
 
-                    b.HasIndex("TenantId", "TeamId", "AdminId")
+                    b.HasIndex("TenantId", "TeamId", "UserId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "TeamId", "IsActive")

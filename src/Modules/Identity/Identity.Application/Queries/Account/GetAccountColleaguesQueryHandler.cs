@@ -76,12 +76,13 @@ public sealed class GetAccountColleaguesQueryHandler
                     fullName = c.Username;
                 }
 
-                var roleLabel = c.UserRoles.Select(ar => ar.Role?.NameEn)
-                    .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+                var roleLabel =
+                    c.UserRoles.Select(ar => ar.Role?.NameEn)
+                        .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
                     ?? (c.IsSuperAdmin ? "Super Admin" : "Administrator");
 
                 return new AccountColleagueOptionDto(
-                    AdminId: _idEncryption.Encrypt(c.Id),
+                    UserId: _idEncryption.Encrypt(c.Id),
                     FullName: fullName,
                     Email: c.Email,
                     Username: c.Username,

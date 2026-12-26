@@ -6,8 +6,8 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Role;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.User;
 using Identity.Application.Queries.Menu;
+using Identity.Application.Queries.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -78,14 +78,14 @@ public sealed class WorkspaceEntryIntegrationTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminActiveRoleSummariesLookup(true, admin));
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+            .Returns(new UserActiveRoleSummariesLookup(true, admin));
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         pinRepo.GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
         var polRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
         polRepo
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([enforcedPol]);
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
             .GetByAdminAndContextAsync(
                 adminId,
@@ -114,7 +114,7 @@ public sealed class WorkspaceEntryIntegrationTests
         using var meterListener = new MeterListener();
         meterListener.InstrumentPublished = (instrument, listener) =>
         {
-            if (instrument.Meter.Name == AdminLandingResolutionService.TelemetrySourceName)
+            if (instrument.Meter.Name == UserLandingResolutionService.TelemetrySourceName)
                 listener.EnableMeasurementEvents(instrument);
         };
         meterListener.SetMeasurementEventCallback<long>(
@@ -126,8 +126,8 @@ public sealed class WorkspaceEntryIntegrationTests
         );
         meterListener.Start();
 
-        var landingSvc = new AdminLandingResolutionService(
-            NullLogger<AdminLandingResolutionService>.Instance
+        var landingSvc = new UserLandingResolutionService(
+            NullLogger<UserLandingResolutionService>.Instance
         );
         var navHandler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
@@ -438,7 +438,7 @@ public sealed class WorkspaceEntryIntegrationTests
         adminRepo.GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo
             .GetActiveRoleSummariesAsync(targetAdminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminActiveRoleSummariesLookup(true, admin));
+            .Returns(new UserActiveRoleSummariesLookup(true, admin));
 
         // Caller is restricted to childTenantId ONLY (never parentTenantId)
         var dataScope = Substitute.For<IDataScopeService>();
@@ -446,7 +446,7 @@ public sealed class WorkspaceEntryIntegrationTests
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([childTenantId]);
 
-        var sec = Substitute.For<IAdminSecurityService>();
+        var sec = Substitute.For<IUserSecurityService>();
         sec.ExtractTokenData(admin)
             .Returns(
                 new TokenGenerationModel(
@@ -475,7 +475,7 @@ public sealed class WorkspaceEntryIntegrationTests
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([ancestorPolicy, childPolicy]);
 
-        var prefRepo = Substitute.For<IAdminWorkspaceEntryPreferenceRepository>();
+        var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
             .GetByAdminAndContextAsync(
                 targetAdminId,
@@ -503,7 +503,7 @@ public sealed class WorkspaceEntryIntegrationTests
             CreateFeatureChecker("CRM.Enabled", "Venue.Enabled"),
             sovRepo,
             localizer,
-            new AdminLandingResolutionService(NullLogger<AdminLandingResolutionService>.Instance),
+            new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance),
             Substitute.For<IAdminPermissionCache>(),
             new MenuAccessEvaluator(),
             Substitute.For<ITenantMembershipRepository>(),

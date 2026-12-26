@@ -9,7 +9,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Analytics.GetReportPreference;
 
 /// <summary>
-/// Handler for GetReportPreferenceQuery — get the current admin's report preference.
+/// Handler for GetReportPreferenceQuery — get the current user's report preference.
 /// </summary>
 public sealed class GetReportPreferenceQueryHandler
     : IRequestHandler<GetReportPreferenceQuery, Result<ReportPreferenceResponse>>
@@ -31,8 +31,8 @@ public sealed class GetReportPreferenceQueryHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id ?? Guid.Empty;
-        var pref = await _prefRepo.GetByAdminIdAsync(adminId, ct);
+        var userId = _currentUser.Id ?? Guid.Empty;
+        var pref = await _prefRepo.GetByUserIdAsync(userId, ct);
 
         if (pref == null)
         {

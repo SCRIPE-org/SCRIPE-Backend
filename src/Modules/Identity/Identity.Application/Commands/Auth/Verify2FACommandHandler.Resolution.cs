@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Verify2FACommandHandler
 {
     private readonly record struct ResolvedAdminResult(
-        AdminEntity? Admin,
+        DomainUser? Admin,
         TwoFactorPendingTicket? Ticket,
         bool IsPendingPath,
         Error? Failure
@@ -106,10 +106,7 @@ public sealed partial class Verify2FACommandHandler
         return new ResolvedAdminResult(admin, ticket, IsPendingPath: true, null);
     }
 
-    private async Task<Error?> ValidateAdminEligibilityAsync(
-        AdminEntity admin,
-        CancellationToken ct
-    )
+    private async Task<Error?> ValidateAdminEligibilityAsync(DomainUser admin, CancellationToken ct)
     {
         if (admin.Tenant is { IsSuspended: true })
         {
@@ -189,7 +186,7 @@ public sealed partial class Verify2FACommandHandler
     }
 
     private async Task<Error?> VerifyTotpOrBackupCodeAsync(
-        AdminEntity admin,
+        DomainUser admin,
         string code,
         string? pendingToken,
         CancellationToken ct

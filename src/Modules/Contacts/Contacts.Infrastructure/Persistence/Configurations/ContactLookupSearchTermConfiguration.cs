@@ -1,10 +1,10 @@
+using Contacts.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Contacts.Infrastructure.Persistence.Entities;
 
 namespace Contacts.Infrastructure.Persistence.Configurations;
 
-public sealed class PartyLookupSearchTermConfiguration
+public sealed class ContactLookupSearchTermConfiguration
     : IEntityTypeConfiguration<ContactLookupSearchTerm>
 {
     public void Configure(EntityTypeBuilder<ContactLookupSearchTerm> builder)

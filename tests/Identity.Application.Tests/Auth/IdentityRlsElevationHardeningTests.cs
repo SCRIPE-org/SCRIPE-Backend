@@ -188,7 +188,7 @@ public sealed class IdentityRlsElevationHardeningTests
         var disp = Substitute.For<IDisposable>();
         elevation.Begin(RlsElevationReason.IdentityResolution, Arg.Any<string>()).Returns(disp);
 
-        var service = new AdminCidrAllowlistService(db, cache, elevation);
+        var service = new UserCidrAllowlistService(db, cache, elevation);
         var (allowed, _) = await service.EvaluateAsync(adminId, "203.0.113.5");
 
         allowed.Should().BeFalse();
@@ -196,7 +196,7 @@ public sealed class IdentityRlsElevationHardeningTests
             .Received(1)
             .Begin(
                 RlsElevationReason.IdentityResolution,
-                "AdminCidrAllowlistService.GetCachedCidrs"
+                "UserCidrAllowlistService.GetCachedCidrs"
             );
         disp.Received(1).Dispose();
     }

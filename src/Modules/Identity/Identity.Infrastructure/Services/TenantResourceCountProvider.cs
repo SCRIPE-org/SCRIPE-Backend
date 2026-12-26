@@ -31,7 +31,7 @@ public sealed class TenantResourceCountProvider : ITenantResourceCountProvider
     }
 
     /// <inheritdoc />
-    public async Task<int> GetAdminCountAsync(Guid tenantId, CancellationToken ct = default) =>
+    public async Task<int> GetUserCountAsync(Guid tenantId, CancellationToken ct = default) =>
         await _adminRepository.CountByTenantIdAsync(tenantId, ct);
 
     /// <inheritdoc />

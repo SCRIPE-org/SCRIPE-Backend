@@ -4,7 +4,7 @@ namespace Contacts.Application.DTOs;
 /// Safe canonical profile projection. Sensitive person and organization attributes
 /// (date of birth, minor status, tax identifiers) remain behind their dedicated FLS routes.
 /// </summary>
-public sealed record PartyProfileResponse(
+public sealed record ContactProfileResponse(
     string Id,
     string Type,
     string? DisplayName,

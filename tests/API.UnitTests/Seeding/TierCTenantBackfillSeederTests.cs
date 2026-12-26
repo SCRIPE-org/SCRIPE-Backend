@@ -55,7 +55,7 @@ public sealed class TierCTenantBackfillSeederTests
             {
                 Id = tenantDsrId,
                 TenantId = tenantId,
-                SubjectType = SubjectType.Admin,
+                SubjectType = SubjectType.User,
                 SubjectId = Guid.NewGuid(),
                 SubjectEmail = "tenant@example.test",
                 RequestType = DsrRequestType.Export,
@@ -66,7 +66,7 @@ public sealed class TierCTenantBackfillSeederTests
             {
                 Id = globalDsrId,
                 TenantId = null,
-                SubjectType = SubjectType.User,
+                SubjectType = SubjectType.CustomerAccount,
                 SubjectId = Guid.NewGuid(),
                 SubjectEmail = "global@example.test",
                 RequestType = DsrRequestType.Export,

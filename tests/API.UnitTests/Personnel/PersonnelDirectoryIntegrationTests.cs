@@ -219,7 +219,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             .GetByIdAsync(tenantA, foreignBranchId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<BranchSummary>(Error.NotFound("Branch not found.")));
 
-        var personRepo = new PartyPersonRepository(db);
+        var personRepo = new PersonProfileRepository(db);
         var contactRepo = new ContactPointRepository(db);
         var withBranchReader = new ContactsPersonnelDirectoryReader(
             personRepo,
@@ -339,7 +339,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         await db.SaveChangesAsync();
 
         var reader = new ContactsPersonnelDirectoryReader(
-            new PartyPersonRepository(db),
+            new PersonProfileRepository(db),
             new ContactPointRepository(db),
             branchReader: null
         );
@@ -454,7 +454,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new BranchSummary(branchId, tenantId, "Main", "MN", true)));
         var partySource = new ContactsPersonnelDirectoryReader(
-            new PartyPersonRepository(partyDb),
+            new PersonProfileRepository(partyDb),
             new ContactPointRepository(partyDb),
             branchReader
         );
@@ -606,7 +606,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         var notificationService = Substitute.For<INotificationService>();
         var adminReader = Substitute.For<IUserReader>();
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 tenantId,
                 Arg.Any<string>(),
                 branchId,

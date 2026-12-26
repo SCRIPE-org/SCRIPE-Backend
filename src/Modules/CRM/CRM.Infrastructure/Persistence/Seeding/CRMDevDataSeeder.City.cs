@@ -94,7 +94,7 @@ public partial class CRMDevDataSeeder
             {
                 Id = contact1Id,
                 TenantId = tenantId,
-                PersonPartyId = DevSeedConstants.CoachTarekPartyId,
+                PersonPartyId = DevSeedConstants.CoachTarekContactId,
                 PrimaryAccountId = account1Id,
                 JobTitleSnapshot = "Technical Director",
                 DepartmentName = "Academy Operations",
@@ -113,7 +113,7 @@ public partial class CRMDevDataSeeder
                     TenantId = tenantId,
                     CrmEntityType = "ContactPartyRef",
                     CrmEntityId = contact1Id,
-                    PartyId = DevSeedConstants.CoachTarekPartyId,
+                    PartyId = DevSeedConstants.CoachTarekContactId,
                     CorrelationKind = "DirectLink",
                     CorrelatedAtUtc = utcNow.AddMonths(-2),
                     CreatedAt = utcNow.AddMonths(-2),

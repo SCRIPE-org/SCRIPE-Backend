@@ -27,10 +27,7 @@ public partial class IdentityDevDataSeeder
             if (
                 !await context
                     .UserRoles.IgnoreQueryFilters()
-                    .AnyAsync(
-                        ar => ar.UserId == superAdminId && ar.RoleId == superAdminRole.Id,
-                        ct
-                    )
+                    .AnyAsync(ar => ar.UserId == superAdminId && ar.RoleId == superAdminRole.Id, ct)
             )
             {
                 await context.UserRoles.AddAsync(
@@ -128,7 +125,7 @@ public partial class IdentityDevDataSeeder
                 .Where(p =>
                     p.Resource == "users"
                     || p.Resource == "tenants"
-                    || p.Resource == "parties"
+                    || p.Resource == "contacts"
                     || p.Resource == "facilities"
                     || p.Resource == "reservations"
                     || p.Resource == "subscriptions"

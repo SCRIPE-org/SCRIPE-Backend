@@ -325,7 +325,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         {
             Id = DsrId,
             TenantId = tenantId,
-            SubjectType = Compliance.Domain.Enums.SubjectType.User,
+            SubjectType = Compliance.Domain.Enums.SubjectType.CustomerAccount,
             SubjectEmail = "subject@example.test",
             RequestType = Compliance.Domain.Enums.DsrRequestType.Export,
             Status = Compliance.Domain.Enums.DsrStatus.Pending,

@@ -154,7 +154,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 StoragePath = "tenants/ahly/athletes/omar_medical.pdf",
                 PublicUrl = "https://cdn.scripe.io/tenants/ahly/athletes/omar_medical.pdf",
                 OwnerEntityTypeKey = (string?)"compliance.consent",
-                OwnerEntityId = (Guid?)DevSeedConstants.AthleteOmarPartyId,
+                OwnerEntityId = (Guid?)DevSeedConstants.AthleteOmarContactId,
             },
             new
             {

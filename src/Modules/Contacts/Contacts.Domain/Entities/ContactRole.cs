@@ -12,7 +12,7 @@ public class ContactRole : AuditableEntity<Guid>, ITenantAwareEntity
 
     public Guid ContactId { get; set; }
     public virtual Contact ContactNavigation { get; set; } = null!;
-    public PartyRoleType RoleType { get; set; }
+    public ContactRoleType RoleType { get; set; }
     public DateTime ValidFrom { get; set; }
     public DateTime? ValidTo { get; set; }
 }

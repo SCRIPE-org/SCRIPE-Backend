@@ -1,13 +1,13 @@
 using System.Text.Json.Serialization;
 using Core.Application.Common;
 using global::Identity.Application.DTOs.Account;
-using global::Identity.Application.DTOs.User;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.DTOs.CustomerAccount;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
+using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.Menu;
 
 namespace API.Serialization;
@@ -42,7 +42,7 @@ namespace API.Serialization;
 // Account
 [JsonSerializable(typeof(AccountPreferencesDto))]
 [JsonSerializable(typeof(StartupPreferenceEntryDto))]
-[JsonSerializable(typeof(SetAdminWorkspaceEntryRequest))]
+[JsonSerializable(typeof(SetUserWorkspaceEntryRequest))]
 [JsonSerializable(typeof(UserWorkspaceEntryPreferenceDto))]
 // Navigation & Menu
 [JsonSerializable(typeof(AuthorizedNavigationResponse))]

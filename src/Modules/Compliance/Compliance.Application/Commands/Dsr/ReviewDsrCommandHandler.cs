@@ -49,7 +49,7 @@ public sealed class ReviewDsrCommandHandler(
 
         dsr.Status = newStatus;
         dsr.Resolution = request.Resolution;
-        dsr.AssignedToAdminId = request.ReviewingAdminId;
+        dsr.AssignedToUserId = request.ReviewingUserId;
 
         var history = new DsrStatusHistory
         {
@@ -58,7 +58,7 @@ public sealed class ReviewDsrCommandHandler(
             TenantId = dsr.TenantId,
             FromStatus = previousStatus,
             ToStatus = newStatus,
-            ChangedByAdminId = request.ReviewingAdminId,
+            ChangedByUserId = request.ReviewingUserId,
             Notes = request.Resolution,
             OccurredAt = DateTime.UtcNow,
         };

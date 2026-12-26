@@ -145,6 +145,6 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value[0].IsImpersonated.Should().BeTrue();
-        result.Value[0].ImpersonatorAdminId.Should().Be($"enc_{impersonatorId}");
+        result.Value[0].ImpersonatorUserId.Should().Be($"enc_{impersonatorId}");
     }
 }

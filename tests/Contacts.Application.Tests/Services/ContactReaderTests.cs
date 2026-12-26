@@ -1,5 +1,11 @@
 using System.Data.Common;
 using AstraFlow.Assertions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
@@ -7,22 +13,16 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Domain.Interfaces;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
-using Contacts.Infrastructure.Services;
 using Xunit;
 
 namespace Contacts.Application.Tests.Services;
 
-public sealed class PartyReaderTests
+public sealed class ContactReaderTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly ContactReader _reader;
 
-    public PartyReaderTests()
+    public ContactReaderTests()
     {
         _reader = new ContactReader(_repository);
     }
@@ -158,7 +158,7 @@ public sealed class PartyReaderTests
         };
         var missingPartyId = Guid.NewGuid();
 
-        await using var db = new PartyReaderRelationalDatabase();
+        await using var db = new ContactReaderRelationalDatabase();
         await using (var seedA = db.CreateContext(tenantA))
         {
             seedA.Contacts.AddRange(partyA1, partyA2, deletedPartyA);
@@ -216,7 +216,7 @@ public sealed class PartyReaderTests
         var tenantId = Guid.NewGuid();
         var ids = Enumerable.Range(0, 1050).Select(_ => Guid.NewGuid()).ToList();
 
-        await using var db = new PartyReaderRelationalDatabase();
+        await using var db = new ContactReaderRelationalDatabase();
         await using (var seed = db.CreateContext(tenantId))
         {
             seed.Contacts.AddRange(
@@ -270,12 +270,12 @@ public sealed class PartyReaderTests
         }
     }
 
-    private sealed class PartyReaderRelationalDatabase : IAsyncDisposable
+    private sealed class ContactReaderRelationalDatabase : IAsyncDisposable
     {
         private readonly SqliteConnection _connection;
         private readonly string _connectionString;
 
-        public PartyReaderRelationalDatabase()
+        public ContactReaderRelationalDatabase()
         {
             _connectionString =
                 $"Data Source=file:party-reader-{Guid.NewGuid():N}?mode=memory&cache=shared";
@@ -287,7 +287,7 @@ public sealed class PartyReaderTests
 
         public ContactsDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
         {
-            var builder = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>().UseSqlite(
+            var builder = new DbContextOptionsBuilder<SqliteContactsDbContext>().UseSqlite(
                 _connectionString
             );
             if (interceptors.Length > 0)
@@ -298,7 +298,7 @@ public sealed class PartyReaderTests
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 builder.Options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -308,8 +308,8 @@ public sealed class PartyReaderTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

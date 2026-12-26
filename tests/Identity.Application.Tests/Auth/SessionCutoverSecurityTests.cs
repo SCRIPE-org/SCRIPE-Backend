@@ -80,7 +80,7 @@ public sealed class SessionCutoverSecurityTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),

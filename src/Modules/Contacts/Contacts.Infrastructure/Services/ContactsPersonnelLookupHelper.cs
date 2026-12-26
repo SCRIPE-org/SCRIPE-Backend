@@ -24,7 +24,7 @@ internal static class ContactsPersonnelLookupHelper
     );
 
     internal static IQueryable<PersonProfile> BasePersonQuery(
-        IPartyPersonRepository personRepository,
+        IPersonProfileRepository personRepository,
         Guid tenantId
     ) =>
         personRepository

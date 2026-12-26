@@ -1,9 +1,9 @@
+using Contacts.Application.Abstractions;
+using Contacts.Application.Commands;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Commands;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -12,7 +12,7 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
     [Fact]
     public async Task Backfill_requires_platform_operator()
     {
-        var reader = Substitute.For<IPartyEntityLookupReader>();
+        var reader = Substitute.For<IContactEntityLookupReader>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSuperAdmin.Returns(false);
         var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
@@ -32,7 +32,7 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
     [InlineData(501)]
     public async Task Backfill_rejects_out_of_range_batch_sizes(int batchSize)
     {
-        var reader = Substitute.For<IPartyEntityLookupReader>();
+        var reader = Substitute.For<IContactEntityLookupReader>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSuperAdmin.Returns(true);
         var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
@@ -50,7 +50,7 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
     [Fact]
     public async Task Backfill_returns_count_from_reader_for_operator_resume_protocol()
     {
-        var reader = Substitute.For<IPartyEntityLookupReader>();
+        var reader = Substitute.For<IContactEntityLookupReader>();
         reader.BackfillAsync(200, Arg.Any<CancellationToken>()).Returns(17);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSuperAdmin.Returns(true);

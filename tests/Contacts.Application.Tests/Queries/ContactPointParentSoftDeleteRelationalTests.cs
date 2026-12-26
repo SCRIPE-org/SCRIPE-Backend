@@ -1,12 +1,12 @@
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
 
 namespace Contacts.Application.Tests.Queries;
 
@@ -57,7 +57,9 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party => party.Id == deletedParentId);
+            var parent = await softDelete.Contacts.SingleAsync(party =>
+                party.Id == deletedParentId
+            );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();
         }
@@ -159,20 +161,22 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party => party.Id == deletedParentId);
+            var parent = await softDelete.Contacts.SingleAsync(party =>
+                party.Id == deletedParentId
+            );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();
         }
 
         await using var queryContext = database.CreateContext(tenantId);
-        var roleRepository = new PartyRoleRepository(queryContext);
+        var roleRepository = new ContactRoleRepository(queryContext);
         var (roles, roleCount) = await roleRepository.GetPagedAsync(1, 20);
         Assert.Equal(1, roleCount);
         Assert.Equal(activeRoleId, Assert.Single(roles).Id);
         Assert.NotNull(await roleRepository.GetByIdAsync(activeRoleId));
         Assert.Null(await roleRepository.GetByIdAsync(deletedRoleId));
 
-        var relationshipRepository = new PartyRelationshipRepository(queryContext);
+        var relationshipRepository = new ContactRelationshipRepository(queryContext);
         var (relationships, relationshipCount) = await relationshipRepository.GetPagedAsync(
             tenantId,
             1,
@@ -233,7 +237,7 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             ContactId = contactId,
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
             ValidFrom = DateTime.UtcNow,
         };
 
@@ -248,7 +252,7 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
             TenantId = tenantId,
             SourceContactId = sourceContactId,
             TargetContactId = targetContactId,
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow,
         };
 
@@ -269,13 +273,13 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         public ContactsDbContext CreateContext(Guid tenantId)
         {
-            var options = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>()
+            var options = new DbContextOptionsBuilder<SqliteContactsDbContext>()
                 .UseSqlite(_connectionString)
                 .Options;
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -285,8 +289,8 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

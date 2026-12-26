@@ -42,7 +42,7 @@ public sealed class GetActorContextQueryHandler
         }
 
         var response = new ActorContextResponse(
-            AdminId: _idEncryption.Encrypt(_currentUser.Id.Value),
+            UserId: _idEncryption.Encrypt(_currentUser.Id.Value),
             HomeTenantId: _currentUser.ClaimTenantId.HasValue
                 ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value)
                 : null,

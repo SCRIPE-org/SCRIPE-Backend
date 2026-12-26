@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Repository for AnalyticsReportPreference — per-admin scheduled report settings.
+/// Repository for AnalyticsReportPreference — per-user scheduled report settings.
 /// </summary>
 public class AnalyticsReportPreferenceRepository : IAnalyticsReportPreferenceRepository
 {
@@ -17,14 +17,14 @@ public class AnalyticsReportPreferenceRepository : IAnalyticsReportPreferenceRep
         _db = db;
     }
 
-    public async Task<AnalyticsReportPreference?> GetByAdminIdAsync(
-        Guid adminId,
+    public async Task<AnalyticsReportPreference?> GetByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         return await _db
             .AnalyticsReportPreferences.AsNoTracking()
-            .FirstOrDefaultAsync(p => !p.IsDeleted && p.AdminId == adminId, ct);
+            .FirstOrDefaultAsync(p => !p.IsDeleted && p.UserId == userId, ct);
     }
 
     public async Task<IReadOnlyList<AnalyticsReportPreference>> GetByCadenceAsync(

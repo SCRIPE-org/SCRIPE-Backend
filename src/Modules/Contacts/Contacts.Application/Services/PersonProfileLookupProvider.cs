@@ -1,14 +1,14 @@
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Application.Services;
 
 /// <summary>Safe shared-picker adapter for Person identities.</summary>
-public sealed class PartyPersonLookupProvider(
-    IPartyEntityLookupReader reader,
+public sealed class PersonProfileLookupProvider(
+    IContactEntityLookupReader reader,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {

@@ -1,10 +1,10 @@
+using Contacts.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Contacts.Domain.Entities;
 
 namespace Contacts.Infrastructure.Persistence.Configurations;
 
-public sealed class PartyPersonCreateReceiptConfiguration
+public sealed class PersonProfileCreateReceiptConfiguration
     : IEntityTypeConfiguration<PersonProfileCreateReceipt>
 {
     public void Configure(EntityTypeBuilder<PersonProfileCreateReceipt> builder)

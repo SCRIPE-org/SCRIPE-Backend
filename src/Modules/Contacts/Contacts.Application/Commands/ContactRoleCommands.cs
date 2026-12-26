@@ -8,9 +8,9 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new contactRole
 /// </summary>
-public sealed record CreatePartyRoleCommand(
+public sealed record CreateContactRoleCommand(
     Guid ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -24,10 +24,10 @@ public sealed record CreatePartyRoleCommand(
 /// <summary>
 /// Update an existing contactRole
 /// </summary>
-public sealed record UpdatePartyRoleCommand(
+public sealed record UpdateContactRoleCommand(
     Guid Id,
     Guid ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -51,7 +51,7 @@ public sealed record UpdatePartyRoleCommand(
 /// <summary>
 /// Delete a contactRole (soft delete)
 /// </summary>
-public sealed record DeletePartyRoleCommand(Guid Id)
+public sealed record DeleteContactRoleCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

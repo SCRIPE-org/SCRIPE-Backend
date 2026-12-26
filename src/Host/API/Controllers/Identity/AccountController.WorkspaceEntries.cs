@@ -21,7 +21,7 @@ public sealed partial class AccountController
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public Task<IActionResult> SetWorkspaceEntryPreference(
         string workspaceKey,
-        [FromBody] SetAdminWorkspaceEntryRequest request,
+        [FromBody] SetUserWorkspaceEntryRequest request,
         CancellationToken ct
     ) =>
         SendIdempotentResult(

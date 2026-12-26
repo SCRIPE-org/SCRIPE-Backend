@@ -1,11 +1,11 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
-public sealed class PartyOrganizationCreateReceiptRepository(ContactsDbContext context)
-    : IPartyOrganizationCreateReceiptRepository
+public sealed class OrganizationProfileCreateReceiptRepository(ContactsDbContext context)
+    : IOrganizationProfileCreateReceiptRepository
 {
     public Task<OrganizationProfileCreateReceipt?> FindAsync(
         Guid tenantId,

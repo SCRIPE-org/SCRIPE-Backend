@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Enums;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -15,14 +15,14 @@ namespace Contacts.Application.Commands;
 public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCommand, Result>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyPersonRepository _people;
+    private readonly IPersonProfileRepository _people;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _localizer;
 
     public UpdatePersonCommandHandler(
         IContactRepository parties,
-        IPartyPersonRepository people,
+        IPersonProfileRepository people,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer

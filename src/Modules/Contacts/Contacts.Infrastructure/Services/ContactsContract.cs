@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -17,18 +17,18 @@ namespace Contacts.Infrastructure.Services;
 public sealed partial class ContactsContract : IContactsContract
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyPersonRepository _people;
-    private readonly IPartyRelationshipRepository _relationships;
+    private readonly IPersonProfileRepository _people;
+    private readonly IContactRelationshipRepository _relationships;
     private readonly IContactPointRepository _contactPoints;
-    private readonly IPartyPersonCreateReceiptRepository _receipts;
+    private readonly IPersonProfileCreateReceiptRepository _receipts;
     private readonly IContactsUnitOfWork _unitOfWork;
 
     public ContactsContract(
         IContactRepository parties,
-        IPartyPersonRepository people,
-        IPartyRelationshipRepository relationships,
+        IPersonProfileRepository people,
+        IContactRelationshipRepository relationships,
         IContactPointRepository contactPoints,
-        IPartyPersonCreateReceiptRepository receipts,
+        IPersonProfileCreateReceiptRepository receipts,
         IContactsUnitOfWork unitOfWork
     )
     {

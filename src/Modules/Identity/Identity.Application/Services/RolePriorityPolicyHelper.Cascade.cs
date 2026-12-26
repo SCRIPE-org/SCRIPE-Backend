@@ -11,7 +11,7 @@ internal static partial class RolePriorityPolicyHelper
     /// Validates cascade-admin deletion/deactivation across user-group memberships: blocks protected admins,
     /// fails closed when caller priority is unverifiable, and refuses cascading peers or superiors.
     /// </summary>
-    internal static async Task<Result> ValidateCascadeAdminsAsync(
+    internal static async Task<Result> ValidateCascadeUsersAsync(
         ICollection<UserGroupMembership> memberships,
         int? callerMinPriority,
         IUserRepository? adminRepository,

@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -155,7 +155,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         return "VacationActingAs";
     }
 
-    private static string FormatDisplayName(AdminEntity admin)
+    private static string FormatDisplayName(DomainUser admin)
     {
         var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
         return string.IsNullOrWhiteSpace(fullName) ? admin.Username : fullName;

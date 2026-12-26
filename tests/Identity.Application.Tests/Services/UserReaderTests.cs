@@ -1,0 +1,385 @@
+using AstraFlow.Assertions;
+using Core.Application.Localization;
+using Identity.Application.Tests.TestSupport;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
+using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
+using NSubstitute;
+using Xunit;
+
+namespace Identity.Application.Tests.Services;
+
+public sealed class UserReaderTests
+{
+    private readonly IUserRepository _repository = Substitute.For<IUserRepository>();
+    private readonly UserReader _reader;
+
+    public UserReaderTests()
+    {
+        _reader = new UserReader(_repository);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_MatchingTenant_ReturnsSummary()
+    {
+        var tenantId = Guid.NewGuid();
+        var admin = new global::Identity.Domain.Entities.User
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = "admin1",
+            Email = "admin1@example.com",
+        };
+        _repository.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var result = await _reader.GetByIdAsync(tenantId, admin.Id, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.UserId.Should().Be(admin.Id);
+        result.Value.TenantId.Should().Be(tenantId);
+        result.Value.Username.Should().Be("admin1");
+        result.Value.Email.Should().Be("admin1@example.com");
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_NonExistentAdmin_ReturnsNotFound()
+    {
+        var tenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        _repository
+            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
+
+        var result = await _reader.GetByIdAsync(tenantId, adminId, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_AdminBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
+    {
+        var callerTenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var foreignAdmin = new global::Identity.Domain.Entities.User
+        {
+            Id = adminId,
+            TenantId = foreignTenantId,
+            Username = "foreign-admin",
+            Email = "foreign@example.com",
+        };
+        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(foreignAdmin);
+        _repository
+            .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
+
+        var foreignResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            adminId,
+            CancellationToken.None
+        );
+        var absentResult = await _reader.GetByIdAsync(
+            callerTenantId,
+            Guid.Empty,
+            CancellationToken.None
+        );
+
+        foreignResult.IsSuccess.Should().BeFalse();
+        foreignResult
+            .Error.Should()
+            .Be(
+                absentResult.Error,
+                "a foreign admin and a non-existent one must be enumeration-safe: identical to the caller"
+            );
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_SystemAdminWithNoTenant_ReturnsNotFound()
+    {
+        // A system admin (TenantId null) can never match a caller-supplied concrete
+        // tenantId, so it is never resolvable through this tenant-scoped reader.
+        var callerTenantId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var systemAdmin = new global::Identity.Domain.Entities.User
+        {
+            Id = adminId,
+            TenantId = null,
+            Username = "system-admin",
+            Email = "system@example.com",
+            IsSuperAdmin = true,
+        };
+        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(systemAdmin);
+
+        var result = await _reader.GetByIdAsync(callerTenantId, adminId, CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task GetUsersWithPermissionAsync_HandlesMultiSegmentPermissions_DropsMagicRoleCodes_AndFailsClosedWithoutBranchGrants()
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var branchA = Guid.NewGuid();
+        var branchB = Guid.NewGuid();
+
+        await using var context = IdentityTestDbContextFactory.Create(tenantId);
+
+        var permSportsView = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "sports-core.sports",
+            Action = "view",
+            NameEn = "View Sports",
+            NameAr = "عرض الرياضات",
+            Category = "SportsCore",
+        };
+        var permBranchOverride = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "branches",
+            Action = "scope-override",
+            NameEn = "Override Branch Scope",
+            NameAr = "تجاوز نطاق الفروع",
+            Category = "OrganizationCore",
+        };
+        context.Permissions.AddRange(permSportsView, permBranchOverride);
+
+        // Role with magic legacy code "TENANT_ADMIN" MUST NOT receive permissions without explicit RolePermission.
+        var magicRoleNoPerms = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "TENANT_ADMIN",
+            NameEn = "Tenant Admin Magic",
+            NameAr = "مدير",
+            IsActive = true,
+        };
+        var branchOperatorRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "BRANCH_COACH",
+            NameEn = "Branch Coach",
+            NameAr = "مدرب",
+            IsActive = true,
+        };
+        var overrideDirectorRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "ACADEMY_DIRECTOR",
+            NameEn = "Director",
+            NameAr = "مدير الأكاديمية",
+            IsActive = true,
+        };
+        context.Roles.AddRange(magicRoleNoPerms, branchOperatorRole, overrideDirectorRole);
+
+        context.RolePermissions.AddRange(
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = branchOperatorRole.Id,
+                PermissionId = permSportsView.Id,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = overrideDirectorRole.Id,
+                PermissionId = permSportsView.Id,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = overrideDirectorRole.Id,
+                PermissionId = permBranchOverride.Id,
+                IsActive = true,
+            }
+        );
+
+        var magicOnlyAdmin = CreateAdmin(tenantId, "magic");
+        var zeroGrantOperator = CreateAdmin(tenantId, "zerogrant");
+        var siteOnlyOperator = CreateAdmin(tenantId, "siteonly");
+        var branchAOperator = CreateAdmin(tenantId, "branchA");
+        var revokedBranchOperator = CreateAdmin(tenantId, "revoked");
+        var directorWithOverride = CreateAdmin(tenantId, "director");
+        var protectedOwner = CreateAdmin(tenantId, "owner", isProtected: true);
+        var foreignBranchAAdmin = CreateAdmin(otherTenantId, "foreign");
+
+        context.Users.AddRange(
+            magicOnlyAdmin,
+            zeroGrantOperator,
+            siteOnlyOperator,
+            branchAOperator,
+            revokedBranchOperator,
+            directorWithOverride,
+            protectedOwner,
+            foreignBranchAAdmin
+        );
+
+        context.UserRoles.AddRange(
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = magicOnlyAdmin.Id,
+                RoleId = magicRoleNoPerms.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = zeroGrantOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = siteOnlyOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = branchAOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = revokedBranchOperator.Id,
+                RoleId = branchOperatorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = directorWithOverride.Id,
+                RoleId = overrideDirectorRole.Id,
+                TenantId = tenantId,
+                IsActive = true,
+            },
+            new UserRole
+            {
+                Id = Guid.NewGuid(),
+                UserId = foreignBranchAAdmin.Id,
+                RoleId = overrideDirectorRole.Id,
+                TenantId = otherTenantId,
+                IsActive = true,
+            }
+        );
+
+        context.OperationalScopeGrants.AddRange(
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                UserId = branchAOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = branchA,
+                GrantedByUserId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-1),
+            },
+            // Non-branch Site grant targeting the same GUID must NOT unlock branch scope.
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                UserId = siteOnlyOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Site,
+                TargetId = branchA,
+                GrantedByUserId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-1),
+            },
+            new OperationalScopeGrant
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                UserId = revokedBranchOperator.Id,
+                TargetKind = OperationalScopeTargetKind.Branch,
+                TargetId = branchA,
+                GrantedByUserId = protectedOwner.Id,
+                GrantedAt = DateTime.UtcNow.AddDays(-2),
+                IsRevoked = true,
+            }
+        );
+
+        await context.SaveChangesAsync();
+
+        var reader = new UserReader(_repository, context);
+
+        var tenantWide = await reader.GetUsersWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view"
+        );
+        tenantWide
+            .Select(a => a.UserId)
+            .Should()
+            .BeEquivalentTo([
+                zeroGrantOperator.Id,
+                siteOnlyOperator.Id,
+                branchAOperator.Id,
+                revokedBranchOperator.Id,
+                directorWithOverride.Id,
+                protectedOwner.Id,
+            ]);
+
+        var branchAScoped = await reader.GetUsersWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view",
+            branchId: branchA
+        );
+        branchAScoped
+            .Select(a => a.UserId)
+            .Should()
+            .BeEquivalentTo([branchAOperator.Id, directorWithOverride.Id, protectedOwner.Id]);
+
+        var branchBScoped = await reader.GetUsersWithPermissionAsync(
+            tenantId,
+            "sports-core.sports.view",
+            branchId: branchB
+        );
+        branchBScoped
+            .Select(a => a.UserId)
+            .Should()
+            .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
+
+        var overrideScoped = await reader.GetUsersWithPermissionAsync(
+            tenantId,
+            "branches.scope-override",
+            branchId: branchB
+        );
+        overrideScoped
+            .Select(a => a.UserId)
+            .Should()
+            .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
+    }
+
+    private static global::Identity.Domain.Entities.User CreateAdmin(
+        Guid tenantId,
+        string suffix,
+        bool isProtected = false
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Username = $"adm-{suffix}",
+            Email = $"{suffix}@example.test",
+            PasswordHash = "hash",
+            IsActive = true,
+            IsProtected = isProtected,
+        };
+}

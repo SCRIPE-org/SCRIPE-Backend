@@ -127,7 +127,7 @@ public sealed class PasskeyValidationAndLocalizationTests
         var regBegin = new BeginPasskeyRegistrationHandler(
             currentUser,
             Substitute.For<IUserRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -142,7 +142,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var regComplete = new CompletePasskeyRegistrationHandler(
             currentUser,
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -161,7 +161,7 @@ public sealed class PasskeyValidationAndLocalizationTests
         idEnc.TryDecrypt("bad-tenant").Returns((Guid?)null);
         var authBegin = new BeginPasskeyAuthenticationHandler(
             Substitute.For<IUserRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -177,7 +177,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var bioHandler = new BiometricSudoVerifyHandler(
             currentUser,
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -225,7 +225,7 @@ public sealed class PasskeyValidationAndLocalizationTests
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
             Substitute.For<IUserRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),
             Substitute.For<IPasswordHasher>(),

@@ -134,7 +134,7 @@ public sealed class TransactionalDocumentBillingTests
         services.AddScoped(_ => Substitute.For<IUnitOfWork>());
         services.AddScoped(_ => Substitute.For<IEntityTypeRegistry>());
         services.AddScoped(_ => Substitute.For<IEntityLookupRegistry>());
-        services.AddScoped(_ => Substitute.For<IAdminInfoResolver>());
+        services.AddScoped(_ => Substitute.For<IUserInfoResolver>());
         services.AddSingleton(_ => Substitute.For<IAccountRevocationCache>());
 
         // Register Entitlements Application handlers and a bidirectional report provider stub

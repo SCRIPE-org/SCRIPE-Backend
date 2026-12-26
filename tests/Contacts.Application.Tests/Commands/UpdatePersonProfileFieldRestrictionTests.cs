@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -18,31 +18,32 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyPersonCommand"/> ("person-profiles" resource, restriction candidates:
+/// <see cref="UpdatePersonProfileCommand"/> ("person-profiles" resource, restriction candidates:
 /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, <c>IsMinor</c> -- youth-data/
 /// child-safety-adjacent fields, the highest individual sensitivity in
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1).
 ///
 /// Every test wires the real <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>
-/// in front of the real <see cref="UpdatePartyPersonCommandHandler.Handle"/> as the pipeline's
+/// in front of the real <see cref="UpdatePersonProfileCommandHandler.Handle"/> as the pipeline's
 /// <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own
 /// infra dependencies are mocked, so a rejection here means the handler genuinely never ran.
 ///
 /// This command is a full replacement, so any field-level restriction blocks the entire update.
 /// This also protects meaningful null/false writes that cannot be distinguished from CLR defaults.
 /// </summary>
-public sealed class UpdatePartyPersonFieldRestrictionTests
+public sealed class UpdatePersonProfileFieldRestrictionTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyPersonCommandHandler _handler;
+    private readonly UpdatePersonProfileCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyPersonCommand,
+        UpdatePersonProfileCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -54,7 +55,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
     private static readonly DateTime OriginalDateOfBirth = new(2010, 4, 3);
     private const bool OriginalIsMinor = false;
 
-    public UpdatePartyPersonFieldRestrictionTests()
+    public UpdatePersonProfileFieldRestrictionTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
@@ -74,14 +75,14 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
             .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = _partyId, Type = ContactType.Person });
 
-        _handler = new UpdatePartyPersonCommandHandler(
+        _handler = new UpdatePersonProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyPersonCommand, Result>(
+        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePersonProfileCommand, Result>(
             _restrictedFieldsResolver,
             _localizer
         );
@@ -95,14 +96,14 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdatePartyPersonCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdatePersonProfileCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
             CancellationToken.None
         );
 
-    private UpdatePartyPersonCommand BaselineCommand(
+    private UpdatePersonProfileCommand BaselineCommand(
         string? firstName = null,
         string? lastName = null,
         DateTime? dateOfBirth = null,
@@ -148,7 +149,9 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         error.Message.Should().NotContain("FirstName");
         _entity.FirstName.Should().Be(OriginalFirstName);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) FirstName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
@@ -186,7 +189,9 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.LastName.Should().Be(OriginalLastName);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // DateOfBirth restricted, real (non-default) value sent -> Forbidden, entity left unchanged.
@@ -202,7 +207,9 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted nullable field sent as null must not be cleared through the CLR-default gap.
@@ -214,7 +221,7 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         // Constructed directly (not via BaselineCommand) -- BaselineCommand's `??` substitution
         // cannot express "explicitly send null" for a nullable optional parameter, since null
         // there means "use the original value".
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             _id,
             _partyId,
             OriginalFirstName,
@@ -228,7 +235,9 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.DateOfBirth.Should().Be(OriginalDateOfBirth);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // IsMinor restricted, true (non-default) sent -> Forbidden, entity left unchanged. IsMinor
@@ -246,7 +255,9 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.IsMinor.Should().Be(OriginalIsMinor);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted bool sent as its CLR default must not clear the protected flag.
@@ -263,6 +274,8 @@ public sealed class UpdatePartyPersonFieldRestrictionTests
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.IsMinor.Should().BeTrue();
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

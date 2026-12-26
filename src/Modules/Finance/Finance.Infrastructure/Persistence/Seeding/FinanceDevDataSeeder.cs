@@ -47,8 +47,8 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.AhlyTenantId,
                 InvoiceNumber = "INV-AHLY-2026-001",
                 Status = InvoiceStatus.Paid,
-                CustomerPartyId = DevSeedConstants.AthleteOmarPartyId,
-                PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
+                CustomerPartyId = DevSeedConstants.AthleteOmarContactId,
+                PayerPartyId = DevSeedConstants.ParentFaroukContactId,
                 CurrencyCode = "EGP",
                 SubtotalAmount = 4500m,
                 DiscountAmount = 0m,
@@ -118,7 +118,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 CurrencyCode = "EGP",
                 Amount = 4500m,
                 AllocatedAmount = 4500m,
-                PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
+                PayerPartyId = DevSeedConstants.ParentFaroukContactId,
                 ReservationId = new Guid("d7381f81-7384-4213-b464-f39bc207da9d"), // RES-AHLY-1008 (Cancelled)
                 ScopeLevel = OperationalScopeLevel.Branch,
                 BranchId = DevSeedConstants.AhlyMainBranchId,
@@ -188,8 +188,8 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.AhlyTenantId,
                 InvoiceNumber = "INV-AHLY-2026-002",
                 Status = InvoiceStatus.Issued,
-                CustomerPartyId = DevSeedConstants.AthleteOmarPartyId,
-                PayerPartyId = DevSeedConstants.ParentFaroukPartyId,
+                CustomerPartyId = DevSeedConstants.AthleteOmarContactId,
+                PayerPartyId = DevSeedConstants.ParentFaroukContactId,
                 CurrencyCode = "EGP",
                 SubtotalAmount = 1200m,
                 DiscountAmount = 0m,
@@ -240,8 +240,8 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.AhlyTenantId,
                 InvoiceNumber = "INV-AHLY-2026-003",
                 Status = InvoiceStatus.PartiallyPaid,
-                CustomerPartyId = DevSeedConstants.CoachTarekPartyId,
-                PayerPartyId = DevSeedConstants.CoachTarekPartyId,
+                CustomerPartyId = DevSeedConstants.CoachTarekContactId,
+                PayerPartyId = DevSeedConstants.CoachTarekContactId,
                 CurrencyCode = "EGP",
                 SubtotalAmount = 3000m,
                 DiscountAmount = 500m,
@@ -294,7 +294,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 CurrencyCode = "EGP",
                 Amount = 1500m,
                 AllocatedAmount = 1500m,
-                PayerPartyId = DevSeedConstants.CoachTarekPartyId,
+                PayerPartyId = DevSeedConstants.CoachTarekContactId,
                 ReservationId = new Guid("6c101382-e3fc-4b81-a90f-4714fc9c15d1"), // RES-AHLY-1007 (Confirmed)
                 ScopeLevel = OperationalScopeLevel.Branch,
                 BranchId = DevSeedConstants.AhlyEastBranchId,
@@ -543,8 +543,8 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 TenantId = DevSeedConstants.ApexTenantId,
                 InvoiceNumber = "INV-APEX-2026-001",
                 Status = InvoiceStatus.Issued,
-                CustomerPartyId = DevSeedConstants.PhysioSarahPartyId,
-                PayerPartyId = DevSeedConstants.PhysioSarahPartyId,
+                CustomerPartyId = DevSeedConstants.PhysioSarahContactId,
+                PayerPartyId = DevSeedConstants.PhysioSarahContactId,
                 CurrencyCode = "USD",
                 SubtotalAmount = 450m,
                 DiscountAmount = 0m,
@@ -696,7 +696,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "AHLY",
                 Currency = "EGP",
                 Rate = 1500m,
-                AdminId = DevSeedConstants.AhlySuperAdminId,
+                RecordedByActorId = DevSeedConstants.AhlySuperAdminId,
             },
             new
             {
@@ -704,7 +704,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "CITY",
                 Currency = "GBP",
                 Rate = 85m,
-                AdminId = DevSeedConstants.CitySuperAdminId,
+                RecordedByActorId = DevSeedConstants.CitySuperAdminId,
             },
             new
             {
@@ -712,7 +712,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "FALCON",
                 Currency = "AED",
                 Rate = 350m,
-                AdminId = DevSeedConstants.FalconSuperAdminId,
+                RecordedByActorId = DevSeedConstants.FalconSuperAdminId,
             },
             new
             {
@@ -720,7 +720,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "APEX",
                 Currency = "USD",
                 Rate = 120m,
-                AdminId = DevSeedConstants.ApexSuperAdminId,
+                RecordedByActorId = DevSeedConstants.ApexSuperAdminId,
             },
             new
             {
@@ -728,7 +728,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "COMM",
                 Currency = "EGP",
                 Rate = 600m,
-                AdminId = DevSeedConstants.CommunitySuperAdminId,
+                RecordedByActorId = DevSeedConstants.CommunitySuperAdminId,
             },
             new
             {
@@ -736,7 +736,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                 Code = "ACFC",
                 Currency = "EGP",
                 Rate = 950m,
-                AdminId = DevSeedConstants.ArabContractorsSuperAdminId,
+                RecordedByActorId = DevSeedConstants.ArabContractorsSuperAdminId,
             },
         };
 
@@ -932,7 +932,7 @@ public partial class FinanceDevDataSeeder : IModuleDevDataSeeder
                         SiteId = siteId,
                         DepartmentId = departmentId,
                         RecordedAtUtc = recordedAt,
-                        RecordedByActorId = tc.AdminId,
+                        RecordedByActorId = tc.RecordedByActorId,
                         IdempotencyKey = $"seed-pay-{tc.Code.ToLower()}-{100 + i}",
                         ExternalReference = $"TRX-{tc.Code}-{1000 + i}",
                         Reason = $"Settlement for invoice {invNumber}",

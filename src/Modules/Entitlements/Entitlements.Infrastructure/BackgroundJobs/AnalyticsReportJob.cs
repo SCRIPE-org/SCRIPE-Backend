@@ -192,9 +192,9 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 sentCount++;
                 _logger.LogInformation(
-                    "[AnalyticsReportJob] Sent {Cadence} report (AdminId: {AdminId})",
+                    "[AnalyticsReportJob] Sent {Cadence} report (UserId: {UserId})",
                     cadenceLabel,
-                    pref.AdminId
+                    pref.UserId
                 );
 
                 // Rate limit: 50/min → 1.2s between emails
@@ -211,8 +211,8 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                 failedCount++;
                 _logger.LogError(
                     ex,
-                    "[AnalyticsReportJob] Failed to send report to AdminId {AdminId}",
-                    pref.AdminId
+                    "[AnalyticsReportJob] Failed to send report to UserId {UserId}",
+                    pref.UserId
                 );
             }
         }

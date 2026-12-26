@@ -10,7 +10,10 @@ namespace Identity.Domain.Interfaces;
 public partial interface IUserRepository : IRepository<global::Identity.Domain.Entities.User, Guid>
 {
     /// <summary>Gets an admin by exact username or email across default query filters.</summary>
-    Task<global::Identity.Domain.Entities.User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> GetByUsernameOrEmailAsync(
+        string identifier,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get admin by email within an explicit scope: the given tenant, or the platform scope
@@ -49,22 +52,31 @@ public partial interface IUserRepository : IRepository<global::Identity.Domain.E
     );
 
     /// <summary>Loads an admin together with its assigned roles and role permissions.</summary>
-    Task<global::Identity.Domain.Entities.User?> GetWithRolesAsync(Guid id, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> GetWithRolesAsync(
+        Guid id,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Loads an administrator's lightweight security flags and active role summaries (direct + group-inherited)
     /// in a single non-split SQL query for navigation and landing evaluation.
     /// </summary>
-    Task<AdminActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
+    Task<UserActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
         Guid id,
         CancellationToken ct = default
     );
 
     /// <summary>Loads a read-only admin by ID while bypassing global tenant query filters.</summary>
-    Task<global::Identity.Domain.Entities.User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> GetByIdIgnoreFiltersAsync(
+        Guid id,
+        CancellationToken ct = default
+    );
 
     /// <summary>Loads a tracked admin by ID while bypassing global tenant query filters.</summary>
-    Task<global::Identity.Domain.Entities.User?> GetByIdTrackedIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> GetByIdTrackedIgnoreFiltersAsync(
+        Guid id,
+        CancellationToken ct = default
+    );
 
     /// <summary>Checks whether an admin exists (optionally within a tenant) ignoring global filters.</summary>
     Task<bool> ExistsIgnoreFiltersAsync(
@@ -93,7 +105,10 @@ public partial interface IUserRepository : IRepository<global::Identity.Domain.E
     /// <param name="systemAdminsOnly">If true, only return admins with IsSuperAdmin=true and no TenantId.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <param name="emailSearchAliases">At most two normalized ASCII/Unicode IDNA search forms for a complete email query.</param>
-    Task<(IReadOnlyList<global::Identity.Domain.Entities.User> Items, int TotalCount)> GetPagedAsync(
+    Task<(
+        IReadOnlyList<global::Identity.Domain.Entities.User> Items,
+        int TotalCount
+    )> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
@@ -164,5 +179,8 @@ public partial interface IUserRepository : IRepository<global::Identity.Domain.E
     /// Gets the single protected admin for a specific tenant scope (null = System).
     /// Assumes there is only exactly one protected admin per tenant.
     /// </summary>
-    Task<global::Identity.Domain.Entities.User?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> GetProtectedAdminAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    );
 }

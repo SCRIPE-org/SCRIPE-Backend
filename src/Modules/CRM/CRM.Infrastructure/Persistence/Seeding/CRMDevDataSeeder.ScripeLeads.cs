@@ -90,7 +90,9 @@ public partial class CRMDevDataSeeder
                 QualifiedByUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                 QualificationNotes = "Procurement scope and Q1 deployment window confirmed.",
                 OwnerUserId = DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
-                OrganizationPartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
+                OrganizationPartyId = DevSeedConstants.GetScripeDemoFederationOrgContactId(
+                    tenantId
+                ),
                 PersonPartyId = DevSeedConstants.GetScripeDemoOpsLeadPartyId(tenantId),
                 CreatedAt = utcNow.AddDays(-12),
                 ModifiedAt = utcNow.AddDays(-3),
@@ -118,7 +120,7 @@ public partial class CRMDevDataSeeder
                 QualifiedByUserId = adminUserId,
                 QualificationNotes = "Converted into enterprise multi-site deal.",
                 OwnerUserId = adminUserId,
-                OrganizationPartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                OrganizationPartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 PersonPartyId = DevSeedConstants.GetScripeDemoDirectorPartyId(tenantId),
                 CreatedAt = utcNow.AddDays(-21),
                 ModifiedAt = utcNow.AddDays(-15),

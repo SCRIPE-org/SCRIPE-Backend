@@ -1,29 +1,30 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.Contact;
 
-public sealed class DeletePartyCommandHandlerTests
+public sealed class DeleteContactCommandHandlerTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly IContactTenantUsageStore _partyUsage =
+        Substitute.For<IContactTenantUsageStore>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteContactCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public DeletePartyCommandHandlerTests()
+    public DeleteContactCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
         _handler = new DeleteContactCommandHandler(
@@ -140,7 +141,10 @@ public sealed class DeletePartyCommandHandlerTests
             .Returns(new Entity { Id = contactId, TenantId = Guid.NewGuid() });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var result = await _handler.Handle(new DeleteContactCommand(contactId), CancellationToken.None);
+        var result = await _handler.Handle(
+            new DeleteContactCommand(contactId),
+            CancellationToken.None
+        );
 
         result.ShouldBeFailure(ErrorCodes.NotFound).Type.Should().Be(ErrorType.NotFound);
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());

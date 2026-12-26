@@ -48,7 +48,7 @@ public sealed class GetDsrListQueryHandlerTests
         {
             Id = TenantScopedDsrId,
             TenantId = TenantId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "tenant-subject@example.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Pending,
@@ -59,7 +59,7 @@ public sealed class GetDsrListQueryHandlerTests
         {
             Id = GlobalDsrId,
             TenantId = null,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "global-subject@example.test",
             RequestType = DsrRequestType.Erasure,
             Status = DsrStatus.Pending,

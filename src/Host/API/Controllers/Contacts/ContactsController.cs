@@ -98,7 +98,7 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var result = await _mediator.Send(new GetPartyProfileByIdQuery(id), ct);
+        var result = await _mediator.Send(new GetContactProfileByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -119,7 +119,7 @@ public class ContactsController : ControllerBase
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
         var result = await _mediator.Send(
-            new GetPartyContactLookupQuery(
+            new GetContactLookupQuery(
                 global::Contacts.Domain.Enums.ContactType.Person,
                 page,
                 pageSize,
@@ -144,7 +144,7 @@ public class ContactsController : ControllerBase
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
         var result = await _mediator.Send(
-            new GetPartyContactLookupQuery(
+            new GetContactLookupQuery(
                 global::Contacts.Domain.Enums.ContactType.Organization,
                 page,
                 pageSize,
@@ -162,7 +162,7 @@ public class ContactsController : ControllerBase
     [PermissionRequired("contacts.view")]
     public async Task<IActionResult> GetIntegrityAudit(CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetPartyIdentityAuditQuery(), ct);
+        var result = await _mediator.Send(new GetContactIdentityAuditQuery(), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

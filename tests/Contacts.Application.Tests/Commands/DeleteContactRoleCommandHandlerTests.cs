@@ -1,30 +1,30 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class DeletePartyRoleCommandHandlerTests
+public sealed class DeleteContactRoleCommandHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly DeletePartyRoleCommandHandler _handler;
+    private readonly DeleteContactRoleCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public DeletePartyRoleCommandHandlerTests()
+    public DeleteContactRoleCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new DeletePartyRoleCommandHandler(_repository, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteContactRoleCommandHandler(_repository, _unitOfWork, _l, _currentUser);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class DeletePartyRoleCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRoleCommand(decryptedGuid);
+        var command = new DeleteContactRoleCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository
@@ -53,7 +53,7 @@ public sealed class DeletePartyRoleCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyRoleCommand(Guid.Empty);
+        var command = new DeleteContactRoleCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -71,7 +71,7 @@ public sealed class DeletePartyRoleCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRoleCommand(decryptedGuid);
+        var command = new DeleteContactRoleCommand(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
@@ -95,7 +95,7 @@ public sealed class DeletePartyRoleCommandHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new DeletePartyRoleCommand(Guid.NewGuid()),
+            new DeleteContactRoleCommand(Guid.NewGuid()),
             CancellationToken.None
         );
 
@@ -118,7 +118,7 @@ public sealed class DeletePartyRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new DeletePartyRoleCommand(roleId),
+            new DeleteContactRoleCommand(roleId),
             CancellationToken.None
         );
 

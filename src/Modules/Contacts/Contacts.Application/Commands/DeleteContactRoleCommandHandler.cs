@@ -1,25 +1,26 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for DeletePartyRoleCommand
+/// Handler for DeleteContactRoleCommand
 /// </summary>
-public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyRoleCommand, Result>
+public sealed class DeleteContactRoleCommandHandler
+    : IRequestHandler<DeleteContactRoleCommand, Result>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public DeletePartyRoleCommandHandler(
-        IPartyRoleRepository repository,
+    public DeleteContactRoleCommandHandler(
+        IContactRoleRepository repository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser
@@ -31,7 +32,7 @@ public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyR
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(DeletePartyRoleCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeleteContactRoleCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)

@@ -44,7 +44,7 @@ public sealed class PluginTokenIsolationSecurityTests
     [InlineData("/plugin-api/v1/data/abc/ns", true)]
     [InlineData("/plugin-api/v1/events/subscribe", true)]
     [InlineData("/api/v1/plugin-gateway/abc/ping", false)]
-    [InlineData("/api/v1/parties", false)]
+    [InlineData("/api/v1/contacts", false)]
     [InlineData("/hubs/audit", false)]
     public void IsRequestAllowed_ConfinesPluginTokensToPluginApiRoutes(
         string path,

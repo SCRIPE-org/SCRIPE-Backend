@@ -1,20 +1,20 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 public sealed class UpdatePersonCommandHandlerTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
-    private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -41,7 +41,9 @@ public sealed class UpdatePersonCommandHandlerTests
         };
         var handler = CreateHandler(tenantId);
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
-        _people.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(person);
+        _people
+            .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns(person);
 
         var result = await handler.Handle(
             new UpdatePersonCommand(contactId, "مريم أحمد", null, "مريم", null, "أحمد")
@@ -90,7 +92,9 @@ public sealed class UpdatePersonCommandHandlerTests
         await _people
             .DidNotReceive()
             .GetByContactIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -113,7 +117,9 @@ public sealed class UpdatePersonCommandHandlerTests
             FullName = "Current",
         };
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
-        _people.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(person);
+        _people
+            .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns(person);
         var staleVersion = Guid.NewGuid().ToByteArray();
         var command = new UpdatePersonCommand(contactId, "Stale write", null, null, null, null)
         {
@@ -126,7 +132,9 @@ public sealed class UpdatePersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         person.FullName.Should().Be("Current");
         party.DisplayName.Should().Be("Current");
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -149,7 +157,9 @@ public sealed class UpdatePersonCommandHandlerTests
             FullName = "One name",
         };
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
-        _people.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(person);
+        _people
+            .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns(person);
 
         var result = await CreateHandler(tenantId)
             .Handle(
@@ -193,7 +203,9 @@ public sealed class UpdatePersonCommandHandlerTests
         await _people
             .DidNotReceive()
             .GetByContactIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -224,7 +236,9 @@ public sealed class UpdatePersonCommandHandlerTests
         await _people
             .DidNotReceive()
             .GetByContactIdForUpdateAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -263,7 +277,9 @@ public sealed class UpdatePersonCommandHandlerTests
             DateOfBirth = null,
         };
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
-        _people.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(person);
+        _people
+            .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns(person);
 
         var dob = new DateTime(2014, 5, 15, 0, 0, 0, DateTimeKind.Utc);
         var result = await CreateHandler(tenantId)
@@ -311,7 +327,7 @@ public sealed class UpdatePersonCommandHandlerTests
             LegalName = "Old Org LLC",
             TaxId = null,
         };
-        var orgs = Substitute.For<IPartyOrganizationRepository>();
+        var orgs = Substitute.For<IOrganizationProfileRepository>();
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
         orgs.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(org);
         _currentUser.TenantId.Returns(tenantId);

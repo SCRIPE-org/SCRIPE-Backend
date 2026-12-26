@@ -1,26 +1,27 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyRoleCommand
+/// Handler for UpdateContactRoleCommand
 /// </summary>
-public sealed class UpdatePartyRoleCommandHandler : IRequestHandler<UpdatePartyRoleCommand, Result>
+public sealed class UpdateContactRoleCommandHandler
+    : IRequestHandler<UpdateContactRoleCommand, Result>
 {
-    private readonly IPartyRoleRepository _repository;
+    private readonly IContactRoleRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public UpdatePartyRoleCommandHandler(
-        IPartyRoleRepository repository,
+    public UpdateContactRoleCommandHandler(
+        IContactRoleRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -34,7 +35,7 @@ public sealed class UpdatePartyRoleCommandHandler : IRequestHandler<UpdatePartyR
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(UpdatePartyRoleCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateContactRoleCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)

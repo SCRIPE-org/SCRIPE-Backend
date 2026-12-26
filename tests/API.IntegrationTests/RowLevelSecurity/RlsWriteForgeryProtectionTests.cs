@@ -450,7 +450,7 @@ public sealed class RlsWriteForgeryProtectionTests
 
             var nullInsertStatements = new[]
             {
-                $"INSERT INTO customfields.custom_fields (id, tenant_id, is_globally_available, entity_type_key, key, label_en, value_type, is_required, is_active, is_deleted, created_at) VALUES ('{Guid.NewGuid()}', NULL, true, 'party.person', 'forged_cf_{suffix}', 'Forged', 0, false, true, false, now());",
+                $"INSERT INTO customfields.custom_fields (id, tenant_id, is_globally_available, entity_type_key, key, label_en, value_type, is_required, is_active, is_deleted, created_at) VALUES ('{Guid.NewGuid()}', NULL, true, 'contacts.person', 'forged_cf_{suffix}', 'Forged', 0, false, true, false, now());",
                 $"INSERT INTO communication.message_templates (id, tenant_id, key, channel, body, language, is_active, version, usage_count, is_deleted, created_at) VALUES ('{Guid.NewGuid()}', NULL, 'forged_tmpl_{suffix}', 0, 'Body', 'en', true, 1, 0, false, now());",
                 $"INSERT INTO identity.roles (id, tenant_id, name_en, name_ar, code, is_system, is_deletable, is_permission_locked, is_tenant_super_admin, is_default_role, priority, is_landing_enforced, is_active, is_deleted, created_at) VALUES ('{Guid.NewGuid()}', NULL, 'Forged', 'مزور', 'FORGED_{suffix}', false, true, false, false, false, 10, false, true, false, now());",
             };

@@ -19,7 +19,7 @@ public class SamlPendingLoginData
     /// <summary>Gets or sets the issued refresh token (empty while a second factor is outstanding).</summary>
     public string RefreshToken { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the authenticated principal type (e.g., admin or user).</summary>
+    /// <summary>Gets or sets the authenticated principal type (e.g., user or customer_account).</summary>
     public string Type { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the tenant subscription status at login time.</summary>

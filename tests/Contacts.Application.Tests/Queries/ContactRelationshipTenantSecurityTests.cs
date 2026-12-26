@@ -1,24 +1,24 @@
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Relationship = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class PartyRelationshipTenantSecurityTests
+public sealed class ContactRelationshipTenantSecurityTests
 {
     [Fact]
     public async Task List_RequiresTenantAndPassesTenantToRepository()
     {
-        var repository = Substitute.For<IPartyRelationshipRepository>();
+        var repository = Substitute.For<IContactRelationshipRepository>();
         var ids = new SecureIdMapper(new TestSecureIdCodec());
         var currentUser = Substitute.For<ICurrentUser>();
         var tenantId = Guid.NewGuid();
@@ -27,9 +27,9 @@ public sealed class PartyRelationshipTenantSecurityTests
             .GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Relationship>)Array.Empty<Relationship>(), 0));
 
-        var handler = new GetPartyRelationshipsQueryHandler(repository, ids, currentUser);
+        var handler = new GetContactRelationshipsQueryHandler(repository, ids, currentUser);
         var result = await handler.Handle(
-            new GetPartyRelationshipsQuery(1, 20, null),
+            new GetContactRelationshipsQuery(1, 20, null),
             CancellationToken.None
         );
 
@@ -42,16 +42,16 @@ public sealed class PartyRelationshipTenantSecurityTests
     [Fact]
     public async Task List_WithoutTenantFailsBeforeRepositoryQuery()
     {
-        var repository = Substitute.For<IPartyRelationshipRepository>();
+        var repository = Substitute.For<IContactRelationshipRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var handler = new GetPartyRelationshipsQueryHandler(
+        var handler = new GetContactRelationshipsQueryHandler(
             repository,
             new SecureIdMapper(new TestSecureIdCodec()),
             currentUser
         );
 
         var result = await handler.Handle(
-            new GetPartyRelationshipsQuery(1, 20, null),
+            new GetContactRelationshipsQuery(1, 20, null),
             CancellationToken.None
         );
 
@@ -71,7 +71,7 @@ public sealed class PartyRelationshipTenantSecurityTests
     [Fact]
     public async Task Read_HidesCrossTenantRelationshipAsNotFound()
     {
-        var repository = Substitute.For<IPartyRelationshipRepository>();
+        var repository = Substitute.For<IContactRelationshipRepository>();
         var currentUser = UserWithTenant(Guid.NewGuid());
         var tokenId = Guid.NewGuid();
         repository
@@ -79,7 +79,7 @@ public sealed class PartyRelationshipTenantSecurityTests
             .Returns(new Relationship { Id = tokenId, TenantId = Guid.NewGuid() });
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
-        var handler = new GetPartyRelationshipByIdQueryHandler(
+        var handler = new GetContactRelationshipByIdQueryHandler(
             repository,
             currentUser,
             new SecureIdMapper(new TestSecureIdCodec()),
@@ -87,7 +87,7 @@ public sealed class PartyRelationshipTenantSecurityTests
         );
 
         var result = await handler.Handle(
-            new GetPartyRelationshipByIdQuery(tokenId),
+            new GetContactRelationshipByIdQuery(tokenId),
             CancellationToken.None
         );
 
@@ -98,7 +98,7 @@ public sealed class PartyRelationshipTenantSecurityTests
     [Fact]
     public async Task Update_HidesCrossTenantRelationshipAndDoesNotSave()
     {
-        var repository = Substitute.For<IPartyRelationshipRepository>();
+        var repository = Substitute.For<IContactRelationshipRepository>();
         var userTenant = Guid.NewGuid();
         var id = Guid.NewGuid();
         repository
@@ -107,18 +107,18 @@ public sealed class PartyRelationshipTenantSecurityTests
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
-        var handler = new UpdatePartyRelationshipCommandHandler(
+        var handler = new UpdateContactRelationshipCommandHandler(
             repository,
             Substitute.For<IContactRepository>(),
             unitOfWork,
             localizer,
             UserWithTenant(userTenant)
         );
-        var request = new UpdatePartyRelationshipCommand(
+        var request = new UpdateContactRelationshipCommand(
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            Contacts.Domain.Enums.PartyRelationshipType.Guardian,
+            Contacts.Domain.Enums.ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -133,7 +133,7 @@ public sealed class PartyRelationshipTenantSecurityTests
     [Fact]
     public async Task Delete_HidesCrossTenantRelationshipAndDoesNotMutate()
     {
-        var repository = Substitute.For<IPartyRelationshipRepository>();
+        var repository = Substitute.For<IContactRelationshipRepository>();
         var id = Guid.NewGuid();
         repository
             .GetByIdAsync(id, Arg.Any<CancellationToken>())
@@ -141,7 +141,7 @@ public sealed class PartyRelationshipTenantSecurityTests
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
-        var handler = new DeletePartyRelationshipCommandHandler(
+        var handler = new DeleteContactRelationshipCommandHandler(
             repository,
             unitOfWork,
             localizer,
@@ -149,7 +149,7 @@ public sealed class PartyRelationshipTenantSecurityTests
         );
 
         var result = await handler.Handle(
-            new DeletePartyRelationshipCommand(id),
+            new DeleteContactRelationshipCommand(id),
             CancellationToken.None
         );
 

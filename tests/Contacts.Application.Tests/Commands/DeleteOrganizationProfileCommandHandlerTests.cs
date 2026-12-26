@@ -1,33 +1,33 @@
 using AstraFlow.Assertions;
+using Contacts.Application.Commands;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
-public sealed class DeletePartyOrganizationCommandHandlerTests
+public sealed class DeleteOrganizationProfileCommandHandlerTests
 {
-    private readonly IPartyOrganizationRepository _repository =
-        Substitute.For<IPartyOrganizationRepository>();
+    private readonly IOrganizationProfileRepository _repository =
+        Substitute.For<IOrganizationProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly DeletePartyOrganizationCommandHandler _handler;
+    private readonly DeleteOrganizationProfileCommandHandler _handler;
 
-    public DeletePartyOrganizationCommandHandlerTests()
+    public DeleteOrganizationProfileCommandHandlerTests()
     {
-        _handler = new DeletePartyOrganizationCommandHandler(_repository, _l);
+        _handler = new DeleteOrganizationProfileCommandHandler(_repository, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldRejectIndependentSubtypeDeletion()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var command = new DeleteOrganizationProfileCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
 
@@ -49,7 +49,7 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.Empty);
+        var command = new DeleteOrganizationProfileCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -65,7 +65,7 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var command = new DeleteOrganizationProfileCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
 
         _repository

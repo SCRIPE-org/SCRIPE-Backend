@@ -1,11 +1,11 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Enums;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Enums;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -14,14 +14,14 @@ public sealed class UpdateOrganizationCommandHandler
     : IRequestHandler<UpdateOrganizationCommand, Result>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyOrganizationRepository _organizations;
+    private readonly IOrganizationProfileRepository _organizations;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _localizer;
 
     public UpdateOrganizationCommandHandler(
         IContactRepository parties,
-        IPartyOrganizationRepository organizations,
+        IOrganizationProfileRepository organizations,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer

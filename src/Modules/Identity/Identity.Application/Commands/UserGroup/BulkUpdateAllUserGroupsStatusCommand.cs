@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.UserGroup;
 public sealed record BulkUpdateAllUserGroupsStatusCommand(
     BulkUserGroupsFilterRequest Filter,
     bool IsActive,
-    bool CascadeAdmins = false
+    bool CascadeUsers = false
 ) : ICommand<int>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

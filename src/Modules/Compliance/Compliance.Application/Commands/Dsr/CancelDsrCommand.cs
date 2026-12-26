@@ -7,7 +7,7 @@ namespace Compliance.Application.Commands.Dsr;
 /// Command payload record used to execute state changes for cancel dsr command.
 /// Contains fields such as DsrId.
 /// </summary>
-public sealed record CancelDsrCommand(Guid DsrId, Guid CancelledByAdminId, string? Reason)
+public sealed record CancelDsrCommand(Guid DsrId, Guid CancelledByUserId, string? Reason)
     : ICommand,
         IRequireFeature,
         IIdempotentCommand

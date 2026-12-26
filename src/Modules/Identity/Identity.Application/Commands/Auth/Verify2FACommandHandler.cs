@@ -27,7 +27,7 @@ public sealed partial class Verify2FACommandHandler
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
@@ -58,7 +58,7 @@ public sealed partial class Verify2FACommandHandler
         IJwtService jwtService,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IAuditService auditService,
         IOptions<SecurityOptions> securityOptions,

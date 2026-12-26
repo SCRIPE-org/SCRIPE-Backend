@@ -1,9 +1,9 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using Contacts.Application.Abstractions;
 
 namespace Contacts.Application.Commands;
 
@@ -16,7 +16,7 @@ public sealed record BackfillPartyLookupSearchTermsCommand(int BatchSize)
 }
 
 public sealed class BackfillPartyLookupSearchTermsCommandHandler(
-    IPartyEntityLookupReader reader,
+    IContactEntityLookupReader reader,
     ICurrentUser currentUser
 ) : IRequestHandler<BackfillPartyLookupSearchTermsCommand, Result<int>>
 {

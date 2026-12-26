@@ -16,7 +16,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         bool bypassesPbac,
         Guid? effectiveTenantId,
         bool isSuperAdminImmune,
-        AdminLandingResolutionService resolver
+        UserLandingResolutionService resolver
     )
     {
         var hasTenantContext = effectiveTenantId.HasValue;

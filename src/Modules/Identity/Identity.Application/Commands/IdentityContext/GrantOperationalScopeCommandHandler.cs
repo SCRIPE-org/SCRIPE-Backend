@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.IdentityContext;
 
@@ -190,7 +190,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
     }
 
     private async Task<bool> IsEligibleForTenantContextGrantAsync(
-        AdminEntity targetAdmin,
+        DomainUser targetAdmin,
         CancellationToken ct
     )
     {

@@ -353,7 +353,7 @@ public sealed class OidcClientAndCallbackSecurityTests
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("ref-ok");
 
-        var sec = Substitute.For<IAdminSecurityService>();
+        var sec = Substitute.For<IUserSecurityService>();
         sec.ExtractTokenData(admin)
             .Returns(
                 new TokenGenerationModel(
@@ -367,7 +367,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                 )
             );
 
-        var sessionSvc = new ExternalAdminSessionService(
+        var sessionSvc = new ExternalUserSessionService(
             adminRepo,
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
@@ -603,7 +603,7 @@ public sealed class OidcClientAndCallbackSecurityTests
             CreateIdEncryption(),
             Substitute.For<IUserRepository>(),
             Substitute.For<IExternalLoginRepository>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             CreateLocalizer()
         );
 

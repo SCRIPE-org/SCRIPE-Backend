@@ -435,7 +435,7 @@ public sealed class ComplianceIdempotencyReceiptTests
     {
         return new RecordConsentCommand(
             TenantId: _tenantId,
-            SubjectType: SubjectType.User,
+            SubjectType: SubjectType.CustomerAccount,
             SubjectId: subjectId ?? Guid.NewGuid(),
             PurposeId: Guid.NewGuid(),
             Action: action,

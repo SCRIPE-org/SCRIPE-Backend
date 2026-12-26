@@ -7,7 +7,7 @@ namespace Compliance.Application.Commands.Dsr;
 /// Command payload record used to execute state changes for confirm erasure command.
 /// Contains fields such as DsrId.
 /// </summary>
-public sealed record ConfirmErasureCommand(Guid DsrId, Guid AdminId)
+public sealed record ConfirmErasureCommand(Guid DsrId, Guid ConfirmedByUserId)
     : ICommand,
         IRequireFeature,
         IIdempotentCommand

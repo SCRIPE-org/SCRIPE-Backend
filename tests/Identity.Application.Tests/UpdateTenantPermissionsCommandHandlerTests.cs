@@ -193,7 +193,7 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
             (DomainEventNotification<TenantPermissionsChangedEvent>)recorded.Notification;
         notification.Event.AddedPermissions.Should().BeEquivalentTo(["tenants.update"]);
         notification.Event.RemovedPermissions.Should().BeEquivalentTo(["roles.view"]);
-        notification.Event.ChangedByAdminId.Should().Be(currentAdminId);
+        notification.Event.ChangedByUserId.Should().Be(currentAdminId);
     }
 
     private UpdateTenantPermissionsCommandHandler CreateHandler()

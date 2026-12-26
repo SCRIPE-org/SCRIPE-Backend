@@ -96,7 +96,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     new CustomerAccountRepository(context),
                     restrictions
                 );
-                var adminProvider = new IdentityAdminLookupProvider(
+                var adminProvider = new IdentityUserLookupProvider(
                     new UserRepository(context, currentUser),
                     restrictions
                 );
@@ -113,7 +113,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     default
                 );
                 var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
                     scope,
                     default
                 );
@@ -155,7 +155,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     default
                 );
                 var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
                     scope,
                     default
                 );
@@ -172,7 +172,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     default
                 );
                 var resolvedAdmin = await adminProvider.ResolveAsync(
-                    IdentityAdminLookupProvider.AdminKey,
+                    IdentityUserLookupProvider.AdminKey,
                     admin.Id,
                     scope,
                     default

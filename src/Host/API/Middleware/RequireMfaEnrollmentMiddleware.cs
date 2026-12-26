@@ -177,7 +177,7 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         if (admin is not null && admin.IsTwoFactorEnabled)
             return false;
 
-        var passkeyRepo = services?.GetService<IAdminPasskeyRepository>();
+        var passkeyRepo = services?.GetService<IUserPasskeyRepository>();
         var passkeys = passkeyRepo is null
             ? null
             : await passkeyRepo.GetByAdminIdAsync(adminId, context.RequestAborted);

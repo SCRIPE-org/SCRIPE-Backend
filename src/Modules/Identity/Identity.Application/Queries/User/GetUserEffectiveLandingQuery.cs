@@ -5,10 +5,10 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// SRE diagnostic query computing an administrator's effective landing destination and candidate role trace.
+/// SRE diagnostic query computing a user's effective landing destination and candidate role trace.
 /// </summary>
 public sealed record GetUserEffectiveLandingQuery(
-    string AdminId,
+    string UserId,
     string? TenantContextId = null,
     string? WorkspaceKey = null
 ) : IQuery<Result<EffectiveLandingDiagnosticResponse>>;

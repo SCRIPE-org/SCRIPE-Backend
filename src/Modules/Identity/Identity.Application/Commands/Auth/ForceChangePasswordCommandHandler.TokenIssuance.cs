@@ -186,7 +186,7 @@ public sealed partial class ForceChangePasswordCommandHandler
                 IpAddress: request.IpAddress ?? existingToken?.IpAddress,
                 ReplaceRefreshToken: null,
                 EnforceMfaChallenge: false,
-                ImpersonatorAdminId: null,
+                ImpersonatorUserId: null,
                 IssuedAtUtc: issuedAtOffset,
                 CheckPasswordExpiry: false,
                 EnforceConcurrentSessionLimit: false,

@@ -1,9 +1,9 @@
 namespace Contacts.Domain.Enums;
 
 /// <summary>
-/// Represents the PartyRelationshipType type.
+/// Represents the ContactRelationshipType type.
 /// </summary>
-public enum PartyRelationshipType
+public enum ContactRelationshipType
 {
     Guardian = 0,
     EmergencyContact = 1,

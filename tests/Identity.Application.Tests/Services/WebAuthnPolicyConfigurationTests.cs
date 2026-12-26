@@ -164,7 +164,7 @@ public sealed class WebAuthnPolicyConfigurationTests
             .Returns(admin);
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
             .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(

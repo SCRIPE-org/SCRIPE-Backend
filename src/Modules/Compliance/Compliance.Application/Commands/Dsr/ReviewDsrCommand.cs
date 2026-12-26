@@ -5,12 +5,12 @@ namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
 /// Command payload record used to execute state changes for review dsr command.
-/// Contains fields such as DsrId, IsApproved, ReviewingAdminId, Resolution.
+/// Contains fields such as DsrId, IsApproved, ReviewingUserId, Resolution.
 /// </summary>
 public sealed record ReviewDsrCommand(
     Guid DsrId,
     bool IsApproved,
-    Guid ReviewingAdminId,
+    Guid ReviewingUserId,
     string? Resolution
 ) : ICommand, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
@@ -20,7 +20,7 @@ public sealed record ReviewDsrCommand(
     /// <summary>
     /// FLS write-path enforcement resource key -- matches the "compliancedsr" key
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>ComplianceDsrController</c>.
-    /// Only <see cref="Resolution"/> is a restriction candidate. <see cref="ReviewingAdminId"/>
+    /// Only <see cref="Resolution"/> is a restriction candidate. <see cref="ReviewingUserId"/>
     /// is deliberately EXCLUDED: <c>ComplianceDsrController.ReviewDsr</c> always constructs it
     /// from <c>currentUser.Id</c> (never from the request DTO), so it is a real non-empty Guid
     /// on every call -- marking it restricted would block this endpoint outright for any role

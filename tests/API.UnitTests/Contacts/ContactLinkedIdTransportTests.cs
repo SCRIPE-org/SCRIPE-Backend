@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyLinkedIdTransportTests
+public sealed class ContactLinkedIdTransportTests
 {
     [Fact]
     public async Task Update_rejects_raw_linked_guid_and_oversized_token_before_inner_dispatch()

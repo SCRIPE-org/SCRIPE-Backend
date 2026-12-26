@@ -92,7 +92,7 @@ public sealed class ValidateSetupTokenQueryHandler
         var policy = await _securityPolicyService.GetPasswordPolicyAsync(admin.TenantId, ct);
 
         return new SetupTokenInfo(
-            AdminUsername: admin.Username,
+            Username: admin.Username,
             TenantName: admin.Tenant?.Name ?? "",
             Email: admin.Email,
             IsValid: true,
@@ -100,7 +100,7 @@ public sealed class ValidateSetupTokenQueryHandler
             PasswordRequireUppercase: policy.RequireUppercase,
             PasswordRequireNumber: policy.RequireDigit,
             PasswordRequireSpecial: policy.RequireSpecial,
-            AdminId: _idEncryption.Encrypt(admin.Id),
+            UserId: _idEncryption.Encrypt(admin.Id),
             FirstName: admin.FirstName,
             LastName: admin.LastName,
             PhoneNumber: admin.PhoneNumber,

@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -26,7 +26,7 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
     /// </summary>
     public RenamePasskeyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IIdEncryptionService idEncryptionService,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,

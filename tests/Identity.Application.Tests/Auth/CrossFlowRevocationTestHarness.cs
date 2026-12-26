@@ -78,13 +78,14 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
         IDistributedCache? sharedCache = null
     )
     {
-        var cache = sharedCache
+        var cache =
+            sharedCache
             ?? new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             );
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Old!Pass1", "pw-hash").Returns(true);

@@ -61,7 +61,7 @@ public sealed class TenantMembershipContextIsolationTests
             .Returns(
                 new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["parties"] = ["nationalId"],
+                    ["contacts"] = ["nationalId"],
                 }
             );
         permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
@@ -188,8 +188,8 @@ public sealed class TenantMembershipContextIsolationTests
             .Should()
             .BeEquivalentTo(["estimatedAmount", "closeNotes"]);
         observedRestricted["users"].Should().BeEquivalentTo(["phoneNumber"]);
-        // Home Tenant A restriction ("parties") must NOT bleed into Target Tenant B membership context
-        observedRestricted.Should().NotContainKey("parties");
+        // Home Tenant A restriction ("contacts") must NOT bleed into Target Tenant B membership context
+        observedRestricted.Should().NotContainKey("contacts");
         targetViewAllowed.Should().BeTrue();
         homeDeleteAllowed.Should().BeFalse();
     }

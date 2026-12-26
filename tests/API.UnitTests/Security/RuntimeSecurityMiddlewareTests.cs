@@ -131,7 +131,7 @@ public sealed class RuntimeSecurityMiddlewareTests
     public async Task TrustedCidrEnforcementMiddleware_ShouldBlockUntrustedIpAcrossAnyModule_AndSkipApiKeys()
     {
         var adminId = Guid.NewGuid();
-        var evaluator = Substitute.For<IAdminCidrAllowlistEvaluator>();
+        var evaluator = Substitute.For<IUserCidrAllowlistEvaluator>();
         evaluator
             .EvaluateAsync(adminId, "198.51.100.42", Arg.Any<CancellationToken>())
             .Returns(

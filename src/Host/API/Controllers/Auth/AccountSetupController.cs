@@ -154,7 +154,7 @@ public sealed class AccountSetupController : ControllerBase
         CancellationToken ct
     )
     {
-        var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId), ct);
+        var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.UserId), ct);
 
         if (!result.IsSuccess)
         {

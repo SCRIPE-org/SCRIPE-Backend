@@ -13,6 +13,6 @@ public sealed class ResendAccountSetupEmailCommandValidator
     /// </summary>
     public ResendAccountSetupEmailCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

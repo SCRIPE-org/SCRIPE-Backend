@@ -1,17 +1,17 @@
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Crm;
-using Core.Application.DataExchange;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.DataExchange;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// Per-item deduplication, quota reservation, and entity staging for <see cref="PartyBatchProvisioningEngine"/>.
+/// Per-item deduplication, quota reservation, and entity staging for <see cref="ContactBatchProvisioningEngine"/>.
 /// </summary>
-internal static partial class PartyBatchProvisioningEngine
+internal static partial class ContactBatchProvisioningEngine
 {
     private static void StageOrResolveItem(
         ContactsDbContext dbContext,
@@ -26,16 +26,16 @@ internal static partial class PartyBatchProvisioningEngine
         Dictionary<string, Guid> existingOrgsByName,
         Dictionary<string, Guid> existingPartyByContact,
         Dictionary<Guid, List<ContactPoint>> trackedContactsByParty,
-        List<PartyBatchQuotaReservationHelper.StagedBatchParty> stagedRows,
+        List<ContactBatchQuotaReservationHelper.StagedBatchContact> stagedRows,
         Dictionary<int, BatchContactEnsureResultItem> results
     )
     {
         var cleanName = item.LegalNameEn.Trim();
-        var normEmail = PartyDataExchangeHelpers.NormalizeContactValue(
+        var normEmail = ContactDataExchangeHelpers.NormalizeContactValue(
             ContactPointType.Email,
             item.PrimaryEmail
         );
-        var normPhone = PartyDataExchangeHelpers.NormalizeContactValue(
+        var normPhone = ContactDataExchangeHelpers.NormalizeContactValue(
             ContactPointType.Phone,
             item.PrimaryPhone
         );
@@ -67,7 +67,7 @@ internal static partial class PartyBatchProvisioningEngine
         }
         else
         {
-            if (!PartyProvisioningPermissionPolicy.CanProvisionContact(currentUser, isPerson))
+            if (!ContactProvisioningPermissionPolicy.CanProvisionContact(currentUser, isPerson))
             {
                 results[item.RowNumber] = new BatchContactEnsureResultItem(
                     item.RowNumber,
@@ -146,7 +146,7 @@ internal static partial class PartyBatchProvisioningEngine
             )
         )
         {
-            var addedCp = PartyContactPointUpsertHelper.UpsertBatchContactPoint(
+            var addedCp = ContactPointUpsertHelper.UpsertBatchContactPoint(
                 dbContext,
                 contactId,
                 tenantId,
@@ -170,7 +170,7 @@ internal static partial class PartyBatchProvisioningEngine
             )
         )
         {
-            var addedCp = PartyContactPointUpsertHelper.UpsertBatchContactPoint(
+            var addedCp = ContactPointUpsertHelper.UpsertBatchContactPoint(
                 dbContext,
                 contactId,
                 tenantId,
@@ -189,7 +189,7 @@ internal static partial class PartyBatchProvisioningEngine
         if (stagedParty is not null)
         {
             stagedRows.Add(
-                new PartyBatchQuotaReservationHelper.StagedBatchParty(
+                new ContactBatchQuotaReservationHelper.StagedBatchContact(
                     item.RowNumber,
                     stagedParty,
                     stagedPerson,

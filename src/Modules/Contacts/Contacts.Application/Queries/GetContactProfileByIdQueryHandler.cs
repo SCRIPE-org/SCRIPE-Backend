@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
@@ -12,21 +12,21 @@ namespace Contacts.Application.Queries;
 /// Returns the safe canonical identity and its matching profile. Repository query filters
 /// scope Contact and child rows to the caller's tenant.
 /// </summary>
-public sealed class GetPartyProfileByIdQueryHandler
-    : IRequestHandler<GetPartyProfileByIdQuery, Result<PartyProfileResponse>>
+public sealed class GetContactProfileByIdQueryHandler
+    : IRequestHandler<GetContactProfileByIdQuery, Result<ContactProfileResponse>>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyPersonRepository _people;
-    private readonly IPartyOrganizationRepository _organizations;
+    private readonly IPersonProfileRepository _people;
+    private readonly IOrganizationProfileRepository _organizations;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ILocalizer _localizer;
 
-    public GetPartyProfileByIdQueryHandler(
+    public GetContactProfileByIdQueryHandler(
         IContactRepository parties,
-        IPartyPersonRepository people,
-        IPartyOrganizationRepository organizations,
+        IPersonProfileRepository people,
+        IOrganizationProfileRepository organizations,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IRestrictedFieldsResolver restrictedFieldsResolver,
@@ -42,8 +42,8 @@ public sealed class GetPartyProfileByIdQueryHandler
         _localizer = localizer;
     }
 
-    public async Task<Result<PartyProfileResponse>> Handle(
-        GetPartyProfileByIdQuery request,
+    public async Task<Result<ContactProfileResponse>> Handle(
+        GetContactProfileByIdQuery request,
         CancellationToken ct
     )
     {
@@ -121,7 +121,7 @@ public sealed class GetPartyProfileByIdQueryHandler
                 || personRestrictions.Contains(nameof(person.LastName))
                     ? null
                     : (person.FamilyName ?? person.LastName);
-            return new PartyProfileResponse(
+            return new ContactProfileResponse(
                 _idEncryption.Encrypt(party.Id),
                 party.Type.ToString(),
                 displayName,
@@ -168,7 +168,7 @@ public sealed class GetPartyProfileByIdQueryHandler
             displayName = null;
         }
 
-        return new PartyProfileResponse(
+        return new ContactProfileResponse(
             _idEncryption.Encrypt(party.Id),
             party.Type.ToString(),
             displayName,

@@ -90,9 +90,9 @@ public partial class VenueDevDataSeeder
                 cityIndoor.Id,
                 today.AddDays(3).AddHours(18),
                 today.AddDays(3).AddHours(20),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 "dev_hold_city_2004",
                 ct
             );
@@ -141,9 +141,9 @@ public partial class VenueDevDataSeeder
                 falconCenterCourt.Id,
                 today.AddDays(2).AddHours(20),
                 today.AddDays(2).AddHours(21).AddMinutes(30),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 "dev_hold_falcon_3003",
                 ct
             );

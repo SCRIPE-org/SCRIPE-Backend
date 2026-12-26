@@ -1659,9 +1659,9 @@ public sealed class DataTransferCoreHardeningTests
         var effectiveCustomFieldBridge =
             customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
         adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var adminPermissionCache = Substitute.For<IAdminPermissionCache>();

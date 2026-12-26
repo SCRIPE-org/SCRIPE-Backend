@@ -30,5 +30,5 @@ public sealed record DeleteUserCommand(string Id)
         ];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "admin.deleted";
+    public string WebhookEventType => "user.deleted";
 }

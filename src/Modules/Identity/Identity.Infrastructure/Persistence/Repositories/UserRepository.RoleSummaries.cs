@@ -13,7 +13,7 @@ public partial class UserRepository
     /// Loads only the active, non-deleted role summaries (direct + group-inherited) and must-change-password flag
     /// for an administrator in a single non-split SQL query for navigation and landing evaluation.
     /// </summary>
-    public async Task<AdminActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
+    public async Task<UserActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
         Guid id,
         CancellationToken ct = default
     )
@@ -81,7 +81,7 @@ public partial class UserRepository
             .FirstOrDefaultAsync(ct);
 
         if (projection is null)
-            return new AdminActiveRoleSummariesLookup(Handled: true, Admin: null);
+            return new UserActiveRoleSummariesLookup(Handled: true, Admin: null);
 
         var admin = new global::Identity.Domain.Entities.User
         {
@@ -163,6 +163,6 @@ public partial class UserRepository
         }
 
         admin.UserRoles = adminRoles;
-        return new AdminActiveRoleSummariesLookup(Handled: true, Admin: admin);
+        return new UserActiveRoleSummariesLookup(Handled: true, Admin: admin);
     }
 }

@@ -27,15 +27,12 @@ public sealed class TeamMembershipRepository
             .ThenBy(m => m.ValidFromUtc)
             .ToListAsync(ct);
 
-    public async Task<TeamMembership?> GetByTeamAndAdminAsync(
+    public async Task<TeamMembership?> GetByTeamAndUserAsync(
         Guid teamId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     ) =>
         await Context
             .Set<TeamMembership>()
-            .FirstOrDefaultAsync(
-                m => m.TeamId == teamId && m.AdminId == adminId && !m.IsDeleted,
-                ct
-            );
+            .FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId && !m.IsDeleted, ct);
 }

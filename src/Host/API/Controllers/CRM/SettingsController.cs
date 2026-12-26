@@ -76,7 +76,7 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>
-    /// Searches active, tenant-scoped CRM assignees (users/admins and teams) with encrypted wire IDs.
+    /// Searches active, tenant-scoped CRM assignees (users and teams) with encrypted wire IDs.
     /// Enforces CRM PBAC inside the query handler across active CRM read/assign/followup permissions.
     /// </summary>
     [HttpGet("assignees")]

@@ -17,7 +17,7 @@ public sealed record UserSessionIssueRequest(
     bool TrustIdpMfa = false,
     bool MfaSatisfied = false,
     string TwoFactorSource = "login",
-    Guid? ImpersonatorAdminId = null,
+    Guid? ImpersonatorUserId = null,
     DateTimeOffset? IssuedAtUtc = null,
     bool CheckPasswordExpiry = false,
     bool EnforceConcurrentSessionLimit = true,

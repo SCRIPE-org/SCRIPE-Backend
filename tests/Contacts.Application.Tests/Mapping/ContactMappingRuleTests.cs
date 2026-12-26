@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Mapping;
 
-public sealed class PartyMapsTests
+public sealed class ContactMappingRuleTests
 {
     [Fact]
     public void Detail_and_list_encrypt_linked_identity_references()

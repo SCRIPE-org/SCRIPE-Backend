@@ -1,0 +1,67 @@
+using AstraFlow.Mapper;
+using Identity.Application.DTOs.User;
+using Identity.Domain.Entities;
+
+namespace Identity.Application.Mapping;
+
+/// <summary>
+/// Compile-time source-generated mapper for <see cref="AdminRole"/> using AstraFlow 2.4.7 Roslyn generator.
+/// </summary>
+public static partial class UserRoleMaps
+{
+    /// <summary>
+    /// Maps an <see cref="UserRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.
+    /// </summary>
+    [AstraGenerateMapping]
+    public static partial UserRoleMapDto ToDto(this UserRoleMapModel model);
+
+    /// <summary>
+    /// Identity converter for nullable <see cref="DateTime"/>.
+    /// </summary>
+    public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
+
+    /// <summary>
+    /// Converts a domain <see cref="AdminRole"/> entity into a flat <see cref="UserRoleMapModel"/>.
+    /// </summary>
+    public static UserRoleMapModel ToModel(this UserRole entity, SecureIdMapper ids)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        return new UserRoleMapModel
+        {
+            RoleId = ids.Encrypt(entity.RoleId),
+            RoleNameEn = entity.Role?.NameEn ?? string.Empty,
+            RoleNameAr = entity.Role?.NameAr ?? string.Empty,
+            RoleCode = entity.Role?.Code ?? string.Empty,
+            TenantId = ids.Encrypt(entity.TenantId),
+            TenantName = entity.Tenant?.Name,
+            InheritToChildren = entity.InheritToChildren,
+            ExpiresAt = entity.ExpiresAt,
+            IsTenantSuperAdmin = entity.Role?.IsTenantSuperAdmin ?? false,
+            Priority = entity.Role?.Priority ?? 0,
+            IsPermissionLocked = entity.Role?.IsPermissionLocked ?? false,
+        };
+    }
+
+    /// <summary>
+    /// Maps a domain <see cref="AdminRole"/> entity to <see cref="AdminRoleResponse"/> via <see cref="ToDto"/>.
+    /// </summary>
+    public static UserRoleResponse ToResponse(this UserRole entity, SecureIdMapper ids)
+    {
+        var dto = entity.ToModel(ids).ToDto();
+        return new UserRoleResponse(
+            dto.RoleId,
+            dto.RoleNameEn,
+            dto.RoleNameAr,
+            dto.RoleCode,
+            dto.TenantId,
+            dto.TenantName,
+            dto.InheritToChildren,
+            dto.ExpiresAt,
+            dto.IsTenantSuperAdmin,
+            dto.Priority,
+            dto.IsPermissionLocked
+        );
+    }
+}

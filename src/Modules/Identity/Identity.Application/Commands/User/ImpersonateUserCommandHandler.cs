@@ -26,7 +26,7 @@ public sealed partial class ImpersonateUserCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
@@ -43,7 +43,7 @@ public sealed partial class ImpersonateUserCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ICurrentUser currentUser,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         ISubscriptionStatusProvider subscriptionStatusProvider,
@@ -219,7 +219,7 @@ public sealed partial class ImpersonateUserCommandHandler
                 new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: admin,
-                    ImpersonatorAdminId: effectiveImpersonatorId,
+                    ImpersonatorUserId: effectiveImpersonatorId,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: false,
                     RecordLoginActivity: false,

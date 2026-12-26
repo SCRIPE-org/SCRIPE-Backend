@@ -34,7 +34,7 @@ public sealed partial class ResetUserPasswordCommandHandler
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ITenantUrlResolver _tenantUrlResolver;
     private readonly IEmailSender _emailSender;
@@ -57,7 +57,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         IPasswordResetTokenRepository passwordResetTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         ISecurityPolicyService securityPolicyService,
         ITenantUrlResolver tenantUrlResolver,
         IEmailSender emailSender,
@@ -143,7 +143,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         }
 
         // Enforce scope, non-protected status, and 4-axis target privilege ceiling BEFORE state leakage.
-        var controlError = await AdminPrivilegeGuard.ValidateAdminControlActionAsync(
+        var controlError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
             _currentUser,
             _adminSecurityService,
             _dataScopeService,
@@ -191,8 +191,8 @@ public sealed partial class ResetUserPasswordCommandHandler
             );
         }
 
-        var policyTenantId = admin.TenantId
-            ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var policyTenantId =
+            admin.TenantId ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,

@@ -316,8 +316,8 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        var adminInfo = Substitute.For<IUserInfoResolver>();
+        adminInfo.IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         var revCache = Substitute.For<IAccountRevocationCache>();
         revCache
             .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())

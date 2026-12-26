@@ -26,5 +26,5 @@ public sealed record SetUserActiveCommand(string Id, bool IsActive)
         ["Admin:", "AccountDossier:", "AuthorizedNavigation:"];
 
     /// <summary>Resolves the webhook event type for activation vs deactivation.</summary>
-    public string ResolveWebhookEventType() => IsActive ? "admin.unblocked" : "admin.blocked";
+    public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";
 }

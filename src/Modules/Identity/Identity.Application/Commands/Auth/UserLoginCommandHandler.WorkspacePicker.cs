@@ -1,7 +1,7 @@
 using Core.Application.Common;
 using Identity.Application.DTOs.Auth;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -13,12 +13,12 @@ public sealed partial class UserLoginCommandHandler
     private async Task<Result<TokenResponse>> BuildWorkspacePickerResponseAsync(
         UserLoginCommand request,
         List<(
-            AdminEntity Admin,
+            DomainUser Admin,
             bool PwdVerified,
             bool IsLocked,
             DateTime? LockedUntil
         )> workspaceResults,
-        List<AdminEntity> passwordVerifiedAdmins,
+        List<DomainUser> passwordVerifiedAdmins,
         CancellationToken ct
     )
     {

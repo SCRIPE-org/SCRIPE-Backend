@@ -1,16 +1,16 @@
 using System.Globalization;
-using Core.Application.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Sargable name deduplication and quota-usage lookup helpers for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static class PartyBatchDeduplicationMatcher
+internal static class ContactBatchDeduplicationMatcher
 {
     public static async Task<(ContactTenantUsage? Usage, int MaxParties)> PreparePartyUsageAsync(
         ContactsDbContext dbContext,
@@ -210,7 +210,9 @@ internal static class PartyBatchDeduplicationMatcher
             var ids = await dbContext
                 .ContactLookupSearchTerms.AsNoTracking()
                 .Where(t =>
-                    t.TenantId == tenantId && t.ContactType == contactType && termChunk.Contains(t.Term)
+                    t.TenantId == tenantId
+                    && t.ContactType == contactType
+                    && termChunk.Contains(t.Term)
                 )
                 .Select(t => t.ContactId)
                 .Distinct()

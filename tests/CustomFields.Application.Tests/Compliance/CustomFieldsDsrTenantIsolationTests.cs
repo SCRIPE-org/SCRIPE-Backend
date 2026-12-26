@@ -103,7 +103,11 @@ public sealed class CustomFieldsDsrTenantIsolationTests
             NullLogger<CustomFieldsUserDataProvider>.Instance
         );
 
-        var section = await provider.ExportUserDataAsync(subjectId, SubjectType.User, tenantA);
+        var section = await provider.ExportUserDataAsync(
+            subjectId,
+            SubjectType.CustomerAccount,
+            tenantA
+        );
         var json = JsonSerializer.Serialize(section.Data);
 
         json.Should().Contain("tenant-a-value");

@@ -45,7 +45,7 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
     /// <inheritdoc />
     public async Task<AccountPrincipalContextDto> ResolveAsync(
         global::Identity.Domain.Entities.User admin,
-        IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
+        IReadOnlyList<UserClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
     )
     {
@@ -69,7 +69,8 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
         var hasStandingRootAuthority =
             isPlatformAdmin && (admin.IsSuperAdmin || admin.IsProtected || hasPlatformSuperRole);
 
-        var memberships = prefetchedMemberships
+        var memberships =
+            prefetchedMemberships
             ?? await _sovereignRepo.GetClubMembershipsAsync(admin.Id, ct)
             ?? [];
 

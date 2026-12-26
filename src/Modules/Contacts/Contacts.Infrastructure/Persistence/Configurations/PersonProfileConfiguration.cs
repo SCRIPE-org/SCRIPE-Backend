@@ -1,13 +1,13 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Contacts.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Contacts.Domain.Entities;
 
 namespace Contacts.Infrastructure.Persistence.Configurations;
 
 /// <summary>
 /// Configuration for the entity in the database.
 /// </summary>
-public class PartyPersonConfiguration : IEntityTypeConfiguration<PersonProfile>
+public class PersonProfileConfiguration : IEntityTypeConfiguration<PersonProfile>
 {
     public void Configure(EntityTypeBuilder<PersonProfile> builder)
     {

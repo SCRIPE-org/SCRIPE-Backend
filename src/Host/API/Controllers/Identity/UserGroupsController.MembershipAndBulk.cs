@@ -27,22 +27,22 @@ public sealed partial class UserGroupsController
         [FromBody] AddMembersRequest request
     )
     {
-        var command = new AddMembersToGroupCommand(groupId, request.AdminIds);
+        var command = new AddMembersToGroupCommand(groupId, request.UserIds);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Remove a member (admin) from a user group
+    /// Remove a member (operational user) from a user group
     /// </summary>
-    [HttpDelete("{groupId}/members/{adminId}")]
+    [HttpDelete("{groupId}/members/{userId}")]
     [PermissionRequired("user_groups.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RemoveMember(string groupId, string adminId)
+    public async Task<IActionResult> RemoveMember(string groupId, string userId)
     {
-        var command = new RemoveMemberFromGroupCommand(groupId, adminId);
+        var command = new RemoveMemberFromGroupCommand(groupId, userId);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -117,7 +117,7 @@ public sealed partial class UserGroupsController
     public async Task<IActionResult> BulkActivate([FromBody] BulkUserGroupsActionRequest request)
     {
         var result = await _mediator.Send(
-            new BulkUpdateUserGroupsStatusCommand(request.Ids, true, request.CascadeAdmins)
+            new BulkUpdateUserGroupsStatusCommand(request.Ids, true, request.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }
@@ -131,7 +131,7 @@ public sealed partial class UserGroupsController
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkUserGroupsActionRequest request)
     {
         var result = await _mediator.Send(
-            new BulkUpdateUserGroupsStatusCommand(request.Ids, false, request.CascadeAdmins)
+            new BulkUpdateUserGroupsStatusCommand(request.Ids, false, request.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }
@@ -145,7 +145,7 @@ public sealed partial class UserGroupsController
     public async Task<IActionResult> BulkDelete([FromBody] BulkUserGroupsActionRequest request)
     {
         var result = await _mediator.Send(
-            new BulkDeleteUserGroupsCommand(request.Ids, request.CascadeAdmins)
+            new BulkDeleteUserGroupsCommand(request.Ids, request.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }
@@ -159,7 +159,7 @@ public sealed partial class UserGroupsController
     public async Task<IActionResult> BulkActivateAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
         var result = await _mediator.Send(
-            new BulkUpdateAllUserGroupsStatusCommand(filter, true, filter.CascadeAdmins)
+            new BulkUpdateAllUserGroupsStatusCommand(filter, true, filter.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }
@@ -175,7 +175,7 @@ public sealed partial class UserGroupsController
     )
     {
         var result = await _mediator.Send(
-            new BulkUpdateAllUserGroupsStatusCommand(filter, false, filter.CascadeAdmins)
+            new BulkUpdateAllUserGroupsStatusCommand(filter, false, filter.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }
@@ -189,7 +189,7 @@ public sealed partial class UserGroupsController
     public async Task<IActionResult> BulkDeleteAll([FromBody] BulkUserGroupsFilterRequest filter)
     {
         var result = await _mediator.Send(
-            new BulkDeleteAllUserGroupsCommand(filter, filter.CascadeAdmins)
+            new BulkDeleteAllUserGroupsCommand(filter, filter.CascadeUsers)
         );
         return this.ToIdempotentOkResult(result);
     }

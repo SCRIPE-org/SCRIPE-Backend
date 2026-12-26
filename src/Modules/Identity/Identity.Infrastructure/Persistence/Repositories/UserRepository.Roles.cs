@@ -25,7 +25,7 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
 
         var adminRoles = await context
-            .UserRoles.Where(new AdminRoleByRoleSpec(fromRoleId))
+            .UserRoles.Where(new UserRoleByRoleSpec(fromRoleId))
             .ToListAsync(ct);
 
         if (adminRoles.Count == 0)
@@ -73,7 +73,7 @@ public partial class UserRepository
 
         return await context
             .UserRoles.IgnoreQueryFilters()
-            .Where(new AdminRoleByAdminSpec(adminId))
+            .Where(new UserRoleByUserSpec(adminId))
             .ExecuteDeleteAsync(ct);
     }
 
@@ -175,9 +175,7 @@ public partial class UserRepository
     {
         var context = (IdentityDbContext)Context;
 
-        var query = context
-            .UserRoles.IgnoreQueryFilters()
-            .Where(new AdminRoleByAdminSpec(adminId));
+        var query = context.UserRoles.IgnoreQueryFilters().Where(new UserRoleByUserSpec(adminId));
 
         query = scopeTenantId.HasValue
             ? query.Where(ar => ar.TenantId == scopeTenantId.Value)
@@ -205,14 +203,14 @@ public partial class UserRepository
     /// <summary>
     /// Retrieves projected active administrator role assignments expiring within the specified UTC day window.
     /// </summary>
-    public async Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+    public async Task<IReadOnlyList<ExpiringUserRoleProjection>> GetExpiringRoleAssignmentsAsync(
         IReadOnlyList<Guid>? accessibleTenantIds,
         int withinDays,
         CancellationToken ct = default
     )
     {
         if (accessibleTenantIds is { Count: 0 })
-            return Array.Empty<ExpiringAdminRoleProjection>();
+            return Array.Empty<ExpiringUserRoleProjection>();
 
         var context = (IdentityDbContext)Context;
         var now = DateTime.UtcNow;
@@ -242,7 +240,7 @@ public partial class UserRepository
         return await query
             .OrderBy(ar => ar.ExpiresAt)
             .ThenBy(ar => ar.User.Username)
-            .Select(ar => new ExpiringAdminRoleProjection(
+            .Select(ar => new ExpiringUserRoleProjection(
                 ar.User.Username,
                 ar.Role.NameEn,
                 ar.ExpiresAt!.Value,

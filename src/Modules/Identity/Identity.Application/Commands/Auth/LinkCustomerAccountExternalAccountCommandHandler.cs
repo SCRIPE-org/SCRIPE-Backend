@@ -46,16 +46,17 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
             return Error.Validation("Identity provider not found");
 
         if (!idp.EnabledForCustomerAccounts)
-            return Error.Validation("This identity provider is not enabled for user accounts");
+            return Error.Validation("This identity provider is not enabled for customer accounts");
 
         if (userRepo is not null)
         {
-            var user = await userRepo.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct)
+            var user =
+                await userRepo.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct)
                 ?? await userRepo.GetByIdAsync(request.CustomerAccountId, ct);
             if (idp.TenantId.HasValue)
             {
                 if (user is null)
-                    return Error.NotFound("User not found");
+                    return Error.NotFound("Customer account not found");
 
                 if (user.TenantId != idp.TenantId.Value)
                     return Error.Forbidden(

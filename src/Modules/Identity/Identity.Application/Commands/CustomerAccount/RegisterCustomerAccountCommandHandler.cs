@@ -236,8 +236,8 @@ public sealed class RegisterCustomerAccountCommandHandler
             System.Text.Json.JsonSerializer.Serialize(
                 new
                 {
-                    Entity = "User",
-                    UserId = userId,
+                    Entity = "CustomerAccount",
+                    CustomerAccountId = userId,
                     TenantId = tenant.Id,
                 }
             ),

@@ -1,9 +1,9 @@
 using Core.Application.Common;
 using Core.Application.Localization;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Menu;
-using AdminEntity = Identity.Domain.Entities.User;
+using Identity.Application.DTOs.User;
+using DomainUser = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Queries.User;
@@ -26,7 +26,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private async Task<
         Result<(Guid? EffectiveTenantId, IReadOnlyList<Guid>? AccessibleTenantIds)>
     > ResolveEffectiveTenantForCallerAsync(
-        AdminEntity admin,
+        DomainUser admin,
         GetUserEffectiveLandingQuery request,
         CancellationToken ct
     )
@@ -133,7 +133,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     }
 
     private async Task<TargetContextEvaluation> ResolveTargetContextAsync(
-        AdminEntity admin,
+        DomainUser admin,
         Guid? effectiveTenantId,
         TokenGenerationModel tokenData,
         CancellationToken ct
@@ -267,7 +267,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     }
 
     private static IReadOnlyList<string> ExtractDirectTenantRolePermissions(
-        AdminEntity admin,
+        DomainUser admin,
         Guid effectiveTenantId,
         List<Identity.Domain.Entities.UserRole> matchingTenantRoles,
         TokenGenerationModel tokenData

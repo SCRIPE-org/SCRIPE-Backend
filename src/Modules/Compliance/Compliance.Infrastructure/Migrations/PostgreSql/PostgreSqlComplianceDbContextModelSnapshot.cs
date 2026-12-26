@@ -528,9 +528,9 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("AssignedToAdminId")
+                    b.Property<Guid?>("AssignedToUserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("assigned_to_admin_id");
+                        .HasColumnName("assigned_to_user_id");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -750,9 +750,9 @@ namespace Compliance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid?>("ChangedByAdminId")
+                    b.Property<Guid?>("ChangedByUserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("changed_by_admin_id");
+                        .HasColumnName("changed_by_user_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")

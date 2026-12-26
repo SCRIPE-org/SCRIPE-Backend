@@ -30,7 +30,7 @@ public sealed class UserRoleMapDto
     public bool InheritToChildren { get; set; }
 
     /// <summary>Gets or sets the optional UTC expiration timestamp.</summary>
-    [AstraValueConverter(typeof(AdminRoleMaps), nameof(AdminRoleMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(typeof(UserRoleMaps), nameof(UserRoleMaps.IdentityNullableDateTime))]
     public DateTime? ExpiresAt { get; set; }
 
     /// <summary>Gets or sets whether this role confers tenant-level super admin status.</summary>

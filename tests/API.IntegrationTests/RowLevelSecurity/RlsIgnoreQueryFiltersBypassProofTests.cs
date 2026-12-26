@@ -329,7 +329,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrAId,
                         TenantId = tenantA,
-                        SubjectType = SubjectType.User,
+                        SubjectType = SubjectType.CustomerAccount,
                         SubjectId = userAId,
                         SubjectEmail = $"dsr-a-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
@@ -340,7 +340,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrBId,
                         TenantId = tenantB,
-                        SubjectType = SubjectType.User,
+                        SubjectType = SubjectType.CustomerAccount,
                         SubjectId = userBId,
                         SubjectEmail = $"dsr-b-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
@@ -351,7 +351,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrPlatformId,
                         TenantId = null,
-                        SubjectType = SubjectType.Admin,
+                        SubjectType = SubjectType.User,
                         SubjectId = adminPlatformId,
                         SubjectEmail = $"dsr-p-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,

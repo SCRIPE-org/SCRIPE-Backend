@@ -375,7 +375,7 @@ public sealed class PrivilegeEscalationRefusalTests
         };
 
     /// <summary>
-    /// The token data <c>IAdminSecurityService</c> would extract for <paramref name="target"/>.
+    /// The token data <c>IUserSecurityService</c> would extract for <paramref name="target"/>.
     /// Substituted rather than derived from the entity graph: the ceiling compares the caller
     /// against exactly this model, so building it directly is what lets each of the three checks
     /// be isolated one at a time.
@@ -403,7 +403,7 @@ public sealed class PrivilegeEscalationRefusalTests
         var admins = Substitute.For<IUserRepository>();
         admins.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
 
-        var security = Substitute.For<IAdminSecurityService>();
+        var security = Substitute.For<IUserSecurityService>();
         security.ExtractTokenData(target).Returns(tokenData);
 
         var permissionCache = Substitute.For<IAdminPermissionCache>();

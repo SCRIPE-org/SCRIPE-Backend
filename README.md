@@ -57,7 +57,7 @@ src/
 
 | Domain Group | Modules |
 |---|---|
-| **Platform Core & Access** | `Identity`, `OrganizationCore`, `PartyKernel`, `Entitlements`, `Compliance` |
+| **Platform Core & Access** | `Identity`, `OrganizationCore`, `Contacts`, `Entitlements`, `Compliance` |
 | **Commercial & Operations** | `CRM`, `CatalogPricing`, `Finance`, `Hrms`, `WorkManagement` |
 | **Extensibility & Content** | `CustomFields`, `Plugins`, `Marketplace`, `Integrations`, `Communication`, `Media` |
 | **Data, Insights & Vertical** | `Analytics`, `DataTransfer`, `SportsCore`, `Venue`, `Academy` |

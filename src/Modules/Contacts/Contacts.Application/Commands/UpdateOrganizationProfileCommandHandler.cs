@@ -11,18 +11,18 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyOrganizationCommand
+/// Handler for UpdateOrganizationProfileCommand
 /// </summary>
-public sealed class UpdatePartyOrganizationCommandHandler
-    : IRequestHandler<UpdatePartyOrganizationCommand, Result>
+public sealed class UpdateOrganizationProfileCommandHandler
+    : IRequestHandler<UpdateOrganizationProfileCommand, Result>
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
-    public UpdatePartyOrganizationCommandHandler(
-        IPartyOrganizationRepository repository,
+    public UpdateOrganizationProfileCommandHandler(
+        IOrganizationProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer
@@ -34,7 +34,7 @@ public sealed class UpdatePartyOrganizationCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdatePartyOrganizationCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateOrganizationProfileCommand request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {
@@ -58,7 +58,7 @@ public sealed class UpdatePartyOrganizationCommandHandler
         }
 
         // Type invariant: OrganizationProfile is the Organization-side child table (see
-        // CreatePartyOrganizationCommandHandler for the full rationale) -- also enforced here
+        // CreateOrganizationProfileCommandHandler for the full rationale) -- also enforced here
         // since Update can reassign ContactId to a different party.
         if (party.Type != ContactType.Organization)
         {
@@ -84,7 +84,7 @@ public sealed class UpdatePartyOrganizationCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyOrganizationConfiguration.cs)
+        // Pre-empt the DB's real unique index on ContactId (OrganizationProfileConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same ContactId isn't a false conflict.
         if (

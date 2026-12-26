@@ -621,8 +621,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -767,8 +767,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -2049,9 +2049,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
         adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
