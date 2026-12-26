@@ -1,7 +1,10 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
@@ -21,7 +24,8 @@ public class ConsentExpiryJob(
     IConsentPurposeRepository purposeRepo,
     IRegulationProfileRepository regulationRepo,
     IComplianceUnitOfWork uow,
-    ILogger<ConsentExpiryJob> logger
+    ILogger<ConsentExpiryJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "compliance-consent-expiry";
@@ -29,6 +33,16 @@ public class ConsentExpiryJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "ConsentExpiryJob.Execute cross-tenant stale consent sweep"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "ConsentExpiryJob.Execute cross-tenant stale consent sweep",
+                logger
+            );
         logger.LogInformation("[{JobId}] Starting consent expiry check", JobId);
 
         // Load all active regulations with their current consent version

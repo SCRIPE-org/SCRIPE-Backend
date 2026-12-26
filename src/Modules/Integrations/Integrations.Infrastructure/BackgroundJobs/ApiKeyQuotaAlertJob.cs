@@ -1,5 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +19,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaAlertJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyQuotaAlertJob> logger
+    ILogger<ApiKeyQuotaAlertJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-alert";
@@ -24,6 +28,16 @@ public class ApiKeyQuotaAlertJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "ApiKeyQuotaAlertJob cross-tenant API key quota alerts"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "ApiKeyQuotaAlertJob cross-tenant API key quota alerts",
+                logger
+            );
         var now = DateTime.UtcNow;
 
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext

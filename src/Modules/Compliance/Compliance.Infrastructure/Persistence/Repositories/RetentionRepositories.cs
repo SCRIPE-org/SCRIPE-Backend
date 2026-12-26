@@ -1,7 +1,9 @@
 ﻿using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Infrastructure.Persistence.Repositories;
@@ -28,8 +30,13 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
     public async Task<List<RetentionPolicy>> GetDueForEvaluationAsync(
         int batchSize,
         CancellationToken ct = default
-    ) =>
-        await AsNoTrackingIgnoreFilters()
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "RetentionPolicyRepository.GetDueForEvaluation"
+        );
+        return await AsNoTrackingIgnoreFilters()
             .Where(p =>
                 p.TenantId != null
                 && p.IsActive
@@ -39,6 +46,7 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
             .OrderBy(p => p.NextEvaluationAt)
             .Take(batchSize)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Retrieves retention policies applicable to a tenant, including global baseline system templates.
