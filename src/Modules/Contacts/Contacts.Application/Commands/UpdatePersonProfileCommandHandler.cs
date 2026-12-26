@@ -16,13 +16,13 @@ namespace Contacts.Application.Commands;
 public sealed class UpdatePartyPersonCommandHandler
     : IRequestHandler<UpdatePartyPersonCommand, Result>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdatePartyPersonCommandHandler(
-        IPartyPersonRepository repository,
+        IPersonProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer

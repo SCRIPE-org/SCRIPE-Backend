@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -15,7 +15,8 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 
 public sealed class CreatePartyPersonCommandHandlerTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -110,7 +111,9 @@ public sealed class CreatePartyPersonCommandHandlerTests
             new DateTime(2010, 4, 3),
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -134,7 +137,9 @@ public sealed class CreatePartyPersonCommandHandlerTests
             new DateTime(2010, 4, 3),
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);

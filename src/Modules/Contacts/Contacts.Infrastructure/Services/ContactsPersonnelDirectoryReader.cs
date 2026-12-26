@@ -19,7 +19,7 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
     private const int MinPageSize = 1;
     private const int MaxPageSize = 50;
 
-    private readonly IPartyPersonRepository _personRepository;
+    private readonly IPersonProfileRepository _personRepository;
     private readonly IContactPointRepository _contactPointRepository;
     private readonly IBranchReader? _branchReader;
 
@@ -27,7 +27,7 @@ public sealed class ContactsPersonnelDirectoryReader : IPersonnelDirectorySource
     /// Initializes a new instance of the <see cref="ContactsPersonnelDirectoryReader"/> class.
     /// </summary>
     public ContactsPersonnelDirectoryReader(
-        IPartyPersonRepository personRepository,
+        IPersonProfileRepository personRepository,
         IContactPointRepository contactPointRepository,
         IBranchReader? branchReader = null
     )

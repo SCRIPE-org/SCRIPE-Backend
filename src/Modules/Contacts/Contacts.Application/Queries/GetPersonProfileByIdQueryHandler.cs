@@ -1,11 +1,11 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
@@ -15,12 +15,12 @@ namespace Contacts.Application.Queries;
 public sealed class GetPartyPersonByIdQueryHandler
     : IRequestHandler<GetPartyPersonByIdQuery, Result<PartyPersonResponse>>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetPartyPersonByIdQueryHandler(
-        IPartyPersonRepository repository,
+        IPersonProfileRepository repository,
         SecureIdMapper ids,
         ILocalizer localizer
     )

@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
@@ -16,7 +16,7 @@ public sealed class GetPartyProfileByIdQueryHandler
     : IRequestHandler<GetPartyProfileByIdQuery, Result<PartyProfileResponse>>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyPersonRepository _people;
+    private readonly IPersonProfileRepository _people;
     private readonly IPartyOrganizationRepository _organizations;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
@@ -25,7 +25,7 @@ public sealed class GetPartyProfileByIdQueryHandler
 
     public GetPartyProfileByIdQueryHandler(
         IContactRepository parties,
-        IPartyPersonRepository people,
+        IPersonProfileRepository people,
         IPartyOrganizationRepository organizations,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,

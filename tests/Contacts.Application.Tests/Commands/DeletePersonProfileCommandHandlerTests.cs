@@ -1,11 +1,11 @@
 using AstraFlow.Assertions;
+using Contacts.Application.Commands;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -13,7 +13,8 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 
 public sealed class DeletePartyPersonCommandHandlerTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeletePartyPersonCommandHandler _handler;
 

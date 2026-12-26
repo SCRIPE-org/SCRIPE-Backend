@@ -1,16 +1,16 @@
 using AstraFlow.Mapper;
 using AstraFlow.Testing;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Infrastructure.Services;
-using Microsoft.Extensions.Options;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 
 namespace Contacts.Application.Tests;
 
@@ -118,7 +118,7 @@ public sealed class PartyKernelMalformedIdTests
     public async Task GetPartyPersonById_ReturnsEmptyInternalId_NotThrow()
     {
         var handler = new GetPartyPersonByIdQueryHandler(
-            Substitute.For<IPartyPersonRepository>(),
+            Substitute.For<IPersonProfileRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
@@ -139,7 +139,7 @@ public sealed class PartyKernelMalformedIdTests
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdatePartyPersonCommandHandler(
-            Substitute.For<IPartyPersonRepository>(),
+            Substitute.For<IPersonProfileRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer()
@@ -165,7 +165,7 @@ public sealed class PartyKernelMalformedIdTests
     public async Task DeletePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var handler = new DeletePartyPersonCommandHandler(
-            Substitute.For<IPartyPersonRepository>(),
+            Substitute.For<IPersonProfileRepository>(),
             Localizer()
         );
 

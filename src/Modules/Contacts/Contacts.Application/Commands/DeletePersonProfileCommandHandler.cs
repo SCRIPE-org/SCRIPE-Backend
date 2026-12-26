@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -12,10 +12,13 @@ namespace Contacts.Application.Commands;
 public sealed class DeletePartyPersonCommandHandler
     : IRequestHandler<DeletePartyPersonCommand, Result>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly ILocalizer _l;
 
-    public DeletePartyPersonCommandHandler(IPartyPersonRepository repository, ILocalizer localizer)
+    public DeletePartyPersonCommandHandler(
+        IPersonProfileRepository repository,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _l = localizer;

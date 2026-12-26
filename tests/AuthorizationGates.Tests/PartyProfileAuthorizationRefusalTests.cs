@@ -31,7 +31,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
             .ForTenant(tenantId)
             .WithPermissions("contacts.view", "organization-profiles.view");
         var parties = PartyRepositoryFor(partyId, tenantId);
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         var handler = CreateHandler(caller, parties, people);
 
         var result = await handler.Handle(
@@ -56,7 +56,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
             .ForTenant(tenantId)
             .WithPermissions("contacts.view", "person-profiles.view");
         var parties = PartyRepositoryFor(partyId, tenantId);
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         var handler = CreateHandler(caller, parties, people);
 
         var result = await handler.Handle(
@@ -89,7 +89,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
     private static GetPartyProfileByIdQueryHandler CreateHandler(
         ICurrentUser caller,
         IContactRepository parties,
-        IPartyPersonRepository people
+        IPersonProfileRepository people
     )
     {
         var restrictions = Substitute.For<IRestrictedFieldsResolver>();

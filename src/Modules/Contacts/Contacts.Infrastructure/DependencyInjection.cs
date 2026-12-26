@@ -1,3 +1,12 @@
+using Contacts.Application;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
+using Contacts.Infrastructure.BackgroundJobs;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Persistence.Seeding;
+using Contacts.Infrastructure.Providers;
+using Contacts.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
@@ -10,15 +19,6 @@ using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Contacts.Application;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
-using Contacts.Infrastructure.BackgroundJobs;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
-using Contacts.Infrastructure.Persistence.Seeding;
-using Contacts.Infrastructure.Providers;
-using Contacts.Infrastructure.Services;
 
 namespace Contacts.Infrastructure;
 
@@ -86,13 +86,10 @@ public static class DependencyInjection
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IContactReader, ContactReader>();
         services.TryAddEnumerable(
-            ServiceDescriptor.Scoped<
-                IPersonnelDirectorySource,
-                ContactsPersonnelDirectoryReader
-            >()
+            ServiceDescriptor.Scoped<IPersonnelDirectorySource, ContactsPersonnelDirectoryReader>()
         );
         services.AddScoped<IContactsContract, ContactsContract>();
-        services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
+        services.AddScoped<IPersonProfileRepository, PartyPersonRepository>();
         services.AddScoped<
             IPartyPersonCreateReceiptRepository,
             PartyPersonCreateReceiptRepository

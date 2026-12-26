@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -15,7 +15,8 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 
 public sealed class UpdatePartyPersonCommandHandlerTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -114,7 +115,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.FullName.Should().Be("مريم");
         existing.FirstName.Should().Be("Mariam");
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -182,7 +185,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -207,7 +212,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -237,7 +244,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -270,7 +279,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -321,7 +332,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -356,6 +369,8 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.ContactId.Should().Be(originalPartyId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

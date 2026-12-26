@@ -1,18 +1,18 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
 using Contacts.Infrastructure.Services;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Services;
 
 public class PartyKernelContractIntegrityTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
-    private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
     private readonly IPartyRelationshipRepository _relationships =
         Substitute.For<IPartyRelationshipRepository>();
     private readonly IContactPointRepository _contactPoints =

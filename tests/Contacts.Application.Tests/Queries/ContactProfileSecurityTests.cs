@@ -1,12 +1,12 @@
-﻿using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
-using Contacts.Application.DTOs;
+﻿using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
@@ -21,7 +21,7 @@ public sealed class PartyProfileSecurityTests
         var handler = CreateHandler(
             parties,
             currentUser,
-            Substitute.For<IPartyPersonRepository>(),
+            Substitute.For<IPersonProfileRepository>(),
             EmptyRestrictions()
         );
 
@@ -51,7 +51,7 @@ public sealed class PartyProfileSecurityTests
                     DisplayName = "Mariam",
                 }
             );
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         var handler = CreateHandler(parties, currentUser, people, EmptyRestrictions(), contactId);
 
         var result = await handler.Handle(new(contactId), default);
@@ -84,7 +84,7 @@ public sealed class PartyProfileSecurityTests
                     ModifiedAt = DateTime.UtcNow,
                 }
             );
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         people
             .GetByContactIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
@@ -132,7 +132,7 @@ public sealed class PartyProfileSecurityTests
     private static GetPartyProfileByIdQueryHandler CreateHandler(
         IContactRepository parties,
         ICurrentUser currentUser,
-        IPartyPersonRepository people,
+        IPersonProfileRepository people,
         IRestrictedFieldsResolver restrictions,
         Guid contactId = default
     )
