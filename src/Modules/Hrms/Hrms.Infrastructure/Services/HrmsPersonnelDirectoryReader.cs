@@ -90,7 +90,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
 
         var eligible = await GetEligibleUsersAsync(
             tenantId,
-            [staff.IsActive ? staff.IdentityUserId : null],
+            staff.IsActive && staff.IdentityUserId is Guid uid ? [(staff.Id, uid)] : [],
             ct
         );
         return new PersonnelSummary(
@@ -104,7 +104,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             staff.Email,
             staff.IsActive,
             PersonnelSource.Hrms,
-            staff.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
+            staff.IdentityUserId is Guid id && eligible.Contains((staff.Id, id)) ? id : null,
             ContactId: null,
             PrimaryBranchId: staff.HomeBranchId
         );
@@ -151,7 +151,8 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
 
         var eligible = await GetEligibleUsersAsync(
             tenantId,
-            rows.Where(row => row.IsActive).Select(row => row.IdentityUserId),
+            rows.Where(row => row.IsActive && row.IdentityUserId.HasValue)
+                .Select(row => (row.Id, row.IdentityUserId!.Value)),
             ct
         );
         var result = new Dictionary<Guid, PersonnelSummary>(rows.Count);
@@ -168,7 +169,9 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains((row.Id, id))
+                    ? id
+                    : null,
                 ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             );
@@ -264,7 +267,8 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
 
         var eligible = await GetEligibleUsersAsync(
             tenantId,
-            rows.Where(row => row.IsActive).Select(row => row.IdentityUserId),
+            rows.Where(row => row.IsActive && row.IdentityUserId.HasValue)
+                .Select(row => (row.Id, row.IdentityUserId!.Value)),
             ct
         );
         return rows.Select(row => new PersonnelSummary(
@@ -278,16 +282,32 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains((row.Id, id))
+                    ? id
+                    : null,
                 ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             ))
             .ToList();
     }
 
-    private Task<IReadOnlySet<Guid>> GetEligibleUsersAsync(
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetActiveBranchIdsByPersonnelAsync(
         Guid tenantId,
-        IEnumerable<Guid?> links,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    ) =>
+        HrmsPersonnelLookupHelper.LoadActiveBranchIdsAsync(
+            _staffRepository,
+            _assignmentRepository,
+            _idEncryption,
+            tenantId,
+            personnelIds,
+            ct
+        );
+
+    private Task<IReadOnlySet<(Guid StaffId, Guid UserId)>> GetEligibleUsersAsync(
+        Guid tenantId,
+        IEnumerable<(Guid StaffId, Guid UserId)> links,
         CancellationToken ct
     ) =>
         StaffReader.RetainUniqueOperationalUsersAsync(
@@ -295,9 +315,8 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             tenantId,
             _staffRepository
                 .AsNoTracking()
-                .Where(staff => staff.TenantId == tenantId && !staff.IsDeleted && staff.IsActive)
-                .Select(staff => staff.IdentityUserId),
-            links.OfType<Guid>().Where(id => id != Guid.Empty).ToHashSet(),
+                .Where(staff => staff.TenantId == tenantId && !staff.IsDeleted && staff.IsActive),
+            links.ToHashSet(),
             ct
         );
 }

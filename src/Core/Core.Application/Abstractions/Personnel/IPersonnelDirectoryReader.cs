@@ -45,6 +45,14 @@ public interface IPersonnelDirectoryReader
         CancellationToken ct = default
     );
 
+    /// <summary>Returns current home and assigned branches keyed by staff record, independent of login eligibility.
+    /// Contacts has no HRMS assignments and returns an empty dictionary.</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetActiveBranchIdsByPersonnelAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    );
+
     Task<Guid?> GetActivePersonnelIdForUserAsync(
         Guid tenantId,
         Guid identityUserId,
