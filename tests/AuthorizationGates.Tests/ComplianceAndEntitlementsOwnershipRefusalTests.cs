@@ -76,7 +76,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Forbidden");
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
+        item.IsDeleted.Should().BeFalse();
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -104,7 +104,8 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        repository.Received(1).Delete(item);
+        item.IsDeleted.Should().BeTrue();
+        item.DeletedAt.HasValue.Should().BeTrue();
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

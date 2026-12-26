@@ -189,10 +189,17 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RestrictedEdit_PreservesConcurrentChangesToProtectedFields(bool initial)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task RestrictedWrite_PreservesConcurrentChangesToProtectedFields(
+        bool initial,
+        bool delete
+    )
     {
+        var actor = Guid.NewGuid();
+        _currentUser.Id.Returns(actor);
         _restrictions["compliance_data_inventory"] =
         [
             "IsErasable",
@@ -214,11 +221,7 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         await writer.SaveChangesAsync();
 
         await using var restricted = Open();
-        var handler = new UpdateDataInventoryCommandHandler(
-            _unitOfWork,
-            new DataInventoryRepository(restricted),
-            _currentUser
-        );
+        var repository = new DataInventoryRepository(restricted);
         // Commit another writer's changes after authorization, before the restricted save.
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
@@ -233,14 +236,35 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
             });
 
         var command = Command(null) with { IsErasable = initial, IsExportable = initial };
-        (await handler.Handle(command, default)).ShouldBeSuccess();
+        var result = delete
+            ? await new DeleteDataInventoryCommandHandler(
+                _unitOfWork,
+                repository,
+                _currentUser
+            ).Handle(new DeleteDataInventoryCommand(ItemId), default)
+            : await new UpdateDataInventoryCommandHandler(
+                _unitOfWork,
+                repository,
+                _currentUser
+            ).Handle(command, default);
+        result.ShouldBeSuccess();
 
         await using var reader = Open();
         var saved = await reader.DataInventoryItems.AsNoTracking().SingleAsync(x => x.Id == ItemId);
         saved.IsAnonymizedOnErasure.Should().Be(!initial);
         saved.IsIncludedInExport.Should().Be(!initial);
         saved.Description.Should().Be("concurrent change");
-        saved.LegalBasis.Should().Be(command.LegalBasis);
+        saved.IsDeleted.Should().Be(delete);
+        if (delete)
+        {
+            saved.DeletedAt.HasValue.Should().BeTrue();
+            saved.DeletedBy.Should().Be(actor);
+            saved.LegalBasis.Should().Be("Contract");
+        }
+        else
+        {
+            saved.LegalBasis.Should().Be(command.LegalBasis);
+        }
     }
 
     [Fact]
