@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -73,14 +73,14 @@ internal sealed class PasswordlessSessionIssuer
     /// </param>
     /// <param name="preloadedAdminWithRoles">The admin with its role graph when the caller already loaded it (avoids a second query).</param>
     public async Task<Result<TokenResponse>> IssueAsync(
-        AdminEntity admin,
+        DomainUser admin,
         string twoFactorSource,
         bool staySignedIn,
         string? deviceInfo,
         string? ipAddress,
         CancellationToken ct,
         bool secondFactorSatisfied = false,
-        AdminEntity? preloadedAdminWithRoles = null
+        DomainUser? preloadedAdminWithRoles = null
     )
     {
         if (_sessionIssuerService is not null)

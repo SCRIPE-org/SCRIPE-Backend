@@ -16,7 +16,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -73,9 +73,9 @@ public sealed partial class UserLoginCommandHandler
         // We always save lockout/attempt updates to prevent probing.
 
         var workspaceResults =
-            new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
+            new List<(DomainUser Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
-        var freshlyLockedOut = new List<(AdminEntity Admin, int LockoutMinutes)>();
+        var freshlyLockedOut = new List<(DomainUser Admin, int LockoutMinutes)>();
         Error? originMismatchError = null;
         Error? ssoOnlyRejectionError = null;
 

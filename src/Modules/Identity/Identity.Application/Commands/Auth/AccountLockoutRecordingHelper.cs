@@ -3,8 +3,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -43,7 +43,7 @@ internal static class AccountLockoutRecordingHelper
     }
 
     public static async Task RecordAdminFailureAsync(
-        AdminEntity admin,
+        DomainUser admin,
         Guid? policyTenantId,
         string reason,
         ISecurityPolicyService? securityPolicyService,

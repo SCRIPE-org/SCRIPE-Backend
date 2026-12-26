@@ -16,7 +16,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -30,8 +30,8 @@ public sealed partial class UserLoginCommandHandler
     /// and constructs the final <see cref="TokenResponse"/>.
     /// </summary>
     private async Task<Result<TokenResponse>> BuildAuthenticatedTokenResponseAsync(
-        AdminEntity admin,
-        AdminEntity adminWithRoles,
+        DomainUser admin,
+        DomainUser adminWithRoles,
         TokenGenerationModel tokenData,
         UserLoginCommand request,
         string accessToken,
@@ -76,9 +76,7 @@ public sealed partial class UserLoginCommandHandler
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
 
         // Keep DefaultRedirectPath uniform across all interactive Admin auth channels;
         // actual 6-tier post-login landing is resolved cleanly by GET /api/v1/menus/navigation.
@@ -148,7 +146,7 @@ public sealed partial class UserLoginCommandHandler
     // response the caller is waiting on, so errors are caught and logged, not thrown.
     // ─────────────────────────────────────────────────────────────────────────
     private async Task SendLockoutAlertAsync(
-        AdminEntity admin,
+        DomainUser admin,
         int lockoutMinutes,
         CancellationToken ct
     )

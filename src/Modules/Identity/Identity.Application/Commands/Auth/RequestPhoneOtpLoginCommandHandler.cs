@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -129,13 +129,13 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     /// <summary>
     /// Resolves the single admin that may receive a login OTP, or <c>null</c> when none/ambiguous.
     /// </summary>
-    private async Task<AdminEntity?> ResolveEligibleAdminAsync(
+    private async Task<DomainUser?> ResolveEligibleAdminAsync(
         string identifier,
         string? encryptedTenantId,
         CancellationToken ct
     )
     {
-        IReadOnlyList<AdminEntity> candidates;
+        IReadOnlyList<DomainUser> candidates;
 
         if (!string.IsNullOrWhiteSpace(encryptedTenantId))
         {

@@ -1,5 +1,5 @@
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -11,7 +11,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 {
     private async Task<bool> IsTrustedForUnlinkedGlobalAutoLinkAsync(
         IdentityProviderEntity provider,
-        AdminEntity candidate,
+        DomainUser candidate,
         string email,
         CancellationToken ct
     )

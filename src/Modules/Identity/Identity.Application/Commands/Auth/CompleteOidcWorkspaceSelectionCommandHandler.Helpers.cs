@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
 {
     private async Task<bool> CanAutoLinkSelectedWorkspaceAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         CancellationToken ct
     )
@@ -41,7 +41,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     }
 
     private async Task<Result<string?>> ResolveValidatedReturnOriginForChosenAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         CancellationToken ct
     )
@@ -85,7 +85,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     }
 
     private async Task<Result<IssuedHandoffHandle?>> TryCreateHandoffAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
         string protocol,
@@ -150,7 +150,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     }
 
     private async Task<Result<OidcAuthResult>> FinalizeWorkspaceSelectionResultAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
         string protocol,

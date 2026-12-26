@@ -16,7 +16,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -30,7 +30,7 @@ public sealed partial class UserLoginCommandHandler
     // Performs all security checks and issues JWT tokens.
     // ─────────────────────────────────────────────────────────────────────────
     private async Task<Result<TokenResponse>> AuthenticateSingleAdminAsync(
-        AdminEntity admin,
+        DomainUser admin,
         UserLoginCommand request,
         long dbQueryMs,
         Stopwatch totalSw,
