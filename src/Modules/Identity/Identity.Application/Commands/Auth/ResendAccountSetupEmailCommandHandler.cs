@@ -53,20 +53,18 @@ public sealed class ResendAccountSetupEmailCommandHandler
     /// </summary>
     public async Task<Result> Handle(ResendAccountSetupEmailCommand request, CancellationToken ct)
     {
-        // === 1. DECRYPT AND VALIDATE ADMIN ID ===
-        if (string.IsNullOrWhiteSpace(request.AdminId))
+        // === 1. DECRYPT AND VALIDATE USER ID ===
+        if (string.IsNullOrWhiteSpace(request.UserId))
         {
             return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Admin ID is required")
+                Error.Validation(ErrorCodes.ValidationFailed, "User ID is required")
             );
         }
 
-        var decryptedAdminId = _idEncryption.TryDecrypt(request.AdminId);
+        var decryptedAdminId = _idEncryption.TryDecrypt(request.UserId);
         if (decryptedAdminId is null)
         {
-            return Result.Failure(
-                Error.Validation(ErrorCodes.ValidationFailed, "Invalid admin ID")
-            );
+            return Result.Failure(Error.Validation(ErrorCodes.ValidationFailed, "Invalid user ID"));
         }
         var adminId = decryptedAdminId.Value;
 

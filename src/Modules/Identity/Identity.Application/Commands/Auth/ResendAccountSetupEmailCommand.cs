@@ -5,11 +5,11 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Resend account setup email to a tenant admin.
+/// Resend account setup email to a tenant user.
 /// Generates a new token and invalidates the old one.
 /// </summary>
-/// <param name="AdminId">Encrypted admin ID.</param>
-public sealed record ResendAccountSetupEmailCommand(string AdminId)
+/// <param name="UserId">Encrypted user ID.</param>
+public sealed record ResendAccountSetupEmailCommand(string UserId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand
