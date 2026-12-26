@@ -361,6 +361,43 @@ public sealed class StaffReaderBranchTests
         Assert.DoesNotContain(peerId, result);
     }
 
+    [Fact]
+    public async Task Subordinates_UseCapturedHierarchyWhenReportMovesDuringIdentityQualification()
+    {
+        var tenantId = Guid.NewGuid();
+        var managerUserId = Guid.NewGuid();
+        var childUserId = Guid.NewGuid();
+        var nestedUserId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerUserId);
+        var child = CreateStaff(tenantId, childUserId, managerStaffId: manager.Id);
+        var nested = CreateStaff(tenantId, nestedUserId, managerStaffId: child.Id);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(manager, child, nested);
+        await db.SaveChangesAsync();
+        var userReader = Substitute.For<IUserReader>();
+        userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(async call =>
+            {
+                var ids = call.Arg<IReadOnlyCollection<Guid>>();
+                if (ids.Contains(nestedUserId))
+                {
+                    nested.DirectManagerId = null;
+                    await db.SaveChangesAsync();
+                }
+                return (IReadOnlySet<Guid>)ids.ToHashSet();
+            });
+        var reader = new StaffReader(new StaffMemberRepository(db), userReader);
+        var result = await reader.GetSubordinateUserIdsAsync(tenantId, managerUserId, maxDepth: 2);
+        Assert.Contains(childUserId, result);
+        Assert.Contains(nestedUserId, result);
+        Assert.Null(nested.DirectManagerId);
+    }
+
     private static SqlServerHrmsDbContext CreateDbContext(Guid tenantId)
     {
         var currentUser = Substitute.For<ICurrentUser>();

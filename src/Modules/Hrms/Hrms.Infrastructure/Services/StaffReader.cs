@@ -169,51 +169,64 @@ public sealed class StaffReader : IStaffReader
         CancellationToken ct = default
     )
     {
-        if (maxDepth <= 0)
-        {
-            return new HashSet<Guid>();
-        }
-
-        var managerStaffId = await GetActiveStaffIdForUserAsync(
-            tenantId,
-            managerIdentityUserId,
-            ct
-        );
-        if (!managerStaffId.HasValue)
+        if (
+            maxDepth <= 0
+            || !await IsEligibleOperationalUserAsync(tenantId, managerIdentityUserId, ct)
+        )
         {
             return new HashSet<Guid>();
         }
 
         var activeStaff = TenantActiveStaff(tenantId);
-        var boundedDepth = Math.Clamp(maxDepth, 1, 10);
-        var visitedStaff = new HashSet<Guid> { managerStaffId.Value };
-        var subordinateUsers = new HashSet<(Guid StaffId, Guid UserId)>();
-        var frontier = new List<Guid> { managerStaffId.Value };
-        for (var depth = 0; depth < boundedDepth && frontier.Count > 0; depth++)
+        // Read one narrow hierarchy snapshot so transfers cannot mix different levels.
+        var edges = new List<(Guid StaffId, Guid? ManagerId, Guid? UserId)>();
+        await foreach (
+            var staff in activeStaff
+                .Select(staff => new
+                {
+                    staff.Id,
+                    staff.DirectManagerId,
+                    staff.IdentityUserId,
+                })
+                .AsAsyncEnumerable()
+                .WithCancellation(ct)
+        )
         {
-            var reports = await activeStaff
-                .Where(staff =>
-                    staff.DirectManagerId.HasValue && frontier.Contains(staff.DirectManagerId.Value)
-                )
-                .Select(staff => new { staff.Id, staff.IdentityUserId })
-                .ToListAsync(ct);
-            var nextFrontier = new List<Guid>();
+            edges.Add((staff.Id, staff.DirectManagerId, staff.IdentityUserId));
+        }
+
+        var managers = edges.Where(edge => edge.UserId == managerIdentityUserId).Take(2).ToArray();
+        if (managers.Length != 1)
+            return new HashSet<Guid>();
+
+        var reportsByManager = edges
+            .Where(edge => edge.ManagerId.HasValue)
+            .GroupBy(edge => edge.ManagerId!.Value)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        var visitedStaff = new HashSet<Guid> { managers[0].StaffId };
+        var subordinateUsers = new HashSet<(Guid StaffId, Guid UserId)>();
+        var frontier = new Queue<(Guid StaffId, int Depth)>();
+        frontier.Enqueue((managers[0].StaffId, 0));
+        var boundedDepth = Math.Clamp(maxDepth, 1, 10);
+        while (frontier.TryDequeue(out var current))
+        {
+            if (
+                current.Depth >= boundedDepth
+                || !reportsByManager.TryGetValue(current.StaffId, out var reports)
+            )
+                continue;
             foreach (var report in reports)
             {
-                if (!visitedStaff.Add(report.Id))
-                {
+                if (!visitedStaff.Add(report.StaffId))
                     continue;
-                }
-
-                if (report.IdentityUserId is Guid userId && userId != managerIdentityUserId)
-                {
-                    subordinateUsers.Add((report.Id, userId));
-                }
-
-                nextFrontier.Add(report.Id);
+                if (
+                    report.UserId is Guid userId
+                    && userId != Guid.Empty
+                    && userId != managerIdentityUserId
+                )
+                    subordinateUsers.Add((report.StaffId, userId));
+                frontier.Enqueue((report.StaffId, current.Depth + 1));
             }
-
-            frontier = nextFrontier;
         }
 
         return (
