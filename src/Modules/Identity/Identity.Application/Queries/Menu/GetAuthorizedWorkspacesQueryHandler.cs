@@ -19,7 +19,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
     private readonly IUserRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
@@ -40,7 +40,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
         IUserRepository? adminRepository = null,
         IAdminPermissionCache? permissionCache = null,

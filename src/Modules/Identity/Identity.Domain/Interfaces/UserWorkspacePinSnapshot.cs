@@ -5,7 +5,7 @@ namespace Identity.Domain.Interfaces;
 /// <summary>
 /// Single-query pin state snapshot containing active pins and total pin-history presence.
 /// </summary>
-public sealed record AdminWorkspacePinSnapshot(
+public sealed record UserWorkspacePinSnapshot(
     IReadOnlyList<UserWorkspacePin> ActivePins,
     bool HasAnyPinHistory
 );

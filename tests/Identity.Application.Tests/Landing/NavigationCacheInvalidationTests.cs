@@ -9,9 +9,9 @@ using Core.Application.Localization;
 using Core.Application.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Role;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Menu;
 using Identity.Application.DTOs.Role;
@@ -461,7 +461,7 @@ public sealed class NavigationCacheInvalidationTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         var wsRepo = Substitute.For<IWorkspaceRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -580,8 +580,10 @@ public sealed class NavigationCacheInvalidationTests
         )
         {
             LongBumps.Add(key);
-            var updated = _longs.AddOrUpdate(key, value, (_, existing) =>
-                Math.Max(existing, value)
+            var updated = _longs.AddOrUpdate(
+                key,
+                value,
+                (_, existing) => Math.Max(existing, value)
             );
             return Task.FromResult(updated);
         }

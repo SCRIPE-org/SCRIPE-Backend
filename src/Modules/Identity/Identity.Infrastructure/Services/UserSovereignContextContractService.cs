@@ -5,22 +5,22 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Default implementation of <see cref="IAdminSovereignContextContract"/> backed by <see cref="IdentityDbContext"/>.
+/// Default implementation of <see cref="IUserSovereignContextContract"/> backed by <see cref="IdentityDbContext"/>.
 /// </summary>
-public sealed class AdminSovereignContextContractService : IAdminSovereignContextContract
+public sealed class UserSovereignContextContractService : IUserSovereignContextContract
 {
     private readonly IdentityDbContext _dbContext;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminSovereignContextContractService"/>.
+    /// Initializes a new instance of <see cref="UserSovereignContextContractService"/>.
     /// </summary>
-    public AdminSovereignContextContractService(IdentityDbContext dbContext)
+    public UserSovereignContextContractService(IdentityDbContext dbContext)
     {
         _dbContext = dbContext;
     }
 
     /// <inheritdoc />
-    public async Task<AdminSovereignContextDto?> GetAdminContextAsync(
+    public async Task<UserSovereignContextDto?> GetUserContextAsync(
         Guid adminId,
         CancellationToken ct = default
     )
@@ -57,7 +57,7 @@ public sealed class AdminSovereignContextContractService : IAdminSovereignContex
         if (string.IsNullOrWhiteSpace(fullName))
             fullName = admin.Username;
 
-        return new AdminSovereignContextDto(
+        return new UserSovereignContextDto(
             admin.Id,
             admin.TenantId,
             fullName,

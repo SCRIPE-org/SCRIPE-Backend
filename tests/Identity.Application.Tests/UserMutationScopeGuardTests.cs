@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class AdminMutationScopeGuardTests
+public sealed class UserMutationScopeGuardTests
 {
     [Fact]
     public void CanMutateAccount_ShouldAllowUnrestrictedPlatformScope()
@@ -38,7 +38,11 @@ public sealed class AdminMutationScopeGuardTests
     public void CanMutateAccount_ShouldAllowRoleFreeTenantAccountInItsHomeTenant()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User { TenantId = tenantId, UserRoles = [] };
+        var admin = new global::Identity.Domain.Entities.User
+        {
+            TenantId = tenantId,
+            UserRoles = [],
+        };
 
         AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
     }
@@ -98,9 +102,7 @@ public sealed class AdminMutationScopeGuardTests
         return new global::Identity.Domain.Entities.User
         {
             TenantId = tenantIds.Length > 0 ? tenantIds[0] : null,
-            UserRoles = tenantIds
-                .Select(tenantId => new UserRole { TenantId = tenantId })
-                .ToList(),
+            UserRoles = tenantIds.Select(tenantId => new UserRole { TenantId = tenantId }).ToList(),
         };
     }
 }

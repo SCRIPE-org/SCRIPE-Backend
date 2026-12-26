@@ -159,7 +159,7 @@ public sealed class AccountStartupPreferencesTests
         currentUser.ImpersonatorAdminId.Returns((Guid?)Guid.NewGuid());
 
         var wsRepo = Substitute.For<IWorkspaceRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var featureChecker = Substitute.For<IFeatureChecker>();

@@ -6,12 +6,12 @@ namespace Core.Application.Abstractions;
 /// an Administrator's preferences, active branch, and operational availability without
 /// taking a physical dependency on the Identity module schema.
 /// </summary>
-public interface IAdminSovereignContextContract
+public interface IUserSovereignContextContract
 {
     /// <summary>
     /// Retrieves the administrator's B2B operational context, timezone, and preferences.
     /// </summary>
-    Task<AdminSovereignContextDto?> GetAdminContextAsync(
+    Task<UserSovereignContextDto?> GetUserContextAsync(
         Guid adminId,
         CancellationToken ct = default
     );
@@ -20,7 +20,7 @@ public interface IAdminSovereignContextContract
 /// <summary>
 /// Read-only projection of an Administrator's B2B enterprise context exposed across modules.
 /// </summary>
-public sealed record AdminSovereignContextDto(
+public sealed record UserSovereignContextDto(
     Guid AdminId,
     Guid? TenantId,
     string FullName,

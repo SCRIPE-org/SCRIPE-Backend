@@ -79,7 +79,7 @@ public sealed class WorkspaceEntryIntegrationTests
         adminRepo
             .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(new AdminActiveRoleSummariesLookup(true, admin));
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         pinRepo.GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
         var polRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
         polRepo

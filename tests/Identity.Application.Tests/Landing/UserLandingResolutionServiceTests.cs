@@ -34,8 +34,8 @@ public sealed class UserLandingResolutionServiceTests
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminWorkspacePinRepository _pins =
-        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IUserWorkspacePinRepository _pins =
+        Substitute.For<IUserWorkspacePinRepository>();
     private readonly ISovereignAccountRepository _sovereignRepo =
         Substitute.For<ISovereignAccountRepository>();
     private readonly ITenantMembershipRepository _memberships =

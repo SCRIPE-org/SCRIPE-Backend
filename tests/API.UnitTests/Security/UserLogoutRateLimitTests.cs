@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.UnitTests.Security;
 
-public sealed class AdminLogoutRateLimitTests
+public sealed class UserLogoutRateLimitTests
 {
     [Fact]
     public void AdminLogout_UsesTokenRefreshRateLimit()

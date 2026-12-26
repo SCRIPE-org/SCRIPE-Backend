@@ -942,7 +942,7 @@ public sealed class UserLandingSecurityAndScopingTests
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         pinRepo
             .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([]);

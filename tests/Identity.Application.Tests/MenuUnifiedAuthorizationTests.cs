@@ -21,8 +21,8 @@ public sealed class MenuUnifiedAuthorizationTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminWorkspacePinRepository _pins =
-        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IUserWorkspacePinRepository _pins =
+        Substitute.For<IUserWorkspacePinRepository>();
     private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
 
     public MenuUnifiedAuthorizationTests()
@@ -429,15 +429,7 @@ public sealed class MenuUnifiedAuthorizationTests
         );
 
     private GetAuthorizedRoutesQueryHandler CreateRoutesHandler() =>
-        new(
-            _menus,
-            _roleMenus,
-            _admins,
-            _workspaces,
-            _currentUser,
-            _features,
-            _permCache
-        );
+        new(_menus, _roleMenus, _admins, _workspaces, _currentUser, _features, _permCache);
 
     private GetAuthorizedWorkspacesQueryHandler CreateWorkspacesHandler() =>
         new(
@@ -551,7 +543,11 @@ public sealed class MenuUnifiedAuthorizationTests
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.ContextTenantId.Returns(tenantId);
-        _currentUser.Permissions.Returns(["hrms-overview.view", "work-items.view", "contacts.view"]);
+        _currentUser.Permissions.Returns([
+            "hrms-overview.view",
+            "work-items.view",
+            "contacts.view",
+        ]);
 
         // Enable WorkManagement.Access & PartyKernel.Access while keeping Hrms.Access disabled
         _features

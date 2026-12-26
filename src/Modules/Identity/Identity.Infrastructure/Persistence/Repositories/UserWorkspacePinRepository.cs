@@ -7,14 +7,14 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Admin Workspace Pin Repository component within the identity, billing, or system layers.
 /// </summary>
-public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
+public class UserWorkspacePinRepository : IUserWorkspacePinRepository
 {
     private readonly IdentityDbContext _context;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminWorkspacePinRepository"/>.
+    /// Initializes a new instance of <see cref="UserWorkspacePinRepository"/>.
     /// </summary>
-    public AdminWorkspacePinRepository(IdentityDbContext context)
+    public UserWorkspacePinRepository(IdentityDbContext context)
     {
         _context = context;
     }
@@ -79,7 +79,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task<AdminWorkspacePinSnapshot> GetSnapshotForAdminAsync(
+    public async Task<UserWorkspacePinSnapshot> GetSnapshotForAdminAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -93,7 +93,7 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
             .ToListAsync(ct);
 
         var activePins = allPins.Where(p => !p.IsDeleted).ToArray();
-        return new AdminWorkspacePinSnapshot(activePins, allPins.Count > 0);
+        return new UserWorkspacePinSnapshot(activePins, allPins.Count > 0);
     }
 
     /// <inheritdoc />

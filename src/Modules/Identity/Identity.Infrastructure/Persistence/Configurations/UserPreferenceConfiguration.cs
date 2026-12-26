@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminPreference records in the identity schema.
 /// </summary>
-public class AdminPreferenceConfiguration : IEntityTypeConfiguration<UserPreference>
+public class UserPreferenceConfiguration : IEntityTypeConfiguration<UserPreference>
 {
     /// <summary>
     /// Configures the <see cref="AdminPreference"/> entity mapping.

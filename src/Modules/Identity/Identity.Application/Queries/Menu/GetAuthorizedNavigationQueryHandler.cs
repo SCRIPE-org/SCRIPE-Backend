@@ -22,7 +22,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly UserLandingResolutionService? _landingResolutionService;
@@ -45,7 +45,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         UserLandingResolutionService? landingResolutionService = null,

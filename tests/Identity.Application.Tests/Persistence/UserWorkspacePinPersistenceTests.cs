@@ -13,11 +13,11 @@ using NSubstitute;
 namespace Identity.Application.Tests.Persistence;
 
 /// <summary>
-/// End-to-end EF Core persistence tests for <see cref="AdminWorkspacePinRepository"/>,
+/// End-to-end EF Core persistence tests for <see cref="UserWorkspacePinRepository"/>,
 /// <see cref="ToggleWorkspacePinCommandHandler"/>
 /// exercising <c>BaseDbContext.HandleAuditableEntities</c> soft-delete and reactivation semantics.
 /// </summary>
-public sealed class AdminWorkspacePinPersistenceTests
+public sealed class UserWorkspacePinPersistenceTests
 {
     [Fact]
     public async Task Pin_UnpinSoftDelete_And_RepinReactivate_WorkEndToEnd_WithRealIdentityDbContext()
@@ -69,7 +69,7 @@ public sealed class AdminWorkspacePinPersistenceTests
                 .Value.Single(w => w.WorkspaceKey == "crm")
                 .IsPinned.Should()
                 .BeFalse();
-            (await new AdminWorkspacePinRepository(preCheckDb).HasAnyPinsAsync(adminId, tenantId))
+            (await new UserWorkspacePinRepository(preCheckDb).HasAnyPinsAsync(adminId, tenantId))
                 .Should()
                 .BeFalse();
         }
@@ -98,7 +98,7 @@ public sealed class AdminWorkspacePinPersistenceTests
         // Verify active pins are visible through fresh context
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
             var activePins = await repo.GetByAdminIdAsync(adminId, tenantId);
             activePins.Select(p => p.WorkspaceId).Should().Equal([adminWs.Id, crmWs.Id]);
             activePins.Select(p => p.SortOrder).Should().Equal([0, 10]);
@@ -123,7 +123,7 @@ public sealed class AdminWorkspacePinPersistenceTests
         // Verify CRM pin row is persisted with IsDeleted == true, excluded from active queries and GetNextSortOrderAsync
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
 
             var crmActive = await repo.GetAsync(adminId, tenantId, crmWs.Id);
             crmActive.Should().BeNull();
@@ -142,7 +142,9 @@ public sealed class AdminWorkspacePinPersistenceTests
             activePins.Should().ContainSingle().Which.WorkspaceId.Should().Be(adminWs.Id);
 
             // Max active SortOrder is 0 (adminWs), ignoring deleted crmWs (SortOrder 10) -> next is 10
-            (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(10);
+            (await repo.GetNextSortOrderAsync(adminId, tenantId))
+                .Should()
+                .Be(10);
             (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
 
             var workspacesResult = await CreateWorkspacesQueryHandler(verifyDb, currentUser)
@@ -181,17 +183,21 @@ public sealed class AdminWorkspacePinPersistenceTests
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
 
             (await repo.GetByAdminIdAsync(adminId, tenantId)).Should().BeEmpty();
             (await repo.GetAsync(adminId, tenantId, adminWs.Id)).Should().BeNull();
             (await repo.GetAsync(adminId, tenantId, crmWs.Id)).Should().BeNull();
 
             // HasAnyPinsAsync must STILL return true so explicit unpin history is preserved
-            (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
+            (await repo.HasAnyPinsAsync(adminId, tenantId))
+                .Should()
+                .BeTrue();
 
             // GetNextSortOrderAsync ignores all deleted pins -> starts cleanly back at 0
-            (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(0);
+            (await repo.GetNextSortOrderAsync(adminId, tenantId))
+                .Should()
+                .Be(0);
             (await repo.GetByAdminIdAsync(adminId, tenantId)).Should().BeEmpty();
         }
 
@@ -211,7 +217,7 @@ public sealed class AdminWorkspacePinPersistenceTests
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
             var activePins = await repo.GetByAdminIdAsync(adminId, tenantId);
             var reactivated = activePins.Should().ContainSingle().Subject;
 
@@ -309,7 +315,7 @@ public sealed class AdminWorkspacePinPersistenceTests
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
             (await repo.GetByAdminIdAsync(adminId, null)).Should().BeEmpty();
             (await repo.GetAsync(adminId, null, adminWs.Id)).Should().BeNull();
             (await repo.HasAnyPinsAsync(adminId, null)).Should().BeTrue();
@@ -357,7 +363,7 @@ public sealed class AdminWorkspacePinPersistenceTests
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
-            var repo = new AdminWorkspacePinRepository(verifyDb);
+            var repo = new UserWorkspacePinRepository(verifyDb);
             var active = await repo.GetByAdminIdAsync(adminId, null);
             var pin = active.Should().ContainSingle().Subject;
             pin.IsDeleted.Should().BeFalse();
@@ -420,7 +426,7 @@ public sealed class AdminWorkspacePinPersistenceTests
         return new ToggleWorkspacePinCommandHandler(
             currentUser,
             new WorkspaceRepository(db),
-            new AdminWorkspacePinRepository(db),
+            new UserWorkspacePinRepository(db),
             new MenuItemRepository(db),
             new IdentityUnitOfWork(db),
             featureChecker
@@ -453,7 +459,7 @@ public sealed class AdminWorkspacePinPersistenceTests
             currentUser,
             featureChecker,
             idEncryption,
-            new AdminWorkspacePinRepository(db)
+            new UserWorkspacePinRepository(db)
         );
     }
 
@@ -485,7 +491,7 @@ public sealed class AdminWorkspacePinPersistenceTests
             currentUser,
             featureChecker,
             idEncryption,
-            new AdminWorkspacePinRepository(db)
+            new UserWorkspacePinRepository(db)
         );
     }
 

@@ -23,7 +23,7 @@ internal static class DefaultPinnedWorkspaceSelector
     internal static async Task<Dictionary<Guid, int>> ResolvePinsAsync(
         Guid? adminId,
         Guid? tenantContext,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         CancellationToken ct
     )
     {

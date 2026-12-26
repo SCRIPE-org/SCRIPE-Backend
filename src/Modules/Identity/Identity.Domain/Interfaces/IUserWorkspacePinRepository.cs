@@ -5,7 +5,7 @@ namespace Identity.Domain.Interfaces;
 /// All queries are scoped by (AdminId, TenantId) — each admin has isolated
 /// pin sets per tenant context. TenantId = null means platform-level pins.
 /// </summary>
-public interface IAdminWorkspacePinRepository
+public interface IUserWorkspacePinRepository
 {
     /// <summary>
     /// Returns all active (<c>!IsDeleted</c>) pinned workspace entries for an admin in a
@@ -48,7 +48,7 @@ public interface IAdminWorkspacePinRepository
     /// <summary>
     /// Reads active (<c>!IsDeleted</c>) pins and overall pin-history presence from one snapshot.
     /// </summary>
-    Task<AdminWorkspacePinSnapshot> GetSnapshotForAdminAsync(
+    Task<UserWorkspacePinSnapshot> GetSnapshotForAdminAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default

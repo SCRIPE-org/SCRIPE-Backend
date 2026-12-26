@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for AdminPasskey records.
 /// </summary>
-public class AdminPasskeyConfiguration : IEntityTypeConfiguration<UserPasskey>
+public class UserPasskeyConfiguration : IEntityTypeConfiguration<UserPasskey>
 {
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserPasskey> builder)
