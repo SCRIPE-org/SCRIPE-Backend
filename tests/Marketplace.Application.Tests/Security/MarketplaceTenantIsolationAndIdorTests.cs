@@ -323,6 +323,15 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         listB.IsSuccess.Should().BeTrue();
         listB.Value.Items.Should().BeEmpty();
 
+        var anonList = await new GetAppSubmissionsQueryHandler(
+            subRepo,
+            devRepo,
+            enc,
+            CreateUser(null)
+        ).Handle(new GetAppSubmissionsQuery(1, 20, null), CancellationToken.None);
+        anonList.IsFailure.Should().BeTrue();
+        anonList.Error.Type.Should().Be(ErrorType.Forbidden);
+
         var crossDetail = await new GetAppSubmissionByIdQueryHandler(
             subRepo,
             devRepo,
