@@ -77,7 +77,7 @@ public class PersonProfilesController : ControllerBase
     [HttpPost]
     [PermissionRequired("person-profiles.create")]
     public async Task<IActionResult> Create(
-        [FromBody] CreatePartyPersonRequest request,
+        [FromBody] CreatePersonProfileRequest request,
         CancellationToken ct = default
     )
     {
@@ -106,7 +106,7 @@ public class PersonProfilesController : ControllerBase
     [PermissionRequired("person-profiles.update")]
     public async Task<IActionResult> Update(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        [FromBody] UpdatePartyPersonRequest request,
+        [FromBody] UpdatePersonProfileRequest request,
         CancellationToken ct = default
     )
     {

@@ -193,12 +193,12 @@ public sealed class ContactsMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new GetPartyOrganizationByIdQuery(Guid.Empty),
+                new GetOrganizationProfileByIdQuery(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyOrganizationByIdQuery(Guid.Empty),
+            new GetOrganizationProfileByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -215,7 +215,7 @@ public sealed class ContactsMalformedIdTests
             unitOfWork,
             Localizer()
         );
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "LegalName",

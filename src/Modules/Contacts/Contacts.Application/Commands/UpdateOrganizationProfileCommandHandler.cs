@@ -11,10 +11,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyOrganizationCommand
+/// Handler for UpdateOrganizationProfileCommand
 /// </summary>
 public sealed class UpdateOrganizationProfileCommandHandler
-    : IRequestHandler<UpdatePartyOrganizationCommand, Result>
+    : IRequestHandler<UpdateOrganizationProfileCommand, Result>
 {
     private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
@@ -34,7 +34,7 @@ public sealed class UpdateOrganizationProfileCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdatePartyOrganizationCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateOrganizationProfileCommand request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {

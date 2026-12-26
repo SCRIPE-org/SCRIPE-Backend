@@ -24,7 +24,7 @@ public sealed record CreatePartyOrganizationCommand(Guid ContactId, string Legal
 /// <summary>
 /// Update an existing organizationProfile
 /// </summary>
-public sealed record UpdatePartyOrganizationCommand(
+public sealed record UpdateOrganizationProfileCommand(
     Guid Id,
     Guid ContactId,
     string LegalName,

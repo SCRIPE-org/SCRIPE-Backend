@@ -245,7 +245,7 @@ public sealed class OrganizationProfileUpdateWireCommandHandler(
         }
 
         return await sender.Send(
-            new UpdatePartyOrganizationCommand(
+            new UpdateOrganizationProfileCommand(
                 request.Id,
                 contactId,
                 request.LegalName,

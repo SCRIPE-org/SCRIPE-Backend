@@ -51,7 +51,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
         _partyRepository
             .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = newPartyId, Type = ContactType.Organization });
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -70,7 +70,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -93,7 +93,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -119,7 +119,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
@@ -155,7 +155,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
         _partyRepository
             .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = newPartyId, Type = ContactType.Person });
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -201,7 +201,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
             .ContactIdExistsAsync(newPartyId, tenantId, id, Arg.Any<CancellationToken>())
             .Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             id,
             newPartyId,
             "Sahara Sports Complex LLC",
@@ -236,7 +236,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
             .Returns(new Contact { Id = otherPartyId, Type = ContactType.Organization });
 
         var result = await _handler.Handle(
-            new UpdatePartyOrganizationCommand(childId, otherPartyId, "Changed LLC", null),
+            new UpdateOrganizationProfileCommand(childId, otherPartyId, "Changed LLC", null),
             CancellationToken.None
         );
 

@@ -10,10 +10,10 @@ using Core.Application.Localization;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyOrganizationByIdQuery
+/// Handler for GetOrganizationProfileByIdQuery
 /// </summary>
 public sealed class GetOrganizationProfileByIdQueryHandler
-    : IRequestHandler<GetPartyOrganizationByIdQuery, Result<PartyOrganizationResponse>>
+    : IRequestHandler<GetOrganizationProfileByIdQuery, Result<OrganizationProfileResponse>>
 {
     private readonly IOrganizationProfileRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -33,8 +33,8 @@ public sealed class GetOrganizationProfileByIdQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PartyOrganizationResponse>> Handle(
-        GetPartyOrganizationByIdQuery request,
+    public async Task<Result<OrganizationProfileResponse>> Handle(
+        GetOrganizationProfileByIdQuery request,
         CancellationToken ct
     )
     {

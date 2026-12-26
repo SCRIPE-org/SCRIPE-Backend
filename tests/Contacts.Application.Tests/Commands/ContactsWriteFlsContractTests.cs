@@ -28,7 +28,7 @@ public sealed class ContactsWriteFlsContractTests
             typeof(CreateOrganizationCommand),
             typeof(CreatePersonCommand),
             typeof(CreatePartyOrganizationCommand),
-            typeof(UpdatePartyOrganizationCommand),
+            typeof(UpdateOrganizationProfileCommand),
             typeof(CreatePartyPersonCommand),
             typeof(UpdatePartyPersonCommand),
             typeof(CreatePartyRelationshipCommand),

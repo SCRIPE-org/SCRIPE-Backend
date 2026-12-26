@@ -97,14 +97,14 @@ public static partial class OrganizationProfileMaps
         };
     }
 
-    /// <summary>Maps a <see cref="OrganizationProfile"/> entity to <see cref="PartyOrganizationResponse"/> via <see cref="ToDto"/>.</summary>
-    public static PartyOrganizationResponse ToResponse(
+    /// <summary>Maps a <see cref="OrganizationProfile"/> entity to <see cref="OrganizationProfileResponse"/> via <see cref="ToDto"/>.</summary>
+    public static OrganizationProfileResponse ToResponse(
         this OrganizationProfile entity,
         SecureIdMapper ids
     )
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new PartyOrganizationResponse(
+        return new OrganizationProfileResponse(
             dto.Id,
             dto.ContactId,
             dto.LegalName,
@@ -114,14 +114,14 @@ public static partial class OrganizationProfileMaps
         );
     }
 
-    /// <summary>Maps a <see cref="OrganizationProfile"/> entity to <see cref="PartyOrganizationListResponse"/> via <see cref="ToListDto"/>.</summary>
-    public static PartyOrganizationListResponse ToListResponse(
+    /// <summary>Maps a <see cref="OrganizationProfile"/> entity to <see cref="OrganizationProfileListResponse"/> via <see cref="ToListDto"/>.</summary>
+    public static OrganizationProfileListResponse ToListResponse(
         this OrganizationProfile entity,
         SecureIdMapper ids
     )
     {
         var dto = entity.ToModel(ids).ToListDto();
-        return new PartyOrganizationListResponse(
+        return new OrganizationProfileListResponse(
             dto.Id,
             dto.ContactId,
             dto.LegalName,

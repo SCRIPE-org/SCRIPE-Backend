@@ -115,10 +115,10 @@ public sealed record OrganizationProfileCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyOrganizationCommand"/>.
+/// <see cref="UpdateOrganizationProfileCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyOrganizationCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateOrganizationProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record OrganizationProfileUpdateWireCommand(
     Guid Id,

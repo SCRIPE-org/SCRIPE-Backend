@@ -18,7 +18,7 @@ using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyOrganizationCommand"/> ("organization-profiles" resource, restriction
+/// <see cref="UpdateOrganizationProfileCommand"/> ("organization-profiles" resource, restriction
 /// candidates: <c>LegalName</c> and <c>TaxId</c> -- a tax/financial identifier), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
@@ -43,7 +43,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 
     private readonly UpdateOrganizationProfileCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyOrganizationCommand,
+        UpdateOrganizationProfileCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -78,10 +78,10 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyOrganizationCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateOrganizationProfileCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -92,7 +92,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdatePartyOrganizationCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateOrganizationProfileCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
@@ -105,7 +105,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles"); // nothing restricted
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "New Legal Name",
@@ -125,7 +125,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "LegalName");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "Attacker LLC",
@@ -158,7 +158,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
             .GetRestrictedFieldsAsync("organization-profiles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "New Legal Name",
@@ -179,7 +179,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             OriginalLegalName,
@@ -203,7 +203,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, OriginalLegalName, null);
+        var command = new UpdateOrganizationProfileCommand(_id, _partyId, OriginalLegalName, null);
 
         var result = await RunThroughBehavior(command);
 

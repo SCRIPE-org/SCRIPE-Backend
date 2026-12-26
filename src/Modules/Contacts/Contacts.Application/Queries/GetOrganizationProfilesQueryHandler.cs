@@ -9,12 +9,12 @@ using Core.Application.Common;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyOrganizationsQuery
+/// Handler for GetOrganizationProfilesQuery
 /// </summary>
 public sealed class GetOrganizationProfilesQueryHandler
     : IRequestHandler<
-        GetPartyOrganizationsQuery,
-        Result<PagedResult<PartyOrganizationListResponse>>
+        GetOrganizationProfilesQuery,
+        Result<PagedResult<OrganizationProfileListResponse>>
     >
 {
     private readonly IOrganizationProfileRepository _repository;
@@ -32,8 +32,8 @@ public sealed class GetOrganizationProfilesQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<PartyOrganizationListResponse>>> Handle(
-        GetPartyOrganizationsQuery request,
+    public async Task<Result<PagedResult<OrganizationProfileListResponse>>> Handle(
+        GetOrganizationProfilesQuery request,
         CancellationToken ct
     )
     {
@@ -69,7 +69,7 @@ public sealed class GetOrganizationProfilesQueryHandler
             }
         }
 
-        return new PagedResult<PartyOrganizationListResponse>(
+        return new PagedResult<OrganizationProfileListResponse>(
             dtos,
             totalCount,
             request.Page,
