@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class TransferUserTenantAccessTests
+public sealed class TransferAdminTenantAccessTests
 {
     private static readonly Guid AdminId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid SourceTenantId = Guid.Parse(
