@@ -79,7 +79,7 @@ public static class DependencyInjection
 
         services.AddScoped<IContactRepository, ContactRepository>();
         services.AddScoped<IContactTenantUsageStore, PartyTenantUsageStore>();
-        services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
+        services.AddScoped<IContactIdentityAuditReader, ContactIdentityAuditReader>();
         services.AddScoped<IContactLookupReader, ContactLookupReader>();
         services.AddScoped<IContactEntityLookupReader, ContactEntityLookupReader>();
 

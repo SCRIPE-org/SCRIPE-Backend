@@ -17,10 +17,10 @@ public sealed class GetContactLookupQueryHandler(
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
     IRestrictedFieldsResolver restrictedFieldsResolver
-) : IRequestHandler<GetPartyContactLookupQuery, Result<PagedResult<PartyContactLookupResponse>>>
+) : IRequestHandler<GetContactLookupQuery, Result<PagedResult<ContactLookupResponse>>>
 {
-    public async Task<Result<PagedResult<PartyContactLookupResponse>>> Handle(
-        GetPartyContactLookupQuery request,
+    public async Task<Result<PagedResult<ContactLookupResponse>>> Handle(
+        GetContactLookupQuery request,
         CancellationToken ct
     )
     {
@@ -34,7 +34,7 @@ public sealed class GetContactLookupQueryHandler(
 
         if (
             request.Page < 1
-            || request.PageSize is < 1 or > PagedResult<PartyContactLookupResponse>.MaxPageSize
+            || request.PageSize is < 1 or > PagedResult<ContactLookupResponse>.MaxPageSize
             || (long)(request.Page - 1) > int.MaxValue / request.PageSize
             || request.Search?.Length > EntityLookupRequest.MaxSearchLength
         )
@@ -94,7 +94,7 @@ public sealed class GetContactLookupQueryHandler(
             ct
         );
         var projected = page
-            .Items.Select(item => new PartyContactLookupResponse(
+            .Items.Select(item => new ContactLookupResponse(
                 idEncryption.Encrypt(item.ContactId),
                 item.Type.ToString(),
                 item.DisplayName,
@@ -103,7 +103,7 @@ public sealed class GetContactLookupQueryHandler(
             ))
             .ToList();
 
-        return new PagedResult<PartyContactLookupResponse>(
+        return new PagedResult<ContactLookupResponse>(
             projected,
             page.TotalCount,
             request.Page,

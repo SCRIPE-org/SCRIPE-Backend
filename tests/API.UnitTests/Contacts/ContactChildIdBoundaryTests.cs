@@ -236,10 +236,10 @@ public sealed class ContactChildIdBoundaryTests
                 return Result.Success(CreatedId);
             });
         sender
-            .Send(Arg.Any<CreatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreateContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<CreateContactRelationshipCommand>());
                 return Result.Success(CreatedId);
             });
         sender

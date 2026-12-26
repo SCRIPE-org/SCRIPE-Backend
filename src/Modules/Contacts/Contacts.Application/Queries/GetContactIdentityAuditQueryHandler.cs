@@ -7,16 +7,16 @@ using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
-public sealed class GetPartyIdentityAuditQueryHandler
-    : IRequestHandler<GetPartyIdentityAuditQuery, Result<ContactIdentityAuditResponse>>
+public sealed class GetContactIdentityAuditQueryHandler
+    : IRequestHandler<GetContactIdentityAuditQuery, Result<ContactIdentityAuditResponse>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IPartyIdentityAuditReader _auditReader;
+    private readonly IContactIdentityAuditReader _auditReader;
     private readonly ILocalizer _localizer;
 
-    public GetPartyIdentityAuditQueryHandler(
+    public GetContactIdentityAuditQueryHandler(
         ICurrentUser currentUser,
-        IPartyIdentityAuditReader auditReader,
+        IContactIdentityAuditReader auditReader,
         ILocalizer localizer
     )
     {
@@ -26,7 +26,7 @@ public sealed class GetPartyIdentityAuditQueryHandler
     }
 
     public async Task<Result<ContactIdentityAuditResponse>> Handle(
-        GetPartyIdentityAuditQuery request,
+        GetContactIdentityAuditQuery request,
         CancellationToken ct
     )
     {

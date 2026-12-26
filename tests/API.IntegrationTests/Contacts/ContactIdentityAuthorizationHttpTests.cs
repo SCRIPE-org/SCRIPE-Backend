@@ -360,7 +360,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         response.StatusCode.Should().Be(HttpStatusCode.Created, "response body: {0}", body);
         using var json = System.Text.Json.JsonDocument.Parse(body);
         ids.TryDecrypt(json.RootElement.GetProperty("id").GetString()!).Should().Be(RelationshipId);
-        var command = Assert.IsType<CreatePartyRelationshipCommand>(
+        var command = Assert.IsType<CreateContactRelationshipCommand>(
             _factory.DispatchState.LastCommand
         );
         command.SourceContactId.Should().Be(sourceId);
@@ -1200,7 +1200,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
 
             if (
                 testDispatch == "relationship-create"
-                && request is CreatePartyRelationshipCommand relationship
+                && request is CreateContactRelationshipCommand relationship
             )
             {
                 state.LastCommand = relationship;
@@ -1314,9 +1314,9 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(profile));
             }
 
-            if (testDispatch == "party-person-lookup" && request is GetPartyContactLookupQuery)
+            if (testDispatch == "party-person-lookup" && request is GetContactLookupQuery)
             {
-                var page = new PagedResult<PartyContactLookupResponse>(
+                var page = new PagedResult<ContactLookupResponse>(
                     [new("encrypted-canonical-party-id", "Person", "Mariam", "Mariam", null)],
                     1,
                     1,
@@ -1325,12 +1325,9 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(page));
             }
 
-            if (
-                testDispatch == "party-organization-lookup"
-                && request is GetPartyContactLookupQuery
-            )
+            if (testDispatch == "party-organization-lookup" && request is GetContactLookupQuery)
             {
-                var page = new PagedResult<PartyContactLookupResponse>(
+                var page = new PagedResult<ContactLookupResponse>(
                     [
                         new(
                             "encrypted-canonical-party-id",

@@ -169,10 +169,10 @@ public sealed record ContactRoleUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
-/// <see cref="CreatePartyRelationshipCommand"/> and encrypts the returned relationship ID.
+/// <see cref="CreateContactRelationshipCommand"/> and encrypts the returned relationship ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyRelationshipCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateContactRelationshipCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRelationshipCreateWireCommand(
     string SourceContactId,

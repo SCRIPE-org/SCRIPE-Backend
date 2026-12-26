@@ -56,7 +56,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             Arg.Do<Entity>(entity => captured = entity),
             Arg.Any<CancellationToken>()
         );
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             ContactRelationshipType.Guardian,
@@ -78,7 +78,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             ContactRelationshipType.EmergencyContact,
@@ -102,7 +102,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // zero existence/tenant check.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,
@@ -131,7 +131,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // independent of the target side.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,
@@ -158,7 +158,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // caused specifically by the target party check, independent of the source side.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,
@@ -185,7 +185,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // it surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,
@@ -211,7 +211,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // Gap: nothing previously stopped a party from being recorded in a relationship with
         // itself.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             contactId,
             contactId,
             ContactRelationshipType.Guardian,
@@ -238,7 +238,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             ContactRelationshipType.Guardian,
@@ -261,7 +261,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
     {
         _currentUser.TenantId.Returns(Guid.Empty);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             ContactRelationshipType.Guardian,
@@ -305,7 +305,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns(targetParty);
 
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,
@@ -347,7 +347,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns(targetParty);
 
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
             ContactRelationshipType.Guardian,

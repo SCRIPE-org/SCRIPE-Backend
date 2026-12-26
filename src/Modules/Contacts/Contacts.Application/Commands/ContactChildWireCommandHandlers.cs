@@ -101,7 +101,7 @@ public sealed class ContactRelationshipCreateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Target Contact ID is invalid.");
 
         var result = await sender.Send(
-            new CreatePartyRelationshipCommand(
+            new CreateContactRelationshipCommand(
                 sourceId,
                 targetId,
                 request.RelationshipType,

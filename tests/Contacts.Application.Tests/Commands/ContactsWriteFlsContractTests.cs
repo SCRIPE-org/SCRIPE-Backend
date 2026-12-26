@@ -31,7 +31,7 @@ public sealed class ContactsWriteFlsContractTests
             typeof(UpdateOrganizationProfileCommand),
             typeof(CreatePersonProfileCommand),
             typeof(UpdatePersonProfileCommand),
-            typeof(CreatePartyRelationshipCommand),
+            typeof(CreateContactRelationshipCommand),
             typeof(UpdateContactRelationshipCommand),
             typeof(CreateContactRoleCommand),
             typeof(UpdateContactRoleCommand),

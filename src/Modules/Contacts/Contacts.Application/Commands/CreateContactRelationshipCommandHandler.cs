@@ -10,10 +10,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyRelationshipCommand
+/// Handler for CreateContactRelationshipCommand
 /// </summary>
 public sealed class CreateContactRelationshipCommandHandler
-    : IRequestHandler<CreatePartyRelationshipCommand, Result<Guid>>
+    : IRequestHandler<CreateContactRelationshipCommand, Result<Guid>>
 {
     private readonly IContactRelationshipRepository _repository;
     private readonly IContactRepository _partyRepository;
@@ -37,7 +37,7 @@ public sealed class CreateContactRelationshipCommandHandler
     }
 
     public async Task<Result<Guid>> Handle(
-        CreatePartyRelationshipCommand request,
+        CreateContactRelationshipCommand request,
         CancellationToken ct
     )
     {

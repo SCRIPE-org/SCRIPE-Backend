@@ -8,7 +8,7 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new contactRelationship
 /// </summary>
-public sealed record CreatePartyRelationshipCommand(
+public sealed record CreateContactRelationshipCommand(
     Guid SourceContactId,
     Guid TargetContactId,
     ContactRelationshipType RelationshipType,

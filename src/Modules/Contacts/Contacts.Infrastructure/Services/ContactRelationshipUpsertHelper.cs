@@ -8,7 +8,7 @@ namespace Contacts.Infrastructure.Services;
 /// <summary>
 /// Single-record relationship upsert helper for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static class PartyRelationshipUpsertHelper
+internal static class ContactRelationshipUpsertHelper
 {
     public static async Task EnsureRelationshipInternalAsync(
         ContactsDbContext dbContext,

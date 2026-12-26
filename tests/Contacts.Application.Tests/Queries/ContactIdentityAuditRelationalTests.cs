@@ -20,14 +20,17 @@ public sealed class ContactIdentityAuditRelationalTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        var auditReader = Substitute.For<IPartyIdentityAuditReader>();
-        var handler = new GetPartyIdentityAuditQueryHandler(
+        var auditReader = Substitute.For<IContactIdentityAuditReader>();
+        var handler = new GetContactIdentityAuditQueryHandler(
             currentUser,
             auditReader,
             Substitute.For<ILocalizer>()
         );
 
-        var result = await handler.Handle(new GetPartyIdentityAuditQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetContactIdentityAuditQuery(),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotAuthenticated, result.Error.Code);
@@ -71,7 +74,9 @@ public sealed class ContactIdentityAuditRelationalTests
         }
 
         await using var auditContext = database.CreateContext(tenantId);
-        var response = await new PartyIdentityAuditReader(auditContext).GetForTenantAsync(tenantId);
+        var response = await new ContactIdentityAuditReader(auditContext).GetForTenantAsync(
+            tenantId
+        );
 
         Assert.Equal(2, response.PersonContactsWithoutMatchingProfile);
         Assert.Equal(2, response.OrganizationContactsWithoutMatchingProfile);

@@ -1,9 +1,9 @@
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Crm;
-using Core.Application.DataExchange;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Crm;
+using Core.Application.DataExchange;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -84,7 +84,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         )
             return;
 
-        await PartyRelationshipUpsertHelper.EnsureRelationshipInternalAsync(
+        await ContactRelationshipUpsertHelper.EnsureRelationshipInternalAsync(
             _dbContext,
             tenantId,
             _currentUser.Id,
@@ -95,7 +95,9 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         );
     }
 
-    public async Task<IReadOnlyDictionary<int, BatchContactEnsureResultItem>> EnsureContactsBatchAsync(
+    public async Task<
+        IReadOnlyDictionary<int, BatchContactEnsureResultItem>
+    > EnsureContactsBatchAsync(
         IReadOnlyList<BatchContactEnsureRequestItem> items,
         CancellationToken cancellationToken = default
     )
@@ -139,7 +141,7 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
         if (items.Count == 0 || !TryGetTenantId(out var tenantId))
             return;
 
-        await PartyBatchUpdateHelper.UpdateContactsBatchInternalAsync(
+        await ContactBatchUpdateHelper.UpdateContactsBatchInternalAsync(
             _dbContext,
             tenantId,
             _currentUser.Id,

@@ -10,11 +10,11 @@ namespace Contacts.Infrastructure.Persistence;
 /// explicitly disabled so this reader can detect a tenant mismatch, then every query applies
 /// the authenticated tenant boundary and excludes soft-deleted rows explicitly.
 /// </summary>
-public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
+public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
 {
     private readonly ContactsDbContext _context;
 
-    public PartyIdentityAuditReader(ContactsDbContext context)
+    public ContactIdentityAuditReader(ContactsDbContext context)
     {
         _context = context;
     }

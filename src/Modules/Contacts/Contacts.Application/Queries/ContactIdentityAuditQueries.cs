@@ -6,7 +6,7 @@ using Core.Application.Common;
 namespace Contacts.Application.Queries;
 
 /// <summary>Read-only integrity counts for the authenticated tenant's Contact identities.</summary>
-public sealed record GetPartyIdentityAuditQuery
+public sealed record GetContactIdentityAuditQuery
     : IQuery<Result<ContactIdentityAuditResponse>>,
         IRequireFeature
 {
