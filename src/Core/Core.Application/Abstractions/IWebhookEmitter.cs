@@ -8,13 +8,13 @@ namespace Core.Application.Abstractions;
 /// Usage:
 ///   public sealed record CreateAdminCommand(...) : ICommand&lt;string&gt;, IWebhookEmitter
 ///   {
-///       public string WebhookEventType => "admin.created";
+///       public string WebhookEventType => "user.created";
 ///   }
 /// </summary>
 public interface IWebhookEmitter
 {
     /// <summary>
-    /// The webhook event type key, e.g. "admin.created".
+    /// The webhook event type key, e.g. "user.created".
     /// Must match a key registered in IWebhookEventRegistry.
     /// </summary>
     string WebhookEventType { get; }
@@ -22,7 +22,7 @@ public interface IWebhookEmitter
 
 /// <summary>
 /// Extended emitter for commands where the event type depends on runtime data.
-/// Example: SetAdminActiveCommand emits "admin.blocked" or "admin.unblocked"
+/// Example: SetUserActiveCommand emits "user.blocked" or "user.unblocked"
 /// depending on the IsActive property.
 /// </summary>
 public interface IWebhookEmitterDynamic

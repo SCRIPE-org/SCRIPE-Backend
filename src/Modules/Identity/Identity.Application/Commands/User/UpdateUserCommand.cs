@@ -30,7 +30,7 @@ public sealed record UpdateUserCommand(
         ["Admin:", "AccountDossier:", "AuthorizedNavigation:", "Permissions:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "admin.updated";
+    public string WebhookEventType => "user.updated";
 
     /// <summary>
     /// FLS write-path enforcement resource key -- matches the "admins" key

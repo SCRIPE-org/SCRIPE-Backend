@@ -10,7 +10,7 @@ public interface IWebhookService
     /// Dispatch a webhook event to all active subscribers matching the event type.
     /// Each subscriber receives an independent background delivery job.
     /// </summary>
-    /// <param name="eventType">Event type string, e.g. "admin.created".</param>
+    /// <param name="eventType">Event type string, e.g. "user.created".</param>
     /// <param name="payload">Payload object to serialize as JSON.</param>
     /// <param name="tenantId">Optional tenant scope — only subscribers in this tenant receive the event.</param>
     /// <param name="ct">Cancellation token.</param>

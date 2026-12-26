@@ -32,5 +32,5 @@ public sealed record CreateUserCommand(
     public string RequiredFeatureName => "Identity.Users.Enabled";
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
-    public string WebhookEventType => "admin.created";
+    public string WebhookEventType => "user.created";
 }
