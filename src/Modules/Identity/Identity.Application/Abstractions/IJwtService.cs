@@ -35,7 +35,7 @@ public interface IJwtService
         Guid? tenantId,
         string? hierarchyPath = null,
         bool mustChangePassword = false,
-        Guid? impersonatorAdminId = null,
+        Guid? impersonatorUserId = null,
         bool requireMfaEnrollment = false,
         DateTimeOffset? issuedAtUtc = null,
         int? expiryMinutesOverride = null

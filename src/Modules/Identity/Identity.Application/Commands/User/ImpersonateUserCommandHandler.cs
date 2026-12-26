@@ -219,7 +219,7 @@ public sealed partial class ImpersonateUserCommandHandler
                 new UserSessionIssueRequest(
                     Admin: admin,
                     PreloadedAdminWithRoles: admin,
-                    ImpersonatorAdminId: effectiveImpersonatorId,
+                    ImpersonatorUserId: effectiveImpersonatorId,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: false,
                     RecordLoginActivity: false,

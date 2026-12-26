@@ -171,7 +171,7 @@ public sealed class NavigationCacheInvalidationTests
         // Impersonating another admin -> imp={impersonatorId}
         var impersonatorId = Guid.NewGuid();
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns(impersonatorId);
+        currentUser.ImpersonatorUserId.Returns(impersonatorId);
         await navBehavior.Handle(
             new GetAuthorizedNavigationQuery(),
             () => Task.FromResult(okNav),
@@ -180,7 +180,7 @@ public sealed class NavigationCacheInvalidationTests
 
         // MustChangePassword -> mcp=1
         currentUser.IsImpersonating.Returns(false);
-        currentUser.ImpersonatorAdminId.Returns((Guid?)null);
+        currentUser.ImpersonatorUserId.Returns((Guid?)null);
         currentUser.MustChangePassword.Returns(true);
         await navBehavior.Handle(
             new GetAuthorizedNavigationQuery(),

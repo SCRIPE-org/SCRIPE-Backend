@@ -209,7 +209,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(Guid.NewGuid());
         caller.IsImpersonating.Returns(true);
-        caller.ImpersonatorAdminId.Returns(Guid.NewGuid());
+        caller.ImpersonatorUserId.Returns(Guid.NewGuid());
 
         var evalSvc = Substitute.For<IMenuAccessEvaluationService>();
         var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();

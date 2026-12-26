@@ -217,10 +217,10 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         // 4. Impersonated session by Impersonator A vs B must NOT reuse cache
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns(impersonatorA);
+        currentUser.ImpersonatorUserId.Returns(impersonatorA);
         await handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
-        currentUser.ImpersonatorAdminId.Returns(impersonatorB);
+        currentUser.ImpersonatorUserId.Returns(impersonatorB);
         await handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
         await adminRepo.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());

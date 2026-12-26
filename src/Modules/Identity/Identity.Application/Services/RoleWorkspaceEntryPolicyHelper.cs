@@ -45,7 +45,8 @@ internal static class RoleWorkspaceEntryPolicyHelper
             );
         }
 
-        var role = await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
+        var role =
+            await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdIgnoringFiltersAsync(decryptedId.Value, ct);
 
@@ -195,7 +196,7 @@ internal static class RoleWorkspaceEntryPolicyHelper
                 roleCode = role.Code,
                 tenantId = role.TenantId,
                 actorAdminId = currentUser.Id,
-                impersonatorAdminId = currentUser.ImpersonatorAdminId,
+                impersonatorUserId = currentUser.ImpersonatorUserId,
                 policies = oldPolicies,
             },
             AuditJsonOptions
@@ -208,7 +209,7 @@ internal static class RoleWorkspaceEntryPolicyHelper
                 roleCode = role.Code,
                 tenantId = role.TenantId,
                 actorAdminId = currentUser.Id,
-                impersonatorAdminId = currentUser.ImpersonatorAdminId,
+                impersonatorUserId = currentUser.ImpersonatorUserId,
                 policies = newPolicies,
             },
             AuditJsonOptions

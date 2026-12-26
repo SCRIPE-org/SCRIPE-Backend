@@ -88,7 +88,7 @@ public sealed partial class GetCurrentPrincipalQueryHandler
         var claimTenantScope = _currentUser.ClaimTenantId?.ToString("N") ?? "platform";
         var hierarchyScope = _currentUser.IncludeChildTenants ? "h1" : "h0";
         var impersonatorScope = _currentUser.IsImpersonating
-            ? $"imp={_currentUser.ImpersonatorAdminId?.ToString("N") ?? "1"}"
+            ? $"imp={_currentUser.ImpersonatorUserId?.ToString("N") ?? "1"}"
             : "imp=0";
         var contextModeSuffix = _currentUser.IsMembershipContext ? ":membership" : string.Empty;
         var securityContextSuffix = ComputePrincipalContextFingerprint();

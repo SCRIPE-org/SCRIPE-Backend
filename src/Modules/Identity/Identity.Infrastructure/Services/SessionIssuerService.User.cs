@@ -62,14 +62,14 @@ public sealed partial class SessionIssuerService
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
         var now = issuedAtOffset.UtcDateTime;
 
-        var effectiveStaySignedIn = request.ImpersonatorAdminId.HasValue
+        var effectiveStaySignedIn = request.ImpersonatorUserId.HasValue
             ? false
             : (request.ReplaceRefreshToken?.StaySignedIn ?? request.StaySignedIn);
 
         var refreshWindowResult = ResolveRefreshWindow(
             policy.Session,
             effectiveStaySignedIn,
-            request.ImpersonatorAdminId.HasValue,
+            request.ImpersonatorUserId.HasValue,
             request.ReplaceRefreshToken,
             now,
             request.AbsoluteExpiresAtOverride
@@ -88,7 +88,7 @@ public sealed partial class SessionIssuerService
         if (
             !mustChangePassword
             && request.CheckPasswordExpiry
-            && !request.ImpersonatorAdminId.HasValue
+            && !request.ImpersonatorUserId.HasValue
             && policy.Password.ExpiryDays is > 0
             && admin.PasswordLastChanged.HasValue
             && now > admin.PasswordLastChanged.Value.AddDays(policy.Password.ExpiryDays.Value)
@@ -102,7 +102,7 @@ public sealed partial class SessionIssuerService
         // Strict ordering: MustChangePassword completes before RequireMfaEnrollment wall activates.
         var requireMfaEnrollment = false;
         if (
-            !request.ImpersonatorAdminId.HasValue
+            !request.ImpersonatorUserId.HasValue
             && !mustChangePassword
             && !admin.IsTwoFactorEnabled
             && (policy.Mfa.Require2FA || admin.RequireMfaReEnrollment)
@@ -136,7 +136,7 @@ public sealed partial class SessionIssuerService
             tokenData.TenantId,
             tokenData.HierarchyPath,
             mustChangePassword,
-            request.ImpersonatorAdminId,
+            request.ImpersonatorUserId,
             requireMfaEnrollment,
             issuedAtOffset,
             accessMinutes
@@ -149,7 +149,7 @@ public sealed partial class SessionIssuerService
             Id = Guid.NewGuid(),
             UserId = admin.Id,
             TenantId = admin.TenantId,
-            ImpersonatorUserId = request.ImpersonatorAdminId,
+            ImpersonatorUserId = request.ImpersonatorUserId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,
@@ -182,7 +182,7 @@ public sealed partial class SessionIssuerService
                 PruneConcurrentAdminSessionsAsync(
                     admin.Id,
                     policy.Session,
-                    request.ImpersonatorAdminId.HasValue,
+                    request.ImpersonatorUserId.HasValue,
                     request.ReplaceRefreshToken is not null,
                     request.EnforceConcurrentSessionLimit,
                     request.IpAddress,
