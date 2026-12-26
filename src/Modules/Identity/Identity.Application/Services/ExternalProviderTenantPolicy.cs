@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Services;
@@ -121,8 +121,8 @@ public static partial class ExternalProviderTenantPolicy
     /// Filters administrator candidates to active, activated, non-deleted accounts belonging to healthy
     /// workspaces allowed to use <paramref name="providerTenantId"/> (and unshadowed <paramref name="providerSlug"/>).
     /// </summary>
-    public static async Task<List<AdminEntity>> FilterAllowedAdminsAsync(
-        IEnumerable<AdminEntity> admins,
+    public static async Task<List<DomainUser>> FilterAllowedAdminsAsync(
+        IEnumerable<DomainUser> admins,
         Guid? providerTenantId,
         Guid? targetTenantId,
         ITenantRepository? tenantRepository,
@@ -131,7 +131,7 @@ public static partial class ExternalProviderTenantPolicy
         IIdentityProviderRepository? idpRepository = null
     )
     {
-        var allowed = new List<AdminEntity>();
+        var allowed = new List<DomainUser>();
         foreach (var admin in admins)
         {
             if (
@@ -176,7 +176,8 @@ public static partial class ExternalProviderTenantPolicy
         if (!tenantId.HasValue || tenantRepository is null)
             return null;
 
-        var fetched = await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
+        var fetched =
+            await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
             ?? await tenantRepository.GetByIdAsync(tenantId.Value, ct);
         return fetched?.Code;
     }

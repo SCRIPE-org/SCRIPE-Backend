@@ -10,7 +10,7 @@ using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.User;
 
@@ -233,7 +233,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         return await RotateLegacyFallbackAsync(targetAdmin, id, request.NewPassword, ct);
     }
 
-    private Error? ValidateAdminHealth(AdminEntity admin)
+    private Error? ValidateAdminHealth(DomainUser admin)
     {
         if (admin.IsDeleted || !admin.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

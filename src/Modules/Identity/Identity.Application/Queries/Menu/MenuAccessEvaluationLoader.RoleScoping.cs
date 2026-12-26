@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Queries.Menu;
@@ -18,7 +18,7 @@ internal static partial class MenuAccessEvaluationLoader
     };
 
     private static async Task<(
-        AdminEntity? LoadedAdmin,
+        DomainUser? LoadedAdmin,
         IReadOnlyList<RoleEntity> ScopedRoles,
         HashSet<Guid> ExplicitlyHiddenByRole
     )> LoadScopedRolesAndHiddenAsync(
@@ -46,7 +46,7 @@ internal static partial class MenuAccessEvaluationLoader
             !isMembershipContext
             && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
 
-        AdminEntity? loadedAdmin = null;
+        DomainUser? loadedAdmin = null;
         var scopedRoles = new List<RoleEntity>();
         var roleIdsForMenuVisibility = new HashSet<Guid>();
 
@@ -137,12 +137,13 @@ internal static partial class MenuAccessEvaluationLoader
             && roleIdsForMenuVisibility.Count > 0
         )
         {
-            var roleMenuItems = (
-                await roleMenuItemRepository.GetByRoleIdsAsync(
-                    roleIdsForMenuVisibility.ToList(),
-                    ct
-                )
-            ) ?? [];
+            var roleMenuItems =
+                (
+                    await roleMenuItemRepository.GetByRoleIdsAsync(
+                        roleIdsForMenuVisibility.ToList(),
+                        ct
+                    )
+                ) ?? [];
             foreach (var rmi in roleMenuItems)
             {
                 if (!rmi.IsVisible)
@@ -156,7 +157,7 @@ internal static partial class MenuAccessEvaluationLoader
     }
 
     private static async Task<IReadOnlyList<UserRole>> FilterActiveAdminRolesAsync(
-        AdminEntity admin,
+        DomainUser admin,
         Guid? effectiveTenantId,
         DateTime now,
         bool isInheritedMembership,
@@ -250,7 +251,7 @@ internal static partial class MenuAccessEvaluationLoader
         return isAncestor;
     }
 
-    private static async Task<AdminEntity?> LoadAdminRoleSummariesAsync(
+    private static async Task<DomainUser?> LoadAdminRoleSummariesAsync(
         IUserRepository adminRepository,
         Guid adminId,
         CancellationToken ct

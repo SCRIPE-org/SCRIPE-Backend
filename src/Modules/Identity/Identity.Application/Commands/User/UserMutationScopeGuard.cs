@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.User;
 
@@ -41,7 +41,7 @@ public static class UserMutationScopeGuard
     /// an empty scope grants access to no account.
     /// </summary>
     public static bool CanMutateAccount(
-        AdminEntity admin,
+        DomainUser admin,
         IReadOnlyCollection<Guid>? accessibleTenantIds
     )
     {

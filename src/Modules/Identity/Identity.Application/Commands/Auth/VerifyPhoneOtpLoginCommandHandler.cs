@@ -8,7 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -240,6 +240,6 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         );
     }
 
-    private static bool IsTenantUsable(AdminEntity admin) =>
+    private static bool IsTenantUsable(DomainUser admin) =>
         admin.Tenant is null || (admin.Tenant.IsActive && !admin.Tenant.IsSuspended);
 }
