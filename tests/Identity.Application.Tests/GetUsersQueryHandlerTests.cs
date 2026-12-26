@@ -10,14 +10,14 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class GetAdminsQueryHandlerTests
+public sealed class GetUsersQueryHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly GetUsersQueryHandler _handler;
 
-    public GetAdminsQueryHandlerTests()
+    public GetUsersQueryHandlerTests()
     {
         _handler = new GetUsersQueryHandler(_adminRepository, _dataScopeService, _mapper);
     }

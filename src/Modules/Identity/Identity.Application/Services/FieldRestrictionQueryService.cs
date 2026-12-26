@@ -70,7 +70,7 @@ public sealed class FieldRestrictionQueryService : IFieldRestrictionQuery
         return restricted;
     }
 
-    // Same shape as AdminSecurityService.ParseRestrictedFields -- deliberately not shared
+    // Same shape as UserSecurityService.ParseRestrictedFields -- deliberately not shared
     // between them: that one lives in Infrastructure and reads token-generation input
     // already loaded in memory; this one is a standalone Application-layer service with
     // no dependency on Infrastructure. Duplicating six lines here is cheaper than

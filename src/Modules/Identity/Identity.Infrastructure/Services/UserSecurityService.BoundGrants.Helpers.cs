@@ -4,7 +4,7 @@ using Identity.Domain.Enums;
 
 namespace Identity.Infrastructure.Services;
 
-public sealed partial class AdminSecurityService
+public sealed partial class UserSecurityService
 {
     private static void RegisterWinningRecordScope(
         Dictionary<string, string> permissionRecordScopes,

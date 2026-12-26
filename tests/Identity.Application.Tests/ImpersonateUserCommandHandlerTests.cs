@@ -33,7 +33,7 @@ namespace Identity.Application.Tests;
 /// a permitted impersonation the cache is still primed with the TARGET's data, because
 /// every authorization surface resolves from the impersonated id.
 /// </summary>
-public sealed class ImpersonateAdminCommandHandlerTests
+public sealed class ImpersonateUserCommandHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =

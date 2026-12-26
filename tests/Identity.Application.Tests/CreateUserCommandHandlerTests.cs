@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class CreateAdminCommandHandlerTests
+public sealed class CreateUserCommandHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
@@ -36,7 +36,7 @@ public sealed class CreateAdminCommandHandlerTests
     >();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
-    public CreateAdminCommandHandlerTests()
+    public CreateUserCommandHandlerTests()
     {
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
         // Default: caller bypasses the new RoleAssignabilityGuard priority/permission-escalation
@@ -121,7 +121,10 @@ public sealed class CreateAdminCommandHandlerTests
                 };
             });
         _adminRepository
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
@@ -211,7 +214,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -263,7 +269,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -350,7 +359,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -465,7 +477,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -562,7 +577,10 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
@@ -648,7 +666,10 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
@@ -720,7 +741,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -803,7 +827,10 @@ public sealed class CreateAdminCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _adminRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<global::Identity.Domain.Entities.User>(), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Any<global::Identity.Domain.Entities.User>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -913,7 +940,10 @@ public sealed class CreateAdminCommandHandlerTests
                 }
             );
         _adminRepository
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork
@@ -1000,7 +1030,10 @@ public sealed class CreateAdminCommandHandlerTests
             .CanCreateAdminAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         _adminRepository
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(a => createdAdmin = a), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(a => createdAdmin = a),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _unitOfWork

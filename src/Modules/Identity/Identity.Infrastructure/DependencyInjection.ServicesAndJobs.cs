@@ -87,7 +87,7 @@ public static partial class DependencyInjection
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
-        services.AddScoped<IUserSecurityService, AdminSecurityService>();
+        services.AddScoped<IUserSecurityService, UserSecurityService>();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();

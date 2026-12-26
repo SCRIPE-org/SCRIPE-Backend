@@ -16,7 +16,7 @@ namespace Identity.Application.Tests;
 /// roles/permissions from OTHER tenants, even though the admin itself is legitimately visible
 /// because it shares one tenant with the caller.
 /// </summary>
-public sealed class GetAdminByIdQueryHandlerTests
+public sealed class GetUserByIdQueryHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -28,7 +28,7 @@ public sealed class GetAdminByIdQueryHandlerTests
     private readonly Guid _tenantA = Guid.NewGuid();
     private readonly Guid _tenantB = Guid.NewGuid();
 
-    public GetAdminByIdQueryHandlerTests()
+    public GetUserByIdQueryHandlerTests()
     {
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(_adminId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -128,7 +128,9 @@ public sealed class GetAdminByIdQueryHandlerTests
     /// return this as-is for a tenant-restricted caller -- only its own post-mapping
     /// re-derivation (computed from real domain data, not the mapper) may narrow it.
     /// </summary>
-    private static UserResponse StubUnfilteredResponse(global::Identity.Domain.Entities.User admin) =>
+    private static UserResponse StubUnfilteredResponse(
+        global::Identity.Domain.Entities.User admin
+    ) =>
         new(
             Id: "encrypted-admin-id",
             Username: admin.Username,

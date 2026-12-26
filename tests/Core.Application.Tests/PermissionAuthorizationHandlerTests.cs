@@ -42,7 +42,7 @@ public class PermissionAuthorizationHandlerTests
     }
 
     /// <summary>Platform-scoped caller: no "tenantId" claim at all (matches how a real
-    /// TenantId==null admin's token is issued — see AdminSecurityService.ExtractTokenData).</summary>
+    /// TenantId==null admin's token is issued — see UserSecurityService.ExtractTokenData).</summary>
     private static AuthorizationHandlerContext BuildPlatformScopedContext(
         string permission,
         Guid adminId

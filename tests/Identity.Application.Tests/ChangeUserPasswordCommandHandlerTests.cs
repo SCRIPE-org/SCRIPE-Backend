@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Identity.Application.Tests;
 
-public sealed class ChangeAdminPasswordCommandHandlerTests
+public sealed class ChangeUserPasswordCommandHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -38,7 +38,7 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
     private readonly Guid _adminId = Guid.NewGuid();
     private const string EncryptedId = "encrypted-admin-id";
 
-    public ChangeAdminPasswordCommandHandlerTests()
+    public ChangeUserPasswordCommandHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _currentUser.Id.Returns(_adminId);

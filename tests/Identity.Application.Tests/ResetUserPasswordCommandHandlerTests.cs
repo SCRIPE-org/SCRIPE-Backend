@@ -23,7 +23,7 @@ namespace Identity.Application.Tests;
 /// complete data-scope enforcement, <c>IsProtected</c> defense, privilege ceiling, pending-account
 /// rejection, <c>SsoOnly</c> rejection, single-admin token binding, and token invalidation on email failure.
 /// </summary>
-public sealed class ResetAdminPasswordCommandHandlerTests
+public sealed class ResetUserPasswordCommandHandlerTests
 {
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordResetTokenRepository _resetTokenRepository =
@@ -53,7 +53,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
     private readonly Guid _adminId = Guid.NewGuid();
     private const string EncryptedId = "encrypted-admin-id";
 
-    public ResetAdminPasswordCommandHandlerTests()
+    public ResetUserPasswordCommandHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");

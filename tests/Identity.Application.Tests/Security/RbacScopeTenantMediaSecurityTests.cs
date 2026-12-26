@@ -38,7 +38,7 @@ namespace Identity.Application.Tests.Security;
 
 /// <summary>
 /// Wave-2 regression tests covering TransferProtection, Role/Permission bounds, ScopeGrants,
-/// DataScopeService, AdminPermissionCache, AdminSecurityService, Cross-Tenant/RecycleBin guards,
+/// DataScopeService, AdminPermissionCache, UserSecurityService, Cross-Tenant/RecycleBin guards,
 /// UserGroup/BulkUsers isolation, and Identity repository soft-delete/delegation filters.
 /// </summary>
 public sealed class RbacScopeTenantMediaSecurityTests
@@ -789,7 +789,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             NearestDelegationBoundaryUtc = DateTime.UtcNow.AddMinutes(30),
         };
 
-        var securityService = new AdminSecurityService();
+        var securityService = new UserSecurityService();
         var model = securityService.ExtractTokenData(admin);
         model.Permissions.Should().Contain("bookings.view");
         model.Permissions.Should().NotContain("finance.manage");

@@ -7,7 +7,7 @@ namespace Identity.Application.Tests;
 
 public sealed class UserSecurityServiceTests
 {
-    private readonly AdminSecurityService _sut = new();
+    private readonly UserSecurityService _sut = new();
     private readonly Guid _tenantId = Guid.NewGuid();
 
     private static Permission CreatePermission(

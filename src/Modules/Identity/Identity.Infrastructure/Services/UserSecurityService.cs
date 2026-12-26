@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Services;
 /// Service for extracting security-related data from admin roles for token generation.
 /// Centralizes logic that was previously duplicated across auth handlers.
 /// </summary>
-public sealed partial class AdminSecurityService : IUserSecurityService
+public sealed partial class UserSecurityService : IUserSecurityService
 {
     /// <inheritdoc />
     public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User admin)

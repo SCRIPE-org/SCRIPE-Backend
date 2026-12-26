@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.Auth;
 /// Handles retrieving all external logins linked to an Admin account.
 /// </summary>
 /// <param name="externalLoginRepo">Repository for retrieving linked external login accounts.</param>
-public sealed class GetAdminExternalLoginsQueryHandler(IExternalLoginRepository externalLoginRepo)
+public sealed class GetUserExternalLoginsQueryHandler(IExternalLoginRepository externalLoginRepo)
     : IRequestHandler<GetAdminExternalLoginsQuery, Result<IReadOnlyList<ExternalLoginItemDto>>>
 {
     /// <summary>

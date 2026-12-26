@@ -6,9 +6,9 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Option D indivisible 8-tuple <see cref="BoundGrant"/> extraction and scope ranking helpers
-/// for <see cref="AdminSecurityService"/>.
+/// for <see cref="UserSecurityService"/>.
 /// </summary>
-public sealed partial class AdminSecurityService
+public sealed partial class UserSecurityService
 {
     private static (
         Dictionary<string, string> PermissionRecordScopes,

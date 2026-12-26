@@ -94,7 +94,7 @@ public sealed class FieldRestrictionQueryServiceTests
     public async Task GetFieldsRestrictedByAnyoneAsync_ShouldUnionRoleAndGroupRestrictions()
     {
         // The two mechanisms union in the token-generation merge (never override or
-        // reduce -- see AdminSecurityService), and this global check must reproduce
+        // reduce -- see UserSecurityService), and this global check must reproduce
         // that union, not pick one source: a field restricted only at the group level
         // is just as real a conflict for R6 as one restricted at the role level.
         _rolePermissions
