@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Core.Application.Events;
 using Core.Domain.Events;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.EventHandlers;
@@ -39,7 +40,12 @@ public class EntityDeletedEventHandlerTests
             .Returns(new EntityReferenceCleanupResult(1, 2));
 
         await Handler()
-            .Handle(new EntityDeletedEvent("hrms.staff-member", entityId, Guid.NewGuid()), default);
+            .Handle(
+                new DomainEventNotification<EntityDeletedEvent>(
+                    new EntityDeletedEvent("hrms.staff-member", entityId, Guid.NewGuid())
+                ),
+                default
+            );
 
         await _cleanup
             .Received(1)
@@ -64,7 +70,9 @@ public class EntityDeletedEventHandlerTests
 
         await Handler()
             .Handle(
-                new EntityDeletedEvent("communication.message-template", entityId, null),
+                new DomainEventNotification<EntityDeletedEvent>(
+                    new EntityDeletedEvent("communication.message-template", entityId, null)
+                ),
                 default
             );
 
@@ -91,10 +99,12 @@ public class EntityDeletedEventHandlerTests
         var act = async () =>
             await Handler()
                 .Handle(
-                    new EntityDeletedEvent(
-                        "identity.customer-account",
-                        Guid.NewGuid(),
-                        Guid.NewGuid()
+                    new DomainEventNotification<EntityDeletedEvent>(
+                        new EntityDeletedEvent(
+                            "identity.customer-account",
+                            Guid.NewGuid(),
+                            Guid.NewGuid()
+                        )
                     ),
                     default
                 );
@@ -123,10 +133,12 @@ public class EntityDeletedEventHandlerTests
         var act = async () =>
             await Handler()
                 .Handle(
-                    new EntityDeletedEvent(
-                        "identity.customer-account",
-                        Guid.NewGuid(),
-                        Guid.NewGuid()
+                    new DomainEventNotification<EntityDeletedEvent>(
+                        new EntityDeletedEvent(
+                            "identity.customer-account",
+                            Guid.NewGuid(),
+                            Guid.NewGuid()
+                        )
                     ),
                     default
                 );
@@ -150,7 +162,9 @@ public class EntityDeletedEventHandlerTests
 
         await Handler()
             .Handle(
-                new EntityDeletedEvent("identity.customer-account", Guid.NewGuid(), null),
+                new DomainEventNotification<EntityDeletedEvent>(
+                    new EntityDeletedEvent("identity.customer-account", Guid.NewGuid(), null)
+                ),
                 cts.Token
             );
 
@@ -200,7 +214,12 @@ public class EntityDeletedEventHandlerTests
             NullLogger<EntityDeletedEventHandler>.Instance
         );
 
-        await handler.Handle(new EntityDeletedEvent(entityTypeKey, targetId, tenantId), default);
+        await handler.Handle(
+            new DomainEventNotification<EntityDeletedEvent>(
+                new EntityDeletedEvent(entityTypeKey, targetId, tenantId)
+            ),
+            default
+        );
 
         var surviving = await context.EntityFieldValues.SingleAsync(v => v.Id == value.Id);
         surviving.ValueTargetEntityTypeKey.Should().BeNull();
@@ -242,7 +261,9 @@ public class EntityDeletedEventHandlerTests
             realCleanup,
             NullLogger<EntityDeletedEventHandler>.Instance
         );
-        var @event = new EntityDeletedEvent("organization.team", targetId, tenantId);
+        var @event = new DomainEventNotification<EntityDeletedEvent>(
+            new EntityDeletedEvent("organization.team", targetId, tenantId)
+        );
 
         var first = async () => await handler.Handle(@event, default);
         var second = async () => await handler.Handle(@event, default);
