@@ -10,9 +10,25 @@ public sealed class MarketplaceAuditRedactionMetadataTests
     {
         AssertRedacted(nameof(DeveloperProfile.SupportEmail));
         AssertRedacted(nameof(DeveloperProfile.StripeConnectAccountId));
+        AssertRedacted<DeveloperPayout>(nameof(DeveloperPayout.StripeTransferId));
         AssertRedacted<AppReview>(nameof(AppReview.Title));
         AssertRedacted<AppReview>(nameof(AppReview.Content));
         AssertRedacted<AppReviewReply>(nameof(AppReviewReply.Content));
+    }
+
+    [Fact]
+    public void Tenant_scoped_marketplace_entities_implement_ITenantAwareEntity()
+    {
+        Assert.True(typeof(ITenantAwareEntity).IsAssignableFrom(typeof(DeveloperProfile)));
+        Assert.True(typeof(ITenantAwareEntity).IsAssignableFrom(typeof(AppPurchase)));
+        Assert.True(typeof(ITenantAwareEntity).IsAssignableFrom(typeof(AppReview)));
+
+        var tenantId = Guid.NewGuid();
+        var profile = new DeveloperProfile();
+        ((ITenantAwareEntity)profile).TenantId = tenantId;
+        Assert.Equal(tenantId, profile.TenantId);
+        Assert.Throws<ArgumentException>(() => ((ITenantAwareEntity)profile).TenantId = null);
+        Assert.Throws<ArgumentException>(() => ((ITenantAwareEntity)profile).TenantId = Guid.Empty);
     }
 
     private static void AssertRedacted(string propertyName)

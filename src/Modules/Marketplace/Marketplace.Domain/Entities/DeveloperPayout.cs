@@ -37,6 +37,7 @@ public class DeveloperPayout : AuditableEntity<Guid>
     public PayoutStatus Status { get; set; }
 
     /// <summary>Stripe Transfer ID for reconciliation (empty until transfer is initiated).</summary>
+    [Core.Domain.Abstractions.AuditRedacted]
     public string StripeTransferId { get; set; } = string.Empty;
 
     /// <summary>
