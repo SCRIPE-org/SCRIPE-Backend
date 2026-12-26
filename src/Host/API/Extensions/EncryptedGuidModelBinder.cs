@@ -17,6 +17,11 @@ namespace API.Extensions;
 /// </summary>
 public sealed class EncryptedGuidModelBinder : IModelBinder
 {
+    /// <summary>
+    /// Maximum accepted transport length for encrypted Guid references before decryption is attempted.
+    /// </summary>
+    public const int MaxEncryptedReferenceLength = 128;
+
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOptions<IdEncryptionOptions>? _options;
 
@@ -66,7 +71,14 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        var effectiveOptions = _options?.Value
+        if (value.Length > MaxEncryptedReferenceLength)
+        {
+            bindingContext.ModelState.TryAddModelError(modelName, "Invalid encrypted Guid ID.");
+            return Task.CompletedTask;
+        }
+
+        var effectiveOptions =
+            _options?.Value
             ?? bindingContext
                 .HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()
                 ?.Value;

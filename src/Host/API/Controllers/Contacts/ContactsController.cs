@@ -4,9 +4,7 @@ using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
-using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,12 +26,10 @@ namespace API.Controllers.Contacts;
 public class ContactsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public ContactsController(ISender mediator, IIdEncryptionService idEncryption)
+    public ContactsController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -81,14 +77,12 @@ public class ContactsController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("contacts.view")]
-    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var query = new GetContactByIdQuery(entityId);
+        var query = new GetContactByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -99,14 +93,12 @@ public class ContactsController : ControllerBase
     /// </summary>
     [HttpGet("{id}/profile")]
     [PermissionRequired("contacts.view")]
-    public async Task<IActionResult> GetProfile(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetProfile(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var result = await _mediator.Send(new GetPartyProfileByIdQuery(entityId), ct);
+        var result = await _mediator.Send(new GetPartyProfileByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -190,7 +182,7 @@ public class ContactsController : ControllerBase
             ? request.LegalName
             : request.DisplayName;
         var result = await _mediator.Send(
-            new CreateOrganizationCommand(request.LegalName, displayName, TaxId: request.TaxId),
+            new OrganizationCreateWireCommand(request.LegalName, displayName, request.TaxId),
             ct
         );
         if (!result.IsSuccess)
@@ -198,7 +190,7 @@ public class ContactsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return this.ToIdempotentCreatedAtActionResult(
             result,
             nameof(GetProfile),
@@ -219,18 +211,13 @@ public class ContactsController : ControllerBase
     [PermissionRequired("contacts.update")]
     [PermissionRequired("organization-profiles.update")]
     public async Task<IActionResult> UpdateOrganization(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdateOrganizationRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptRouteId(id, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
         var command = new UpdateOrganizationCommand(
-            contactId,
+            id,
             request.LegalName,
             request.DisplayName,
             request.TaxId
@@ -255,19 +242,18 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new CreatePersonCommand(
-            request.FullName,
-            request.DisplayName,
-            request.GivenName,
-            request.MiddleNames,
-            request.FamilyName,
-            null,
-            null,
-            null,
-            request.DateOfBirth,
-            request.IsMinor
+        var result = await _mediator.Send(
+            new PersonCreateWireCommand(
+                request.FullName,
+                request.DisplayName,
+                request.GivenName,
+                request.MiddleNames,
+                request.FamilyName,
+                request.DateOfBirth,
+                request.IsMinor
+            ),
+            ct
         );
-        var result = await _mediator.Send(command, ct);
         if (!result.IsSuccess)
         {
             return this.ErrorResult(result.Error);
@@ -276,7 +262,7 @@ public class ContactsController : ControllerBase
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName)
             ? request.FullName
             : request.DisplayName;
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return this.ToIdempotentCreatedAtActionResult(
             result,
             nameof(GetProfile),
@@ -304,18 +290,13 @@ public class ContactsController : ControllerBase
     [PermissionRequired("contacts.update")]
     [PermissionRequired("person-profiles.update")]
     public async Task<IActionResult> UpdatePerson(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdatePersonRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptRouteId(id, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
         var command = new UpdatePersonCommand(
-            contactId,
+            id,
             request.FullName,
             request.DisplayName,
             request.GivenName,
@@ -337,48 +318,22 @@ public class ContactsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("contacts.update")]
     public async Task<IActionResult> Update(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdateContactRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptOptionalId(request.LinkedCustomerAccountId, out var linkedCustomerAccountId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Linked Customer Account ID is invalid.")
-            );
-        }
-
-        var command = new UpdateContactCommand(
-            entityId,
+        var command = new ContactUpdateWireCommand(
+            id,
             request.Type,
             request.DisplayName,
-            linkedUserId,
-            linkedCustomerAccountId
-        )
-        {
-            RowVersion = request.RowVersion,
-        };
+            request.LinkedUserId,
+            request.LinkedCustomerAccountId,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -386,22 +341,14 @@ public class ContactsController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("contacts.delete")]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var command = new DeleteContactCommand(entityId);
+        var command = new DeleteContactCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    private bool TryDecryptRouteId(string? token, out Guid id) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out id);
-
-    private bool TryDecryptOptionalId(string? token, out Guid? id) =>
-        ContactsRouteIdParser.TryDecryptOptionalId(_idEncryption, token, out id);
 }

@@ -4,6 +4,7 @@ using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -13,16 +14,17 @@ namespace API.UnitTests.Contacts;
 public sealed class PartyLinkedIdTransportTests
 {
     [Fact]
-    public async Task Update_rejects_raw_linked_guid_before_dispatch()
+    public async Task Update_rejects_raw_linked_guid_and_oversized_token_before_inner_dispatch()
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
         var rawGuid = Guid.NewGuid().ToString();
-        ids.TryDecrypt(rawGuid).Returns((Guid?)null);
+        var oversized = new string('A', 129);
+        WireSender(sender, ids);
 
-        var controller = CreateController(sender, ids);
-        var result = await controller.Update(
-            "party-token",
+        var controller = CreateController(sender);
+        var rawResult = await controller.Update(
+            Guid.NewGuid(),
             new UpdateContactRequest
             {
                 Type = ContactType.Person,
@@ -30,29 +32,41 @@ public sealed class PartyLinkedIdTransportTests
                 LinkedCustomerAccountId = rawGuid,
             }
         );
+        var oversizedResult = await controller.Update(
+            Guid.NewGuid(),
+            new UpdateContactRequest
+            {
+                Type = ContactType.Person,
+                DisplayName = "Mina",
+                LinkedUserId = oversized,
+            }
+        );
 
-        Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
+        Assert.Equal(404, Assert.IsType<ObjectResult>(rawResult).StatusCode);
+        Assert.Equal(404, Assert.IsType<ObjectResult>(oversizedResult).StatusCode);
+        ids.DidNotReceive().TryDecrypt(rawGuid);
+        ids.DidNotReceive().TryDecrypt(oversized);
         await sender
             .DidNotReceive()
             .Send(Arg.Any<UpdateContactCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Update_decrypts_linked_reference_tokens_before_dispatch()
+    public async Task Update_decrypts_linked_reference_tokens_before_inner_dispatch()
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
         var userId = Guid.NewGuid();
-        ids.TryDecrypt("user-token").Returns(userId);
         var contactId = Guid.NewGuid();
-        ids.TryDecrypt("contact-token").Returns(contactId);
+        ids.TryDecrypt("user-token").Returns(userId);
+        WireSender(sender, ids);
         sender
             .Send(Arg.Any<UpdateContactCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Core.Application.Common.Result.Success());
+            .Returns(Result.Success());
 
-        var controller = CreateController(sender, ids);
+        var controller = CreateController(sender);
         var result = await controller.Update(
-            "contact-token",
+            contactId,
             new UpdateContactRequest
             {
                 Type = ContactType.Organization,
@@ -79,16 +93,15 @@ public sealed class PartyLinkedIdTransportTests
     {
         var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var contactId = Guid.NewGuid();
-        ids.TryDecrypt("contact-token").Returns(contactId);
         ids.TryDecrypt("bad-user").Returns((Guid?)null);
         ids.TryDecrypt("bad-customer").Returns((Guid?)null);
+        WireSender(sender, ids);
 
-        var controller = CreateController(sender, ids);
+        var controller = CreateController(sender);
 
         var badUser = Assert.IsType<ObjectResult>(
             await controller.Update(
-                "contact-token",
+                Guid.NewGuid(),
                 new UpdateContactRequest
                 {
                     Type = ContactType.Person,
@@ -102,7 +115,7 @@ public sealed class PartyLinkedIdTransportTests
 
         var badCustomer = Assert.IsType<ObjectResult>(
             await controller.Update(
-                "contact-token",
+                Guid.NewGuid(),
                 new UpdateContactRequest
                 {
                     Type = ContactType.Person,
@@ -115,9 +128,21 @@ public sealed class PartyLinkedIdTransportTests
         Assert.Contains("Linked Customer Account ID is invalid.", badCustomer.Value!.ToString());
     }
 
-    private static ContactsController CreateController(ISender sender, IIdEncryptionService ids)
+    private static void WireSender(ISender sender, IIdEncryptionService ids)
     {
-        return new ContactsController(sender, ids)
+        sender
+            .Send(Arg.Any<ContactUpdateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new ContactUpdateWireCommandHandler(sender, ids).Handle(
+                    ci.Arg<ContactUpdateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+    }
+
+    private static ContactsController CreateController(ISender sender)
+    {
+        return new ContactsController(sender)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };

@@ -4,9 +4,7 @@ using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
-using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,12 +26,10 @@ namespace API.Controllers.Contacts;
 public class MergeCandidatesController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public MergeCandidatesController(ISender mediator, IIdEncryptionService idEncryption)
+    public MergeCandidatesController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -45,26 +41,15 @@ public class MergeCandidatesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? contactId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? contactId = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        Guid? decryptedPartyId = null;
-        if (!string.IsNullOrWhiteSpace(contactId))
-        {
-            if (!TryDecryptId(contactId, out var pid))
-            {
-                return this.ErrorResult(
-                    Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid.")
-                );
-            }
-            decryptedPartyId = pid;
-        }
-
-        var query = new GetMergeCandidatesQuery(page, pageSize, search, decryptedPartyId);
+        var query = new GetMergeCandidatesQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -75,16 +60,12 @@ public class MergeCandidatesController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("merge-candidates.view")]
-    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactMergeCandidate ID is invalid.")
-            );
-        }
-
-        var query = new GetMergeCandidateByIdQuery(entityId);
+        var query = new GetMergeCandidateByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -100,23 +81,9 @@ public class MergeCandidatesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(request.PrimaryContactId, out var primaryContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Primary Contact ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.DuplicateContactId, out var duplicateContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Duplicate Contact ID is invalid.")
-            );
-        }
-
-        var command = new CreateMergeCandidateCommand(
-            primaryContactId,
-            duplicateContactId,
+        var command = new MergeCandidateCreateWireCommand(
+            request.PrimaryContactId,
+            request.DuplicateContactId,
             request.Status,
             request.MatchScore,
             request.Reason
@@ -128,7 +95,7 @@ public class MergeCandidatesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
@@ -138,51 +105,23 @@ public class MergeCandidatesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("merge-candidates.update")]
     public async Task<IActionResult> Update(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdateMergeCandidateRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactMergeCandidate ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.PrimaryContactId, out var primaryContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Primary Contact ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.DuplicateContactId, out var duplicateContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Duplicate Contact ID is invalid.")
-            );
-        }
-
-        var command = new UpdateMergeCandidateCommand(
-            entityId,
-            primaryContactId,
-            duplicateContactId,
+        var command = new MergeCandidateUpdateWireCommand(
+            id,
+            request.PrimaryContactId,
+            request.DuplicateContactId,
             request.Status,
             request.MatchScore,
-            request.Reason
-        )
-        {
-            RowVersion = request.RowVersion,
-        };
+            request.Reason,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -190,21 +129,14 @@ public class MergeCandidatesController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("merge-candidates.delete")]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactMergeCandidate ID is invalid.")
-            );
-        }
-
-        var command = new DeleteMergeCandidateCommand(entityId);
+        var command = new DeleteMergeCandidateCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    private bool TryDecryptId(string? token, out Guid contactId) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

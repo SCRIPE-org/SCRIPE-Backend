@@ -172,4 +172,24 @@ public sealed class EncryptedGuidModelBinderTests
         context.ModelState.ErrorCount.Should().Be(0);
         context.Result.Model.Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BindModelAsync_OversizedValue_ReportsModelError_WithoutCallingDecrypt(
+        bool nullable
+    )
+    {
+        var mockIds = NSubstitute.Substitute.For<IIdEncryptionService>();
+        var oversized = new string('A', EncryptedGuidModelBinder.MaxEncryptedReferenceLength + 1);
+        var binder = new EncryptedGuidModelBinder(mockIds);
+        var context = BindingContextFor("id", oversized, nullable);
+
+        await binder.BindModelAsync(context);
+
+        context.ModelState.ErrorCount.Should().BeGreaterThan(0);
+        NSubstitute
+            .SubstituteExtensions.DidNotReceive(mockIds)
+            .TryDecrypt(NSubstitute.Arg.Any<string?>());
+    }
 }

@@ -20,44 +20,6 @@ public sealed class PartyChildIdBoundaryTests
         Options.Create(new IdEncryptionOptions())
     );
 
-    public static IEnumerable<object[]> InvalidRoutes()
-    {
-        foreach (var resource in new[] { "role", "relationship", "merge" })
-        foreach (var action in new[] { "read", "update", "delete" })
-        foreach (
-            var token in new[]
-            {
-                "malformed-token!",
-                Guid.NewGuid().ToString(),
-                "",
-                new string('A', 2049),
-            }
-        )
-            yield return new object[] { resource, action, token };
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidRoutes))]
-    public async Task Invalid_or_raw_route_id_returns_404_without_dispatch(
-        string resource,
-        string action,
-        string token
-    )
-    {
-        var sender = Substitute.For<ISender>();
-        var result = await Invoke(
-            resource,
-            action,
-            sender,
-            token,
-            _ids.Encrypt(Guid.NewGuid()),
-            _ids.Encrypt(Guid.NewGuid())
-        );
-
-        Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
-        Assert.Empty(sender.ReceivedCalls());
-    }
-
     [Theory]
     [InlineData("role")]
     [InlineData("relationship")]
@@ -66,14 +28,15 @@ public sealed class PartyChildIdBoundaryTests
         string resource
     )
     {
-        var sender = Sender();
+        var innerCalls = new List<object>();
+        var sender = CreateForwardingSender(innerCalls);
         var id = Guid.NewGuid();
-        var result = await Invoke(resource, "read", sender, _ids.Encrypt(id), "unused", "unused");
+        var result = await Invoke(resource, "read", sender, id, "unused", "unused");
 
         var ok = Assert.IsType<OkObjectResult>(result);
         var wireId = JsonSerializer.SerializeToElement(ok.Value).GetProperty("Id").GetString();
         Assert.Equal("mapped-encrypted-id", wireId);
-        var request = Assert.Single(sender.ReceivedCalls()).GetArguments()[0];
+        var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
             GetPartyRoleByIdQuery query => query.Id,
@@ -90,7 +53,8 @@ public sealed class PartyChildIdBoundaryTests
     [InlineData("merge")]
     public async Task Update_dispatches_internal_route_and_parent_ids(string resource)
     {
-        var sender = Sender();
+        var innerCalls = new List<object>();
+        var sender = CreateForwardingSender(innerCalls);
         var id = Guid.NewGuid();
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
@@ -98,13 +62,13 @@ public sealed class PartyChildIdBoundaryTests
             resource,
             "update",
             sender,
-            _ids.Encrypt(id),
+            id,
             _ids.Encrypt(first),
             _ids.Encrypt(second)
         );
 
         Assert.IsType<NoContentResult>(result);
-        var request = Assert.Single(sender.ReceivedCalls()).GetArguments()[0];
+        var request = Assert.Single(innerCalls);
         switch (request)
         {
             case UpdatePartyRoleCommand command:
@@ -132,12 +96,13 @@ public sealed class PartyChildIdBoundaryTests
     [InlineData("merge")]
     public async Task Delete_dispatches_internal_route_id(string resource)
     {
-        var sender = Sender();
+        var innerCalls = new List<object>();
+        var sender = CreateForwardingSender(innerCalls);
         var id = Guid.NewGuid();
-        var result = await Invoke(resource, "delete", sender, _ids.Encrypt(id), "unused", "unused");
+        var result = await Invoke(resource, "delete", sender, id, "unused", "unused");
 
         Assert.IsType<NoContentResult>(result);
-        var request = Assert.Single(sender.ReceivedCalls()).GetArguments()[0];
+        var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
             DeletePartyRoleCommand command => command.Id,
@@ -154,12 +119,13 @@ public sealed class PartyChildIdBoundaryTests
     [InlineData("merge")]
     public async Task Create_encrypts_internal_result_once_in_body_and_location(string resource)
     {
-        var sender = Sender();
+        var innerCalls = new List<object>();
+        var sender = CreateForwardingSender(innerCalls);
         var result = await Invoke(
             resource,
             "create",
             sender,
-            "unused",
+            Guid.Empty,
             _ids.Encrypt(Guid.NewGuid()),
             _ids.Encrypt(Guid.NewGuid())
         );
@@ -169,7 +135,7 @@ public sealed class PartyChildIdBoundaryTests
         Assert.Equal(CreatedId, _ids.TryDecrypt(wireId!));
         Assert.Equal(wireId, created.RouteValues!["id"]);
         Assert.False(Guid.TryParse(wireId, out _));
-        Assert.Single(sender.ReceivedCalls());
+        Assert.Single(innerCalls);
     }
 
     public static IEnumerable<object[]> InvalidParents()
@@ -177,71 +143,160 @@ public sealed class PartyChildIdBoundaryTests
         foreach (var resource in new[] { "role", "relationship", "merge" })
         foreach (var action in new[] { "create", "update" })
         foreach (var field in resource == "role" ? new[] { 1 } : new[] { 1, 2 })
-        foreach (var token in new[] { "malformed-token!", Guid.NewGuid().ToString() })
+        foreach (
+            var token in new[]
+            {
+                "malformed-token!",
+                Guid.NewGuid().ToString(),
+                "",
+                new string('A', 129),
+            }
+        )
             yield return new object[] { resource, action, field, token };
     }
 
     [Theory]
     [MemberData(nameof(InvalidParents))]
-    public async Task Invalid_or_raw_parent_id_returns_404_without_dispatch(
+    public async Task Invalid_or_raw_parent_id_returns_404_without_inner_dispatch(
         string resource,
         string action,
         int field,
         string token
     )
     {
-        var sender = Substitute.For<ISender>();
+        var innerCalls = new List<object>();
+        var sender = CreateForwardingSender(innerCalls);
         var first = field == 1 ? token : _ids.Encrypt(Guid.NewGuid());
         var second = field == 2 ? token : _ids.Encrypt(Guid.NewGuid());
-        var result = await Invoke(
-            resource,
-            action,
-            sender,
-            _ids.Encrypt(Guid.NewGuid()),
-            first,
-            second
-        );
+        var result = await Invoke(resource, action, sender, Guid.NewGuid(), first, second);
 
         Assert.Equal(404, Assert.IsType<ObjectResult>(result).StatusCode);
-        Assert.Empty(sender.ReceivedCalls());
+        Assert.Empty(innerCalls);
     }
 
     private static readonly Guid CreatedId = Guid.Parse("e00f3a94-4355-4052-a5c9-40c461c70781");
 
-    private static ISender Sender()
+    private ISender CreateForwardingSender(List<object> innerCalls)
     {
         var sender = Substitute.For<ISender>();
         sender
+            .Send(Arg.Any<ContactRoleCreateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new ContactRoleCreateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<ContactRoleCreateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        sender
+            .Send(Arg.Any<ContactRoleUpdateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new ContactRoleUpdateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<ContactRoleUpdateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        sender
+            .Send(Arg.Any<ContactRelationshipCreateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new ContactRelationshipCreateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<ContactRelationshipCreateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        sender
+            .Send(Arg.Any<ContactRelationshipUpdateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new ContactRelationshipUpdateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<ContactRelationshipUpdateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        sender
+            .Send(Arg.Any<MergeCandidateCreateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new MergeCandidateCreateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<MergeCandidateCreateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+        sender
+            .Send(Arg.Any<MergeCandidateUpdateWireCommand>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                new MergeCandidateUpdateWireCommandHandler(sender, _ids).Handle(
+                    ci.Arg<MergeCandidateUpdateWireCommand>(),
+                    ci.Arg<CancellationToken>()
+                )
+            );
+
+        sender
             .Send(Arg.Any<CreatePartyRoleCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(CreatedId));
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<CreatePartyRoleCommand>());
+                return Result.Success(CreatedId);
+            });
         sender
             .Send(Arg.Any<CreatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(CreatedId));
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<CreatePartyRelationshipCommand>());
+                return Result.Success(CreatedId);
+            });
         sender
             .Send(Arg.Any<CreateMergeCandidateCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(CreatedId));
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<CreateMergeCandidateCommand>());
+                return Result.Success(CreatedId);
+            });
         sender
             .Send(Arg.Any<UpdatePartyRoleCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<UpdatePartyRoleCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<UpdatePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<UpdatePartyRelationshipCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<UpdateMergeCandidateCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<UpdateMergeCandidateCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<DeletePartyRoleCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<DeletePartyRoleCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<DeletePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<DeletePartyRelationshipCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<DeleteMergeCandidateCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success());
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<DeleteMergeCandidateCommand>());
+                return Result.Success();
+            });
         sender
             .Send(Arg.Any<GetPartyRoleByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(
-                Result.Success(
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<GetPartyRoleByIdQuery>());
+                return Result.Success(
                     new PartyRoleResponse(
                         "mapped-encrypted-id",
                         "parent-token",
@@ -251,12 +306,14 @@ public sealed class PartyChildIdBoundaryTests
                         DateTime.UtcNow,
                         null
                     )
-                )
-            );
+                );
+            });
         sender
             .Send(Arg.Any<GetPartyRelationshipByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(
-                Result.Success(
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<GetPartyRelationshipByIdQuery>());
+                return Result.Success(
                     new PartyRelationshipResponse(
                         "mapped-encrypted-id",
                         "source-token",
@@ -267,12 +324,14 @@ public sealed class PartyChildIdBoundaryTests
                         DateTime.UtcNow,
                         null
                     )
-                )
-            );
+                );
+            });
         sender
             .Send(Arg.Any<GetMergeCandidateByIdQuery>(), Arg.Any<CancellationToken>())
-            .Returns(
-                Result.Success(
+            .Returns(ci =>
+            {
+                innerCalls.Add(ci.Arg<GetMergeCandidateByIdQuery>());
+                return Result.Success(
                     new MergeCandidateResponse(
                         "mapped-encrypted-id",
                         "primary-token",
@@ -283,9 +342,8 @@ public sealed class PartyChildIdBoundaryTests
                         DateTime.UtcNow,
                         null
                     )
-                )
-            );
-        sender.ClearReceivedCalls();
+                );
+            });
         return sender;
     }
 
@@ -293,14 +351,14 @@ public sealed class PartyChildIdBoundaryTests
         string resource,
         string action,
         ISender sender,
-        string id,
+        Guid id,
         string first,
         string second
     ) =>
         (resource, action) switch
         {
-            ("role", "read") => new ContactRolesController(sender, _ids).GetById(id),
-            ("role", "create") => new ContactRolesController(sender, _ids).Create(
+            ("role", "read") => new ContactRolesController(sender).GetById(id),
+            ("role", "create") => new ContactRolesController(sender).Create(
                 new CreatePartyRoleRequest
                 {
                     ContactId = first,
@@ -308,7 +366,7 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("role", "update") => new ContactRolesController(sender, _ids).Update(
+            ("role", "update") => new ContactRolesController(sender).Update(
                 id,
                 new UpdatePartyRoleRequest
                 {
@@ -317,11 +375,9 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("role", "delete") => new ContactRolesController(sender, _ids).Delete(id),
-            ("relationship", "read") => new ContactRelationshipsController(sender, _ids).GetById(
-                id
-            ),
-            ("relationship", "create") => new ContactRelationshipsController(sender, _ids).Create(
+            ("role", "delete") => new ContactRolesController(sender).Delete(id),
+            ("relationship", "read") => new ContactRelationshipsController(sender).GetById(id),
+            ("relationship", "create") => new ContactRelationshipsController(sender).Create(
                 new CreatePartyRelationshipRequest
                 {
                     SourceContactId = first,
@@ -330,7 +386,7 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("relationship", "update") => new ContactRelationshipsController(sender, _ids).Update(
+            ("relationship", "update") => new ContactRelationshipsController(sender).Update(
                 id,
                 new UpdatePartyRelationshipRequest
                 {
@@ -340,11 +396,9 @@ public sealed class PartyChildIdBoundaryTests
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
-            ("relationship", "delete") => new ContactRelationshipsController(sender, _ids).Delete(
-                id
-            ),
-            ("merge", "read") => new MergeCandidatesController(sender, _ids).GetById(id),
-            ("merge", "create") => new MergeCandidatesController(sender, _ids).Create(
+            ("relationship", "delete") => new ContactRelationshipsController(sender).Delete(id),
+            ("merge", "read") => new MergeCandidatesController(sender).GetById(id),
+            ("merge", "create") => new MergeCandidatesController(sender).Create(
                 new CreateMergeCandidateRequest
                 {
                     PrimaryContactId = first,
@@ -353,7 +407,7 @@ public sealed class PartyChildIdBoundaryTests
                     MatchScore = 50m,
                 }
             ),
-            ("merge", "update") => new MergeCandidatesController(sender, _ids).Update(
+            ("merge", "update") => new MergeCandidatesController(sender).Update(
                 id,
                 new UpdateMergeCandidateRequest
                 {
@@ -363,7 +417,7 @@ public sealed class PartyChildIdBoundaryTests
                     MatchScore = 50m,
                 }
             ),
-            ("merge", "delete") => new MergeCandidatesController(sender, _ids).Delete(id),
+            ("merge", "delete") => new MergeCandidatesController(sender).Delete(id),
             _ => throw new ArgumentException("Unknown resource/action"),
         };
 }

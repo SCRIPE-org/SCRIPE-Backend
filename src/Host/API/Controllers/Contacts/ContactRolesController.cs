@@ -4,9 +4,7 @@ using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
-using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,12 +26,10 @@ namespace API.Controllers.Contacts;
 public class ContactRolesController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public ContactRolesController(ISender mediator, IIdEncryptionService idEncryption)
+    public ContactRolesController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -45,26 +41,15 @@ public class ContactRolesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? contactId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? contactId = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        Guid? decryptedPartyId = null;
-        if (!string.IsNullOrWhiteSpace(contactId))
-        {
-            if (!TryDecryptId(contactId, out var pid))
-            {
-                return this.ErrorResult(
-                    Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid.")
-                );
-            }
-            decryptedPartyId = pid;
-        }
-
-        var query = new GetPartyRolesQuery(page, pageSize, search, decryptedPartyId);
+        var query = new GetPartyRolesQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -75,16 +60,12 @@ public class ContactRolesController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("contact-roles.view")]
-    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRole ID is invalid.")
-            );
-        }
-
-        var query = new GetPartyRoleByIdQuery(entityId);
+        var query = new GetPartyRoleByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -100,13 +81,8 @@ public class ContactRolesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(request.ContactId, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var command = new CreatePartyRoleCommand(
-            contactId,
+        var command = new ContactRoleCreateWireCommand(
+            request.ContactId,
             request.RoleType,
             request.ValidFrom,
             request.ValidTo
@@ -118,7 +94,7 @@ public class ContactRolesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
@@ -128,41 +104,22 @@ public class ContactRolesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("contact-roles.update")]
     public async Task<IActionResult> Update(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdatePartyRoleRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRole ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.ContactId, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var command = new UpdatePartyRoleCommand(
-            entityId,
-            contactId,
+        var command = new ContactRoleUpdateWireCommand(
+            id,
+            request.ContactId,
             request.RoleType,
             request.ValidFrom,
-            request.ValidTo
-        )
-        {
-            RowVersion = request.RowVersion,
-        };
+            request.ValidTo,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -170,21 +127,14 @@ public class ContactRolesController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("contact-roles.delete")]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRole ID is invalid.")
-            );
-        }
-
-        var command = new DeletePartyRoleCommand(entityId);
+        var command = new DeletePartyRoleCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    private bool TryDecryptId(string? token, out Guid contactId) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

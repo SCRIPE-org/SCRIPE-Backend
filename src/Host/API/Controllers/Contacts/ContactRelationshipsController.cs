@@ -4,10 +4,7 @@ using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
-using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,12 +26,10 @@ namespace API.Controllers.Contacts;
 public class ContactRelationshipsController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public ContactRelationshipsController(ISender mediator, IIdEncryptionService idEncryption)
+    public ContactRelationshipsController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -46,26 +41,15 @@ public class ContactRelationshipsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? contactId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? contactId = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        Guid? decryptedPartyId = null;
-        if (!string.IsNullOrWhiteSpace(contactId))
-        {
-            if (!TryDecryptId(contactId, out var pid))
-            {
-                return this.ErrorResult(
-                    Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid.")
-                );
-            }
-            decryptedPartyId = pid;
-        }
-
-        var query = new GetPartyRelationshipsQuery(page, pageSize, search, decryptedPartyId);
+        var query = new GetPartyRelationshipsQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -76,16 +60,12 @@ public class ContactRelationshipsController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("contact-relationships.view")]
-    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRelationship ID is invalid.")
-            );
-        }
-
-        var query = new GetPartyRelationshipByIdQuery(entityId);
+        var query = new GetPartyRelationshipByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -101,23 +81,9 @@ public class ContactRelationshipsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(request.SourceContactId, out var sourceContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Source Contact ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.TargetContactId, out var targetContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Target Contact ID is invalid.")
-            );
-        }
-
-        var command = new CreatePartyRelationshipCommand(
-            sourceContactId,
-            targetContactId,
+        var command = new ContactRelationshipCreateWireCommand(
+            request.SourceContactId,
+            request.TargetContactId,
             request.RelationshipType,
             request.ValidFrom,
             request.ValidTo
@@ -129,7 +95,7 @@ public class ContactRelationshipsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
@@ -139,51 +105,23 @@ public class ContactRelationshipsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("contact-relationships.update")]
     public async Task<IActionResult> Update(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdatePartyRelationshipRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRelationship ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.SourceContactId, out var sourceContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Source Contact ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptId(request.TargetContactId, out var targetContactId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Target Contact ID is invalid.")
-            );
-        }
-
-        var command = new UpdatePartyRelationshipCommand(
-            entityId,
-            sourceContactId,
-            targetContactId,
+        var command = new ContactRelationshipUpdateWireCommand(
+            id,
+            request.SourceContactId,
+            request.TargetContactId,
             request.RelationshipType,
             request.ValidFrom,
-            request.ValidTo
-        )
-        {
-            RowVersion = request.RowVersion,
-        };
+            request.ValidTo,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -191,21 +129,14 @@ public class ContactRelationshipsController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("contact-relationships.delete")]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "ContactRelationship ID is invalid.")
-            );
-        }
-
-        var command = new DeletePartyRelationshipCommand(entityId);
+        var command = new DeletePartyRelationshipCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    private bool TryDecryptId(string? token, out Guid contactId) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

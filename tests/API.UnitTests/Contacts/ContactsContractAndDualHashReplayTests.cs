@@ -3,9 +3,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using API.Controllers.Contacts;
+using API.Extensions;
+using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 
@@ -13,7 +17,8 @@ namespace API.UnitTests.Contacts;
 
 /// <summary>
 /// Regression tests locking Contacts API contracts:
-/// R-01 hyphenated FLS resource keys, R-03 strict 128-char non-GUID ID parser across controllers,
+/// R-01 hyphenated FLS resource keys, R-03 EncryptedGuidModelBinder route/query binding +
+/// ISender-only controllers + strict 128-char Application-layer body ID resolution,
 /// ADR-P03-08 retirement of untyped POST /api/v1/contacts, and N2-02-V11 dual-hash receipt replay.
 /// </summary>
 public sealed class ContactsContractAndDualHashReplayTests
@@ -27,6 +32,17 @@ public sealed class ContactsContractAndDualHashReplayTests
         "contact-relationships",
         "contact-points",
         "merge-candidates",
+    ];
+
+    private static readonly Type[] AllContactsControllers =
+    [
+        typeof(ContactsController),
+        typeof(PersonProfilesController),
+        typeof(OrganizationProfilesController),
+        typeof(ContactRolesController),
+        typeof(ContactRelationshipsController),
+        typeof(ContactPointsController),
+        typeof(MergeCandidatesController),
     ];
 
     [Fact]
@@ -71,43 +87,164 @@ public sealed class ContactsContractAndDualHashReplayTests
     }
 
     [Fact]
-    public async Task All_Seven_Contacts_Controllers_Reject_PlaintextGuid_And_Oversized_Tokens()
+    public void All_Seven_Contacts_Controllers_Inject_Only_ISender_And_Bind_Ids_With_EncryptedGuidModelBinder()
     {
-        var sender = Substitute.For<AstraFlow.Mediator.ISender>();
+        foreach (var controller in AllContactsControllers)
+        {
+            var constructors = controller.GetConstructors(
+                BindingFlags.Public | BindingFlags.Instance
+            );
+            var ctor = Assert.Single(constructors);
+            var ctorParam = Assert.Single(ctor.GetParameters());
+            Assert.Equal(typeof(ISender), ctorParam.ParameterType);
+
+            var fields = controller.GetFields(
+                BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance
+            );
+            Assert.DoesNotContain(fields, f => f.FieldType == typeof(IIdEncryptionService));
+
+            var actions = controller
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Where(m => !m.IsSpecialName && m.GetCustomAttribute<NonActionAttribute>() is null);
+
+            foreach (var action in actions)
+            {
+                foreach (var param in action.GetParameters())
+                {
+                    if (param.ParameterType == typeof(Guid) || param.ParameterType == typeof(Guid?))
+                    {
+                        var binder = param.GetCustomAttribute<ModelBinderAttribute>();
+                        Assert.True(
+                            binder?.BinderType == typeof(EncryptedGuidModelBinder),
+                            $"{controller.Name}.{action.Name} param '{param.Name}' must use [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]."
+                        );
+                    }
+                    else if (
+                        param.ParameterType == typeof(string)
+                        && (
+                            string.Equals(param.Name, "id", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(
+                                param.Name,
+                                "contactId",
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
+                    )
+                    {
+                        Assert.Fail(
+                            $"{controller.Name}.{action.Name} param '{param.Name}' must not bind raw string IDs."
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task All_Contacts_Wire_Handlers_Reject_PlaintextGuid_And_Oversized_Tokens_Before_Inner_Dispatch()
+    {
+        var sender = Substitute.For<ISender>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var localizer = Substitute.For<Core.Application.Localization.ILocalizer>();
         var rawGuid = Guid.NewGuid().ToString();
-        var oversized = new string('A', 129);
+        var oversized = new string('A', EncryptedGuidModelBinder.MaxEncryptedReferenceLength + 1);
         ids.TryDecrypt("empty-token").Returns(Guid.Empty);
 
-        var controllers = new (string Name, Func<string, Task<IActionResult>> GetById)[]
+        var handlers = new (string Name, Func<string, Task<Result>> Invoke)[]
         {
-            ("Contacts", id => new ContactsController(sender, ids).GetById(id)),
-            ("PersonProfiles", id => new PersonProfilesController(sender, ids).GetById(id)),
             (
-                "OrganizationProfiles",
-                id => new OrganizationProfilesController(sender, ids).GetById(id)
+                "ContactUpdate",
+                async token =>
+                    await new ContactUpdateWireCommandHandler(sender, ids).Handle(
+                        new ContactUpdateWireCommand(
+                            Guid.NewGuid(),
+                            ContactType.Person,
+                            "Test",
+                            token,
+                            null
+                        ),
+                        CancellationToken.None
+                    )
             ),
-            ("ContactRoles", id => new ContactRolesController(sender, ids).GetById(id)),
             (
-                "ContactRelationships",
-                id => new ContactRelationshipsController(sender, ids).GetById(id)
+                "PersonProfileCreate",
+                async token =>
+                    await new PersonProfileCreateWireCommandHandler(sender, ids).Handle(
+                        new PersonProfileCreateWireCommand(token, "A", "B", null, false),
+                        CancellationToken.None
+                    )
             ),
             (
-                "ContactPoints",
-                id => new ContactPointsController(sender, ids, localizer).GetById(id)
+                "OrganizationProfileCreate",
+                async token =>
+                    await new OrganizationProfileCreateWireCommandHandler(sender, ids).Handle(
+                        new OrganizationProfileCreateWireCommand(token, "Org", null),
+                        CancellationToken.None
+                    )
             ),
-            ("MergeCandidates", id => new MergeCandidatesController(sender, ids).GetById(id)),
+            (
+                "ContactRoleCreate",
+                async token =>
+                    await new ContactRoleCreateWireCommandHandler(sender, ids).Handle(
+                        new ContactRoleCreateWireCommand(
+                            token,
+                            PartyRoleType.Payer,
+                            DateTime.UtcNow,
+                            null
+                        ),
+                        CancellationToken.None
+                    )
+            ),
+            (
+                "ContactRelationshipCreate",
+                async token =>
+                    await new ContactRelationshipCreateWireCommandHandler(sender, ids).Handle(
+                        new ContactRelationshipCreateWireCommand(
+                            token,
+                            token,
+                            PartyRelationshipType.Guardian,
+                            DateTime.UtcNow,
+                            null
+                        ),
+                        CancellationToken.None
+                    )
+            ),
+            (
+                "ContactPointCreate",
+                async token =>
+                    await new ContactPointCreateWireCommandHandler(sender, ids).Handle(
+                        new ContactPointCreateWireCommand(
+                            token,
+                            ContactPointType.Email,
+                            "test@scripe.test",
+                            true
+                        ),
+                        CancellationToken.None
+                    )
+            ),
+            (
+                "MergeCandidateCreate",
+                async token =>
+                    await new MergeCandidateCreateWireCommandHandler(sender, ids).Handle(
+                        new MergeCandidateCreateWireCommand(
+                            token,
+                            token,
+                            MergeCandidateStatus.Pending,
+                            50m,
+                            null
+                        ),
+                        CancellationToken.None
+                    )
+            ),
         };
 
-        foreach (var (name, getById) in controllers)
+        foreach (var (name, invoke) in handlers)
         {
             foreach (var bad in new[] { "   ", rawGuid, oversized, "empty-token" })
             {
-                var res = Assert.IsType<ObjectResult>(await getById(bad));
+                var res = await invoke(bad);
                 Assert.True(
-                    res.StatusCode == 404,
-                    $"{name}Controller.GetById must return 404 for rejected token '{bad}'."
+                    res.IsFailure && res.Error.Code == ErrorCodes.InvalidId,
+                    $"{name} must fail with ErrorCodes.InvalidId for rejected token '{bad}'."
                 );
             }
         }

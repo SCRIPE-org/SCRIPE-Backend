@@ -4,9 +4,7 @@ using AstraFlow.Mediator;
 using Contacts.Application.Commands;
 using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
-using Core.Application.Abstractions;
 using Core.Application.Authorization;
-using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,12 +26,10 @@ namespace API.Controllers.Contacts;
 public class OrganizationProfilesController : ControllerBase
 {
     private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
 
-    public OrganizationProfilesController(ISender mediator, IIdEncryptionService idEncryption)
+    public OrganizationProfilesController(ISender mediator)
     {
         _mediator = mediator;
-        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -45,26 +41,15 @@ public class OrganizationProfilesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? contactId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? contactId = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        Guid? decryptedPartyId = null;
-        if (!string.IsNullOrWhiteSpace(contactId))
-        {
-            if (!TryDecryptRouteId(contactId, out var pid))
-            {
-                return this.ErrorResult(
-                    Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid.")
-                );
-            }
-            decryptedPartyId = pid;
-        }
-
-        var query = new GetPartyOrganizationsQuery(page, pageSize, search, decryptedPartyId);
+        var query = new GetPartyOrganizationsQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -75,16 +60,12 @@ public class OrganizationProfilesController : ControllerBase
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("organization-profiles.view")]
-    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Contact Organization ID is invalid.")
-            );
-        }
-
-        var query = new GetPartyOrganizationByIdQuery(entityId);
+        var query = new GetPartyOrganizationByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -100,13 +81,8 @@ public class OrganizationProfilesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptContactId(request.ContactId, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var command = new CreatePartyOrganizationCommand(
-            contactId,
+        var command = new OrganizationProfileCreateWireCommand(
+            request.ContactId,
             request.LegalName,
             request.TaxId
         );
@@ -117,7 +93,7 @@ public class OrganizationProfilesController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var encryptedId = _idEncryption.Encrypt(result.Value);
+        var encryptedId = result.Value;
         return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
     }
 
@@ -127,40 +103,21 @@ public class OrganizationProfilesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("organization-profiles.update")]
     public async Task<IActionResult> Update(
-        string id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdatePartyOrganizationRequest request,
         CancellationToken ct = default
     )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Contact Organization ID is invalid.")
-            );
-        }
-
-        if (!TryDecryptContactId(request.ContactId, out var contactId))
-        {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Contact ID is invalid."));
-        }
-
-        var command = new UpdatePartyOrganizationCommand(
-            entityId,
-            contactId,
+        var command = new OrganizationProfileUpdateWireCommand(
+            id,
+            request.ContactId,
             request.LegalName,
-            request.TaxId
-        )
-        {
-            RowVersion = request.RowVersion,
-        };
+            request.TaxId,
+            request.RowVersion
+        );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -168,24 +125,14 @@ public class OrganizationProfilesController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("organization-profiles.delete")]
-    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default
+    )
     {
-        if (!TryDecryptRouteId(id, out var entityId))
-        {
-            return this.ErrorResult(
-                Error.NotFound(ErrorCodes.InvalidId, "Contact Organization ID is invalid.")
-            );
-        }
-
-        var command = new DeletePartyOrganizationCommand(entityId);
+        var command = new DeletePartyOrganizationCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
-
-    private bool TryDecryptRouteId(string? token, out Guid id) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out id);
-
-    private bool TryDecryptContactId(string? token, out Guid contactId) =>
-        ContactsRouteIdParser.TryDecryptId(_idEncryption, token, out contactId);
 }

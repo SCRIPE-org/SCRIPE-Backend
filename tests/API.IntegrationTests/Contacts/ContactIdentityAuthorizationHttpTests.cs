@@ -521,9 +521,37 @@ public sealed class PartyIdentityAuthorizationHttpTests
 
             using var response = await _client.SendAsync(request);
             var body = await response.Content.ReadAsStringAsync();
-            response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
-            using var json = System.Text.Json.JsonDocument.Parse(body);
-            json.RootElement.GetProperty("errorCode").GetString().Should().Be(ErrorCodes.InvalidId);
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+            body.Should().Contain("Invalid encrypted Guid ID.");
+            _factory.DispatchState.Calls.Should().Be(callsBefore);
+        }
+    }
+
+    [Fact]
+    public async Task ContactPointQueryContactId_RejectsMalformedRawOrOversizedBeforeDispatch()
+    {
+        foreach (
+            var contactId in new[]
+            {
+                "not-an-encrypted-id",
+                Guid.NewGuid().ToString(),
+                new string('x', 129),
+            }
+        )
+        {
+            var callsBefore = _factory.DispatchState.Calls;
+            using var request = AuthenticatedRequest(
+                HttpMethod.Get,
+                $"/api/v1/contact-points?contactId={Uri.EscapeDataString(contactId)}",
+                "contact-points.view"
+            );
+            request.Headers.Add("X-Test-Dispatch", "contactpoint-invalid-query");
+            request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
+
+            using var response = await _client.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+            body.Should().Contain("Invalid encrypted Guid ID.");
             _factory.DispatchState.Calls.Should().Be(callsBefore);
         }
     }
@@ -1105,7 +1133,8 @@ public sealed class PartyIdentityAuthorizationHttpTests
 
     private sealed class PartyHttpUnusedSender(
         PartyHttpDispatchState state,
-        IHttpContextAccessor accessor
+        IHttpContextAccessor accessor,
+        IIdEncryptionService idEncryption
     ) : ISender
     {
         public Task<TResponse> Send<TResponse>(
@@ -1113,6 +1142,12 @@ public sealed class PartyIdentityAuthorizationHttpTests
             CancellationToken cancellationToken
         )
         {
+            var wireDispatch = TryDispatchWireCommand(request, cancellationToken);
+            if (wireDispatch is not null)
+            {
+                return wireDispatch;
+            }
+
             Interlocked.Increment(ref state.Calls);
             var testDispatch = accessor.HttpContext?.Request.Headers["X-Test-Dispatch"].ToString();
             if (testDispatch == "quota-error" && request is CreatePersonCommand)
@@ -1315,6 +1350,75 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 "Authorization refusal must prevent mediator dispatch."
             );
         }
+
+        private Task<TResponse>? TryDispatchWireCommand<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken ct
+        ) =>
+            request switch
+            {
+                OrganizationCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new OrganizationCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                PersonCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new PersonCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                ContactUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new ContactUpdateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                PersonProfileCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new PersonProfileCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                PersonProfileUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new PersonProfileUpdateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                OrganizationProfileCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new OrganizationProfileCreateWireCommandHandler(this, idEncryption).Handle(
+                        cmd,
+                        ct
+                    )
+                ),
+                OrganizationProfileUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new OrganizationProfileUpdateWireCommandHandler(this, idEncryption).Handle(
+                        cmd,
+                        ct
+                    )
+                ),
+                ContactRoleCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new ContactRoleCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                ContactRoleUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new ContactRoleUpdateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                ContactRelationshipCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new ContactRelationshipCreateWireCommandHandler(this, idEncryption).Handle(
+                        cmd,
+                        ct
+                    )
+                ),
+                ContactRelationshipUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new ContactRelationshipUpdateWireCommandHandler(this, idEncryption).Handle(
+                        cmd,
+                        ct
+                    )
+                ),
+                ContactPointCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new ContactPointCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                ContactPointUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new ContactPointUpdateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                MergeCandidateCreateWireCommand cmd => CastAsync<Result<string>, TResponse>(
+                    new MergeCandidateCreateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                MergeCandidateUpdateWireCommand cmd => CastAsync<Result, TResponse>(
+                    new MergeCandidateUpdateWireCommandHandler(this, idEncryption).Handle(cmd, ct)
+                ),
+                _ => null,
+            };
+
+        private static async Task<TResponse> CastAsync<TSource, TResponse>(Task<TSource> task) =>
+            (TResponse)(object)(await task)!;
 
         private async Task<TResponse> DispatchLegacyCreate<TResponse>(
             CreateContactCommand command,
