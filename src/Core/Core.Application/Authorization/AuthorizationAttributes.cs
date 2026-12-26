@@ -68,7 +68,7 @@ public sealed class PluginTokenOnlyAttribute : AuthorizeAttribute
 }
 
 /// <summary>
-/// Allow both admin and user authentication
+/// Allow both operational user and customer account authentication
 /// </summary>
 public class AuthenticatedAttribute : AuthorizeAttribute
 {

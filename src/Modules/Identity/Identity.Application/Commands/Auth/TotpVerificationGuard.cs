@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Shared TOTP verification guard enforcing <c>VerificationWindow(1, 1)</c>,
 /// distributed monotonic time-step tracking (<c>auth:totp-step:{principalType}:{id}</c>, 180s TTL),
-/// and 180-second persisted code-hash replay protection across all admin and user TOTP entrypoints.
+/// and 180-second persisted code-hash replay protection across all user and customer account TOTP entrypoints.
 /// </summary>
 public static class TotpVerificationGuard
 {

@@ -84,7 +84,7 @@ public sealed partial class RefreshTokenCommandHandler
     }
 
     /// <summary>
-    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for users or customer accounts.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,

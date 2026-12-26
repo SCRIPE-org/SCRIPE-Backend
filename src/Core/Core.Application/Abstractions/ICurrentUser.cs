@@ -8,7 +8,7 @@ namespace Core.Application.Abstractions;
 public interface ICurrentUser
 {
     /// <summary>
-    /// User or Admin ID
+    /// User or CustomerAccount ID
     /// </summary>
     Guid? Id { get; }
 

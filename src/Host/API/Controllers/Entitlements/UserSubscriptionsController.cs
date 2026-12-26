@@ -56,7 +56,8 @@ public class UserSubscriptionsController : ControllerBase
     /// <summary>Resolve the tenant ID from JWT context, encrypt it for handler consumption.</summary>
     private string GetEncryptedTenantId()
     {
-        var tenantId = _currentUser.EffectiveTenantId
+        var tenantId =
+            _currentUser.EffectiveTenantId
             ?? throw new UnauthorizedAccessException("No tenant context available.");
         return _enc.Encrypt(tenantId);
     }
@@ -68,7 +69,7 @@ public class UserSubscriptionsController : ControllerBase
     /// <summary>
     /// End-user self-service subscribe: creates a PendingPayment subscription.
     /// The subscription is activated by the Stripe Connect webhook after payment.
-    /// Requires a regular user JWT (not admin) — tenantId is derived from the JWT claim.
+    /// Requires a CustomerAccount JWT ([CustomerAccountOnly]) — tenantId is derived from the JWT claim.
     /// </summary>
     [HttpPost("self-subscribe")]
     [CustomerAccountOnly]

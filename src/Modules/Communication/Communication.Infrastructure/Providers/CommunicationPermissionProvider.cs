@@ -118,7 +118,7 @@ public sealed class CommunicationPermissionProvider : IModulePermissionProvider
             new PermissionDefinition(
                 "emails",
                 "create",
-                "Compose and send manual emails to admins or users.",
+                "Compose and send manual emails to users or customer accounts.",
                 "تأليف وإرسال رسائل بريد إلكتروني يدوياً للمشرفين أو المستخدمين.",
                 "Send Email",
                 "إرسال بريد إلكتروني",
