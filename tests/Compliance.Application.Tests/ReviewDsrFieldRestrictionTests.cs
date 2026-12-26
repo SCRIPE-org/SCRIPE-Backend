@@ -77,6 +77,53 @@ public sealed class ReviewDsrFieldRestrictionTests
         new(DsrId, true, ReviewingUserId, resolution);
 
     [Theory]
+    [InlineData("compliance_dsr", "Notes")]
+    [InlineData("ComplianceDsr", "StatusHistory.Notes")]
+    [InlineData("compliance_dsr", "Resolution")]
+    [InlineData("compliance_dsr", "Reason")]
+    public async Task RestrictedCancellation_RejectsReasonBeforeChangingHistory(
+        string resource,
+        string field
+    )
+    {
+        _restrictions[resource] = [field];
+        var handler = new CancelDsrCommandHandler(_dsrRepo, _uow, _currentUser);
+        var command = new CancelDsrCommand(DsrId, ReviewingUserId, "private reason");
+
+        var result = await handler.Handle(command, default);
+
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        error.Message.Should().NotContain("private reason");
+        _dsr.Status.Should().Be(DsrStatus.Pending);
+        _dsr.StatusHistory.Should().BeEmpty();
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, null, "Cancelled")]
+    [InlineData(false, "requested by subject", "requested by subject")]
+    public async Task Cancellation_AllowsSystemNoteOrAuthorizedReason(
+        bool restrictNotes,
+        string? reason,
+        string expected
+    )
+    {
+        if (restrictNotes)
+            _restrictions["compliance_dsr"] = ["Notes"];
+        var handler = new CancelDsrCommandHandler(_dsrRepo, _uow, _currentUser);
+        var command = new CancelDsrCommand(DsrId, ReviewingUserId, reason);
+
+        (await handler.Handle(command, default)).ShouldBeSuccess();
+
+        _dsr.Status.Should().Be(DsrStatus.Cancelled);
+        var entry = _dsr.StatusHistory.Single();
+        entry.Notes.Should().Be(expected);
+        entry.ChangedByUserId.Should().Be(ReviewingUserId);
+        await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
     [InlineData("compliance_dsr", "Resolution")]
     [InlineData("compliancedsr", "Resolution")]
     [InlineData("COMPLIANCE_DSR", "resolution")]

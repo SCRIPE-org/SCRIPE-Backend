@@ -56,11 +56,13 @@ public sealed class UpdateDataInventoryCommandHandler(
         if (
             FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields)
             || (
-                fields.Contains(nameof(request.IsErasable))
+                request.IsErasable.HasValue
+                && fields.Contains(nameof(request.IsErasable))
                 && item.IsAnonymizedOnErasure != request.IsErasable
             )
             || (
-                fields.Contains(nameof(request.IsExportable))
+                request.IsExportable.HasValue
+                && fields.Contains(nameof(request.IsExportable))
                 && item.IsIncludedInExport != request.IsExportable
             )
         )
@@ -71,17 +73,25 @@ public sealed class UpdateDataInventoryCommandHandler(
             );
         }
 
-        item.ModuleName = request.ModuleName;
-        item.EntityName = request.EntityName;
-        item.FieldName = request.FieldName;
-        item.DataCategory = request.Category;
-        if (!fields.Contains(nameof(request.Description)))
+        // GetByIdAsync returns a tracked row. DbSet.Update would also write stale
+        // protected values if another editor changed them after this read.
+        if (!fields.Contains(nameof(request.ModuleName)))
+            item.ModuleName = request.ModuleName;
+        if (!fields.Contains(nameof(request.EntityName)))
+            item.EntityName = request.EntityName;
+        if (!fields.Contains(nameof(request.FieldName)))
+            item.FieldName = request.FieldName;
+        if (!fields.Contains(nameof(request.Category)))
+            item.DataCategory = request.Category;
+        if (!request.DescriptionOmitted && !fields.Contains(nameof(request.Description)))
             item.Description = request.Description;
-        item.IsAnonymizedOnErasure = request.IsErasable;
-        item.IsIncludedInExport = request.IsExportable;
-        item.LegalBasis = request.LegalBasis;
+        if (request.IsErasable is bool erase && !fields.Contains(nameof(request.IsErasable)))
+            item.IsAnonymizedOnErasure = erase;
+        if (request.IsExportable is bool export && !fields.Contains(nameof(request.IsExportable)))
+            item.IsIncludedInExport = export;
+        if (!fields.Contains(nameof(request.LegalBasis)))
+            item.LegalBasis = request.LegalBasis;
 
-        repository.Update(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
