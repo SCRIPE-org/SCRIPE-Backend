@@ -22,4 +22,22 @@ public sealed class StaffMemberAuditRedactionMetadataTests
             $"StaffMember.{propertyName} must not be copied into entity-change audit payloads."
         );
     }
+
+    [Fact]
+    public void Staff_personal_record_sensitive_fields_are_marked_for_audit_redaction()
+    {
+        AssertPersonalRecordRedacted(nameof(StaffPersonalRecord.DateOfBirth));
+        AssertPersonalRecordRedacted(nameof(StaffPersonalRecord.BankName));
+        AssertPersonalRecordRedacted(nameof(StaffPersonalRecord.MedicalRestrictions));
+    }
+
+    private static void AssertPersonalRecordRedacted(string propertyName)
+    {
+        var property = typeof(StaffPersonalRecord).GetProperty(propertyName);
+        Assert.NotNull(property);
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
+            $"StaffPersonalRecord.{propertyName} must not be copied into entity-change audit payloads."
+        );
+    }
 }

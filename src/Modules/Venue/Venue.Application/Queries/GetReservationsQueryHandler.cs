@@ -74,22 +74,12 @@ public sealed class GetReservationsQueryHandler
             var decrypted = _idEncryption.TryDecrypt(request.CustomerPartyId);
             if (!decrypted.HasValue || decrypted == Guid.Empty)
             {
-                if (Guid.TryParse(request.CustomerPartyId, out var parsedGuid))
-                {
-                    customerPartyId = parsedGuid;
-                }
-                else
-                {
-                    return Error.Validation(
-                        ErrorCodes.InvalidFormat,
-                        _l["entity.invalidId", new { entity = _l.Entity("party") }]
-                    );
-                }
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                );
             }
-            else
-            {
-                customerPartyId = decrypted.Value;
-            }
+            customerPartyId = decrypted.Value;
         }
 
         var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;

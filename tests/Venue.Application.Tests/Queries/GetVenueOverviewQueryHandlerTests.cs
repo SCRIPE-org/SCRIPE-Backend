@@ -309,4 +309,34 @@ public sealed class GetVenueOverviewQueryHandlerTests
         dto.ResourceActivity[0].CustomerDisplayName.Should().Be("Mohamed Salah");
         dto.ResourceActivity[0].ReservationNumber.Should().Be("RES-ACTIVE-SALAH");
     }
+
+    [Fact]
+    public async Task Handle_ShouldRejectRawFacilityGuid_WhenDecryptionFails()
+    {
+        var strictIds = Substitute.For<IIdEncryptionService>();
+        strictIds.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
+
+        var strictHandler = new GetVenueOverviewQueryHandler(
+            _facilities,
+            _profiles,
+            _resources,
+            _reservations,
+            strictIds,
+            _currentUser,
+            _clock,
+            _localizer,
+            FacilityOperationalScopeGuardTestDouble.Allow()
+        );
+
+        var result = await strictHandler.Handle(
+            new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await _facilities
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
 }

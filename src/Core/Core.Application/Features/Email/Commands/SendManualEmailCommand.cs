@@ -168,9 +168,16 @@ public sealed class SendManualEmailCommandHandler
             }
         }
 
-        Guid? recipientId = !string.IsNullOrEmpty(request.RecipientId)
-            ? _idEncryption.TryDecrypt(request.RecipientId)
-            : null;
+        Guid? recipientId = null;
+        if (!string.IsNullOrWhiteSpace(request.RecipientId))
+        {
+            var decryptedRecipientId = _idEncryption.TryDecrypt(request.RecipientId.Trim());
+            if (!decryptedRecipientId.HasValue || decryptedRecipientId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid recipient identifier.");
+            }
+            recipientId = decryptedRecipientId.Value;
+        }
 
         var subject = request.Subject;
         var body = request.Body;
@@ -217,7 +224,8 @@ public sealed class SendManualEmailCommandHandler
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
 
-        var scheduledAt = request.ScheduledAt
+        var scheduledAt =
+            request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
         var logEntry = new SentEmailLog

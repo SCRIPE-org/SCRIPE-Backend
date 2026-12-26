@@ -3,9 +3,11 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Features.Notification.Commands;
 using Core.Application.Features.Notification.Queries;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Features.Notification.Queries;
 using Microsoft.AspNetCore.Mvc;
@@ -135,12 +137,35 @@ public sealed class NotificationsController : ControllerBase
     [HttpPost("send")]
     [PermissionRequired("notifications.create")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> SendNotification([FromBody] SendNotificationRequest request)
     {
-        // Decrypt encrypted UserId from frontend
+        // Decrypt encrypted UserId and TenantId from frontend; fail closed on invalid tokens.
         Guid? userId = null;
-        if (!string.IsNullOrEmpty(request.UserId))
-            userId = _idEncryption.TryDecrypt(request.UserId);
+        if (!string.IsNullOrWhiteSpace(request.UserId))
+        {
+            var decryptedUserId = _idEncryption.TryDecrypt(request.UserId.Trim());
+            if (!decryptedUserId.HasValue || decryptedUserId.Value == Guid.Empty)
+            {
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid user identifier.")
+                );
+            }
+            userId = decryptedUserId.Value;
+        }
+
+        Guid? tenantId = null;
+        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        {
+            var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId.Trim());
+            if (!decryptedTenantId.HasValue || decryptedTenantId.Value == Guid.Empty)
+            {
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid tenant identifier.")
+                );
+            }
+            tenantId = decryptedTenantId.Value;
+        }
 
         var result = await _mediator.Send(
             new SendNotificationCommand(
@@ -148,7 +173,7 @@ public sealed class NotificationsController : ControllerBase
                 request.Body,
                 request.Target,
                 userId,
-                request.TenantId,
+                tenantId,
                 request.Type,
                 request.Category,
                 request.ActionUrl,

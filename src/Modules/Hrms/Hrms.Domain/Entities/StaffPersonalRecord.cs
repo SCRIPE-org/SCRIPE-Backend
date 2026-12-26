@@ -18,6 +18,7 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid StaffMemberId { get; set; }
 
     // ── Personal & Demographics ──────────────────────────────
+    [AuditRedacted]
     public DateTime? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public string? Nationality { get; set; }
@@ -46,6 +47,7 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public int DependentsCount { get; set; }
 
     // ── Banking & Disbursement References ────────────────────
+    [AuditRedacted]
     public string? BankName { get; set; }
 
     [AuditRedacted]
@@ -61,5 +63,7 @@ public class StaffPersonalRecord : AuditableEntity<Guid>, ITenantAwareEntity
     public MedicalFitnessStatus MedicalFitnessStatus { get; set; } =
         MedicalFitnessStatus.NotSpecified;
     public DateTime? MedicalCertificateExpiryDate { get; set; }
+
+    [AuditRedacted]
     public string? MedicalRestrictions { get; set; }
 }

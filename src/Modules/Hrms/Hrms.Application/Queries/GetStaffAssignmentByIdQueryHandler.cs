@@ -133,13 +133,6 @@ public sealed class GetStaffAssignmentByIdQueryHandler
         }
 
         var decrypted = _idEncryption.TryDecrypt(rawOrEncrypted);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            return decrypted.Value;
-        }
-
-        return Guid.TryParse(rawOrEncrypted.Trim(), out var parsed) && parsed != Guid.Empty
-            ? parsed
-            : null;
+        return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted.Value : null;
     }
 }
