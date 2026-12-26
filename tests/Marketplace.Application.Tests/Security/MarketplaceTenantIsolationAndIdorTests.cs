@@ -291,7 +291,10 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         devRepo
             .GetByTenantIdAsync(TenantB, Arg.Any<CancellationToken>())
             .Returns((DeveloperProfile?)null);
-        devRepo.GetByIdAsync(profileA.Id, Arg.Any<CancellationToken>()).Returns(profileA);
+        // Mirror StrictTenant EF/DB-RLS platform scope where GetByIdAsync returns null when CurrentTenantId is null.
+        devRepo
+            .GetByIdAsync(profileA.Id, Arg.Any<CancellationToken>())
+            .Returns((DeveloperProfile?)null);
         subRepo
             .GetByIdWithDetailsAsync(submissionA.Id, Arg.Any<CancellationToken>())
             .Returns(submissionA);
@@ -329,7 +332,16 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         crossDetail.IsFailure.Should().BeTrue();
         crossDetail.Error.Type.Should().Be(ErrorType.NotFound);
 
-        // Fallback lookup when navigation property DeveloperProfile is not loaded
+        var anonDetail = await new GetAppSubmissionByIdQueryHandler(
+            subRepo,
+            devRepo,
+            enc,
+            CreateUser(null)
+        ).Handle(new GetAppSubmissionByIdQuery(submissionA.Id), CancellationToken.None);
+        anonDetail.IsFailure.Should().BeTrue();
+        anonDetail.Error.Type.Should().Be(ErrorType.NotFound);
+
+        // DeveloperProfile navigation is intentionally not joined by GetByIdWithDetailsAsync
         listingA.DeveloperProfile = null!;
         var ownerDetail = await new GetAppSubmissionByIdQueryHandler(
             subRepo,
@@ -346,6 +358,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             CreateUser(null, isSystemProtectedAdmin: true)
         ).Handle(new GetAppSubmissionByIdQuery(submissionA.Id), CancellationToken.None);
         platformDetail.IsSuccess.Should().BeTrue();
+        await devRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -401,5 +414,237 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         owner.IsSuccess.Should().BeTrue();
         await subRepo.Received(1).AddAsync(Arg.Any<AppSubmission>(), Arg.Any<CancellationToken>());
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin()
+    {
+        var profile = CreateProfile(TenantA);
+        var submission = new AppSubmission
+        {
+            Id = Guid.NewGuid(),
+            AppListingId = Guid.NewGuid(),
+            Status = SubmissionStatus.Submitted,
+            ReviewTask = new AppReviewTask { Id = Guid.NewGuid() },
+        };
+        var devRepo = Substitute.For<IDeveloperProfileRepository>();
+        var subRepo = Substitute.For<IAppSubmissionRepository>();
+        var taskRepo = Substitute.For<IAppReviewTaskRepository>();
+        var listingRepo = Substitute.For<IAppListingRepository>();
+        var uow = Substitute.For<IMarketplaceUnitOfWork>();
+        var events = Substitute.For<IDomainEventPublisher>();
+        devRepo.GetByIdAsync(profile.Id, Arg.Any<CancellationToken>()).Returns(profile);
+        subRepo
+            .GetByIdWithDetailsAsync(submission.Id, Arg.Any<CancellationToken>())
+            .Returns(submission);
+        listingRepo
+            .GetByIdAsync(submission.AppListingId, Arg.Any<CancellationToken>())
+            .Returns(new AppListing { Id = submission.AppListingId });
+        var tenantAdmin = CreateUser(TenantA, isSystemProtectedAdmin: false);
+        var platformAdmin = CreateUser(null, isSystemProtectedAdmin: true);
+
+        (
+            await new VerifyDeveloperCommandHandler(devRepo, tenantAdmin, uow).Handle(
+                new VerifyDeveloperCommand(profile.Id),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await new ApproveSubmissionCommandHandler(
+                subRepo,
+                taskRepo,
+                listingRepo,
+                tenantAdmin,
+                uow,
+                events
+            ).Handle(new ApproveSubmissionCommand(submission.Id, "ok"), CancellationToken.None)
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await new RejectSubmissionCommandHandler(
+                subRepo,
+                taskRepo,
+                tenantAdmin,
+                uow,
+                events
+            ).Handle(new RejectSubmissionCommand(submission.Id, "no"), CancellationToken.None)
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await new RequestRevisionsCommandHandler(subRepo, taskRepo, tenantAdmin, uow).Handle(
+                new RequestRevisionsCommand(submission.Id, "fix"),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        (
+            await new VerifyDeveloperCommandHandler(devRepo, platformAdmin, uow).Handle(
+                new VerifyDeveloperCommand(profile.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await new ApproveSubmissionCommandHandler(
+                subRepo,
+                taskRepo,
+                listingRepo,
+                platformAdmin,
+                uow,
+                events
+            ).Handle(new ApproveSubmissionCommand(submission.Id, "ok"), CancellationToken.None)
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task GlobalCategoryMutations_RejectTenantAdmins_AndAllowPlatformAdmin()
+    {
+        var category = new AppCategory
+        {
+            Id = Guid.NewGuid(),
+            Slug = "analytics",
+            NameEn = "Analytics",
+            NameAr = "تحليلات",
+        };
+        var repo = Substitute.For<IAppCategoryRepository>();
+        var uow = Substitute.For<IMarketplaceUnitOfWork>();
+        repo.GetByIdAsync(category.Id, Arg.Any<CancellationToken>()).Returns(category);
+        var tenantAdmin = CreateUser(TenantA, isSystemProtectedAdmin: false);
+        var platformAdmin = CreateUser(null, isSystemProtectedAdmin: true);
+
+        (
+            await new CreateAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+                new CreateAppCategoryCommand("New", "جديد", "new-slug", "tag", "desc", 1),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await new UpdateAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+                new UpdateAppCategoryCommand(
+                    category.Id,
+                    "New",
+                    "جديد",
+                    "analytics",
+                    "tag",
+                    "desc",
+                    1
+                ),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await new DeleteAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+                new DeleteAppCategoryCommand(category.Id),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        (
+            await new CreateAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+                new CreateAppCategoryCommand("New", "جديد", "new-slug", "tag", "desc", 1),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await new UpdateAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+                new UpdateAppCategoryCommand(
+                    category.Id,
+                    "New",
+                    "جديد",
+                    "analytics",
+                    "tag",
+                    "desc",
+                    1
+                ),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await new DeleteAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+                new DeleteAppCategoryCommand(category.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteAppReview_CrossTenantAndTenantless_ReturnNotFound_OwnerAndPlatformSucceed()
+    {
+        var review = new AppReview
+        {
+            Id = Guid.NewGuid(),
+            AppListingId = Guid.NewGuid(),
+            TenantId = TenantA,
+            Rating = 5,
+        };
+        var reviewRepo = Substitute.For<IAppReviewRepository>();
+        var listingRepo = Substitute.For<IAppListingRepository>();
+        var uow = Substitute.For<IMarketplaceUnitOfWork>();
+        reviewRepo.GetByIdAsync(review.Id, Arg.Any<CancellationToken>()).Returns(review);
+        listingRepo
+            .GetByIdAsync(review.AppListingId, Arg.Any<CancellationToken>())
+            .Returns(new AppListing { Id = review.AppListingId });
+        reviewRepo
+            .CalculateRatingAsync(review.AppListingId, Arg.Any<CancellationToken>())
+            .Returns((0m, 0));
+
+        foreach (var caller in new[] { CreateUser(TenantB), CreateUser(null) })
+        {
+            var res = await new DeleteAppReviewCommandHandler(
+                reviewRepo,
+                listingRepo,
+                caller,
+                uow
+            ).Handle(new DeleteAppReviewCommand(review.Id), CancellationToken.None);
+            res.IsFailure.Should().BeTrue();
+            res.Error.Type.Should().Be(ErrorType.NotFound);
+        }
+
+        reviewRepo.DidNotReceive().Delete(Arg.Any<AppReview>());
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        (
+            await new DeleteAppReviewCommandHandler(
+                reviewRepo,
+                listingRepo,
+                CreateUser(TenantA),
+                uow
+            ).Handle(new DeleteAppReviewCommand(review.Id), CancellationToken.None)
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await new DeleteAppReviewCommandHandler(
+                reviewRepo,
+                listingRepo,
+                CreateUser(null, isSystemProtectedAdmin: true),
+                uow
+            ).Handle(new DeleteAppReviewCommand(review.Id), CancellationToken.None)
+        )
+            .IsSuccess.Should()
+            .BeTrue();
     }
 }
