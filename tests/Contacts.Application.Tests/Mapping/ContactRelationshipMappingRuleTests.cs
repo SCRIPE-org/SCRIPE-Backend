@@ -1,10 +1,10 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Mapping;
 
@@ -21,7 +21,7 @@ public sealed class PartyRelationshipMapsTests
             Id = Guid.NewGuid(),
             SourceContactId = Guid.NewGuid(),
             TargetContactId = Guid.NewGuid(),
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };

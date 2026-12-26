@@ -1,12 +1,12 @@
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
 
 namespace Contacts.Application.Tests.Queries;
 
@@ -57,7 +57,9 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party => party.Id == deletedParentId);
+            var parent = await softDelete.Contacts.SingleAsync(party =>
+                party.Id == deletedParentId
+            );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();
         }
@@ -159,7 +161,9 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party => party.Id == deletedParentId);
+            var parent = await softDelete.Contacts.SingleAsync(party =>
+                party.Id == deletedParentId
+            );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();
         }
@@ -248,7 +252,7 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
             TenantId = tenantId,
             SourceContactId = sourceContactId,
             TargetContactId = targetContactId,
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow,
         };
 

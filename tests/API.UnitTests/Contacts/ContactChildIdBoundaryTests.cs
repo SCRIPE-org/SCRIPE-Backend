@@ -382,7 +382,7 @@ public sealed class PartyChildIdBoundaryTests
                 {
                     SourceContactId = first,
                     TargetContactId = second,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
@@ -392,7 +392,7 @@ public sealed class PartyChildIdBoundaryTests
                 {
                     SourceContactId = first,
                     TargetContactId = second,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),

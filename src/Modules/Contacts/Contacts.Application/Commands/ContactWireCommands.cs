@@ -177,7 +177,7 @@ public sealed record ContactRoleUpdateWireCommand(
 public sealed record ContactRelationshipCreateWireCommand(
     string SourceContactId,
     string TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<string>, IRequireFeature
@@ -196,7 +196,7 @@ public sealed record ContactRelationshipUpdateWireCommand(
     Guid Id,
     string SourceContactId,
     string TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null

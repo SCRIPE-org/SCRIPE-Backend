@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 
 namespace Contacts.Application.Tests.Commands;
@@ -64,7 +64,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             TenantId = _tenantId,
             SourceContactId = _sourcePartyId,
             TargetContactId = _targetPartyId,
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
@@ -98,7 +98,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private UpdatePartyRelationshipCommand BuildCommand(PartyRelationshipType relationshipType) =>
+    private UpdatePartyRelationshipCommand BuildCommand(ContactRelationshipType relationshipType) =>
         new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdatePartyRelationshipCommand command) =>
@@ -115,12 +115,12 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     {
         SetRestrictedFields("contact-relationships"); // nothing restricted for "contact-relationships"
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.EmergencyContact);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -131,14 +131,14 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     {
         SetRestrictedFields("contact-relationships", "RelationshipType");
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         error.Message.Should().NotContain("RelationshipType");
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.Guardian);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.Guardian);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -151,12 +151,12 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
         SetRestrictedFields("someotherresource", "RelationshipType");
         SetRestrictedFields("contact-relationships"); // nothing restricted for THIS resource
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.EmergencyContact);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

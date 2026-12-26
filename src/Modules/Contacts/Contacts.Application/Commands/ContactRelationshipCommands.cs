@@ -11,7 +11,7 @@ namespace Contacts.Application.Commands;
 public sealed record CreatePartyRelationshipCommand(
     Guid SourceContactId,
     Guid TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -29,7 +29,7 @@ public sealed record UpdatePartyRelationshipCommand(
     Guid Id,
     Guid SourceContactId,
     Guid TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand

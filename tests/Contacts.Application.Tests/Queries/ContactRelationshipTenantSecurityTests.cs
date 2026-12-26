@@ -1,13 +1,13 @@
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
@@ -118,7 +118,7 @@ public sealed class PartyRelationshipTenantSecurityTests
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            Contacts.Domain.Enums.PartyRelationshipType.Guardian,
+            Contacts.Domain.Enums.ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );

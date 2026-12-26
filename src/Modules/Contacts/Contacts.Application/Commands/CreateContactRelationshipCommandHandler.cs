@@ -1,11 +1,11 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -82,7 +82,7 @@ public sealed class CreatePartyRelationshipCommandHandler
         }
 
         if (
-            request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian
+            request.RelationshipType == Domain.Enums.ContactRelationshipType.Guardian
             && (
                 sourceParty.Type == Domain.Enums.ContactType.Organization
                 || targetParty.Type == Domain.Enums.ContactType.Organization

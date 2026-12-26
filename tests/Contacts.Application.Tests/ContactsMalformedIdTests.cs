@@ -365,7 +365,7 @@ public sealed class PartyKernelMalformedIdTests
             Guid.Empty,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );

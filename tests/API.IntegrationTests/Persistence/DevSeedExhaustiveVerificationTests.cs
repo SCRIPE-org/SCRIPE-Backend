@@ -191,7 +191,7 @@ public class DevSeedExhaustiveVerificationTests
                 .CountAsync(r =>
                     r.TenantId == tenantId
                     && r.RelationshipType
-                        == global::Contacts.Domain.Enums.PartyRelationshipType.Guardian
+                        == global::Contacts.Domain.Enums.ContactRelationshipType.Guardian
                 );
             guardianCount.Should().BeGreaterThanOrEqualTo(80);
 

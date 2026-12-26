@@ -186,7 +186,7 @@ public class PartyKernelContractIntegrityTests
                     r.TenantId == tenantId
                     && r.SourceContactId == guardianId
                     && r.TargetContactId == childId
-                    && r.RelationshipType == PartyRelationshipType.Guardian
+                    && r.RelationshipType == ContactRelationshipType.Guardian
                 ),
                 Arg.Any<CancellationToken>()
             );

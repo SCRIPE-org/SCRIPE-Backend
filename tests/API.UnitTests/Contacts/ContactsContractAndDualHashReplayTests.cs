@@ -201,7 +201,7 @@ public sealed class ContactsContractAndDualHashReplayTests
                         new ContactRelationshipCreateWireCommand(
                             token,
                             token,
-                            PartyRelationshipType.Guardian,
+                            ContactRelationshipType.Guardian,
                             DateTime.UtcNow,
                             null
                         ),

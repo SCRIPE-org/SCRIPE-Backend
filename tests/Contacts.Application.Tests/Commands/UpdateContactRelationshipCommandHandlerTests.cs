@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -47,7 +47,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             TenantId = _tenantId,
             SourceContactId = Guid.NewGuid(),
             TargetContactId = Guid.NewGuid(),
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
@@ -60,19 +60,15 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         var newValidTo = DateTime.UtcNow.AddYears(1);
         _partyRepository
             .GetByIdAsync(newSource, Arg.Any<CancellationToken>())
-            .Returns(
-                new Contacts.Domain.Entities.Contact { Id = newSource, TenantId = _tenantId }
-            );
+            .Returns(new Contacts.Domain.Entities.Contact { Id = newSource, TenantId = _tenantId });
         _partyRepository
             .GetByIdAsync(newTarget, Arg.Any<CancellationToken>())
-            .Returns(
-                new Contacts.Domain.Entities.Contact { Id = newTarget, TenantId = _tenantId }
-            );
+            .Returns(new Contacts.Domain.Entities.Contact { Id = newTarget, TenantId = _tenantId });
         var command = new UpdatePartyRelationshipCommand(
             id,
             newSource,
             newTarget,
-            PartyRelationshipType.EmergencyContact,
+            ContactRelationshipType.EmergencyContact,
             newValidFrom,
             newValidTo
         );
@@ -84,7 +80,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         existing.SourceContactId.Should().Be(newSource);
         existing.TargetContactId.Should().Be(newTarget);
-        existing.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        existing.RelationshipType.Should().Be(ContactRelationshipType.EmergencyContact);
         existing.ValidFrom.Should().Be(newValidFrom);
         existing.ValidTo.Should().Be(newValidTo);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -99,7 +95,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             Guid.Empty,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -125,7 +121,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -154,7 +150,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -185,7 +181,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             id,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -219,7 +215,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             id,
             contactId,
             contactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -262,7 +258,7 @@ public sealed class UpdatePartyRelationshipCommandHandlerTests
             id,
             sourceId,
             targetId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );

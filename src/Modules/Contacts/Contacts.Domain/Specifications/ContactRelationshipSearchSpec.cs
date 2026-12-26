@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Specifications;
 
@@ -9,18 +9,18 @@ namespace Contacts.Domain.Specifications;
 /// Search specification for ContactRelationship entities.
 /// ContactRelationship is a link entity with no free-text field; its meaningful search
 /// dimension is the relationship type. The term is matched against
-/// <see cref="PartyRelationshipType"/> names (case-insensitive contains) and resolved to
+/// <see cref="ContactRelationshipType"/> names (case-insensitive contains) and resolved to
 /// matching enum values, which EF Core translates to a provider-neutral
 /// <c>RelationshipType IN (...)</c> predicate. An unmatched term yields no results.
 /// </summary>
 public sealed class PartyRelationshipSearchSpec : Specification<ContactRelationship>
 {
-    private readonly List<PartyRelationshipType> _matchedTypes;
+    private readonly List<ContactRelationshipType> _matchedTypes;
 
     public PartyRelationshipSearchSpec(string search)
     {
         var term = (search ?? string.Empty).Trim().ToLowerInvariant();
-        _matchedTypes = Enum.GetValues<PartyRelationshipType>()
+        _matchedTypes = Enum.GetValues<ContactRelationshipType>()
             .Where(t => t.ToString().ToLowerInvariant().Contains(term))
             .ToList();
     }

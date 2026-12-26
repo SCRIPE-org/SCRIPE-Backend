@@ -783,7 +783,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.AhlyTenantId,
                 DevSeedConstants.ParentFaroukPartyId,
                 DevSeedConstants.AthleteOmarPartyId,
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2008, 3, 10, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Hany Soliman -> Youssef Soliman (Ahly)
@@ -791,7 +791,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.AhlyTenantId,
                 new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
                 new Guid("2c3d4e5f-6a71-4677-8889-a7b8c9d0e1f2"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2011, 6, 15, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Marcus Walker -> Leo Walker (City)
@@ -799,7 +799,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.CityTenantId,
                 new Guid("9d0e1f2a-3b48-4344-9556-b4c5d6e7f8a9"),
                 new Guid("0e1f2a3b-4c59-4455-8667-c5d6e7f8a9b0"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2012, 4, 18, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Sarah Connor -> John Connor (Apex)
@@ -807,7 +807,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.ApexTenantId,
                 new Guid("1d2e3f4a-5b60-4566-9778-b6c7d8e9f0a1"),
                 new Guid("2e3f4a5b-6c71-4677-8889-c7d8e9f0a1b2"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2009, 2, 28, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Kareem Said -> Nour Said (Community)
@@ -815,7 +815,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.CommunityTenantId,
                 new Guid("6c7d8e9f-0a15-4011-8223-a1b2c3d4e5f6"),
                 new Guid("7d8e9f0a-1b26-4122-9334-b2c3d4e5f6a7"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2010, 12, 5, 0, 0, 0, DateTimeKind.Utc)
             ),
         };
@@ -2639,7 +2639,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = guardianContactId,
                         TargetContactId = minorPartyId,
-                        RelationshipType = PartyRelationshipType.Guardian,
+                        RelationshipType = ContactRelationshipType.Guardian,
                         ValidFrom = DateTime.UtcNow.AddYears(-8),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }
@@ -2667,7 +2667,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = parentPartyId,
                         TargetContactId = emergencyContactId,
-                        RelationshipType = PartyRelationshipType.EmergencyContact,
+                        RelationshipType = ContactRelationshipType.EmergencyContact,
                         ValidFrom = DateTime.UtcNow.AddYears(-5),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }
@@ -2691,7 +2691,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = sourceId,
                         TargetContactId = targetId,
-                        RelationshipType = PartyRelationshipType.EmergencyContact,
+                        RelationshipType = ContactRelationshipType.EmergencyContact,
                         ValidFrom = DateTime.UtcNow.AddYears(-3),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }

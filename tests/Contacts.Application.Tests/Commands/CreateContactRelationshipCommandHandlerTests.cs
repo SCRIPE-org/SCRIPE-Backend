@@ -1,13 +1,13 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
@@ -59,7 +59,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -81,7 +81,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.EmergencyContact,
+            ContactRelationshipType.EmergencyContact,
             DateTime.UtcNow,
             DateTime.UtcNow.AddYears(1)
         );
@@ -105,7 +105,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -134,7 +134,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -161,7 +161,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -188,7 +188,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -214,7 +214,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             contactId,
             contactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -241,7 +241,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -264,7 +264,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -308,7 +308,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -350,7 +350,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         var command = new CreatePartyRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
