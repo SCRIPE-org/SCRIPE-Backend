@@ -20,7 +20,7 @@ public interface IExternalUserSessionService
     /// <param name="staySignedIn">Whether the session should persist (7-day vs 24-hour refresh token).</param>
     /// <param name="ipAddress">Client IP recorded on the refresh token.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<Result<ExternalAdminLoginOutcome>> CompleteLoginAsync(
+    Task<Result<ExternalUserLoginOutcome>> CompleteLoginAsync(
         Guid adminId,
         string source,
         bool trustIdpMfa,

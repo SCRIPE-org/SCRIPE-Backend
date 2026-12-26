@@ -400,7 +400,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         false,
                         null,
                         "jwt-a",

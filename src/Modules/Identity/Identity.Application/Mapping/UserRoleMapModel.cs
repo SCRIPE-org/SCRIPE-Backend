@@ -4,7 +4,7 @@ namespace Identity.Application.Mapping;
 /// Flat AdminRole projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Inherits directly from System.Object per AFM001 source generator invariants.
 /// </summary>
-public sealed class AdminRoleMapModel
+public sealed class UserRoleMapModel
 {
     /// <summary>Gets or sets the encrypted role identifier.</summary>
     public string RoleId { get; set; } = string.Empty;

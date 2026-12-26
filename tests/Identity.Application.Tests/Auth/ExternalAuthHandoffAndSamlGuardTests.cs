@@ -531,7 +531,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         false,
                         null,
                         "acc",

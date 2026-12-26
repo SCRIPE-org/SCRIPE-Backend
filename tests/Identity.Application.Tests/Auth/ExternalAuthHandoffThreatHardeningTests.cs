@@ -340,7 +340,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     false,
                     null,
                     "secret-jwt",
@@ -412,7 +412,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     "mfa-tok-bind",
                     "",
@@ -438,7 +438,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     boundToken,
                     "",

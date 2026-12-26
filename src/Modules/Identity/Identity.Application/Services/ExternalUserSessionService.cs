@@ -56,7 +56,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
     }
 
     /// <inheritdoc />
-    public async Task<Result<ExternalAdminLoginOutcome>> CompleteLoginAsync(
+    public async Task<Result<ExternalUserLoginOutcome>> CompleteLoginAsync(
         Guid adminId,
         string source,
         bool trustIdpMfa,
@@ -113,7 +113,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             );
             if (issued.IsFailure)
             {
-                return Result.Failure<ExternalAdminLoginOutcome>(issued.Error);
+                return Result.Failure<ExternalUserLoginOutcome>(issued.Error);
             }
 
             var tokens = issued.Value.Tokens;
@@ -122,7 +122,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
                 await TryLogExternalSuccessAsync(admin.Username, source);
             }
 
-            return new ExternalAdminLoginOutcome(
+            return new ExternalUserLoginOutcome(
                 Requires2FA: tokens.Requires2FA,
                 TwoFactorPendingToken: tokens.TwoFactorPendingToken,
                 AccessToken: tokens.AccessToken ?? string.Empty,
@@ -140,7 +140,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
         if (HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa, mfaSatisfied))
         {
             var pending = await _pendingTickets.IssueAsync(admin.Id, source, staySignedIn, ct);
-            return new ExternalAdminLoginOutcome(
+            return new ExternalUserLoginOutcome(
                 Requires2FA: true,
                 TwoFactorPendingToken: pending,
                 AccessToken: string.Empty,
@@ -213,7 +213,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             }
         }
 
-        return new ExternalAdminLoginOutcome(
+        return new ExternalUserLoginOutcome(
             Requires2FA: false,
             TwoFactorPendingToken: null,
             AccessToken: accessToken,

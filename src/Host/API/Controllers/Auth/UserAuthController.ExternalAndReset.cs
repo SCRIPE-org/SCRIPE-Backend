@@ -33,7 +33,7 @@ public sealed partial class UserAuthController
         if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
             return Unauthorized();
 
-        var result = await _mediator.Send(new GetAdminExternalLoginsQuery(id), ct);
+        var result = await _mediator.Send(new GetUserExternalLoginsQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -153,7 +153,7 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> RequestPasswordReset(
-        [FromBody] AdminPasswordResetRequest request
+        [FromBody] UserPasswordResetRequest request
     )
     {
         var command = new UserRequestPasswordResetCommand(
@@ -180,7 +180,7 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(UserVerifyOtpResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> VerifyResetOtp([FromBody] AdminVerifyResetOtpRequest request)
+    public async Task<IActionResult> VerifyResetOtp([FromBody] UserVerifyResetOtpRequest request)
     {
         var command = new UserVerifyResetOtpCommand(request.Email, request.Code, request.Method);
         var result = await _mediator.Send(command);
@@ -199,7 +199,7 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
+    public async Task<IActionResult> ResetPassword([FromBody] UserResetPasswordRequest request)
     {
         var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
         if (string.IsNullOrEmpty(code) && string.IsNullOrWhiteSpace(request.ResetGrantToken))

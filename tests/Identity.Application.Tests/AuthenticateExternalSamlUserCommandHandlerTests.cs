@@ -150,7 +150,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: false,
                         TwoFactorPendingToken: null,
                         AccessToken: "jwt-access",
@@ -224,7 +224,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                Result.Failure<ExternalAdminLoginOutcome>(
+                Result.Failure<ExternalUserLoginOutcome>(
                     Error.Unauthorized(ErrorCodes.AccountLocked, "auth.accountLocked")
                 )
             );
@@ -304,7 +304,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-token",
                         AccessToken: string.Empty,

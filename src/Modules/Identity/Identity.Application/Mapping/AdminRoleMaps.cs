@@ -10,10 +10,10 @@ namespace Identity.Application.Mapping;
 public static partial class AdminRoleMaps
 {
     /// <summary>
-    /// Maps an <see cref="AdminRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.
+    /// Maps an <see cref="UserRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial UserRoleMapDto ToDto(this AdminRoleMapModel model);
+    public static partial UserRoleMapDto ToDto(this UserRoleMapModel model);
 
     /// <summary>
     /// Identity converter for nullable <see cref="DateTime"/>.
@@ -21,14 +21,14 @@ public static partial class AdminRoleMaps
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="AdminRole"/> entity into a flat <see cref="AdminRoleMapModel"/>.
+    /// Converts a domain <see cref="AdminRole"/> entity into a flat <see cref="UserRoleMapModel"/>.
     /// </summary>
-    public static AdminRoleMapModel ToModel(this UserRole entity, SecureIdMapper ids)
+    public static UserRoleMapModel ToModel(this UserRole entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        return new AdminRoleMapModel
+        return new UserRoleMapModel
         {
             RoleId = ids.Encrypt(entity.RoleId),
             RoleNameEn = entity.Role?.NameEn ?? string.Empty,

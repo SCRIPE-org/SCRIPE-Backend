@@ -7,7 +7,7 @@
 /// <param name="RoleName">Display name of the assigned role.</param>
 /// <param name="ExpiresAt">UTC timestamp when the role assignment expires.</param>
 /// <param name="TenantName">Optional tenant name for tenant-scoped role assignments.</param>
-public sealed record ExpiringAdminRoleProjection(
+public sealed record ExpiringUserRoleProjection(
     string AdminUsername,
     string RoleName,
     DateTime ExpiresAt,

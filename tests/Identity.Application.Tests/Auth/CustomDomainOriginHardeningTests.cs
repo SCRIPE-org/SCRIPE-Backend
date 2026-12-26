@@ -142,7 +142,7 @@ public sealed class CustomDomainOriginHardeningTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-mfa-b",
                         AccessToken: string.Empty,

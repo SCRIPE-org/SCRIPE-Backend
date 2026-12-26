@@ -234,7 +234,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-mfa-token",
                         AccessToken: string.Empty,
@@ -362,7 +362,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: false,
                         TwoFactorPendingToken: null,
                         AccessToken: "jwt-b",

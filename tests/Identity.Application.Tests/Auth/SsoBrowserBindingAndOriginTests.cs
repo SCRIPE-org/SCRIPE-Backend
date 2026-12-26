@@ -390,7 +390,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     false,
                     null,
                     "jwt-ws",

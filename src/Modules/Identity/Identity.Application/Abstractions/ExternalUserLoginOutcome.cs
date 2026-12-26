@@ -5,7 +5,7 @@ namespace Identity.Application.Abstractions;
 /// Either a full session (<see cref="AccessToken"/> + <see cref="RefreshToken"/>) or a pending second factor
 /// (<see cref="Requires2FA"/> + <see cref="TwoFactorPendingToken"/>, never both).
 /// </summary>
-public sealed record ExternalAdminLoginOutcome(
+public sealed record ExternalUserLoginOutcome(
     bool Requires2FA,
     string? TwoFactorPendingToken,
     string AccessToken,
