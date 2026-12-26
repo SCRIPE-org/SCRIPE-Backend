@@ -242,7 +242,8 @@ public sealed class GuestAccessFeatureGateTests
         bool guestExperienceEnabled
     )
     {
-        var fixture = new GuestViewFixture();
+        // Grant Cancel so this test strictly proves the entitlement gate (not CanPerform("Cancel")) rejects the call.
+        var fixture = new GuestViewFixture(allowedActions: "View,Cancel");
         fixture
             .FeatureChecker.IsEnabledAsync(
                 fixture.TenantId,
@@ -267,6 +268,7 @@ public sealed class GuestAccessFeatureGateTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Message.Should().Be("FEATURE_NOT_LICENSED");
         await fixture
             .ReservationRepository.DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -275,7 +277,8 @@ public sealed class GuestAccessFeatureGateTests
     [Fact]
     public async Task CancelGuestReservation_WhenFeatureCheckerMissing_FailsClosedWithForbidden()
     {
-        var fixture = new GuestViewFixture();
+        // Grant Cancel so this test strictly proves the missing IFeatureChecker guard rejects the call.
+        var fixture = new GuestViewFixture(allowedActions: "View,Cancel");
         var handler = fixture.CreateCancelHandler(featureChecker: null);
 
         var result = await handler.Handle(
@@ -285,6 +288,7 @@ public sealed class GuestAccessFeatureGateTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Message.Should().Be("FEATURE_NOT_LICENSED");
         await fixture
             .ReservationRepository.DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -489,12 +493,14 @@ public sealed class GuestAccessFeatureGateTests
         public IFeatureChecker FeatureChecker { get; } = Substitute.For<IFeatureChecker>();
         public ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
 
-        public GuestViewFixture()
+        public GuestViewFixture(string allowedActions = "View")
         {
             var expiresAtUtc = DateTime.UtcNow.AddHours(2);
             Session = new GuestSessionData(AccessId, TenantId, ReservationId, expiresAtUtc);
 
             Localizer[Arg.Any<string>()].Returns("localized");
+            Localizer["guest.featureNotLicensed"].Returns("FEATURE_NOT_LICENSED");
+            Localizer["guest.cancellationDisabled"].Returns("CANCELLATION_DISABLED");
             Localizer.NotFound(Arg.Any<string>()).Returns("not found");
 
             var access = new GuestReservationAccess
@@ -504,7 +510,7 @@ public sealed class GuestAccessFeatureGateTests
                 ReservationId = ReservationId,
                 TokenHash = "HASH-GATE-001",
                 ExpiresAtUtc = expiresAtUtc,
-                AllowedActions = "View",
+                AllowedActions = allowedActions,
             };
             AccessRepository.GetByIdAsync(AccessId, Arg.Any<CancellationToken>()).Returns(access);
 
