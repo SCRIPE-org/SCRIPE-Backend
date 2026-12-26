@@ -28,11 +28,7 @@ public sealed class TransferUserTenantAccessTests
         users
             .GetByIdIgnoreFiltersAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(
-                new global::Identity.Domain.Entities.User
-                {
-                    Id = UserId,
-                    TenantId = SourceTenantId,
-                }
+                new global::Identity.Domain.Entities.User { Id = UserId, TenantId = SourceTenantId }
             );
         var tenants = Substitute.For<ITenantRepository>();
         var roles = Substitute.For<IRoleRepository>();
