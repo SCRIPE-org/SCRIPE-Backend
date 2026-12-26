@@ -1,4 +1,4 @@
-using AstraFlow.Mediator;
+using Core.Application.Events;
 using Core.Domain.Events;
 using CustomFields.Application.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -51,13 +51,17 @@ namespace CustomFields.Application.EventHandlers;
 public sealed class EntityDeletedEventHandler(
     IEntityReferenceCleanupService cleanup,
     ILogger<EntityDeletedEventHandler> logger
-) : INotificationHandler<EntityDeletedEvent>
+) : IDomainEventHandler<EntityDeletedEvent>
 {
-    public async Task Handle(EntityDeletedEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(
+        DomainEventNotification<EntityDeletedEvent> notification,
+        CancellationToken cancellationToken
+    )
     {
+        var domainEvent = notification.Event;
         var result = await cleanup.ClearReferencesToAsync(
-            notification.EntityTypeKey,
-            notification.EntityId,
+            domainEvent.EntityTypeKey,
+            domainEvent.EntityId,
             cancellationToken
         );
 
@@ -68,9 +72,9 @@ public sealed class EntityDeletedEventHandler(
             // ones that actually cleared something.
             logger.LogDebug(
                 "No custom-field references pointed at deleted {EntityTypeKey}/{EntityId} (tenant {TenantId}).",
-                notification.EntityTypeKey,
-                notification.EntityId,
-                notification.TenantId
+                domainEvent.EntityTypeKey,
+                domainEvent.EntityId,
+                domainEvent.TenantId
             );
             return;
         }
@@ -79,10 +83,10 @@ public sealed class EntityDeletedEventHandler(
             "Cleared {Count} custom-field reference(s) after {EntityTypeKey}/{EntityId} was deleted "
                 + "(tenant {TenantId}, soft-deleted: {WasSoftDeleted}).",
             result.Total,
-            notification.EntityTypeKey,
-            notification.EntityId,
-            notification.TenantId,
-            notification.WasSoftDeleted
+            domainEvent.EntityTypeKey,
+            domainEvent.EntityId,
+            domainEvent.TenantId,
+            domainEvent.WasSoftDeleted
         );
     }
 }

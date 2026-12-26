@@ -90,6 +90,9 @@ public sealed class GuestExperienceCommandHandlerTests
             .Returns(callInfo => callInfo.Arg<Guid>().ToString("N"));
 
         _featureChecker
+            .IsEnabledAsync(_tenantId, "Venue.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
             .IsEnabledAsync(
                 _tenantId,
                 "Venue.GuestExperience.Enabled",
@@ -589,7 +592,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -710,7 +714,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -842,7 +847,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -935,7 +941,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1025,7 +1032,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1750,7 +1758,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1915,9 +1924,10 @@ public sealed class GuestExperienceCommandHandlerTests
             _facilityRepository,
             _venueProfileRepository,
             _partyReader,
-            _financeReader,
             Substitute.For<ILogger<GetGuestReservationViewQueryHandler>>(),
-            _l
+            _l,
+            _financeReader,
+            featureChecker: _featureChecker
         );
 
         var viewResult = await viewHandler.Handle(
@@ -1945,7 +1955,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var cancelResult = await cancelHandler.Handle(

@@ -86,7 +86,6 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["tenant_payment_gateways.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["appreviews.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["plugins_installed.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-        ["reservations.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["availability-exceptions.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
 
         // MenuPermissionEvaluator resolves "{MenuItem.Resource}.view" dynamically
