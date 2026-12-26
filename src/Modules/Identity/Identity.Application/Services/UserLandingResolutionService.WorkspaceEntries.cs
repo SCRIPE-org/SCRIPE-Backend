@@ -5,10 +5,10 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> executing the 6-tier
+/// Partial implementation of <see cref="UserLandingResolutionService"/> executing the 6-tier
 /// per-workspace entry start-page resolution hierarchy (Tiers 1–2 entry point).
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     internal static bool ComputeIsSuperAdminImmune(
         MenuAccessEvaluationResult evaluation,

@@ -5,10 +5,10 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial helper methods for <see cref="AdminLandingResolutionService"/> ranking
+/// Partial helper methods for <see cref="UserLandingResolutionService"/> ranking
 /// <see cref="RoleWorkspaceEntryPolicy"/> candidates via the deterministic 4-key comparator.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private sealed record RankedWorkspaceEntryCandidate(
         Role Role,

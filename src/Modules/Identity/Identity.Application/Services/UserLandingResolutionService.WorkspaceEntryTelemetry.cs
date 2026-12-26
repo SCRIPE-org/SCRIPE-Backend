@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> emitting OpenTelemetry
+/// Partial implementation of <see cref="UserLandingResolutionService"/> emitting OpenTelemetry
 /// metrics and structured logs for per-workspace entry start-page resolution.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     internal void RecordWorkspaceEntryTelemetry(
         Guid? adminId,

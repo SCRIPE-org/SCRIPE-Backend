@@ -29,7 +29,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
     private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedWorkspacesQueryHandler"/>.
@@ -50,7 +50,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
         IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
-        AdminLandingResolutionService? landingResolutionService = null
+        UserLandingResolutionService? landingResolutionService = null
     )
     {
         _workspaceRepository = workspaceRepository;
@@ -112,11 +112,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             ct
         );
 
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
-        var isSuperAdminImmune = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
+        var isSuperAdminImmune = UserLandingResolutionService.ComputeIsSuperAdminImmune(
             evaluation,
             adminTenantId,
             _currentUser.ClaimTenantId,

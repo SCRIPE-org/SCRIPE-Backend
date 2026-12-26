@@ -114,7 +114,7 @@ public sealed class WorkspaceEntryIntegrationTests
         using var meterListener = new MeterListener();
         meterListener.InstrumentPublished = (instrument, listener) =>
         {
-            if (instrument.Meter.Name == AdminLandingResolutionService.TelemetrySourceName)
+            if (instrument.Meter.Name == UserLandingResolutionService.TelemetrySourceName)
                 listener.EnableMeasurementEvents(instrument);
         };
         meterListener.SetMeasurementEventCallback<long>(
@@ -126,8 +126,8 @@ public sealed class WorkspaceEntryIntegrationTests
         );
         meterListener.Start();
 
-        var landingSvc = new AdminLandingResolutionService(
-            NullLogger<AdminLandingResolutionService>.Instance
+        var landingSvc = new UserLandingResolutionService(
+            NullLogger<UserLandingResolutionService>.Instance
         );
         var navHandler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
@@ -503,7 +503,7 @@ public sealed class WorkspaceEntryIntegrationTests
             CreateFeatureChecker("CRM.Enabled", "Venue.Enabled"),
             sovRepo,
             localizer,
-            new AdminLandingResolutionService(NullLogger<AdminLandingResolutionService>.Instance),
+            new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance),
             Substitute.For<IAdminPermissionCache>(),
             new MenuAccessEvaluator(),
             Substitute.For<ITenantMembershipRepository>(),

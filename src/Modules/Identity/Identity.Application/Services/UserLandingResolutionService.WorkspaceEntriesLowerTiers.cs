@@ -5,10 +5,10 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial helper methods for <see cref="AdminLandingResolutionService"/> resolving Tiers 3–6
+/// Partial helper methods for <see cref="UserLandingResolutionService"/> resolving Tiers 3–6
 /// (RoleDefault, WorkspaceHome, FirstAuthorizedLeaf, and HubFallback) per workspace.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private static WorkspaceEntryResolutionResult ResolveWorkspaceEntryLowerTiers(
         EvaluatedWorkspace wsEval,
@@ -70,9 +70,8 @@ public sealed partial class AdminLandingResolutionService
 
         // Tiers 4 & 5: Workspace HomeRoute / PlatformHomeRoute -> First Authorized Visible Leaf
         var combinedFallback = enforcedInvalid || prefFallback || defaultInvalid;
-        var combinedFailureReason = enforcedFailureReason
-            ?? prefFailureReason
-            ?? defaultFailureReason;
+        var combinedFailureReason =
+            enforcedFailureReason ?? prefFailureReason ?? defaultFailureReason;
         var combinedAttempted = enforcedAttempted ?? prefAttempted ?? defaultAttempted;
 
         var orderedVisible = MenuAccessEvaluator.OrderItemsInCanonicalTreeOrder(

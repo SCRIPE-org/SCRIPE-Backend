@@ -22,7 +22,7 @@ public static class DependencyInjection
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
         services.AddScoped<LandingTargetValidator>();
-        services.AddScoped<AdminLandingResolutionService>();
+        services.AddScoped<UserLandingResolutionService>();
         services.AddScoped<IWorkspaceEntryDiagnosticsService, WorkspaceEntryDiagnosticsService>();
         services.AddScoped<
             Identity.Application.Queries.Menu.IMenuAccessEvaluator,

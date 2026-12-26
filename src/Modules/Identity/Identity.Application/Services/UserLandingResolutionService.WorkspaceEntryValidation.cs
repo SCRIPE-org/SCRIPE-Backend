@@ -5,10 +5,10 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial helper methods for <see cref="AdminLandingResolutionService"/> performing live
+/// Partial helper methods for <see cref="UserLandingResolutionService"/> performing live
 /// workspace entry item validation, override localization, and diagnostic trace projection.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private static bool TryValidateLiveWorkspaceEntryItem(
         EvaluatedWorkspace wsEval,

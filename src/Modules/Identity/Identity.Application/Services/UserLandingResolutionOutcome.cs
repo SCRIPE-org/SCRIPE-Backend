@@ -5,7 +5,7 @@ namespace Identity.Application.Services;
 /// <summary>
 /// Detailed landing resolution output carrying candidate trace metadata for SRE diagnostics.
 /// </summary>
-public sealed record AdminLandingResolutionOutcome(
+public sealed record UserLandingResolutionOutcome(
     LandingResolutionDto Landing,
     string? ActivePreferenceTarget,
     bool IsPlatformSuperAdmin,

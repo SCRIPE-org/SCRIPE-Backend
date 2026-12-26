@@ -5,9 +5,9 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> handling Tier 1 deep-link validation and Tier 5 fallback.
+/// Partial implementation of <see cref="UserLandingResolutionService"/> handling Tier 1 deep-link validation and Tier 5 fallback.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private static readonly HashSet<string> DisallowedDeepLinkRoutes = new(
         StringComparer.OrdinalIgnoreCase

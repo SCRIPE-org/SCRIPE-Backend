@@ -12,7 +12,7 @@ namespace Identity.Application.Services;
 /// Deterministic 6-tier post-login and context-switch landing resolver with Super Admin immunity,
 /// live authorization/entitlement verification, OpenTelemetry diagnostics, and structured fallback logging.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     internal const string TelemetrySourceName = "SCRIPE.Identity.Navigation";
 
@@ -52,12 +52,12 @@ public sealed partial class AdminLandingResolutionService
             "Total per-workspace entry start-page fallbacks triggered by stale, locked, hidden, or unauthorized destinations."
         );
 
-    private readonly ILogger<AdminLandingResolutionService> _logger;
+    private readonly ILogger<UserLandingResolutionService> _logger;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminLandingResolutionService"/>.
+    /// Initializes a new instance of <see cref="UserLandingResolutionService"/>.
     /// </summary>
-    public AdminLandingResolutionService(ILogger<AdminLandingResolutionService> logger)
+    public UserLandingResolutionService(ILogger<UserLandingResolutionService> logger)
     {
         _logger = logger;
     }
@@ -102,7 +102,7 @@ public sealed partial class AdminLandingResolutionService
     /// <summary>
     /// Resolves the landing destination together with SRE candidate trace metadata for explicit principal state.
     /// </summary>
-    public AdminLandingResolutionOutcome ResolveWithTrace(
+    public UserLandingResolutionOutcome ResolveWithTrace(
         MenuAccessEvaluationResult evaluation,
         UserPreference? preference,
         Guid? effectiveTenantId,
@@ -163,7 +163,7 @@ public sealed partial class AdminLandingResolutionService
         );
 
         RecordTelemetry(activity, resolved, contextType);
-        return new AdminLandingResolutionOutcome(
+        return new UserLandingResolutionOutcome(
             resolved,
             activePreferenceTarget,
             isPlatformSuperAdmin,

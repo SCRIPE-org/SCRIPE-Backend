@@ -19,11 +19,11 @@ using Xunit;
 namespace Identity.Application.Tests.Landing;
 
 /// <summary>
-/// TDD verification for Task 6: 6-tier AdminLandingResolutionService precedence, Super Admin immunity,
+/// TDD verification for Task 6: 6-tier UserLandingResolutionService precedence, Super Admin immunity,
 /// deterministic 4-key tie-breaker, MembershipMode role isolation, single-pass navigation bootstrap,
 /// and GET /api/v1/admins/{id}/effective-landing diagnostics.
 /// </summary>
-public sealed class AdminLandingResolutionServiceTests
+public sealed class UserLandingResolutionServiceTests
 {
     private readonly IWorkspaceRepository _workspaces = Substitute.For<IWorkspaceRepository>();
     private readonly IMenuItemRepository _menuItems = Substitute.For<IMenuItemRepository>();
@@ -92,7 +92,7 @@ public sealed class AdminLandingResolutionServiceTests
         IsEnabled = true,
     };
 
-    public AdminLandingResolutionServiceTests()
+    public UserLandingResolutionServiceTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _ids.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
@@ -119,8 +119,8 @@ public sealed class AdminLandingResolutionServiceTests
             );
     }
 
-    private static AdminLandingResolutionService CreateService() =>
-        new(NullLogger<AdminLandingResolutionService>.Instance);
+    private static UserLandingResolutionService CreateService() =>
+        new(NullLogger<UserLandingResolutionService>.Instance);
 
     private static ICurrentUser CreateCurrentUser(
         Guid? tenantId = null,
@@ -1890,7 +1890,7 @@ public sealed class AdminLandingResolutionServiceTests
         var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
 
         var crmEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
-        var effectiveHome = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+        var effectiveHome = UserLandingResolutionService.ComputeEffectiveHomeRoute(
             crmEval,
             hasTenantContext: true
         );
@@ -1956,7 +1956,7 @@ public sealed class AdminLandingResolutionServiceTests
         var eval = await evalService.EvaluateForCurrentUserAsync(CancellationToken.None);
 
         var crmRuntimeEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(crmRuntimeEval, hasTenantContext: true)
             .Should()
             .Be("/crm");
@@ -2017,11 +2017,11 @@ public sealed class AdminLandingResolutionServiceTests
         var lockedEval = eval.Workspaces.Single(w => w.Workspace.Key == "crm");
         var emptyEval = eval.Workspaces.Single(w => w.Workspace.Key == "ops");
 
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(lockedEval, hasTenantContext: true)
             .Should()
             .BeNull();
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(emptyEval, hasTenantContext: true)
             .Should()
             .BeNull();
@@ -2068,7 +2068,7 @@ public sealed class AdminLandingResolutionServiceTests
             permissions: ["plugins.defs.view", "plugins.audit.view"]
         );
 
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(authorizedEval.Workspaces.Single(), hasTenantContext: false)
             .Should()
             .Be("/plugins/definitions");
@@ -2082,7 +2082,7 @@ public sealed class AdminLandingResolutionServiceTests
             permissions: ["plugins.audit.view"]
         );
 
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(restrictedEval.Workspaces.Single(), hasTenantContext: false)
             .Should()
             .Be("/plugins/audit");
@@ -2599,7 +2599,7 @@ public sealed class AdminLandingResolutionServiceTests
         crmRuntimeEval.AccessibleVisibleItemCount.Should().Be(2);
         eval.WorkspaceRouteMap["crm"].Should().NotContain("#");
         eval.WorkspaceRouteMap["crm"].Should().ContainInOrder("/crm/leads", "/crm/deals");
-        AdminLandingResolutionService
+        UserLandingResolutionService
             .ComputeEffectiveHomeRoute(crmRuntimeEval, hasTenantContext: true)
             .Should()
             .Be("/crm/leads");

@@ -5,9 +5,9 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> verifying target authorization, features, and context eligibility.
+/// Partial implementation of <see cref="UserLandingResolutionService"/> verifying target authorization, features, and context eligibility.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private readonly record struct ResolvedTargetInfo(
         string TargetKind,
@@ -28,7 +28,7 @@ public sealed partial class AdminLandingResolutionService
         Guid? effectiveTenantId = null,
         Guid? adminId = null,
         bool isImpersonating = false,
-        AdminLandingResolutionService? telemetryService = null
+        UserLandingResolutionService? telemetryService = null
     )
     {
         resolved = default;
@@ -115,7 +115,7 @@ public sealed partial class AdminLandingResolutionService
         Guid? effectiveTenantId = null,
         Guid? adminId = null,
         bool isImpersonating = false,
-        AdminLandingResolutionService? telemetryService = null
+        UserLandingResolutionService? telemetryService = null
     )
     {
         resolved = default;

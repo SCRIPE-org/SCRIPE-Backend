@@ -5,9 +5,9 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> executing the 6-tier landing cascade.
+/// Partial implementation of <see cref="UserLandingResolutionService"/> executing the 6-tier landing cascade.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private LandingResolutionDto ResolveCascade(
         MenuAccessEvaluationResult evaluation,
@@ -164,7 +164,8 @@ public sealed partial class AdminLandingResolutionService
                     || skippedRoleFallback
                     || defaultRoleFallback
                     || defaultWinner.WasEntryFallbackApplied;
-                var reason = prefFallbackReason
+                var reason =
+                    prefFallbackReason
                     ?? skippedRoleReason
                     ?? defaultRoleReason
                     ?? defaultWinner.EntryFallbackReason;

@@ -5,9 +5,9 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLandingResolutionService"/> implementing deterministic 4-key role ranking and candidate trace output.
+/// Partial implementation of <see cref="UserLandingResolutionService"/> implementing deterministic 4-key role ranking and candidate trace output.
 /// </summary>
-public sealed partial class AdminLandingResolutionService
+public sealed partial class UserLandingResolutionService
 {
     private sealed record RankedRoleCandidate(
         Role Role,
@@ -34,7 +34,7 @@ public sealed partial class AdminLandingResolutionService
         Guid? effectiveTenantId = null,
         Guid? adminId = null,
         bool isImpersonating = false,
-        AdminLandingResolutionService? telemetryService = null
+        UserLandingResolutionService? telemetryService = null
     )
     {
         if (scopedRoles.Count == 0)

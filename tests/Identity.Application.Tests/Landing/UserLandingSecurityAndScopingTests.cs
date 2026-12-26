@@ -32,7 +32,7 @@ namespace Identity.Application.Tests.Landing;
 /// Admin landing security, OWASP oracle elimination, diagnostic scoping, drill-down immunity,
 /// single-query role summary loading, and static catalog memory cache tests.
 /// </summary>
-public sealed class AdminLandingSecurityAndScopingTests
+public sealed class UserLandingSecurityAndScopingTests
 {
     private static ILocalizer CreateLocalizer()
     {
@@ -742,8 +742,8 @@ public sealed class AdminLandingSecurityAndScopingTests
     {
         var parentTenant = Guid.NewGuid();
         var childTenant = Guid.NewGuid();
-        var resolver = new AdminLandingResolutionService(
-            NullLogger<AdminLandingResolutionService>.Instance
+        var resolver = new UserLandingResolutionService(
+            NullLogger<UserLandingResolutionService>.Instance
         );
 
         var crmWs = new Workspace

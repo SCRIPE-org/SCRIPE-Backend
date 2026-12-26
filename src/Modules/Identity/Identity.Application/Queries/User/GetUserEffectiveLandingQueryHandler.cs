@@ -27,7 +27,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ILocalizer _l;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
@@ -53,7 +53,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         IFeatureChecker featureChecker,
         ISovereignAccountRepository sovereignRepository,
         ILocalizer localizer,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
@@ -163,9 +163,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(admin.Id, ct);
         var resolver =
             _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
 
         var outcome = resolver.ResolveWithTrace(
             evaluation: evaluation,
