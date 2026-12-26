@@ -325,15 +325,15 @@ public static class MiddlewarePipeline
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();
 
+        // Request logging for audit trail (outer to ETagMiddleware so 304 responses log as 304)
+        app.UseRequestLogging();
+
         // ETag middleware wraps FieldProjectionMiddleware so ETags hash the projected FLS body
         // and never leak hashes of restricted fields.
         app.UseMiddleware<ETagMiddleware>();
 
         // Filter sensitive fields from responses based on user role
         app.UseMiddleware<FieldProjectionMiddleware>();
-
-        // Request logging for audit trail (after auth so we have user info)
-        app.UseRequestLogging();
 
         app.MapHealthCheckEndpoints();
 

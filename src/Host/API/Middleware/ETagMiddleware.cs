@@ -69,6 +69,7 @@ public sealed class ETagMiddleware
             // Only apply to successful responses with content within size limit
             if (
                 !boundedStream.IsBypassed
+                && !context.Response.HasStarted
                 && context.Response.StatusCode == StatusCodes.Status200OK
                 && boundedStream.BufferedLength > 0
                 && !context.Response.Headers.ContainsKey("Content-Disposition")

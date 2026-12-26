@@ -5,6 +5,7 @@ using API.Middleware;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -34,6 +35,7 @@ public sealed class ETagAndFieldProjectionOrderTests
         );
         var source = File.ReadAllText(pipelinePath);
 
+        var logIndex = source.IndexOf("app.UseRequestLogging();", StringComparison.Ordinal);
         var etagIndex = source.IndexOf(
             "app.UseMiddleware<ETagMiddleware>();",
             StringComparison.Ordinal
@@ -43,9 +45,60 @@ public sealed class ETagAndFieldProjectionOrderTests
             StringComparison.Ordinal
         );
 
+        logIndex.Should().BeGreaterThan(0);
         etagIndex.Should().BeGreaterThan(0);
         flsIndex.Should().BeGreaterThan(0);
+        logIndex.Should().BeLessThan(etagIndex);
         etagIndex.Should().BeLessThan(flsIndex);
+    }
+
+    [Fact]
+    public async Task GlobalExceptionMiddleware_SkipsRewrite_WhenResponseHasAlreadyStarted()
+    {
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+
+        var generalMw = new GlobalExceptionMiddleware(
+            _ => throw new InvalidOperationException("mid-stream failure"),
+            NullLogger<GlobalExceptionMiddleware>.Instance,
+            env
+        );
+        var startedContext = new DefaultHttpContext();
+        startedContext.Features.Set<IHttpResponseFeature>(new StartedResponseFeature());
+        var body = new MemoryStream();
+        startedContext.Response.Body = body;
+
+        var generalAct = async () => await generalMw.InvokeAsync(startedContext);
+        await generalAct.Should().NotThrowAsync();
+        body.Length.Should().Be(0);
+
+        var cancelMw = new GlobalExceptionMiddleware(
+            _ => throw new OperationCanceledException("disconnect"),
+            NullLogger<GlobalExceptionMiddleware>.Instance,
+            env
+        );
+        var cancelContext = new DefaultHttpContext();
+        cancelContext.Features.Set<IHttpResponseFeature>(new StartedResponseFeature());
+        var cancelAct = async () => await cancelMw.InvokeAsync(cancelContext);
+        await cancelAct.Should().NotThrowAsync();
+    }
+
+    private sealed class StartedResponseFeature : IHttpResponseFeature
+    {
+        public int StatusCode
+        {
+            get => StatusCodes.Status200OK;
+            set => throw new InvalidOperationException("StatusCode cannot be set after start.");
+        }
+
+        public string? ReasonPhrase { get; set; }
+        public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
+        public Stream Body { get; set; } = Stream.Null;
+        public bool HasStarted => true;
+
+        public void OnStarting(Func<object, Task> callback, object state) { }
+
+        public void OnCompleted(Func<object, Task> callback, object state) { }
     }
 
     [Fact]
