@@ -54,18 +54,6 @@ public sealed partial class UpdateStaffMemberCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
 
-            if (
-                await _repository.ExistsByIdentityUserIdAsync(
-                    entity.TenantId.Value,
-                    decryptedIdentityUserId.Value,
-                    entity.Id,
-                    ct
-                )
-            )
-            {
-                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("staffMember"));
-            }
-
             return decryptedIdentityUserId.Value;
         }
 

@@ -559,6 +559,10 @@ public sealed class HrmsOperationalScopeNegativeTests
         // 1. UpdateStaffMember: refused on Branch B -> 0 stamp bumps; authorized placement + IdentityUserId change -> bumps both
         var staffB = MakeLinkedStaff(_branchB, prevIdentityId, "EMP-B1");
         staffRepo.GetByIdAsync(staffB.Id, Arg.Any<CancellationToken>()).Returns(staffB);
+        var locks = Substitute.For<IDistributedLock>();
+        locks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(_ => (IAsyncDisposable?)Substitute.For<IAsyncDisposable>());
         var updateHandler = new UpdateStaffMemberCommandHandler(
             staffRepo,
             _idEncryption,
@@ -573,7 +577,8 @@ public sealed class HrmsOperationalScopeNegativeTests
             caller,
             lifecycleRepo,
             multiBranchResolver,
-            cacheStamp
+            cacheStamp,
+            locks
         );
         var refusedUpdate = await updateHandler.Handle(
             new UpdateStaffMemberCommand(
@@ -603,6 +608,16 @@ public sealed class HrmsOperationalScopeNegativeTests
             CancellationToken.None
         );
         okUpdate.IsSuccess.Should().BeTrue();
+        var acquiredLinks = locks
+            .ReceivedCalls()
+            .Select(call => (string)call.GetArguments()[0]!)
+            .ToArray();
+        Assert.Equal(
+            new[] { prevIdentityId, nextIdentityId }
+                .Order()
+                .Select(id => $"hrms:staff-link:{_tenantId:N}:{id:N}"),
+            acquiredLinks
+        );
         await cacheStamp
             .Received(1)
             .BumpAsync(nextIdentityId, _tenantId, Arg.Any<CancellationToken>());

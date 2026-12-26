@@ -15,6 +15,7 @@ using Entity = Hrms.Domain.Entities.StaffMember;
 public sealed class CreateStaffMemberCommandHandlerTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
+    private readonly IDistributedLock _linkLocks = Substitute.For<IDistributedLock>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
@@ -60,6 +61,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
             .GetNextEmployeeCodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns("EMP-000001");
 
+        _linkLocks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(_ => (IAsyncDisposable?)Substitute.For<IAsyncDisposable>());
         _handler = new CreateStaffMemberCommandHandler(
             _repository,
             _idEncryption,
@@ -73,7 +77,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _l,
             _currentUser,
             _featureChecker,
-            scopeResolver: _scopeResolver
+            scopeResolver: _scopeResolver,
+            linkLocks: _linkLocks
         );
     }
 
@@ -128,6 +133,74 @@ public sealed class CreateStaffMemberCommandHandlerTests
         // Assert
         captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
+    }
+
+    [Fact]
+    public async Task Handle_RefusesContendedLinkBeforeCheckingOrSavingStaff()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("link").Returns(userId);
+        _linkLocks
+            .TryAcquireAsync(
+                $"hrms:staff-link:{tenantId:N}:{userId:N}",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IAsyncDisposable?)null);
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "link",
+                "Test",
+                "User",
+                "test@example.invalid",
+                JobTitle: "Coach",
+                IsActive: true
+            ),
+            default
+        );
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_StaffLinkLeaseFollowsTransactionOwnership(bool ambient)
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("link").Returns(userId);
+        var handle = Substitute.For<IAsyncDisposable>();
+        _linkLocks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(handle);
+        _unitOfWork.HasActiveTransaction.Returns(ambient);
+        _unitOfWork.TryDeferDisposalUntilTransactionEnd(handle).Returns(ambient);
+        _adminReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "missing"));
+        _customerAccountReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "missing"));
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "link",
+                "Test",
+                "User",
+                "test@example.invalid",
+                JobTitle: "Coach",
+                IsActive: true
+            ),
+            default
+        );
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        _unitOfWork.Received(ambient ? 1 : 0).TryDeferDisposalUntilTransactionEnd(handle);
+        await handle.Received(ambient ? 0 : 1).DisposeAsync();
     }
 
     [Fact]

@@ -15,6 +15,7 @@ using Entity = Hrms.Domain.Entities.StaffMember;
 public sealed class UpdateStaffMemberCommandHandlerTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
+    private readonly IDistributedLock _linkLocks = Substitute.For<IDistributedLock>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
@@ -51,6 +52,9 @@ public sealed class UpdateStaffMemberCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
+        _linkLocks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(_ => (IAsyncDisposable?)Substitute.For<IAsyncDisposable>());
         _handler = new UpdateStaffMemberCommandHandler(
             _repository,
             _idEncryption,
@@ -63,7 +67,8 @@ public sealed class UpdateStaffMemberCommandHandlerTests
             _jobGradeRepository,
             _l,
             _currentUser,
-            scopeResolver: _scopeResolver
+            scopeResolver: _scopeResolver,
+            linkLocks: _linkLocks
         );
     }
 

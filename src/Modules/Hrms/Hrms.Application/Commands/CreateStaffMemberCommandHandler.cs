@@ -15,6 +15,7 @@ namespace Hrms.Application.Commands;
 public sealed class CreateStaffMemberCommandHandler
     : IRequestHandler<CreateStaffMemberCommand, Result<string>>
 {
+    private readonly IDistributedLock? _linkLocks;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -39,15 +40,18 @@ public sealed class CreateStaffMemberCommandHandler
         IStaffMemberCreationService? creationService = null,
         ISequenceGenerator? sequenceGenerator = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IOperationalScopeCacheStampService? scopeCacheStamp = null
+        IOperationalScopeCacheStampService? scopeCacheStamp = null,
+        IDistributedLock? linkLocks = null
     )
     {
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
+        _linkLocks = linkLocks;
         _currentUser = currentUser;
         _scopeResolver = scopeResolver;
         _scopeCacheStamp = scopeCacheStamp;
-        _creationService = creationService
+        _creationService =
+            creationService
             ?? new StaffMemberCreationService(
                 repository,
                 idEncryption,
@@ -108,6 +112,21 @@ public sealed class CreateStaffMemberCommandHandler
                 "Tenant-wide operational scope is required to create staff without a home branch."
             );
         }
+
+        await using var lease = new StaffIdentityLinkLease(_linkLocks, _unitOfWork);
+        if (
+            !string.IsNullOrEmpty(request.IdentityUserId)
+            && !await lease.TryAcquireAsync(
+                tenantId,
+                null,
+                _idEncryption.TryDecrypt(request.IdentityUserId),
+                ct
+            )
+        )
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The staff account link is being updated. Retry the request."
+            );
 
         var createResult = await _creationService.CreateAsync(
             new StaffMemberCreationInput(
