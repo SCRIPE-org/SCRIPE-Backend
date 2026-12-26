@@ -87,7 +87,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        var admin = await _adminRepository.GetByIdAsync(request.UserId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -208,9 +208,8 @@ public sealed partial class UpdateAccountDossierCommandHandler
             && request.AdminSettingsJson != admin.AdminSettingsJson
         )
         {
-            var policyTenantId = _currentUser?.EffectiveTenantId
-                ?? _currentUser?.TenantId
-                ?? admin.TenantId;
+            var policyTenantId =
+                _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId ?? admin.TenantId;
             if (
                 await Validation.AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
                     policyTenantId,
@@ -276,12 +275,12 @@ public sealed partial class UpdateAccountDossierCommandHandler
             );
         }
 
-        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, request.AdminId);
+        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, request.UserId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,
             System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = request.AdminId, Changes = changes }
+                new { UserId = request.UserId, Changes = changes }
             ),
             ct
         );

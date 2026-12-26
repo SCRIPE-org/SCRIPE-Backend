@@ -69,14 +69,15 @@ public sealed class SendAccountDossierVerificationCommandHandler
         if (
             _currentUser?.Id is { } callerId
             && callerId != Guid.Empty
-            && callerId != request.AdminId
+            && callerId != request.UserId
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
-            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.UserId, ct);
         if (admin is null || admin.IsDeleted || !admin.IsActive)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));

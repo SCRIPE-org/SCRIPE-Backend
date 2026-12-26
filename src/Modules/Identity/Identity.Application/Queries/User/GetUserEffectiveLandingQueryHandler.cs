@@ -95,7 +95,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         CancellationToken ct
     )
     {
-        var adminId = _idEncryption.TryDecrypt(request.AdminId);
+        var adminId = _idEncryption.TryDecrypt(request.UserId);
         if (adminId is null || adminId == Guid.Empty)
         {
             return Error.NotFound(
@@ -161,7 +161,8 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         }
 
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(admin.Id, ct);
-        var resolver = _landingResolutionService
+        var resolver =
+            _landingResolutionService
             ?? new AdminLandingResolutionService(
                 NullLogger<AdminLandingResolutionService>.Instance
             );
@@ -186,8 +187,8 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
             accessibleTenantIds
         );
 
-        var diagnosticsService = _workspaceEntryDiagnosticsService
-            ?? new WorkspaceEntryDiagnosticsService();
+        var diagnosticsService =
+            _workspaceEntryDiagnosticsService ?? new WorkspaceEntryDiagnosticsService();
         var workspaceEntries = diagnosticsService.BuildDiagnostics(
             evaluation,
             effectiveTenantId,
@@ -198,7 +199,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
 
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
         return new EffectiveLandingDiagnosticResponse(
-            AdminId: request.AdminId,
+            UserId: request.UserId,
             EffectiveTenantId: effectiveTenantId.HasValue
                 ? _idEncryption.Encrypt(effectiveTenantId.Value)
                 : null,

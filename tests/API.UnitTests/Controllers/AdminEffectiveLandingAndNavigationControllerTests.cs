@@ -8,10 +8,10 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Menu;
-using Identity.Application.Queries.User;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
+using Identity.Application.Queries.User;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
@@ -104,7 +104,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
         GetUserEffectiveLandingQuery? captured = null;
 
         var diagnostic = new EffectiveLandingDiagnosticResponse(
-            AdminId: "enc-admin",
+            UserId: "enc-admin",
             EffectiveTenantId: "enc-tenant",
             ActiveContextKey: "00000000-0000-0000-0000-000000000001",
             IsPlatformSuperAdmin: false,
@@ -154,7 +154,7 @@ public sealed class AdminEffectiveLandingAndNavigationControllerTests
 
         var okResult = await controller.GetEffectiveLanding("enc-admin", "enc-tenant", "crm");
         captured.Should().NotBeNull();
-        captured!.AdminId.Should().Be("enc-admin");
+        captured!.UserId.Should().Be("enc-admin");
         captured.TenantContextId.Should().Be("enc-tenant");
         captured.WorkspaceKey.Should().Be("crm");
         var ok = okResult as OkObjectResult;

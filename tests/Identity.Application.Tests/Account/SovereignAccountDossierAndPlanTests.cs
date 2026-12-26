@@ -6,9 +6,9 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Account;
 using Identity.Application.Queries.IdentityContext;
 using Identity.Domain.Entities;
@@ -547,7 +547,7 @@ public sealed class SovereignAccountDossierAndPlanTests
     public void NeutralIdentityContractAliases_ExposeAndPreferNeutralFieldsWithBackwardsCompat()
     {
         var dossier = new AccountDossierDto(
-            AdminId: "enc-admin",
+            UserId: "enc-admin",
             Username: "ops.lead",
             Email: "ops@acme.io",
             IsEmailVerified: true,

@@ -3,10 +3,10 @@ using Identity.Application.DTOs.Menu;
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// SRE explainability response for <c>GET /api/v1/admins/{id}/effective-landing</c> (contains zero secrets).
+/// SRE explainability response for <c>GET /api/v1/users/{id}/effective-landing</c> (contains zero secrets).
 /// </summary>
 public sealed record EffectiveLandingDiagnosticResponse(
-    string AdminId,
+    string UserId,
     string? EffectiveTenantId,
     string ActiveContextKey,
     bool IsPlatformSuperAdmin,
