@@ -732,16 +732,18 @@ public sealed class ComplianceReportDatasetBuilder(
             ["reportType"] = projected.ReportType ?? redacted,
             ["title"] = projected.Title ?? redacted,
             ["regulation"] = projected.Regulation ?? redacted,
-            ["periodStart"] =
-                projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            ["periodStart"] = projected.PeriodStart?.ToString(
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture
+            ) ?? redacted,
+            ["periodEnd"] = projected.PeriodEnd?.ToString(
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture
+            ) ?? redacted,
+            ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
                 ?? redacted,
-            ["periodEnd"] =
-                projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
                 ?? redacted,
-            ["generatedAt"] =
-                projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
-            ["exportedAt"] =
-                projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
             ["tenantId"] = projected.TenantId ?? redacted,
             ["status"] = projected.Status ?? redacted,
         };
@@ -783,16 +785,18 @@ public sealed class ComplianceReportDatasetBuilder(
                 ["reportType"] = projected.ReportType ?? redacted,
                 ["title"] = projected.Title ?? redacted,
                 ["regulation"] = projected.Regulation ?? redacted,
-                ["periodStart"] =
-                    projected.PeriodStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                ["periodStart"] = projected.PeriodStart?.ToString(
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture
+                ) ?? redacted,
+                ["periodEnd"] = projected.PeriodEnd?.ToString(
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture
+                ) ?? redacted,
+                ["generatedAt"] = projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
                     ?? redacted,
-                ["periodEnd"] =
-                    projected.PeriodEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                ["exportedAt"] = projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
                     ?? redacted,
-                ["generatedAt"] =
-                    projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
-                ["exportedAt"] =
-                    projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture) ?? redacted,
                 ["tenantId"] = projected.TenantId ?? redacted,
                 ["status"] = projected.Status ?? redacted,
                 ["detailSummary"] =
@@ -817,22 +821,22 @@ public sealed class ComplianceReportDatasetBuilder(
                         ["reportType"] = projected.ReportType ?? redacted,
                         ["title"] = projected.Title ?? redacted,
                         ["regulation"] = projected.Regulation ?? redacted,
-                        ["periodStart"] =
-                            projected.PeriodStart?.ToString(
-                                "yyyy-MM-dd",
-                                CultureInfo.InvariantCulture
-                            ) ?? redacted,
-                        ["periodEnd"] =
-                            projected.PeriodEnd?.ToString(
-                                "yyyy-MM-dd",
-                                CultureInfo.InvariantCulture
-                            ) ?? redacted,
-                        ["generatedAt"] =
-                            projected.GeneratedAt?.ToString("O", CultureInfo.InvariantCulture)
-                            ?? redacted,
-                        ["exportedAt"] =
-                            projected.ExportedAt?.ToString("O", CultureInfo.InvariantCulture)
-                            ?? redacted,
+                        ["periodStart"] = projected.PeriodStart?.ToString(
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["periodEnd"] = projected.PeriodEnd?.ToString(
+                            "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["generatedAt"] = projected.GeneratedAt?.ToString(
+                            "O",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
+                        ["exportedAt"] = projected.ExportedAt?.ToString(
+                            "O",
+                            CultureInfo.InvariantCulture
+                        ) ?? redacted,
                         ["tenantId"] = projected.TenantId ?? redacted,
                         ["status"] = projected.Status ?? redacted,
                         ["detailSummary"] = summary,
