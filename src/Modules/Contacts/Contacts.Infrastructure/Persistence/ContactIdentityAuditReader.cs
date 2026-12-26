@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Application.Abstractions;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -19,7 +19,7 @@ public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
         _context = context;
     }
 
-    public async Task<PartyIdentityAuditResponse> GetForTenantAsync(
+    public async Task<ContactIdentityAuditResponse> GetForTenantAsync(
         Guid tenantId,
         CancellationToken ct = default
     )
@@ -40,7 +40,9 @@ public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
         var personRootsWithoutProfile = await parties
             .Where(party =>
                 party.Type == ContactType.Person
-                && !people.Any(person => person.ContactId == party.Id && person.TenantId == tenantId)
+                && !people.Any(person =>
+                    person.ContactId == party.Id && person.TenantId == tenantId
+                )
             )
             .CountAsync(ct);
 
@@ -133,7 +135,7 @@ public sealed class PartyIdentityAuditReader : IPartyIdentityAuditReader
                 )
                 .CountAsync(ct);
 
-        return new PartyIdentityAuditResponse(
+        return new ContactIdentityAuditResponse(
             personRootsWithoutProfile,
             organizationRootsWithoutProfile,
             personProfilesWithoutParty,

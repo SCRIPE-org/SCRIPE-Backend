@@ -1,14 +1,14 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Application.DTOs;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Contacts.Application.Abstractions;
-using Contacts.Application.DTOs;
 
 namespace Contacts.Application.Queries;
 
 public sealed class GetPartyIdentityAuditQueryHandler
-    : IRequestHandler<GetPartyIdentityAuditQuery, Result<PartyIdentityAuditResponse>>
+    : IRequestHandler<GetPartyIdentityAuditQuery, Result<ContactIdentityAuditResponse>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IPartyIdentityAuditReader _auditReader;
@@ -25,7 +25,7 @@ public sealed class GetPartyIdentityAuditQueryHandler
         _localizer = localizer;
     }
 
-    public async Task<Result<PartyIdentityAuditResponse>> Handle(
+    public async Task<Result<ContactIdentityAuditResponse>> Handle(
         GetPartyIdentityAuditQuery request,
         CancellationToken ct
     )

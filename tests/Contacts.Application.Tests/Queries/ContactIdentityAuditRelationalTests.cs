@@ -1,3 +1,8 @@
+using Contacts.Application.Abstractions;
+using Contacts.Application.Queries;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -5,11 +10,6 @@ using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Queries;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Application.Tests.Queries;
 
@@ -73,14 +73,14 @@ public sealed class PartyIdentityAuditRelationalTests
         await using var auditContext = database.CreateContext(tenantId);
         var response = await new PartyIdentityAuditReader(auditContext).GetForTenantAsync(tenantId);
 
-        Assert.Equal(2, response.PersonPartiesWithoutMatchingProfile);
-        Assert.Equal(2, response.OrganizationPartiesWithoutMatchingProfile);
+        Assert.Equal(2, response.PersonContactsWithoutMatchingProfile);
+        Assert.Equal(2, response.OrganizationContactsWithoutMatchingProfile);
         // The mismatched Person profile is also counted as lacking a matching Person root.
-        Assert.Equal(2, response.PersonProfilesWithoutMatchingParty);
-        Assert.Equal(1, response.OrganizationProfilesWithoutMatchingParty);
+        Assert.Equal(2, response.PersonProfilesWithoutMatchingContact);
+        Assert.Equal(1, response.OrganizationProfilesWithoutMatchingContact);
         Assert.Equal(1, response.MismatchedPersonProfiles);
         Assert.Equal(1, response.MismatchedOrganizationProfiles);
-        Assert.Equal(1, response.PartiesWithBothProfiles);
+        Assert.Equal(1, response.ContactsWithBothProfiles);
         Assert.Equal(2, response.TenantOwnershipMismatches);
     }
 

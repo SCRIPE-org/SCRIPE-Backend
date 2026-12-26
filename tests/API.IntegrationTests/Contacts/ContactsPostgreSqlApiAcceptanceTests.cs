@@ -1060,12 +1060,14 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
             using var tenantJson = System.Text.Json.JsonDocument.Parse(tenantBody);
             Assert.Equal(
                 1,
-                tenantJson.RootElement.GetProperty("personPartiesWithoutMatchingProfile").GetInt32()
+                tenantJson
+                    .RootElement.GetProperty("personContactsWithoutMatchingProfile")
+                    .GetInt32()
             );
             Assert.Equal(
                 0,
                 tenantJson
-                    .RootElement.GetProperty("organizationPartiesWithoutMatchingProfile")
+                    .RootElement.GetProperty("organizationContactsWithoutMatchingProfile")
                     .GetInt32()
             );
             Assert.Equal(
