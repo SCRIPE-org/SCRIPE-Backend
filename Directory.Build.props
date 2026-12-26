@@ -8,25 +8,10 @@
     <CodePage>65001</CodePage>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
-    <NoWarn>$(NoWarn);8631;NU1008</NoWarn>
+    <NoWarn>$(NoWarn);8631</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Bcl.Memory" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
-
-  <!-- Central Package Management: Smooth transition allowing project-level Version attributes to resolve via VersionOverride -->
-  <Target
-    Name="_ConvertVersionToVersionOverride"
-    BeforeTargets="CollectPackageReferences;_GenerateRestoreProjectSpec;_GetRestoreProjectStyle"
-  >
-    <ItemGroup>
-      <PackageReference Update="@(PackageReference)">
-        <VersionOverride
-          Condition="'%(PackageReference.VersionOverride)' == '' and '%(PackageReference.Version)' != ''"
-          >%(PackageReference.Version)</VersionOverride>
-        <Version Condition="'%(PackageReference.Version)' != ''"></Version>
-      </PackageReference>
-    </ItemGroup>
-  </Target>
 </Project>
