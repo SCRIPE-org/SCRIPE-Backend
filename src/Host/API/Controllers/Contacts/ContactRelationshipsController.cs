@@ -134,7 +134,7 @@ public class ContactRelationshipsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new DeletePartyRelationshipCommand(id);
+        var command = new DeleteContactRelationshipCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

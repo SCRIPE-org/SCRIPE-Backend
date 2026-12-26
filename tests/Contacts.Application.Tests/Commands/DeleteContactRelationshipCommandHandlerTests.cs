@@ -38,7 +38,7 @@ public sealed class DeleteContactRelationshipCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRelationshipCommand(decryptedGuid);
+        var command = new DeleteContactRelationshipCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository
@@ -59,7 +59,7 @@ public sealed class DeleteContactRelationshipCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyRelationshipCommand(Guid.Empty);
+        var command = new DeleteContactRelationshipCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -77,7 +77,7 @@ public sealed class DeleteContactRelationshipCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRelationshipCommand(decryptedGuid);
+        var command = new DeleteContactRelationshipCommand(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

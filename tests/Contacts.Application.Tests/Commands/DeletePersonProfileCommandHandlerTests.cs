@@ -16,11 +16,11 @@ public sealed class DeletePersonProfileCommandHandlerTests
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly DeletePartyPersonCommandHandler _handler;
+    private readonly DeletePersonProfileCommandHandler _handler;
 
     public DeletePersonProfileCommandHandlerTests()
     {
-        _handler = new DeletePartyPersonCommandHandler(_repository, _l);
+        _handler = new DeletePersonProfileCommandHandler(_repository, _l);
     }
 
     [Fact]

@@ -32,7 +32,7 @@ public sealed class DeleteContactRoleCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRoleCommand(decryptedGuid);
+        var command = new DeleteContactRoleCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
 
         _repository
@@ -53,7 +53,7 @@ public sealed class DeleteContactRoleCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyRoleCommand(Guid.Empty);
+        var command = new DeleteContactRoleCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -71,7 +71,7 @@ public sealed class DeleteContactRoleCommandHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var command = new DeletePartyRoleCommand(decryptedGuid);
+        var command = new DeleteContactRoleCommand(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
@@ -95,7 +95,7 @@ public sealed class DeleteContactRoleCommandHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new DeletePartyRoleCommand(Guid.NewGuid()),
+            new DeleteContactRoleCommand(Guid.NewGuid()),
             CancellationToken.None
         );
 
@@ -118,7 +118,7 @@ public sealed class DeleteContactRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new DeletePartyRoleCommand(roleId),
+            new DeleteContactRoleCommand(roleId),
             CancellationToken.None
         );
 

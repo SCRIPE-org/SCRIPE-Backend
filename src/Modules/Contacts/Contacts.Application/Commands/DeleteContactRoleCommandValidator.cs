@@ -3,9 +3,9 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for DeletePartyRoleCommand.
+/// Validator for DeleteContactRoleCommand.
 /// </summary>
-public sealed class DeleteContactRoleCommandValidator : AbstractValidator<DeletePartyRoleCommand>
+public sealed class DeleteContactRoleCommandValidator : AbstractValidator<DeleteContactRoleCommand>
 {
     public DeleteContactRoleCommandValidator()
     {

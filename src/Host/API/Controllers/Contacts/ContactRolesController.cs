@@ -49,7 +49,7 @@ public class ContactRolesController : ControllerBase
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
 
-        var query = new GetPartyRolesQuery(page, pageSize, search, contactId);
+        var query = new GetContactRolesQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -65,7 +65,7 @@ public class ContactRolesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new GetPartyRoleByIdQuery(id);
+        var query = new GetContactRoleByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -132,7 +132,7 @@ public class ContactRolesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new DeletePartyRoleCommand(id);
+        var command = new DeleteContactRoleCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

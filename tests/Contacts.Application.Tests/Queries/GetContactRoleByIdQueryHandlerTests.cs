@@ -31,7 +31,7 @@ public sealed class GetContactRoleByIdQueryHandlerTests
     public async Task Handle_ShouldReturnResponse_WhenEntityExists()
     {
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRoleByIdQuery(decryptedGuid);
+        var query = new GetContactRoleByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = existingEntity.ToResponse(_ids);
 
@@ -48,7 +48,7 @@ public sealed class GetContactRoleByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var query = new GetPartyRoleByIdQuery(Guid.Empty);
+        var query = new GetContactRoleByIdQuery(Guid.Empty);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -60,7 +60,7 @@ public sealed class GetContactRoleByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRoleByIdQuery(decryptedGuid);
+        var query = new GetContactRoleByIdQuery(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

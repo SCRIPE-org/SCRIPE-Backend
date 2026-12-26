@@ -164,7 +164,7 @@ public sealed class ContactsMalformedIdTests
     [Fact]
     public async Task DeletePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
-        var handler = new DeletePartyPersonCommandHandler(
+        var handler = new DeletePersonProfileCommandHandler(
             Substitute.For<IPersonProfileRepository>(),
             Localizer()
         );
@@ -264,10 +264,10 @@ public sealed class ContactsMalformedIdTests
         );
 
         var act = async () =>
-            await handler.Handle(new GetPartyRoleByIdQuery(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new GetContactRoleByIdQuery(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyRoleByIdQuery(Guid.Empty),
+            new GetContactRoleByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -313,10 +313,10 @@ public sealed class ContactsMalformedIdTests
         );
 
         var act = async () =>
-            await handler.Handle(new DeletePartyRoleCommand(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new DeleteContactRoleCommand(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyRoleCommand(Guid.Empty),
+            new DeleteContactRoleCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -391,12 +391,12 @@ public sealed class ContactsMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new DeletePartyRelationshipCommand(Guid.Empty),
+                new DeleteContactRelationshipCommand(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyRelationshipCommand(Guid.Empty),
+            new DeleteContactRelationshipCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();

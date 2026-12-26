@@ -9,10 +9,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for DeletePartyRoleCommand
+/// Handler for DeleteContactRoleCommand
 /// </summary>
 public sealed class DeleteContactRoleCommandHandler
-    : IRequestHandler<DeletePartyRoleCommand, Result>
+    : IRequestHandler<DeleteContactRoleCommand, Result>
 {
     private readonly IContactRoleRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
@@ -32,7 +32,7 @@ public sealed class DeleteContactRoleCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(DeletePartyRoleCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeleteContactRoleCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)

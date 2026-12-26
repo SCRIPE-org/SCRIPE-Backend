@@ -149,7 +149,7 @@ public sealed class ContactRelationshipTenantSecurityTests
         );
 
         var result = await handler.Handle(
-            new DeletePartyRelationshipCommand(id),
+            new DeleteContactRelationshipCommand(id),
             CancellationToken.None
         );
 

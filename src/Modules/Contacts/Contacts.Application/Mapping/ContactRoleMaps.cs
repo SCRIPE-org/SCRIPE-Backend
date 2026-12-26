@@ -97,11 +97,11 @@ public static partial class ContactRoleMaps
         };
     }
 
-    /// <summary>Maps a <see cref="ContactRole"/> entity to <see cref="PartyRoleResponse"/> via <see cref="ToDto"/>.</summary>
-    public static PartyRoleResponse ToResponse(this ContactRole entity, SecureIdMapper ids)
+    /// <summary>Maps a <see cref="ContactRole"/> entity to <see cref="ContactRoleResponse"/> via <see cref="ToDto"/>.</summary>
+    public static ContactRoleResponse ToResponse(this ContactRole entity, SecureIdMapper ids)
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new PartyRoleResponse(
+        return new ContactRoleResponse(
             dto.Id,
             dto.ContactId,
             dto.RoleType,
@@ -112,11 +112,14 @@ public static partial class ContactRoleMaps
         );
     }
 
-    /// <summary>Maps a <see cref="ContactRole"/> entity to <see cref="PartyRoleListResponse"/> via <see cref="ToListDto"/>.</summary>
-    public static PartyRoleListResponse ToListResponse(this ContactRole entity, SecureIdMapper ids)
+    /// <summary>Maps a <see cref="ContactRole"/> entity to <see cref="ContactRoleListResponse"/> via <see cref="ToListDto"/>.</summary>
+    public static ContactRoleListResponse ToListResponse(
+        this ContactRole entity,
+        SecureIdMapper ids
+    )
     {
         var dto = entity.ToModel(ids).ToListDto();
-        return new PartyRoleListResponse(
+        return new ContactRoleListResponse(
             dto.Id,
             dto.ContactId,
             dto.RoleType,

@@ -3,10 +3,10 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for DeletePartyRelationshipCommand.
+/// Validator for DeleteContactRelationshipCommand.
 /// </summary>
 public sealed class DeleteContactRelationshipCommandValidator
-    : AbstractValidator<DeletePartyRelationshipCommand>
+    : AbstractValidator<DeleteContactRelationshipCommand>
 {
     public DeleteContactRelationshipCommandValidator()
     {

@@ -39,7 +39,7 @@ public sealed class ContactChildIdBoundaryTests
         var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
-            GetPartyRoleByIdQuery query => query.Id,
+            GetContactRoleByIdQuery query => query.Id,
             GetContactRelationshipByIdQuery query => query.Id,
             GetMergeCandidateByIdQuery query => query.Id,
             _ => throw new InvalidOperationException("Unexpected dispatch"),
@@ -105,8 +105,8 @@ public sealed class ContactChildIdBoundaryTests
         var request = Assert.Single(innerCalls);
         var internalId = request switch
         {
-            DeletePartyRoleCommand command => command.Id,
-            DeletePartyRelationshipCommand command => command.Id,
+            DeleteContactRoleCommand command => command.Id,
+            DeleteContactRelationshipCommand command => command.Id,
             DeleteMergeCandidateCommand command => command.Id,
             _ => throw new InvalidOperationException("Unexpected dispatch"),
         };
@@ -271,17 +271,17 @@ public sealed class ContactChildIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyRoleCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteContactRoleCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyRoleCommand>());
+                innerCalls.Add(ci.Arg<DeleteContactRoleCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyRelationshipCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteContactRelationshipCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyRelationshipCommand>());
+                innerCalls.Add(ci.Arg<DeleteContactRelationshipCommand>());
                 return Result.Success();
             });
         sender
@@ -292,12 +292,12 @@ public sealed class ContactChildIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<GetPartyRoleByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetContactRoleByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyRoleByIdQuery>());
+                innerCalls.Add(ci.Arg<GetContactRoleByIdQuery>());
                 return Result.Success(
-                    new PartyRoleResponse(
+                    new ContactRoleResponse(
                         "mapped-encrypted-id",
                         "parent-token",
                         "Payer",

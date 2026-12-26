@@ -51,7 +51,7 @@ public sealed record UpdateContactRoleCommand(
 /// <summary>
 /// Delete a contactRole (soft delete)
 /// </summary>
-public sealed record DeletePartyRoleCommand(Guid Id)
+public sealed record DeleteContactRoleCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

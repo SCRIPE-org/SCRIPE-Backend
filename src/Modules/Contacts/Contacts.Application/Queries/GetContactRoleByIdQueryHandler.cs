@@ -10,10 +10,10 @@ using Core.Application.Localization;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRoleByIdQuery
+/// Handler for GetContactRoleByIdQuery
 /// </summary>
 public sealed class GetContactRoleByIdQueryHandler
-    : IRequestHandler<GetPartyRoleByIdQuery, Result<PartyRoleResponse>>
+    : IRequestHandler<GetContactRoleByIdQuery, Result<ContactRoleResponse>>
 {
     private readonly IContactRoleRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -30,8 +30,8 @@ public sealed class GetContactRoleByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyRoleResponse>> Handle(
-        GetPartyRoleByIdQuery request,
+    public async Task<Result<ContactRoleResponse>> Handle(
+        GetContactRoleByIdQuery request,
         CancellationToken ct
     )
     {

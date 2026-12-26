@@ -9,13 +9,13 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Handler for DeletePartyPersonCommand
 /// </summary>
-public sealed class DeletePartyPersonCommandHandler
+public sealed class DeletePersonProfileCommandHandler
     : IRequestHandler<DeletePartyPersonCommand, Result>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly ILocalizer _l;
 
-    public DeletePartyPersonCommandHandler(
+    public DeletePersonProfileCommandHandler(
         IPersonProfileRepository repository,
         ILocalizer localizer
     )

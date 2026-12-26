@@ -9,10 +9,10 @@ using Core.Application.Common;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRolesQuery
+/// Handler for GetContactRolesQuery
 /// </summary>
 public sealed class GetContactRolesQueryHandler
-    : IRequestHandler<GetPartyRolesQuery, Result<PagedResult<PartyRoleListResponse>>>
+    : IRequestHandler<GetContactRolesQuery, Result<PagedResult<ContactRoleListResponse>>>
 {
     private readonly IContactRoleRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -23,8 +23,8 @@ public sealed class GetContactRolesQueryHandler
         _ids = ids;
     }
 
-    public async Task<Result<PagedResult<PartyRoleListResponse>>> Handle(
-        GetPartyRolesQuery request,
+    public async Task<Result<PagedResult<ContactRoleListResponse>>> Handle(
+        GetContactRolesQuery request,
         CancellationToken ct
     )
     {
@@ -39,7 +39,7 @@ public sealed class GetContactRolesQueryHandler
             : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
-        return new PagedResult<PartyRoleListResponse>(
+        return new PagedResult<ContactRoleListResponse>(
             dtos,
             totalCount,
             request.Page,
