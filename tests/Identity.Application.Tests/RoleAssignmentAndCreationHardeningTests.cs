@@ -204,7 +204,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         var result = await fx.Handler.Handle(
             new AssignPermissionsToRoleCommand(
                 "enc-role",
-                new[] { new PermissionAssignment(PermViewCrmId.ToString(), null, null) }
+                new[] { new PermissionAssignment("enc-crm-view", null, null) }
             ),
             CancellationToken.None
         );
