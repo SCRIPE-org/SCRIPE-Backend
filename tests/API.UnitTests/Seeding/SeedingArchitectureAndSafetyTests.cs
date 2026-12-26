@@ -552,8 +552,8 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             .Services.Where(sd => sd.ServiceType == typeof(IModuleDevDataSeeder))
             .ToList();
 
-        // 17 active modules (Marketplace & Plugins are business-deferred)
-        devSeederDescriptors.Should().HaveCount(17);
+        // 18 active modules (Plugins is business-deferred; Marketplace is enabled)
+        devSeederDescriptors.Should().HaveCount(18);
         devSeederDescriptors.Should().OnlyContain(sd => sd.Lifetime == ServiceLifetime.Scoped);
 
         using var scope = sp.CreateScope();
@@ -564,7 +564,7 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             .ToList();
 
         devSeeders.Select(s => s.Order).Distinct().Should().HaveCount(devSeeders.Count);
-        devSeeders.Select(s => s.ModuleName).Should().NotContain("Marketplace");
+        devSeeders.Select(s => s.ModuleName).Should().Contain("Marketplace");
         devSeeders.Select(s => s.ModuleName).Should().NotContain("Plugins");
     }
 
