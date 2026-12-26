@@ -38,7 +38,8 @@ public sealed record UpdateAccountPreferencesRequest(
     bool ClearStartupTarget = false,
     AccountRecordDisplayPreferencesDto? RecordDisplay = null,
     bool? HighContrastEnabled = null,
-    [MaxLength(16)] string? FontSizeScale = null
+    [MaxLength(16)] string? FontSizeScale = null,
+    bool? SidebarCollapsedByDefault = null
 )
 {
     /// <summary>Gets or sets the optimistic concurrency token for the preference record.</summary>

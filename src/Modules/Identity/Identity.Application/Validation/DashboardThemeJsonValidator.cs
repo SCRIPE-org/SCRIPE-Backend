@@ -133,6 +133,8 @@ public static partial class DashboardThemeJsonValidator
 
             var sanitized = new Dictionary<string, JsonElement>();
 
+            var explicitTopLevelKeys = new HashSet<string>(StringComparer.Ordinal);
+
             foreach (var prop in doc.RootElement.EnumerateObject())
             {
                 if (
@@ -146,6 +148,25 @@ public static partial class DashboardThemeJsonValidator
                     var msg = $"Prohibited key rejected: \"{prop.Name}\"";
                     errors.Add(msg);
                     rejectUnsafeErrors ??= msg;
+                    continue;
+                }
+
+                // Normalize logical preference container objects (appearance/layout/accessibility)
+                // into flat KnownSettingsKeys so allowlisted nested paths are never silently dropped.
+                if (
+                    prop.Value.ValueKind == JsonValueKind.Object
+                    && PreferencePathCanonicalizer.IsLogicalContainerRoot(prop.Name)
+                )
+                {
+                    PreferencePathCanonicalizer.NormalizeLogicalContainer(
+                        prop.Name,
+                        prop.Value,
+                        sanitized,
+                        explicitTopLevelKeys,
+                        MaxStringValueLength,
+                        errors,
+                        ref rejectUnsafeErrors
+                    );
                     continue;
                 }
 
@@ -252,6 +273,7 @@ public static partial class DashboardThemeJsonValidator
                     continue;
                 }
 
+                explicitTopLevelKeys.Add(prop.Name);
                 sanitized[prop.Name] = prop.Value.Clone();
             }
 

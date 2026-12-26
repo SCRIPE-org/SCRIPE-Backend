@@ -44,6 +44,7 @@ public class AdminPreferenceConfiguration : IEntityTypeConfiguration<UserPrefere
             .IsUnicode(false)
             .IsRequired()
             .HasDefaultValue("medium");
+        builder.Property(x => x.SidebarCollapsedByDefault).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         builder.HasIndex(x => x.UserId).IsUnique();

@@ -36,6 +36,39 @@ public partial class TenantSettings
     [System.ComponentModel.DataAnnotations.MaxLength(10000)]
     public string? OverviewLayoutJson { get; set; }
 
+    /// <summary>
+    /// Typed tenant default UI theme mode ("light", "dark", or "system").
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? DefaultThemeMode { get; set; }
+
+    /// <summary>
+    /// Typed tenant default interface language code ("en" or "ar").
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? DefaultLanguage { get; set; }
+
+    /// <summary>
+    /// Typed tenant default sidebar collapsed state.
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    public bool? DefaultSidebarCollapsed { get; set; }
+
+    /// <summary>
+    /// Typed policy controlling whether individual users may override tenant display defaults.
+    /// When null, reads fall back to legacy <see cref="TenantSettings.AllowAdminThemeOverride"/>.
+    /// </summary>
+    public bool? AllowUserPreferenceOverride { get; set; }
+
+    /// <summary>
+    /// Typed JSON path allowlist controlling which personal preference paths users may override.
+    /// When null or empty, reads fall back to legacy <see cref="TenantSettings.AllowedAdminSettingsJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(5000)]
+    public string? AllowedUserPreferencePathsJson { get; set; }
+
     // ===== NAVIGATION =====
     /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant Tenant { get; set; } = null!;
