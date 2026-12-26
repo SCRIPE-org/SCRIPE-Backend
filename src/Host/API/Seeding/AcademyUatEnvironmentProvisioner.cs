@@ -9,6 +9,9 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Services;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 // Core abstractions
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -37,9 +40,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
 using SportsCore.Domain.Entities;
 using SportsCore.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Persistence.Seeding;
@@ -266,7 +266,7 @@ public static class AcademyUatEnvironmentProvisioner
             );
             await ExecuteRequiredStepAsync(
                 "Contacts",
-                () => ProvisionPartyKernelAsync(serviceProvider, logger, ct),
+                () => ProvisionContactsAsync(serviceProvider, logger, ct),
                 logger
             );
             await ExecuteRequiredStepAsync(
@@ -1148,9 +1148,10 @@ public static class AcademyUatEnvironmentProvisioner
 
             // Ensure active subscription
             var allEditions = await context.Editions.IgnoreQueryFilters().ToListAsync(ct);
-            var edition = allEditions.FirstOrDefault(e =>
-                e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
-            )
+            var edition =
+                allEditions.FirstOrDefault(e =>
+                    e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
+                )
                 ?? allEditions.FirstOrDefault(e =>
                     e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
                 )
@@ -1569,8 +1570,8 @@ public static class AcademyUatEnvironmentProvisioner
         );
     }
 
-    // ── 5. PartyKernel (Guardians, Children, Adult Athlete) ──
-    private static async Task ProvisionPartyKernelAsync(
+    // ── 5. Contacts (Guardians, Children, Adult Athlete) ──
+    private static async Task ProvisionContactsAsync(
         IServiceProvider sp,
         ILogger logger,
         CancellationToken ct
@@ -1589,7 +1590,7 @@ public static class AcademyUatEnvironmentProvisioner
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "MigrateAsync PartyKernel");
+            logger.LogWarning(ex, "MigrateAsync Contacts");
         }
 
         // Guardian: Fahad Al-Mansour

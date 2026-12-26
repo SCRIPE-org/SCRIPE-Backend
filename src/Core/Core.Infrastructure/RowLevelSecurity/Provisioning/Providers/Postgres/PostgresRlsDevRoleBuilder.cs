@@ -103,7 +103,7 @@ internal static class PostgresRlsDevRoleBuilder
 
                 v_can_set_migrator_defaults := v_caller_is_super OR pg_catalog.pg_has_role(current_user, '{safeMigratorLit}', 'MEMBER');
 
-                EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', v_db, '{safeMigratorLit}');
+                EXECUTE pg_catalog.format('GRANT CONNECT, CREATE ON DATABASE %I TO %I', v_db, '{safeMigratorLit}');
                 EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', v_db, '{safeAppLit}');
                 EXECUTE pg_catalog.format('GRANT ALL ON SCHEMA public TO %I', '{safeMigratorLit}');
                 -- Do NOT grant USAGE on public to runtime role; revoke CREATE on public explicitly.

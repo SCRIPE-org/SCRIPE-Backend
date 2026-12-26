@@ -146,14 +146,14 @@ public class ArchitectureOptions
             }
             else if (rawName.Equals("Venue", StringComparison.OrdinalIgnoreCase))
             {
-                // CreateBookingDraftCommandHandler requires PartyKernel's IContactReader.
+                // CreateBookingDraftCommandHandler requires Contacts' IContactReader.
                 services.Add("Contacts");
                 // CreateVenueProfileCommandHandler requires OrganizationCore's ISiteReader.
                 services.Add("OrganizationCore");
             }
             else if (rawName.Equals("Academy", StringComparison.OrdinalIgnoreCase))
             {
-                // Academy requires SportsCore's ISportsCoreContract, PartyKernel, and OrganizationCore.
+                // Academy requires SportsCore's ISportsCoreContract, Contacts, and OrganizationCore.
                 services.Add("SportsCore");
                 services.Add("Contacts");
                 services.Add("OrganizationCore");
@@ -163,7 +163,7 @@ public class ArchitectureOptions
                 || rawName.Equals("Finance", StringComparison.OrdinalIgnoreCase)
             )
             {
-                // Both CatalogPricing and Finance rely on PartyKernel (IContactReader) and
+                // Both CatalogPricing and Finance rely on Contacts (IContactReader) and
                 // OrganizationCore (IBranchReader/ISiteReader/IDepartmentReader) as horizontal
                 // foundations, with zero dependency on Venue or peer commercial modules.
                 services.Add("Contacts");

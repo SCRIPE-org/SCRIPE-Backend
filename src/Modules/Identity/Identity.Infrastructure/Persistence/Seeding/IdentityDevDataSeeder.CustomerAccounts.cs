@@ -146,7 +146,7 @@ public partial class IdentityDevDataSeeder
         }
         await context.SaveChangesAsync(ct);
 
-        // 2. Seed 300 portal user accounts per tenant aligned 1:1 with PartyKernel contacts
+        // 2. Seed 300 portal user accounts per tenant aligned 1:1 with Contacts records
         var tenantData = new[]
         {
             (DevSeedConstants.AhlyTenantId, "AHLY", "+2010", "ahly-sports.example"),
@@ -206,7 +206,7 @@ public partial class IdentityDevDataSeeder
             await context.CustomerAccounts.AddRangeAsync(newUsers, ct);
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Seeded {Count} expanded multi-tenant portal users aligned with PartyKernel ✅",
+                "Seeded {Count} expanded multi-tenant portal users aligned with Contacts ✅",
                 newUsers.Count
             );
         }

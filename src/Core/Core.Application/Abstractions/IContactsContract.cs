@@ -18,7 +18,7 @@ public sealed record CanonicalPersonContactDto(
 );
 
 /// <summary>
-/// Canonical guardian relationship summary recorded in PartyKernel.
+/// Canonical guardian relationship summary recorded in Contacts.
 /// </summary>
 public sealed record CanonicalGuardianLinkDto(
     Guid RelationshipId,
@@ -28,14 +28,14 @@ public sealed record CanonicalGuardianLinkDto(
 );
 
 /// <summary>
-/// Cross-module contract for canonical PartyKernel identity, person creation,
+/// Cross-module contract for canonical Contacts identity, person creation,
 /// and family/guardian relationship management.
 /// Prevents shadow identity databases and duplicate party records across modules.
 /// </summary>
 public interface IContactsContract
 {
     /// <summary>
-    /// Searches for an existing matching person or creates a canonical Party and PartyPerson in PartyKernel.
+    /// Searches for an existing matching person or creates a canonical Contact and PersonProfile in Contacts.
     /// Reuses existing Party profiles by idempotency key, national identity, or exact contact point.
     /// </summary>
     Task<Result<Guid>> GetOrCreatePersonContactAsync(
@@ -51,7 +51,7 @@ public interface IContactsContract
     );
 
     /// <summary>
-    /// Records or reuses a canonical Guardian relationship in PartyKernel between a guardian party and child party.
+    /// Records or reuses a canonical Guardian relationship in Contacts between a guardian contact and child contact.
     /// </summary>
     Task<Result<CanonicalGuardianLinkDto>> EnsureGuardianRelationshipAsync(
         Guid tenantId,
@@ -70,7 +70,7 @@ public interface IContactsContract
     );
 
     /// <summary>
-    /// Searches canonical people in PartyKernel by name, phone, or normalized identifier within the tenant.
+    /// Searches canonical people in Contacts by name, phone, or normalized identifier within the tenant.
     /// </summary>
     Task<Result<IReadOnlyList<CanonicalPersonContactDto>>> SearchPeopleAsync(
         Guid tenantId,

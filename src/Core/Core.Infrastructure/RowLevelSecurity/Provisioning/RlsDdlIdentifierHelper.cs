@@ -32,10 +32,6 @@ internal static class RlsDdlIdentifierHelper
         "media",
         "organizationcore",
         "contacts",
-        // Bounded P03 retention per ADR-P03-02 / D-DROP-SCHEMA: keep "partykernel" grants so
-        // PG #1-#5 clean installs and reversible Down() rollbacks work under scripe_app.
-        // Remove post-soak in ICT-P06 (SCRIPE-851) / ICT-P08 (SCRIPE-853).
-        "partykernel",
         "plugins",
         "sportscore",
         "venue",

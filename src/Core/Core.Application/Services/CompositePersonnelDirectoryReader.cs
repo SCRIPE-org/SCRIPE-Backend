@@ -156,19 +156,19 @@ public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReade
             }
         }
 
-        var partyKernel = _sources.FirstOrDefault(s => s.Source == PersonnelSource.Contacts);
-        if (partyKernel is not null)
+        var contactsSource = _sources.FirstOrDefault(s => s.Source == PersonnelSource.Contacts);
+        if (contactsSource is not null)
         {
             if (
-                string.IsNullOrWhiteSpace(partyKernel.RequiredFeatureFlag)
+                string.IsNullOrWhiteSpace(contactsSource.RequiredFeatureFlag)
                 || await _featureChecker.IsEnabledAsync(
                     tenantId,
-                    partyKernel.RequiredFeatureFlag,
+                    contactsSource.RequiredFeatureFlag,
                     ct
                 )
             )
             {
-                return partyKernel;
+                return contactsSource;
             }
         }
 

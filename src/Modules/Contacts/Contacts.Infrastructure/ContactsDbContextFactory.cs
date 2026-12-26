@@ -145,7 +145,7 @@ public abstract class BaseContactsDbContextFactory<TContext> : IDesignTimeDbCont
 }
 
 /// <summary>
-/// Represents the SqlServerPartyKernelDbContextFactory type.
+/// Represents the SqlServerContactsDbContextFactory type.
 /// </summary>
 public class SqlServerContactsDbContextFactory
     : BaseContactsDbContextFactory<SqlServerContactsDbContext>
@@ -165,7 +165,7 @@ public class SqlServerContactsDbContextFactory
 }
 
 /// <summary>
-/// Represents the OraclePartyKernelDbContextFactory type.
+/// Represents the OracleContactsDbContextFactory type.
 /// </summary>
 public class OracleContactsDbContextFactory : BaseContactsDbContextFactory<OracleContactsDbContext>
 {
@@ -188,7 +188,7 @@ public class OracleContactsDbContextFactory : BaseContactsDbContextFactory<Oracl
 }
 
 /// <summary>
-/// Represents the PostgreSqlPartyKernelDbContextFactory type.
+/// Represents the PostgreSqlContactsDbContextFactory type.
 /// </summary>
 public class PostgreSqlContactsDbContextFactory
     : BaseContactsDbContextFactory<PostgreSqlContactsDbContext>

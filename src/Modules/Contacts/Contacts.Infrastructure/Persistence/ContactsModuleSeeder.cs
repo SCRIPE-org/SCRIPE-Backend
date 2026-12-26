@@ -24,7 +24,7 @@ public class ContactsModuleSeeder : IModuleSeeder
     {
         var logger = serviceProvider
             .GetRequiredService<ILoggerFactory>()
-            .CreateLogger("PartyKernelSeeder");
+            .CreateLogger("ContactsSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ContactsDbContext>();

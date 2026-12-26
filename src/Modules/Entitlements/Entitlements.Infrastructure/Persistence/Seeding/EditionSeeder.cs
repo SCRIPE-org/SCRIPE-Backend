@@ -195,7 +195,7 @@ public static class EditionSeeder
             displayNameEn: "Enterprise Core",
             displayNameAr: "المؤسسات الأساسي",
             tagline: "Modular CRM, organization, workforce, compliance, and analytics without sports dependencies",
-            description: "Domain-neutral enterprise suite combining Identity, OrganizationCore, PartyKernel, CRM, HRMS, WorkManagement, CustomFields, Compliance, Analytics, and DataTransfer.",
+            description: "Domain-neutral enterprise suite combining Identity, OrganizationCore, Contacts, CRM, HRMS, WorkManagement, CustomFields, Compliance, Analytics, and DataTransfer.",
             tierLevel: 1,
             category: generalCategory,
             allowMonthly: false,
@@ -925,7 +925,7 @@ public static class EditionSeeder
 
     /// <summary>
     /// Builds the domain-neutral <c>enterprise-core</c> feature matrix: enables horizontal
-    /// operations (CRM, OrganizationCore, PartyKernel, HRMS, WorkManagement, CustomFields,
+    /// operations (CRM, OrganizationCore, Contacts, HRMS, WorkManagement, CustomFields,
     /// Compliance, Analytics, DataTransfer) with Venue, Academy, SportsCore, CatalogPricing,
     /// and Finance disabled.
     /// </summary>

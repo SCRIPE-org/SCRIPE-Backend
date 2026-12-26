@@ -239,7 +239,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
         if (_adminReader is null)
         {
-            return Error.Problem("Linked Admin references are unavailable.");
+            return Error.Problem("Linked User references are unavailable.");
         }
 
         var result = await _adminReader.GetByIdAsync(tenantId, adminId.Value, ct);
@@ -261,7 +261,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
         if (_customerAccountReader is null)
         {
-            return Error.Problem("Linked User references are unavailable.");
+            return Error.Problem("Linked Customer Account references are unavailable.");
         }
 
         var result = await _customerAccountReader.GetByIdAsync(tenantId, userId.Value, ct);
