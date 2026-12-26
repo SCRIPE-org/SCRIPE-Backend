@@ -158,8 +158,8 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
             typeof(RoleMenuItem), // Junction: Role ↔ MenuItem
             // 2. Dependent records (FK to principals)
             typeof(TenantSettings), // FK → Tenant (one-to-one)
-            typeof(RefreshToken), // FK → Admin/User
-            typeof(OtpCode), // FK → Admin/User
+            typeof(RefreshToken), // FK → User / CustomerAccount
+            typeof(OtpCode), // FK → User / CustomerAccount
             typeof(WebhookSubscription), // FK → Tenant
             // 3. Main entities
             typeof(global::Identity.Domain.Entities.User), // FK → Tenant

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Inter-module tenant-scoped reader for active assignees (Admins and Users) and display names.
+/// Inter-module tenant-scoped reader for active assignees (Users and CustomerAccounts) and display names.
 /// Explicitly rejects platform admins (<c>TenantId == null</c>), inactive records, soft-deleted rows,
 /// and any identity outside <c>tenantId</c>.
 /// </summary>
@@ -40,10 +40,11 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         var normalizedSearch = string.IsNullOrWhiteSpace(search)
             ? null
             : search.Trim().ToLowerInvariant();
-        var searchTokens = normalizedSearch?.Split(
-            ' ',
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-        ) ?? Array.Empty<string>();
+        var searchTokens =
+            normalizedSearch?.Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            ) ?? Array.Empty<string>();
 
         var results = new List<CrmAssigneeCandidateDto>(clampedLimit);
         var seenIds = new HashSet<Guid>();

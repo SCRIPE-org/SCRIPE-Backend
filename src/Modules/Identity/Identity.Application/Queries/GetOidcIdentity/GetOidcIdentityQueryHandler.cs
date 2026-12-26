@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.GetOidcIdentity;
 
 /// <summary>
 /// Executes read operations to resolve the <see cref="GetOidcIdentityQuery"/> query.
-/// Validates the refresh token and verifies that the associated Admin or User is active,
+/// Validates the refresh token and verifies that the associated User or CustomerAccount is active,
 /// not soft-deleted, not locked out, and belongs to an active non-suspended tenant.
 /// </summary>
 public sealed class GetOidcIdentityQueryHandler

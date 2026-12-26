@@ -8,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Generic device/session registration for multi-device management and mobile push-token
 /// storage (Flutter Coach App). Distinct from AdminPasskey (WebAuthn credential material) and
 /// QrLoginSession (single QR handshake) — this tracks a logical device across its lifetime so
-/// an admin/user can view and revoke "signed-in devices" and receive push notifications.
+/// an user or customer account can view and revoke "signed-in devices" and receive push notifications.
 /// </summary>
 public class DeviceRegistration : AuditableEntity<Guid>
 {

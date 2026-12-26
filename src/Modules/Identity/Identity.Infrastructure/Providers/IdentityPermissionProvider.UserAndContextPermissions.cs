@@ -165,7 +165,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "identity_context",
                 "devices_manage",
-                "View and revoke registered devices for admins and users.",
+                "View and revoke registered devices for users and customer accounts.",
                 "عرض وإلغاء الأجهزة المسجلة للمشرفين والمستخدمين.",
                 "Manage Devices",
                 "إدارة الأجهزة",
