@@ -130,7 +130,7 @@ public class OrganizationProfilesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new DeletePartyOrganizationCommand(id);
+        var command = new DeleteOrganizationProfileCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

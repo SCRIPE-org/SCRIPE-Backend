@@ -7,10 +7,10 @@ using Core.Application.Localization;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for DeletePartyPersonCommand
+/// Handler for DeletePersonProfileCommand
 /// </summary>
 public sealed class DeletePersonProfileCommandHandler
-    : IRequestHandler<DeletePartyPersonCommand, Result>
+    : IRequestHandler<DeletePersonProfileCommand, Result>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly ILocalizer _l;
@@ -24,7 +24,7 @@ public sealed class DeletePersonProfileCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(DeletePartyPersonCommand request, CancellationToken ct)
+    public async Task<Result> Handle(DeletePersonProfileCommand request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {

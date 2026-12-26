@@ -289,17 +289,17 @@ public sealed class ContactApiIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeletePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<DeletePersonProfileCommand>());
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<DeletePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<DeleteOrganizationProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<DeletePartyOrganizationCommand>());
+                innerCalls.Add(ci.Arg<DeleteOrganizationProfileCommand>());
                 return Result.Success();
             });
 

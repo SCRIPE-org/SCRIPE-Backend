@@ -7,7 +7,7 @@ using Core.Application.Localization;
 namespace Contacts.Application.Services;
 
 /// <summary>Safe shared-picker adapter for Organization identities; TaxId is never projected or searched.</summary>
-public sealed class PartyOrganizationLookupProvider(
+public sealed class OrganizationProfileLookupProvider(
     IContactEntityLookupReader reader,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider

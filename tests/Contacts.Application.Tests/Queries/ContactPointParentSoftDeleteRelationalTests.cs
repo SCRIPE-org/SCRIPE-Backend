@@ -273,13 +273,13 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         public ContactsDbContext CreateContext(Guid tenantId)
         {
-            var options = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>()
+            var options = new DbContextOptionsBuilder<SqliteContactsDbContext>()
                 .UseSqlite(_connectionString)
                 .Options;
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -289,8 +289,8 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

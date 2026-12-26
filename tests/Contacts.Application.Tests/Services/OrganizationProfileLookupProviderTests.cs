@@ -13,7 +13,7 @@ public sealed class OrganizationProfileLookupProviderTests
         Substitute.For<IContactEntityLookupReader>();
     private readonly IRestrictedFieldsResolver _fls = Substitute.For<IRestrictedFieldsResolver>();
 
-    private PartyOrganizationLookupProvider Create() => new(_reader, _fls);
+    private OrganizationProfileLookupProvider Create() => new(_reader, _fls);
 
     [Fact]
     public void Declares_query_scope_and_resolution_projection_enforcement()
@@ -21,7 +21,10 @@ public sealed class OrganizationProfileLookupProviderTests
         var provider = Create();
         Assert.True(provider.EnforcesScopeInSearchQuery);
         Assert.True(provider.EnforcesFieldVisibilityForResolution);
-        Assert.Equal([PartyOrganizationLookupProvider.PartyOrganizationKey], provider.HandledKeys);
+        Assert.Equal(
+            [OrganizationProfileLookupProvider.PartyOrganizationKey],
+            provider.HandledKeys
+        );
     }
 
     [Fact]
@@ -32,7 +35,7 @@ public sealed class OrganizationProfileLookupProviderTests
         _fls.GetRestrictedFieldsAsync("organization-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(["TaxId"], StringComparer.OrdinalIgnoreCase));
         var request = new EntityLookupRequest(
-            PartyOrganizationLookupProvider.PartyOrganizationKey,
+            OrganizationProfileLookupProvider.PartyOrganizationKey,
             "North",
             1,
             20
@@ -65,7 +68,12 @@ public sealed class OrganizationProfileLookupProviderTests
         var scope = EntityLookupScope.ForTenants([Guid.NewGuid()]);
 
         await Create()
-            .ResolveAsync(PartyOrganizationLookupProvider.PartyOrganizationKey, id, scope, default);
+            .ResolveAsync(
+                OrganizationProfileLookupProvider.PartyOrganizationKey,
+                id,
+                scope,
+                default
+            );
 
         await _reader
             .Received(1)

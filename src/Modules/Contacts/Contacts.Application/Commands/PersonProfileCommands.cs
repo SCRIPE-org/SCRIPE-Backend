@@ -77,7 +77,7 @@ public sealed record UpdatePersonCommand(
 /// <summary>
 /// Delete a personProfile (soft delete)
 /// </summary>
-public sealed record DeletePartyPersonCommand(Guid Id)
+public sealed record DeletePersonProfileCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

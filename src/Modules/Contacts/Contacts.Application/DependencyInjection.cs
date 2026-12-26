@@ -1,7 +1,7 @@
 using System.Reflection;
+using Contacts.Application.Services;
 using Core.Application.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
-using Contacts.Application.Services;
 
 namespace Contacts.Application;
 
@@ -24,7 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<IEntityTypeCatalog, ContactsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, ContactsEntityExistenceChecker>();
         services.AddScoped<IEntityLookupProvider, PartyPersonLookupProvider>();
-        services.AddScoped<IEntityLookupProvider, PartyOrganizationLookupProvider>();
+        services.AddScoped<IEntityLookupProvider, OrganizationProfileLookupProvider>();
 
         return services;
     }

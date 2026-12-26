@@ -287,7 +287,7 @@ public sealed class ContactReaderTests
 
         public ContactsDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
         {
-            var builder = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>().UseSqlite(
+            var builder = new DbContextOptionsBuilder<SqliteContactsDbContext>().UseSqlite(
                 _connectionString
             );
             if (interceptors.Length > 0)
@@ -298,7 +298,7 @@ public sealed class ContactReaderTests
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 builder.Options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -308,8 +308,8 @@ public sealed class ContactReaderTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

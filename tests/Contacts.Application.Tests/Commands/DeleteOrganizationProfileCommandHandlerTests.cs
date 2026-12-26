@@ -27,7 +27,7 @@ public sealed class DeleteOrganizationProfileCommandHandlerTests
     public async Task Handle_ShouldRejectIndependentSubtypeDeletion()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var command = new DeleteOrganizationProfileCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
 
@@ -49,7 +49,7 @@ public sealed class DeleteOrganizationProfileCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.Empty);
+        var command = new DeleteOrganizationProfileCommand(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -65,7 +65,7 @@ public sealed class DeleteOrganizationProfileCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         // Arrange
-        var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
+        var command = new DeleteOrganizationProfileCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
 
         _repository

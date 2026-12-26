@@ -170,10 +170,13 @@ public sealed class ContactsMalformedIdTests
         );
 
         var act = async () =>
-            await handler.Handle(new DeletePartyPersonCommand(Guid.Empty), CancellationToken.None);
+            await handler.Handle(
+                new DeletePersonProfileCommand(Guid.Empty),
+                CancellationToken.None
+            );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyPersonCommand(Guid.Empty),
+            new DeletePersonProfileCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -240,12 +243,12 @@ public sealed class ContactsMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new DeletePartyOrganizationCommand(Guid.Empty),
+                new DeleteOrganizationProfileCommand(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyOrganizationCommand(Guid.Empty),
+            new DeleteOrganizationProfileCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();

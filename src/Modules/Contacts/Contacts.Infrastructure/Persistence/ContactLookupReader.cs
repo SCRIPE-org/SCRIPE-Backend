@@ -29,7 +29,7 @@ public sealed class ContactLookupReader(
         var entityTypeKey = type switch
         {
             ContactType.Person => PartyPersonLookupProvider.PartyPersonKey,
-            ContactType.Organization => PartyOrganizationLookupProvider.PartyOrganizationKey,
+            ContactType.Organization => OrganizationProfileLookupProvider.PartyOrganizationKey,
             _ => null,
         };
         if (entityTypeKey is null)

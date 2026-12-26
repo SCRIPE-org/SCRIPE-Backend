@@ -65,7 +65,7 @@ public sealed record UpdateOrganizationCommand(
 /// <summary>
 /// Delete a organizationProfile (soft delete)
 /// </summary>
-public sealed record DeletePartyOrganizationCommand(Guid Id)
+public sealed record DeleteOrganizationProfileCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,
