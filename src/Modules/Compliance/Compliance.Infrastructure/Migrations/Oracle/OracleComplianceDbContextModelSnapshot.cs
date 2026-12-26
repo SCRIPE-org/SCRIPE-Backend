@@ -529,9 +529,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<Guid?>("AssignedToAdminId")
+                    b.Property<Guid?>("AssignedToUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ASSIGNED_TO_ADMIN_ID");
+                        .HasColumnName("ASSIGNED_TO_USER_ID");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -751,9 +751,9 @@ namespace Compliance.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<Guid?>("ChangedByAdminId")
+                    b.Property<Guid?>("ChangedByUserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CHANGED_BY_ADMIN_ID");
+                        .HasColumnName("CHANGED_BY_USER_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")

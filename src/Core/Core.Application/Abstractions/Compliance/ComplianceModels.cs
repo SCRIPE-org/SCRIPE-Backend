@@ -1,12 +1,12 @@
 ﻿namespace Core.Application.Abstractions.Compliance;
 
 /// <summary>
-/// Identifies whether a data subject is an admin-level user or a tenant end-user.
+/// Identifies whether a data subject is an operational user or a customer account.
 /// </summary>
 public enum SubjectType
 {
-    Admin = 0,
-    User = 1,
+    User = 0,
+    CustomerAccount = 1,
 }
 
 /// <summary>

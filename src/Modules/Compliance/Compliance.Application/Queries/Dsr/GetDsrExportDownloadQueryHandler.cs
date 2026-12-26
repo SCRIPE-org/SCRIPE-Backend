@@ -55,9 +55,8 @@ public sealed class GetDsrExportDownloadQueryHandler(
 
         if (request.TenantId.HasValue)
         {
-            var callerTenantId = currentUser.EffectiveTenantId
-                ?? currentUser.ClaimTenantId
-                ?? currentUser.TenantId;
+            var callerTenantId =
+                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
             if (
                 !isPlatformCaller
                 && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)
@@ -178,6 +177,6 @@ public sealed class GetDsrExportDownloadQueryHandler(
         ICurrentUser user,
         DomainSubjectType subjectType
     ) =>
-        (user.IsAdmin && subjectType == DomainSubjectType.Admin)
-        || (!user.IsAdmin && subjectType == DomainSubjectType.User);
+        (user.IsAdmin && subjectType == DomainSubjectType.User)
+        || (!user.IsAdmin && subjectType == DomainSubjectType.CustomerAccount);
 }

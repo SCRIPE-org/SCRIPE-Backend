@@ -29,7 +29,7 @@ public class IdentityUserDataProvider(
     {
         var data = new Dictionary<string, object?>();
 
-        if (subjectType == SubjectType.Admin)
+        if (subjectType == SubjectType.User)
         {
             var admin = await context
                 .Users.AsNoTracking()

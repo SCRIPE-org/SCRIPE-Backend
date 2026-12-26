@@ -46,7 +46,7 @@ public class ComplianceDsrController(
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
         var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(
             new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search),
@@ -68,7 +68,7 @@ public class ComplianceDsrController(
     {
         var command = new SubmitDsrCommand(
             TenantId: ResolveScopedTenantId(),
-            SubjectType: request.SubjectType ?? SubjectType.Admin,
+            SubjectType: request.SubjectType ?? SubjectType.User,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
             RequestType: request.RequestType,
@@ -93,9 +93,9 @@ public class ComplianceDsrController(
     )
     {
         // Determine the subject type from the caller's JWT role.
-        // Admins (users with tenant-admin JWT) have SubjectType.Admin;
-        // end users (client-facing JWT) have SubjectType.User.
-        var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
+        // Operational users (IsAdmin JWT) have SubjectType.User;
+        // customer accounts (client-facing JWT) have SubjectType.CustomerAccount.
+        var subjectType = currentUser.IsAdmin ? SubjectType.User : SubjectType.CustomerAccount;
 
         var selfServiceTenantId = ResolveSelfServiceTenantId();
         var command = new SubmitDsrCommand(

@@ -10,6 +10,6 @@ public sealed class ConfirmErasureCommandValidator : AbstractValidator<ConfirmEr
     public ConfirmErasureCommandValidator()
     {
         RuleFor(v => v.DsrId).NotEmpty();
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.ConfirmedByUserId).NotEmpty();
     }
 }

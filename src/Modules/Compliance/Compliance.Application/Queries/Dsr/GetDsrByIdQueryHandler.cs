@@ -40,9 +40,8 @@ public sealed class GetDsrByIdQueryHandler(
 
         if (request.TenantId.HasValue)
         {
-            var callerTenantId = currentUser.EffectiveTenantId
-                ?? currentUser.ClaimTenantId
-                ?? currentUser.TenantId;
+            var callerTenantId =
+                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
             if (
                 !isPlatformCaller
                 && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)
@@ -74,8 +73,8 @@ public sealed class GetDsrByIdQueryHandler(
             Deadline: dsr.Deadline,
             DaysRemaining: Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
             SlaPercent: slaPercent,
-            AssignedToAdminId: dsr.AssignedToAdminId.HasValue
-                ? enc.Encrypt(dsr.AssignedToAdminId.Value)
+            AssignedToUserId: dsr.AssignedToUserId.HasValue
+                ? enc.Encrypt(dsr.AssignedToUserId.Value)
                 : null,
             Resolution: dsr.Resolution,
             ExportFileUrl: dsr.ExportFileUrl,
@@ -87,7 +86,7 @@ public sealed class GetDsrByIdQueryHandler(
                 .Select(h => new DsrStatusHistoryResponse(
                     h.FromStatus,
                     h.ToStatus,
-                    h.ChangedByAdminId.HasValue ? enc.Encrypt(h.ChangedByAdminId.Value) : null,
+                    h.ChangedByUserId.HasValue ? enc.Encrypt(h.ChangedByUserId.Value) : null,
                     h.Notes,
                     h.OccurredAt
                 ))

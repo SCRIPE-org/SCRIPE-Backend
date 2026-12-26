@@ -24,7 +24,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
             {
                 var targetAdmin = await context
                     .Users.AsNoTracking()
@@ -88,7 +88,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
                 await context
                     .Users.IgnoreQueryFilters()
                     .Where(a =>

@@ -60,7 +60,7 @@ public sealed class SubmitDsrQuotaTests
         );
         var command = new SubmitDsrCommand(
             tenantId,
-            SubjectType.User,
+            SubjectType.CustomerAccount,
             Guid.NewGuid(),
             "subject@example.test",
             DsrRequestType.Export,
