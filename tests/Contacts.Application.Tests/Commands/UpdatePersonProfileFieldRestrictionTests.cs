@@ -18,13 +18,13 @@ using Entity = Contacts.Domain.Entities.PersonProfile;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyPersonCommand"/> ("person-profiles" resource, restriction candidates:
+/// <see cref="UpdatePersonProfileCommand"/> ("person-profiles" resource, restriction candidates:
 /// <c>FirstName</c>, <c>LastName</c>, <c>DateOfBirth</c>, <c>IsMinor</c> -- youth-data/
 /// child-safety-adjacent fields, the highest individual sensitivity in
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1).
 ///
 /// Every test wires the real <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>
-/// in front of the real <see cref="UpdatePartyPersonCommandHandler.Handle"/> as the pipeline's
+/// in front of the real <see cref="UpdatePersonProfileCommandHandler.Handle"/> as the pipeline's
 /// <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own
 /// infra dependencies are mocked, so a rejection here means the handler genuinely never ran.
 ///
@@ -41,9 +41,9 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyPersonCommandHandler _handler;
+    private readonly UpdatePersonProfileCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyPersonCommand,
+        UpdatePersonProfileCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -75,14 +75,14 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
             .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = _partyId, Type = ContactType.Person });
 
-        _handler = new UpdatePartyPersonCommandHandler(
+        _handler = new UpdatePersonProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyPersonCommand, Result>(
+        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePersonProfileCommand, Result>(
             _restrictedFieldsResolver,
             _localizer
         );
@@ -96,14 +96,14 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdatePartyPersonCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdatePersonProfileCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
             CancellationToken.None
         );
 
-    private UpdatePartyPersonCommand BaselineCommand(
+    private UpdatePersonProfileCommand BaselineCommand(
         string? firstName = null,
         string? lastName = null,
         DateTime? dateOfBirth = null,
@@ -221,7 +221,7 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
         // Constructed directly (not via BaselineCommand) -- BaselineCommand's `??` substitution
         // cannot express "explicitly send null" for a nullable optional parameter, since null
         // there means "use the original value".
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             _id,
             _partyId,
             OriginalFirstName,

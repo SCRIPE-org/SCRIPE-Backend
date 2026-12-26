@@ -12,14 +12,14 @@ namespace Contacts.Application.Queries;
 /// <summary>
 /// Handler for GetPartyPersonByIdQuery
 /// </summary>
-public sealed class GetPartyPersonByIdQueryHandler
+public sealed class GetPersonProfileByIdQueryHandler
     : IRequestHandler<GetPartyPersonByIdQuery, Result<PartyPersonResponse>>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
-    public GetPartyPersonByIdQueryHandler(
+    public GetPersonProfileByIdQueryHandler(
         IPersonProfileRepository repository,
         SecureIdMapper ids,
         ILocalizer localizer

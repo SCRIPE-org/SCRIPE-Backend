@@ -437,7 +437,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var currentUser = CreateCurrentUser(tenantId);
         await using (var context = database.CreateContext(tenantId))
         {
-            var handler = new CreatePartyPersonCommandHandler(
+            var handler = new CreatePersonProfileCommandHandler(
                 new PartyPersonRepository(context),
                 new ContactRepository(context),
                 new ContactsUnitOfWork(context),
@@ -446,7 +446,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             );
 
             var result = await handler.Handle(
-                new CreatePartyPersonCommand(contactId, "New", "Profile", null, false),
+                new CreatePersonProfileCommand(contactId, "New", "Profile", null, false),
                 CancellationToken.None
             );
 
@@ -505,7 +505,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var currentUser = CreateCurrentUser(tenantId);
         await using (var context = database.CreateContext(tenantId))
         {
-            var handler = new CreatePartyOrganizationCommandHandler(
+            var handler = new CreateOrganizationProfileCommandHandler(
                 new PartyOrganizationRepository(context),
                 new ContactRepository(context),
                 new ContactsUnitOfWork(context),
@@ -514,7 +514,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             );
 
             var result = await handler.Handle(
-                new CreatePartyOrganizationCommand(contactId, "New Legal Name", null),
+                new CreateOrganizationProfileCommand(contactId, "New Legal Name", null),
                 CancellationToken.None
             );
 
@@ -731,7 +731,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         idEncryption.TryDecrypt("encrypted-person-id").Returns(personId);
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
-        var handler = new GetPartyPersonByIdQueryHandler(
+        var handler = new GetPersonProfileByIdQueryHandler(
             new PartyPersonRepository(foreignContext),
             new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()),
             localizer

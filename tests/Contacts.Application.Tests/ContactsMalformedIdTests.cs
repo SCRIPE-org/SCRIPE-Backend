@@ -117,7 +117,7 @@ public sealed class ContactsMalformedIdTests
     [Fact]
     public async Task GetPartyPersonById_ReturnsEmptyInternalId_NotThrow()
     {
-        var handler = new GetPartyPersonByIdQueryHandler(
+        var handler = new GetPersonProfileByIdQueryHandler(
             Substitute.For<IPersonProfileRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
@@ -138,13 +138,13 @@ public sealed class ContactsMalformedIdTests
     public async Task UpdatePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyPersonCommandHandler(
+        var handler = new UpdatePersonProfileCommandHandler(
             Substitute.For<IPersonProfileRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer()
         );
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "First",

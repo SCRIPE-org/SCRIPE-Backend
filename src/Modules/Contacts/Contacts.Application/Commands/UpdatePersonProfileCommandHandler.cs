@@ -11,17 +11,17 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyPersonCommand
+/// Handler for UpdatePersonProfileCommand
 /// </summary>
-public sealed class UpdatePartyPersonCommandHandler
-    : IRequestHandler<UpdatePartyPersonCommand, Result>
+public sealed class UpdatePersonProfileCommandHandler
+    : IRequestHandler<UpdatePersonProfileCommand, Result>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
-    public UpdatePartyPersonCommandHandler(
+    public UpdatePersonProfileCommandHandler(
         IPersonProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
@@ -34,7 +34,7 @@ public sealed class UpdatePartyPersonCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdatePartyPersonCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdatePersonProfileCommand request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {
@@ -58,7 +58,7 @@ public sealed class UpdatePartyPersonCommandHandler
         }
 
         // Type invariant: PersonProfile is the Person-side child table (see
-        // CreatePartyPersonCommandHandler for the full rationale) -- also enforced here since
+        // CreatePersonProfileCommandHandler for the full rationale) -- also enforced here since
         // Update can reassign ContactId to a different party.
         if (party.Type != ContactType.Person)
         {

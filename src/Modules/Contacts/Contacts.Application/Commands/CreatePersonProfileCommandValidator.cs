@@ -3,10 +3,10 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyPersonCommand.
+/// Validator for CreatePersonProfileCommand.
 /// </summary>
 public sealed class CreatePersonProfileCommandValidator
-    : AbstractValidator<CreatePartyPersonCommand>
+    : AbstractValidator<CreatePersonProfileCommand>
 {
     public CreatePersonProfileCommandValidator()
     {

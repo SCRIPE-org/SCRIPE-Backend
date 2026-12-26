@@ -58,7 +58,7 @@ public sealed class UpdateOrganizationProfileCommandHandler
         }
 
         // Type invariant: OrganizationProfile is the Organization-side child table (see
-        // CreatePartyOrganizationCommandHandler for the full rationale) -- also enforced here
+        // CreateOrganizationProfileCommandHandler for the full rationale) -- also enforced here
         // since Update can reassign ContactId to a different party.
         if (party.Type != ContactType.Organization)
         {

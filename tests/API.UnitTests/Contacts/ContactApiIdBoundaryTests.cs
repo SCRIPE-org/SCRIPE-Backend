@@ -247,17 +247,17 @@ public sealed class ContactApiIdBoundaryTests
                 return CreateResult();
             });
         sender
-            .Send(Arg.Any<CreatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreatePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<CreatePersonProfileCommand>());
                 return CreateResult();
             });
         sender
-            .Send(Arg.Any<CreatePartyOrganizationCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<CreateOrganizationProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<CreatePartyOrganizationCommand>());
+                innerCalls.Add(ci.Arg<CreateOrganizationProfileCommand>());
                 return CreateResult();
             });
         sender
@@ -268,10 +268,10 @@ public sealed class ContactApiIdBoundaryTests
                 return Result.Success();
             });
         sender
-            .Send(Arg.Any<UpdatePartyPersonCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<UpdatePersonProfileCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<UpdatePartyPersonCommand>());
+                innerCalls.Add(ci.Arg<UpdatePersonProfileCommand>());
                 return Result.Success();
             });
         sender

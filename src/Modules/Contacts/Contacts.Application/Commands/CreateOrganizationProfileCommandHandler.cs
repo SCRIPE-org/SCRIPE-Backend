@@ -11,10 +11,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyOrganizationCommand
+/// Handler for CreateOrganizationProfileCommand
 /// </summary>
-public sealed class CreatePartyOrganizationCommandHandler
-    : IRequestHandler<CreatePartyOrganizationCommand, Result<Guid>>
+public sealed class CreateOrganizationProfileCommandHandler
+    : IRequestHandler<CreateOrganizationProfileCommand, Result<Guid>>
 {
     private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
@@ -22,7 +22,7 @@ public sealed class CreatePartyOrganizationCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyOrganizationCommandHandler(
+    public CreateOrganizationProfileCommandHandler(
         IOrganizationProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
@@ -38,7 +38,7 @@ public sealed class CreatePartyOrganizationCommandHandler
     }
 
     public async Task<Result<Guid>> Handle(
-        CreatePartyOrganizationCommand request,
+        CreateOrganizationProfileCommand request,
         CancellationToken ct
     )
     {
@@ -60,7 +60,7 @@ public sealed class CreatePartyOrganizationCommandHandler
 
         // Type invariant: OrganizationProfile is the Organization-side child table. Without this,
         // a Type=Person party could acquire an Organization child row (and vice versa via
-        // CreatePartyPersonCommandHandler), even though ContactType models the two as mutually
+        // CreatePersonProfileCommandHandler), even though ContactType models the two as mutually
         // exclusive.
         if (party.Type != ContactType.Organization)
         {

@@ -20,11 +20,11 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly UpdatePartyPersonCommandHandler _handler;
+    private readonly UpdatePersonProfileCommandHandler _handler;
 
     public UpdatePersonProfileCommandHandlerTests()
     {
-        _handler = new UpdatePartyPersonCommandHandler(
+        _handler = new UpdatePersonProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -36,7 +36,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             "Yusuf",
@@ -80,7 +80,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             "Yusuf",
@@ -125,7 +125,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             null,
@@ -172,7 +172,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "Yusuf",
@@ -193,7 +193,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -221,7 +221,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -252,7 +252,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotPerson()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -288,7 +288,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherPersonRecord()
     {
         var tenantId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -343,7 +343,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         var originalPartyId = Guid.NewGuid();
         var otherPartyId = Guid.NewGuid();
         var childId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             childId,
             otherPartyId,
             "Yusuf",

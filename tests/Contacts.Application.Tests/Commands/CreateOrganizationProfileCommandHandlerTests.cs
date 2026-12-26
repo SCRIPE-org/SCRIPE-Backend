@@ -21,7 +21,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly CreatePartyOrganizationCommandHandler _handler;
+    private readonly CreateOrganizationProfileCommandHandler _handler;
 
     public CreateOrganizationProfileCommandHandlerTests()
     {
@@ -43,7 +43,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
                 TenantId = _currentUser.TenantId,
                 Type = ContactType.Organization,
             });
-        _handler = new CreatePartyOrganizationCommandHandler(
+        _handler = new CreateOrganizationProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -60,7 +60,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             Arg.Do<Entity>(entity => entity.Id = generatedId),
             Arg.Any<CancellationToken>()
         );
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -80,7 +80,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             Guid.NewGuid(),
             "Nile Valley Athletics Group",
             null
@@ -100,7 +100,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     {
         // Recovery: ContactId was previously assigned with zero existence/tenant check.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             contactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -124,7 +124,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         // A cross-tenant party is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             contactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -149,7 +149,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         // OrganizationProfile row, even though ContactType models the two as mutually exclusive.
         var contactId = Guid.NewGuid();
         var tenantId = _currentUser.TenantId;
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             contactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -180,7 +180,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         // an unhandled DbUpdateException against the DB's unique index on ContactId.
         var contactId = Guid.NewGuid();
         var tenantId = _currentUser.TenantId.GetValueOrDefault();
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             contactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -206,7 +206,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyOrganizationCommand(
+        var command = new CreateOrganizationProfileCommand(
             Guid.NewGuid(),
             "Sahara Sports Complex LLC",
             "EG-4471928"
@@ -239,7 +239,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             );
 
         var result = await _handler.Handle(
-            new CreatePartyOrganizationCommand(contactId, "Sahara Sports Complex LLC", null),
+            new CreateOrganizationProfileCommand(contactId, "Sahara Sports Complex LLC", null),
             CancellationToken.None
         );
 
@@ -254,7 +254,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     {
         _currentUser.TenantId.Returns(Guid.Empty);
         var result = await _handler.Handle(
-            new CreatePartyOrganizationCommand(Guid.NewGuid(), "Sahara Sports Complex LLC", null),
+            new CreateOrganizationProfileCommand(Guid.NewGuid(), "Sahara Sports Complex LLC", null),
             CancellationToken.None
         );
 

@@ -8,12 +8,11 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new organizationProfile
 /// </summary>
-public sealed record CreatePartyOrganizationCommand(Guid ContactId, string LegalName, string? TaxId)
-    : ICommand<Guid>,
-        IInvalidatesCache,
-        IRequireFeature,
-        IBlanketRestrictedWrite,
-        IIdempotentCommand
+public sealed record CreateOrganizationProfileCommand(
+    Guid ContactId,
+    string LegalName,
+    string? TaxId
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Contacts.Enabled";

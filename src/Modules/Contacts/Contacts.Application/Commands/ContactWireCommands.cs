@@ -61,10 +61,10 @@ public sealed record ContactUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyPersonCommand"/> and encrypts the returned profile ID.
+/// <see cref="CreatePersonProfileCommand"/> and encrypts the returned profile ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyPersonCommand after strict encrypted ID resolution."
+    "Delegates directly to CreatePersonProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record PersonProfileCreateWireCommand(
     string ContactId,
@@ -79,10 +79,10 @@ public sealed record PersonProfileCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyPersonCommand"/>.
+/// <see cref="UpdatePersonProfileCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyPersonCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdatePersonProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record PersonProfileUpdateWireCommand(
     Guid Id,
@@ -99,10 +99,10 @@ public sealed record PersonProfileUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyOrganizationCommand"/> and encrypts the returned profile ID.
+/// <see cref="CreateOrganizationProfileCommand"/> and encrypts the returned profile ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyOrganizationCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateOrganizationProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record OrganizationProfileCreateWireCommand(
     string ContactId,

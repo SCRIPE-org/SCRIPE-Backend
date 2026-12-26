@@ -11,10 +11,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyPersonCommand
+/// Handler for CreatePersonProfileCommand
 /// </summary>
-public sealed class CreatePartyPersonCommandHandler
-    : IRequestHandler<CreatePartyPersonCommand, Result<Guid>>
+public sealed class CreatePersonProfileCommandHandler
+    : IRequestHandler<CreatePersonProfileCommand, Result<Guid>>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
@@ -22,7 +22,7 @@ public sealed class CreatePartyPersonCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyPersonCommandHandler(
+    public CreatePersonProfileCommandHandler(
         IPersonProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
@@ -37,7 +37,7 @@ public sealed class CreatePartyPersonCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<Guid>> Handle(CreatePartyPersonCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(CreatePersonProfileCommand request, CancellationToken ct)
     {
         // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
@@ -57,7 +57,7 @@ public sealed class CreatePartyPersonCommandHandler
 
         // Type invariant: PersonProfile is the Person-side child table. Without this, a
         // Type=Organization party could acquire a Person child row (and vice versa via
-        // CreatePartyOrganizationCommandHandler), even though ContactType models the two as
+        // CreateOrganizationProfileCommandHandler), even though ContactType models the two as
         // mutually exclusive.
         if (party.Type != ContactType.Person)
         {

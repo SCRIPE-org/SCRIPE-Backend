@@ -20,11 +20,11 @@ public sealed class GetPersonProfileByIdQueryHandlerTests
         Substitute.For<IPersonProfileRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly GetPartyPersonByIdQueryHandler _handler;
+    private readonly GetPersonProfileByIdQueryHandler _handler;
 
     public GetPersonProfileByIdQueryHandlerTests()
     {
-        _handler = new GetPartyPersonByIdQueryHandler(_repository, _ids, _l);
+        _handler = new GetPersonProfileByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]

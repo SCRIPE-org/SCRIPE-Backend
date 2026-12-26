@@ -8,7 +8,7 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new personProfile
 /// </summary>
-public sealed record CreatePartyPersonCommand(
+public sealed record CreatePersonProfileCommand(
     Guid ContactId,
     string FirstName,
     string LastName,
@@ -25,7 +25,7 @@ public sealed record CreatePartyPersonCommand(
 /// <summary>
 /// Update an existing personProfile
 /// </summary>
-public sealed record UpdatePartyPersonCommand(
+public sealed record UpdatePersonProfileCommand(
     Guid Id,
     Guid ContactId,
     string? FirstName,
