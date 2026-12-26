@@ -19,6 +19,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
     private const int MinPageSize = 1;
     private const int MaxPageSize = 50;
 
+    private readonly IUserReader _userReader;
     private readonly IStaffReader _staffReader;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffAssignmentRepository? _assignmentRepository;
@@ -30,11 +31,13 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
     public HrmsPersonnelDirectoryReader(
         IStaffReader staffReader,
         IStaffMemberRepository staffRepository,
+        IUserReader userReader,
         IStaffAssignmentRepository? assignmentRepository = null,
         IIdEncryptionService? idEncryption = null
     )
     {
         _staffReader = staffReader;
+        _userReader = userReader;
         _staffRepository = staffRepository;
         _assignmentRepository = assignmentRepository;
         _idEncryption = idEncryption;
@@ -85,6 +88,11 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             );
         }
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            [staff.IsActive ? staff.IdentityUserId : null],
+            ct
+        );
         return new PersonnelSummary(
             staff.Id,
             tenantId,
@@ -96,7 +104,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             staff.Email,
             staff.IsActive,
             PersonnelSource.Hrms,
-            staff.IdentityUserId,
+            staff.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
             ContactId: null,
             PrimaryBranchId: staff.HomeBranchId
         );
@@ -141,6 +149,11 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             return ReadOnlyDictionary<Guid, PersonnelSummary>.Empty;
         }
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            rows.Where(row => row.IsActive).Select(row => row.IdentityUserId),
+            ct
+        );
         var result = new Dictionary<Guid, PersonnelSummary>(rows.Count);
         foreach (var row in rows)
         {
@@ -155,7 +168,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IdentityUserId,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
                 ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             );
@@ -249,6 +262,11 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             })
             .ToListAsync(ct);
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            rows.Where(row => row.IsActive).Select(row => row.IdentityUserId),
+            ct
+        );
         return rows.Select(row => new PersonnelSummary(
                 row.Id,
                 tenantId,
@@ -260,10 +278,26 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IdentityUserId,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains(id) ? id : null,
                 ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             ))
             .ToList();
     }
+
+    private Task<IReadOnlySet<Guid>> GetEligibleUsersAsync(
+        Guid tenantId,
+        IEnumerable<Guid?> links,
+        CancellationToken ct
+    ) =>
+        StaffReader.RetainUniqueOperationalUsersAsync(
+            _userReader,
+            tenantId,
+            _staffRepository
+                .AsNoTracking()
+                .Where(staff => staff.TenantId == tenantId && !staff.IsDeleted && staff.IsActive)
+                .Select(staff => staff.IdentityUserId),
+            links.OfType<Guid>().Where(id => id != Guid.Empty).ToHashSet(),
+            ct
+        );
 }
