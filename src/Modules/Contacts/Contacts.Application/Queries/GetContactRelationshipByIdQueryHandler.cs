@@ -10,10 +10,10 @@ using Core.Application.Localization;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRelationshipByIdQuery
+/// Handler for GetContactRelationshipByIdQuery
 /// </summary>
 public sealed class GetContactRelationshipByIdQueryHandler
-    : IRequestHandler<GetPartyRelationshipByIdQuery, Result<PartyRelationshipResponse>>
+    : IRequestHandler<GetContactRelationshipByIdQuery, Result<ContactRelationshipResponse>>
 {
     private readonly IContactRelationshipRepository _repository;
     private readonly ICurrentUser _currentUser;
@@ -33,8 +33,8 @@ public sealed class GetContactRelationshipByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyRelationshipResponse>> Handle(
-        GetPartyRelationshipByIdQuery request,
+    public async Task<Result<ContactRelationshipResponse>> Handle(
+        GetContactRelationshipByIdQuery request,
         CancellationToken ct
     )
     {

@@ -125,14 +125,14 @@ public static partial class ContactRelationshipMaps
         };
     }
 
-    /// <summary>Maps a <see cref="ContactRelationship"/> entity to <see cref="PartyRelationshipResponse"/> via <see cref="ToDto"/>.</summary>
-    public static PartyRelationshipResponse ToResponse(
+    /// <summary>Maps a <see cref="ContactRelationship"/> entity to <see cref="ContactRelationshipResponse"/> via <see cref="ToDto"/>.</summary>
+    public static ContactRelationshipResponse ToResponse(
         this ContactRelationship entity,
         SecureIdMapper ids
     )
     {
         var dto = entity.ToModel(ids).ToDto();
-        return new PartyRelationshipResponse(
+        return new ContactRelationshipResponse(
             dto.Id,
             dto.SourceContactId,
             dto.TargetContactId,
@@ -144,14 +144,14 @@ public static partial class ContactRelationshipMaps
         );
     }
 
-    /// <summary>Maps a <see cref="ContactRelationship"/> entity to <see cref="PartyRelationshipListResponse"/> via <see cref="ToListDto"/>.</summary>
-    public static PartyRelationshipListResponse ToListResponse(
+    /// <summary>Maps a <see cref="ContactRelationship"/> entity to <see cref="ContactRelationshipListResponse"/> via <see cref="ToListDto"/>.</summary>
+    public static ContactRelationshipListResponse ToListResponse(
         this ContactRelationship entity,
         SecureIdMapper ids
     )
     {
         var dto = entity.ToModel(ids).ToListDto();
-        return new PartyRelationshipListResponse(
+        return new ContactRelationshipListResponse(
             dto.Id,
             dto.SourceContactId,
             dto.TargetContactId,

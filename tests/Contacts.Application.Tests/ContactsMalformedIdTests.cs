@@ -285,7 +285,7 @@ public sealed class ContactsMalformedIdTests
             Localizer(),
             CurrentUserWithTenant()
         );
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.Empty,
             Guid.NewGuid(),
             ContactRoleType.Customer,
@@ -338,12 +338,12 @@ public sealed class ContactsMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new GetPartyRelationshipByIdQuery(Guid.Empty),
+                new GetContactRelationshipByIdQuery(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyRelationshipByIdQuery(Guid.Empty),
+            new GetContactRelationshipByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();

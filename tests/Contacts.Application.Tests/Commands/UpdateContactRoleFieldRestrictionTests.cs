@@ -17,7 +17,7 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyRoleCommand"/> -- SCRIPE FLS write-path Tier 2 rollout, Contacts
+/// <see cref="UpdateContactRoleCommand"/> -- SCRIPE FLS write-path Tier 2 rollout, Contacts
 /// module (see <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>).
 ///
 /// No live PII/financial restriction candidate is identified for "contact-roles" today; these
@@ -42,7 +42,10 @@ public sealed class UpdateContactRoleFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateContactRoleCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePartyRoleCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateContactRoleCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();
@@ -78,7 +81,7 @@ public sealed class UpdateContactRoleFieldRestrictionTests
             _currentUser
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRoleCommand, Result>(
+        _behavior = new FieldRestrictionEnforcementBehavior<UpdateContactRoleCommand, Result>(
             _restrictedFieldsResolver,
             _l
         );
@@ -92,10 +95,10 @@ public sealed class UpdateContactRoleFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private UpdatePartyRoleCommand BuildCommand(ContactRoleType roleType) =>
+    private UpdateContactRoleCommand BuildCommand(ContactRoleType roleType) =>
         new(_entityId, _partyId, roleType, DateTime.UtcNow, null);
 
-    private Task<Result> RunThroughBehavior(UpdatePartyRoleCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateContactRoleCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),

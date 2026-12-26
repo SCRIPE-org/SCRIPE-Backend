@@ -133,10 +133,10 @@ public sealed record OrganizationProfileUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyRoleCommand"/> and encrypts the returned role ID.
+/// <see cref="CreateContactRoleCommand"/> and encrypts the returned role ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyRoleCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateContactRoleCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRoleCreateWireCommand(
     string ContactId,
@@ -150,10 +150,10 @@ public sealed record ContactRoleCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyRoleCommand"/>.
+/// <see cref="UpdateContactRoleCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyRoleCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateContactRoleCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRoleUpdateWireCommand(
     Guid Id,

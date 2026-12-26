@@ -56,7 +56,7 @@ public sealed class CreateContactRoleCommandHandlerTests
             Arg.Do<Entity>(entity => captured = entity),
             Arg.Any<CancellationToken>()
         );
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             Guid.NewGuid(),
             ContactRoleType.Payer,
             DateTime.UtcNow,
@@ -77,7 +77,7 @@ public sealed class CreateContactRoleCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             Guid.NewGuid(),
             ContactRoleType.AcademyOrganization,
             DateTime.UtcNow,
@@ -98,7 +98,7 @@ public sealed class CreateContactRoleCommandHandlerTests
     {
         // Recovery: ContactId was previously assigned with zero existence/tenant check.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             contactId,
             ContactRoleType.Payer,
             DateTime.UtcNow,
@@ -123,7 +123,7 @@ public sealed class CreateContactRoleCommandHandlerTests
         // A cross-tenant party is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             contactId,
             ContactRoleType.Payer,
             DateTime.UtcNow,
@@ -150,7 +150,7 @@ public sealed class CreateContactRoleCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             Guid.NewGuid(),
             ContactRoleType.Payer,
             DateTime.UtcNow,
@@ -172,7 +172,7 @@ public sealed class CreateContactRoleCommandHandlerTests
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
     {
         _currentUser.TenantId.Returns(Guid.Empty);
-        var command = new CreatePartyRoleCommand(
+        var command = new CreateContactRoleCommand(
             Guid.NewGuid(),
             ContactRoleType.Payer,
             DateTime.UtcNow,

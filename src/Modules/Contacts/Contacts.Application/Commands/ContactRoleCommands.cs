@@ -8,7 +8,7 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new contactRole
 /// </summary>
-public sealed record CreatePartyRoleCommand(
+public sealed record CreateContactRoleCommand(
     Guid ContactId,
     ContactRoleType RoleType,
     DateTime ValidFrom,
@@ -24,7 +24,7 @@ public sealed record CreatePartyRoleCommand(
 /// <summary>
 /// Update an existing contactRole
 /// </summary>
-public sealed record UpdatePartyRoleCommand(
+public sealed record UpdateContactRoleCommand(
     Guid Id,
     Guid ContactId,
     ContactRoleType RoleType,

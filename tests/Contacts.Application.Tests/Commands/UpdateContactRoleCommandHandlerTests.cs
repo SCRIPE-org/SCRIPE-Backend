@@ -42,7 +42,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
         var newValidFrom = DateTime.UtcNow;
         var newValidTo = DateTime.UtcNow.AddYears(2);
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             newPartyId,
             ContactRoleType.Vendor,
@@ -81,7 +81,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.Empty,
             Guid.NewGuid(),
             ContactRoleType.Booker,
@@ -100,7 +100,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             Guid.NewGuid(),
             ContactRoleType.Partner,
@@ -125,7 +125,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             Guid.NewGuid(),
             ContactRoleType.Customer,
@@ -153,7 +153,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
     public async Task Handle_RejectsMissingTenantContextBeforeRepositoryAccess()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             ContactRoleType.Customer,
@@ -181,7 +181,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new UpdatePartyRoleCommand(
+            new UpdateContactRoleCommand(
                 roleId,
                 Guid.NewGuid(),
                 ContactRoleType.Customer,
@@ -215,7 +215,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new UpdatePartyRoleCommand(
+            new UpdateContactRoleCommand(
                 roleId,
                 contactId,
                 ContactRoleType.Customer,

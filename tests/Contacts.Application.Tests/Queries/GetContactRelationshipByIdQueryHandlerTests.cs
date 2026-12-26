@@ -35,7 +35,7 @@ public sealed class GetContactRelationshipByIdQueryHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
+        var query = new GetContactRelationshipByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
         var expectedResponse = existingEntity.ToResponse(_ids);
 
@@ -55,7 +55,7 @@ public sealed class GetContactRelationshipByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var query = new GetPartyRelationshipByIdQuery(Guid.Empty);
+        var query = new GetContactRelationshipByIdQuery(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -70,7 +70,7 @@ public sealed class GetContactRelationshipByIdQueryHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
+        var query = new GetContactRelationshipByIdQuery(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

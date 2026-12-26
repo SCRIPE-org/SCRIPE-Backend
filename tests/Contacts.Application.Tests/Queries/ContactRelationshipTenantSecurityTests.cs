@@ -29,7 +29,7 @@ public sealed class ContactRelationshipTenantSecurityTests
 
         var handler = new GetContactRelationshipsQueryHandler(repository, ids, currentUser);
         var result = await handler.Handle(
-            new GetPartyRelationshipsQuery(1, 20, null),
+            new GetContactRelationshipsQuery(1, 20, null),
             CancellationToken.None
         );
 
@@ -51,7 +51,7 @@ public sealed class ContactRelationshipTenantSecurityTests
         );
 
         var result = await handler.Handle(
-            new GetPartyRelationshipsQuery(1, 20, null),
+            new GetContactRelationshipsQuery(1, 20, null),
             CancellationToken.None
         );
 
@@ -87,7 +87,7 @@ public sealed class ContactRelationshipTenantSecurityTests
         );
 
         var result = await handler.Handle(
-            new GetPartyRelationshipByIdQuery(tokenId),
+            new GetContactRelationshipByIdQuery(tokenId),
             CancellationToken.None
         );
 

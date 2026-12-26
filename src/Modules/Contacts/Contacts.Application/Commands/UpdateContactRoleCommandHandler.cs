@@ -9,10 +9,10 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyRoleCommand
+/// Handler for UpdateContactRoleCommand
 /// </summary>
 public sealed class UpdateContactRoleCommandHandler
-    : IRequestHandler<UpdatePartyRoleCommand, Result>
+    : IRequestHandler<UpdateContactRoleCommand, Result>
 {
     private readonly IContactRoleRepository _repository;
     private readonly IContactRepository _partyRepository;
@@ -35,7 +35,7 @@ public sealed class UpdateContactRoleCommandHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result> Handle(UpdatePartyRoleCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdateContactRoleCommand request, CancellationToken ct)
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)

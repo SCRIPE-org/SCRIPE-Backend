@@ -3,9 +3,9 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyRoleCommand.
+/// Validator for CreateContactRoleCommand.
 /// </summary>
-public sealed class CreateContactRoleCommandValidator : AbstractValidator<CreatePartyRoleCommand>
+public sealed class CreateContactRoleCommandValidator : AbstractValidator<CreateContactRoleCommand>
 {
     public CreateContactRoleCommandValidator()
     {

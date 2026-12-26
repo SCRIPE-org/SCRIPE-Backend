@@ -5,7 +5,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// Create contactRelationship request DTO
 /// </summary>
-public sealed class CreatePartyRelationshipRequest
+public sealed class CreateContactRelationshipRequest
 {
     [Required]
     [StringLength(200)]

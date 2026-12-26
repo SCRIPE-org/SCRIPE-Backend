@@ -10,12 +10,12 @@ using Core.Application.Localization;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRelationshipsQuery
+/// Handler for GetContactRelationshipsQuery
 /// </summary>
 public sealed class GetContactRelationshipsQueryHandler
     : IRequestHandler<
-        GetPartyRelationshipsQuery,
-        Result<PagedResult<PartyRelationshipListResponse>>
+        GetContactRelationshipsQuery,
+        Result<PagedResult<ContactRelationshipListResponse>>
     >
 {
     private readonly IContactRelationshipRepository _repository;
@@ -33,8 +33,8 @@ public sealed class GetContactRelationshipsQueryHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<PagedResult<PartyRelationshipListResponse>>> Handle(
-        GetPartyRelationshipsQuery request,
+    public async Task<Result<PagedResult<ContactRelationshipListResponse>>> Handle(
+        GetContactRelationshipsQuery request,
         CancellationToken ct
     )
     {
@@ -62,7 +62,7 @@ public sealed class GetContactRelationshipsQueryHandler
             );
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
-        return new PagedResult<PartyRelationshipListResponse>(
+        return new PagedResult<ContactRelationshipListResponse>(
             dtos,
             totalCount,
             request.Page,

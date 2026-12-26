@@ -33,8 +33,8 @@ public sealed class ContactsWriteFlsContractTests
             typeof(UpdatePersonProfileCommand),
             typeof(CreatePartyRelationshipCommand),
             typeof(UpdateContactRelationshipCommand),
-            typeof(CreatePartyRoleCommand),
-            typeof(UpdatePartyRoleCommand),
+            typeof(CreateContactRoleCommand),
+            typeof(UpdateContactRoleCommand),
         };
 
         var missingMarker = writeCommands
