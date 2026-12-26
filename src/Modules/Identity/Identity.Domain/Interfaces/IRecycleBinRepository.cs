@@ -63,7 +63,11 @@ public interface IRecycleBinRepository
     /// Restore a soft-deleted admin by ID. When tenantId is non-null, only restores if the
     /// admin belongs to that tenant (returns null otherwise, same as not-found).
     /// </summary>
-    Task<global::Identity.Domain.Entities.User?> RestoreAdminAsync(Guid id, Guid? tenantId = null, CancellationToken ct = default);
+    Task<global::Identity.Domain.Entities.User?> RestoreAdminAsync(
+        Guid id,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Restore a soft-deleted user by ID. When tenantId is non-null, only restores if the
@@ -84,11 +88,11 @@ public interface IRecycleBinRepository
     /// <summary>
     /// Restore a soft-deleted user group by ID. When tenantId is non-null, only restores if
     /// the group belongs to that tenant (returns null otherwise, same as not-found).
-    /// If restoreAdmins is true, it also restores admins that were soft-deleted when the group was deleted.
+    /// If restoreUsers is true, it also restores users that were soft-deleted when the group was deleted.
     /// </summary>
     Task<UserGroup?> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins = false,
+        bool restoreUsers = false,
         Guid? tenantId = null,
         CancellationToken ct = default
     );
