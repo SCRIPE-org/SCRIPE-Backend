@@ -36,40 +36,34 @@ public sealed partial class UpdateStaffMemberCommandHandler
                 );
             }
 
-            if (entity.TenantId.HasValue)
+            if (!entity.TenantId.HasValue)
             {
-                var adminResult = await _adminReader.GetByIdAsync(
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+            }
+
+            if (
+                !await IdentityUserReferenceValidator.ExistsInExactlyOneFamilyAsync(
+                    _adminReader,
+                    _customerAccountReader,
                     entity.TenantId.Value,
                     decryptedIdentityUserId.Value,
                     ct
-                );
-                if (adminResult.IsFailure)
-                {
-                    var userResult = await _customerAccountReader.GetByIdAsync(
-                        entity.TenantId.Value,
-                        decryptedIdentityUserId.Value,
-                        ct
-                    );
-                    if (userResult.IsFailure)
-                    {
-                        return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
-                    }
-                }
-
-                if (
-                    await _repository.ExistsByIdentityUserIdAsync(
-                        entity.TenantId.Value,
-                        decryptedIdentityUserId.Value,
-                        entity.Id,
-                        ct
-                    )
                 )
-                {
-                    return Error.Conflict(
-                        ErrorCodes.AlreadyExists,
-                        "This Identity user is already linked to another active staff profile."
-                    );
-                }
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+            }
+
+            if (
+                await _repository.ExistsByIdentityUserIdAsync(
+                    entity.TenantId.Value,
+                    decryptedIdentityUserId.Value,
+                    entity.Id,
+                    ct
+                )
+            )
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("staffMember"));
             }
 
             return decryptedIdentityUserId.Value;
