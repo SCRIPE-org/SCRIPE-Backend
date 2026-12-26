@@ -20,7 +20,7 @@ public sealed class UserRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(tenantId).Returns(true);
 
-        AdminMutationScopeGuard
+        UserMutationScopeGuard
             .CanMutateRoleTenant(currentUser, tenantId, [tenantId])
             .Should()
             .BeTrue();
@@ -33,7 +33,7 @@ public sealed class UserRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(tenantId).Returns(false);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, tenantId, null).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateRoleTenant(currentUser, tenantId, null).Should().BeFalse();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class UserRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant(foreignTenant).Returns(true);
 
-        AdminMutationScopeGuard
+        UserMutationScopeGuard
             .CanMutateRoleTenant(currentUser, foreignTenant, [accessibleTenant])
             .Should()
             .BeFalse();
@@ -56,7 +56,7 @@ public sealed class UserRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.CanAccessTenant((Guid?)null).Returns(false);
 
-        AdminMutationScopeGuard.CanMutateRoleTenant(currentUser, null, null).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateRoleTenant(currentUser, null, null).Should().BeFalse();
     }
 
     [Fact]

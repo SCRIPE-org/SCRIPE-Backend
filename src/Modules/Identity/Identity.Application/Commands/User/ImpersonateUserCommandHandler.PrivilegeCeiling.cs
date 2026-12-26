@@ -24,5 +24,5 @@ public sealed partial class ImpersonateUserCommandHandler
     private Error? CheckTargetPrivilegeCeiling(
         Identity.Domain.Entities.User target,
         TokenGenerationModel tokenData
-    ) => AdminPrivilegeGuard.CheckTargetPrivilegeCeiling(_currentUser, target, tokenData, _l);
+    ) => UserPrivilegeGuard.CheckTargetPrivilegeCeiling(_currentUser, target, tokenData, _l);
 }

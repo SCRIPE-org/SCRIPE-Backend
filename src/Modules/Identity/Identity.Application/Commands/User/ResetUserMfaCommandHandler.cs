@@ -106,7 +106,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             "users.update",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         if (
@@ -119,7 +119,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var guardError = await AdminPrivilegeGuard.ValidateAdminControlActionAsync(
+        var guardError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
             _currentUser,
             _adminSecurityService,
             _dataScopeService,

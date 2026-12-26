@@ -12,7 +12,7 @@ public sealed class UserMutationScopeGuardTests
     {
         var admin = CreateAdmin(Guid.NewGuid(), Guid.NewGuid());
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, null).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(admin, null).Should().BeTrue();
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public sealed class UserMutationScopeGuardTests
         var tenantB = Guid.NewGuid();
         var admin = CreateAdmin(tenantA, tenantB);
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantA, tenantB]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantA, tenantB]).Should().BeTrue();
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public sealed class UserMutationScopeGuardTests
         var tenantId = Guid.NewGuid();
         var admin = CreateAdmin(tenantId);
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class UserMutationScopeGuardTests
             UserRoles = [],
         };
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class UserMutationScopeGuardTests
         var tenantB = Guid.NewGuid();
         var admin = CreateAdmin(tenantA, tenantB);
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantA]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantA]).Should().BeFalse();
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class UserMutationScopeGuardTests
         admin.TenantId = tenantId;
         admin.UserRoles.Add(new UserRole { TenantId = null });
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class UserMutationScopeGuardTests
         var admin = CreateAdmin(tenantId);
         admin.TenantId = null;
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class UserMutationScopeGuardTests
     {
         var admin = CreateAdmin(Guid.NewGuid());
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, []).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(admin, []).Should().BeFalse();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class UserMutationScopeGuardTests
         var admin = CreateAdmin(membershipTenant);
         admin.TenantId = homeTenant;
 
-        AdminMutationScopeGuard.CanMutateAccount(admin, [membershipTenant]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(admin, [membershipTenant]).Should().BeFalse();
     }
 
     private static global::Identity.Domain.Entities.User CreateAdmin(params Guid[] tenantIds)

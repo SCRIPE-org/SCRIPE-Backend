@@ -110,7 +110,7 @@ public sealed partial class SyncUserRolesCommandHandler
             ct
         );
         if (
-            !AdminMutationScopeGuard.CanMutateRoleTenant(
+            !UserMutationScopeGuard.CanMutateRoleTenant(
                 _currentUser,
                 scopeTenantId,
                 accessibleTenantIds

@@ -8,13 +8,13 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// Compile-time source-generated detail mapper for <see cref="Admin"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class AdminMaps
+public static partial class UserMaps
 {
     /// <summary>
-    /// Maps an <see cref="AdminMapModel"/> to an <see cref="AdminMapDto"/> at compile time.
+    /// Maps an <see cref="UserMapModel"/> to an <see cref="AdminMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial UserMapDto ToDto(this AdminMapModel model);
+    public static partial UserMapDto ToDto(this UserMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -51,15 +51,19 @@ public static partial class AdminMaps
     ) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminMapModel"/>.
+    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="UserMapModel"/>.
     /// </summary>
-    public static AdminMapModel ToModel(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids, IMapper mapper)
+    public static UserMapModel ToModel(
+        this global::Identity.Domain.Entities.User entity,
+        SecureIdMapper ids,
+        IMapper mapper
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(mapper);
 
-        return new AdminMapModel
+        return new UserMapModel
         {
             Id = ids.Encrypt(entity.Id),
             Username = entity.Username,

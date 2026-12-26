@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.User;
 /// Prevents lateral or upward privilege escalation across roles, permissions, field restrictions,
 /// permission data scopes, hierarchy depth, and protected accounts.
 /// </summary>
-internal static class AdminPrivilegeGuard
+internal static class UserPrivilegeGuard
 {
     /// <summary>
     /// Refuses operations against a target more privileged than <paramref name="caller"/>.
@@ -160,7 +160,7 @@ internal static class AdminPrivilegeGuard
             permissionCode,
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(targetAdminWithRoles, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(targetAdminWithRoles, accessibleTenantIds))
         {
             return Error.NotFound(ErrorCodes.NotFound, localizer.NotFound("admin"));
         }

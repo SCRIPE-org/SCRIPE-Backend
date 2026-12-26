@@ -6,7 +6,7 @@ namespace Identity.Application.Commands.User;
 /// <summary>
 /// Enforces tenant scope for operations that mutate an administrator's shared account.
 /// </summary>
-public static class AdminMutationScopeGuard
+public static class UserMutationScopeGuard
 {
     /// <summary>
     /// A role mutation may only affect the tenant whose data the caller is permitted to manage.

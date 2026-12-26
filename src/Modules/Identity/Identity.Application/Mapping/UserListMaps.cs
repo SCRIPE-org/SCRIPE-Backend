@@ -7,13 +7,13 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// Compile-time source-generated list mapper for <see cref="Admin"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class AdminListMaps
+public static partial class UserListMaps
 {
     /// <summary>
-    /// Maps an <see cref="AdminListMapModel"/> to an <see cref="AdminListMapDto"/> at compile time.
+    /// Maps an <see cref="UserListMapModel"/> to an <see cref="AdminListMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial UserListMapDto ToDto(this AdminListMapModel model);
+    public static partial UserListMapDto ToDto(this UserListMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -31,14 +31,17 @@ public static partial class AdminListMaps
     public static IReadOnlyList<string> IdentityStrings(IReadOnlyList<string> value) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="AdminListMapModel"/>.
+    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="UserListMapModel"/>.
     /// </summary>
-    public static AdminListMapModel ToModel(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
+    public static UserListMapModel ToModel(
+        this global::Identity.Domain.Entities.User entity,
+        SecureIdMapper ids
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        return new AdminListMapModel
+        return new UserListMapModel
         {
             Id = ids.Encrypt(entity.Id),
             Username = entity.Username,
@@ -79,7 +82,10 @@ public static partial class AdminListMaps
     /// <summary>
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminListResponse"/> via <see cref="ToDto"/>.
     /// </summary>
-    public static UserListResponse ToListResponse(this global::Identity.Domain.Entities.User entity, SecureIdMapper ids)
+    public static UserListResponse ToListResponse(
+        this global::Identity.Domain.Entities.User entity,
+        SecureIdMapper ids
+    )
     {
         var dto = entity.ToModel(ids).ToDto();
         return new UserListResponse(

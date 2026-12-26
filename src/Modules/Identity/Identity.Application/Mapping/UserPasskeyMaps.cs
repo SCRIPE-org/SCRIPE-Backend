@@ -9,13 +9,13 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// Compile-time source-generated mapper for <see cref="AdminPasskey"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class AdminPasskeyMaps
+public static partial class UserPasskeyMaps
 {
     /// <summary>
-    /// Maps an <see cref="AdminPasskeyMapModel"/> to <see cref="AdminPasskeyMapDto"/> at compile time.
+    /// Maps an <see cref="UserPasskeyMapModel"/> to <see cref="AdminPasskeyMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial UserPasskeyMapDto ToDto(this AdminPasskeyMapModel model);
+    public static partial UserPasskeyMapDto ToDto(this UserPasskeyMapModel model);
 
     /// <summary>
     /// Identity converter for <see cref="DateTime"/>.
@@ -28,9 +28,9 @@ public static partial class AdminPasskeyMaps
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>
-    /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="AdminPasskeyMapModel"/>.
+    /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="UserPasskeyMapModel"/>.
     /// </summary>
-    public static AdminPasskeyMapModel ToModel(this UserPasskey entity, SecureIdMapper ids)
+    public static UserPasskeyMapModel ToModel(this UserPasskey entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
@@ -39,9 +39,9 @@ public static partial class AdminPasskeyMaps
     }
 
     /// <summary>
-    /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="AdminPasskeyMapModel"/> using <see cref="IIdEncryptionService"/>.
+    /// Converts an <see cref="AdminPasskey"/> entity into an <see cref="UserPasskeyMapModel"/> using <see cref="IIdEncryptionService"/>.
     /// </summary>
-    public static AdminPasskeyMapModel ToModel(
+    public static UserPasskeyMapModel ToModel(
         this UserPasskey entity,
         IIdEncryptionService idEncryptionService
     )
@@ -52,7 +52,7 @@ public static partial class AdminPasskeyMaps
         return ToModel(entity, idEncryptionService.Encrypt(entity.Id));
     }
 
-    private static AdminPasskeyMapModel ToModel(UserPasskey entity, string encryptedId) =>
+    private static UserPasskeyMapModel ToModel(UserPasskey entity, string encryptedId) =>
         new()
         {
             Id = encryptedId,

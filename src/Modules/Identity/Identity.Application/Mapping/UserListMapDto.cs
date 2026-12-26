@@ -36,11 +36,11 @@ public sealed class UserListMapDto
     public bool IsActive { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp of the last login.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityNullableDateTime))]
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>Gets or sets the UTC creation timestamp.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityDateTime))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Gets or sets the encrypted tenant identifier.</summary>
@@ -53,19 +53,19 @@ public sealed class UserListMapDto
     public bool IsSuperAdmin { get; set; }
 
     /// <summary>Gets or sets English names of active roles.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityStrings))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityStrings))]
     public IReadOnlyList<string> RoleNamesEn { get; set; } = [];
 
     /// <summary>Gets or sets Arabic names of active roles.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityStrings))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityStrings))]
     public IReadOnlyList<string> RoleNamesAr { get; set; } = [];
 
     /// <summary>Gets or sets English names of assigned user groups.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityStrings))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityStrings))]
     public IReadOnlyList<string> GroupNamesEn { get; set; } = [];
 
     /// <summary>Gets or sets Arabic names of assigned user groups.</summary>
-    [AstraValueConverter(typeof(AdminListMaps), nameof(AdminListMaps.IdentityStrings))]
+    [AstraValueConverter(typeof(UserListMaps), nameof(UserListMaps.IdentityStrings))]
     public IReadOnlyList<string> GroupNamesAr { get; set; } = [];
 
     /// <summary>Gets or sets internal notes for the admin.</summary>

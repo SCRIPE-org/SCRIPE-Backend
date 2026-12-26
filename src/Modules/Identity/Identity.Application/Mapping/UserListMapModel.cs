@@ -4,7 +4,7 @@ namespace Identity.Application.Mapping;
 /// Flat Admin list projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Sensitive credential-lifecycle flags are excluded from generated mappings per AFM001 sensitive-member rules.
 /// </summary>
-public sealed class AdminListMapModel
+public sealed class UserListMapModel
 {
     /// <summary>Gets or sets the encrypted admin identifier.</summary>
     public string Id { get; set; } = string.Empty;

@@ -70,7 +70,7 @@ public sealed class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand
             "users.update",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }

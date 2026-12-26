@@ -3,7 +3,7 @@ namespace Identity.Application.Mapping;
 /// <summary>
 /// Flat passkey projection model structured for zero-allocation compile-time mapping via AstraFlow <c>[AstraGenerateMapping]</c>.
 /// </summary>
-public sealed class AdminPasskeyMapModel
+public sealed class UserPasskeyMapModel
 {
     /// <summary>Gets or sets the encrypted passkey identifier.</summary>
     public string Id { get; set; } = string.Empty;

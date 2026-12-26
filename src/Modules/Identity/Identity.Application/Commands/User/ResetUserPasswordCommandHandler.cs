@@ -143,7 +143,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         }
 
         // Enforce scope, non-protected status, and 4-axis target privilege ceiling BEFORE state leakage.
-        var controlError = await AdminPrivilegeGuard.ValidateAdminControlActionAsync(
+        var controlError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
             _currentUser,
             _adminSecurityService,
             _dataScopeService,
