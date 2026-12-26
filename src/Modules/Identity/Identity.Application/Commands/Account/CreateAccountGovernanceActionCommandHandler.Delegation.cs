@@ -57,9 +57,16 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         Guid? targetGuid = null;
         if (_idEncryption.TryDecrypt(rawTarget) is Guid decryptedId && decryptedId != Guid.Empty)
+        {
             targetGuid = decryptedId;
-        else if (Guid.TryParse(rawTarget, out var parsedId) && parsedId != Guid.Empty)
-            targetGuid = parsedId;
+        }
+        else if (!string.IsNullOrWhiteSpace(p.TargetAdminId))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                "Invalid target administrator identifier."
+            );
+        }
 
         if (targetGuid == caller.Id)
         {

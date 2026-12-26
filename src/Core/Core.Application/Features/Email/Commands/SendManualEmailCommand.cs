@@ -168,9 +168,16 @@ public sealed class SendManualEmailCommandHandler
             }
         }
 
-        Guid? recipientId = !string.IsNullOrEmpty(request.RecipientId)
-            ? _idEncryption.TryDecrypt(request.RecipientId)
-            : null;
+        Guid? recipientId = null;
+        if (!string.IsNullOrWhiteSpace(request.RecipientId))
+        {
+            var decryptedRecipientId = _idEncryption.TryDecrypt(request.RecipientId.Trim());
+            if (!decryptedRecipientId.HasValue || decryptedRecipientId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid recipient identifier.");
+            }
+            recipientId = decryptedRecipientId.Value;
+        }
 
         var subject = request.Subject;
         var body = request.Body;

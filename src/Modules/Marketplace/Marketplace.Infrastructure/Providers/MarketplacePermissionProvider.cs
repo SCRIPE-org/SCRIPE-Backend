@@ -115,7 +115,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "Marketplace",
                 "Marketplace",
                 RequiredFeature: "Marketplace.Enabled",
-                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"]
+                RequiredAnyFeatures: ["Marketplace.Enabled", "Marketplace.SubmitApps"],
+                PlatformOnly: true
             ),
             // ── Developer Profiles ────────────────────────────────────────────────────────
             new(
@@ -163,7 +164,8 @@ public sealed class MarketplacePermissionProvider : IModulePermissionProvider
                 "توثيق المطور",
                 "Marketplace",
                 "Marketplace",
-                RequiredFeature: "Marketplace.Enabled"
+                RequiredFeature: "Marketplace.Enabled",
+                PlatformOnly: true
             ),
             // ── App Reviews ───────────────────────────────────────────────────────────────
             new(

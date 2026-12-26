@@ -156,16 +156,23 @@ public sealed partial class ExchangeGuestSessionCommandHandler
             _httpContextAccessor.HttpContext.Items["GuestTenantId"] = tenantId.Value;
         }
 
-        // Verify commercial feature entitlement for this tenant
-        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(
+        // Verify both master module and guest-experience feature entitlements for this tenant.
+        var isVenueEnabled = await _featureChecker.IsEnabledAsync(
             tenantId.Value,
-            "Venue.GuestExperience.Enabled",
+            "Venue.Enabled",
             ct
         );
-        if (!isFeatureEnabled)
+        var isGuestExperienceEnabled =
+            isVenueEnabled
+            && await _featureChecker.IsEnabledAsync(
+                tenantId.Value,
+                "Venue.GuestExperience.Enabled",
+                ct
+            );
+        if (!isGuestExperienceEnabled)
         {
             _logger.LogWarning(
-                "Guest access denied: tenant {TenantId} is not entitled to Venue.GuestExperience (GuestAccessId {GuestAccessId}).",
+                "Guest access denied: tenant {TenantId} is not entitled to Venue.Enabled / Venue.GuestExperience.Enabled (GuestAccessId {GuestAccessId}).",
                 tenantId.Value,
                 access.Id
             );

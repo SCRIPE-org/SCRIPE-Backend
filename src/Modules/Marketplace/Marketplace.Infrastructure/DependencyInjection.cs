@@ -96,20 +96,19 @@ public static class DependencyInjection
             sp.GetRequiredService<StaleSubmissionReminderJob>()
         );
 
-        // Register module in the Module Registry (Commented out — business-deferred module)
-        // services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
+        // Register module in the Module Registry
+        services.AddSingleton<IModuleRegistration>(new MarketplaceModuleRegistration());
 
-        // Register module seeder for schema migrations (catalog seeding gated while business-deferred)
+        // Register module seeder for schema migrations and baseline catalog seeding
         services.AddSingleton<IModuleSeeder, MarketplaceModuleSeeder>();
-        // Dev data seeder commented out — business-deferred module (re-enable alongside providers & IModuleRegistration)
-        // services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
+        services.AddScoped<IModuleDevDataSeeder, Persistence.Seeding.MarketplaceDevDataSeeder>();
 
-        // Register permission + menu providers (auto-discovered by DatabaseSeeder at startup) (Commented out — business-deferred module)
+        // Register permission, menu, and feature providers (auto-discovered by DatabaseSeeder at startup)
         // The DatabaseSeeder calls GetServices<IModulePermissionProvider>() and
         // GetServices<IModuleMenuProvider>() — no manual edits to PermissionSeeder.cs needed.
-        // services.AddSingleton<IModulePermissionProvider, MarketplacePermissionProvider>();
-        // services.AddSingleton<IModuleMenuProvider, MarketplaceMenuProvider>();
-        // services.AddSingleton<IModuleFeatureProvider, MarketplaceFeatureProvider>();
+        services.AddSingleton<IModulePermissionProvider, MarketplacePermissionProvider>();
+        services.AddSingleton<IModuleMenuProvider, MarketplaceMenuProvider>();
+        services.AddSingleton<IModuleFeatureProvider, MarketplaceFeatureProvider>();
 
         return services;
     }

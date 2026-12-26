@@ -38,12 +38,14 @@ public interface IAppSubmissionRepository : IRepository<AppSubmission, Guid>
     /// <param name="page">1-based page number.</param>
     /// <param name="pageSize">Maximum items per page.</param>
     /// <param name="status">Optional status filter (null = all statuses).</param>
+    /// <param name="developerProfileId">Optional owning developer profile filter for tenant isolation.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching submissions and total count for pagination.</returns>
     Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(
         int page,
         int pageSize,
         SubmissionStatus? status,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? developerProfileId = null
     );
 }

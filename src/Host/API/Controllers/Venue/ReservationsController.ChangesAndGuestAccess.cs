@@ -71,7 +71,7 @@ public sealed partial class ReservationsController
 
     /// <summary>Generate or re-issue a secure guest link for this reservation.</summary>
     [HttpPost("{id}/guest-access")]
-    [PermissionRequired("reservations.view")]
+    [PermissionRequired("reservations.update")]
     [ProducesResponseType(typeof(GenerateGuestAccessResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GenerateGuestAccess(string id, CancellationToken ct = default)
     {
@@ -105,7 +105,7 @@ public sealed partial class ReservationsController
 
     /// <summary>Dispatch guest link via email communication channel to customer.</summary>
     [HttpPost("{id}/send-guest-link")]
-    [PermissionRequired("reservations.view")]
+    [PermissionRequired("reservations.update")]
     [ProducesResponseType(typeof(SendGuestLinkResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> SendGuestLink(
         string id,

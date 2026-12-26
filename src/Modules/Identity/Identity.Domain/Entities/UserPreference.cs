@@ -46,6 +46,9 @@ public class UserPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     [MaxLength(16)]
     public string FontSizeScale { get; set; } = "medium";
 
+    /// <summary>Whether the navigation sidebar starts collapsed by default for this user.</summary>
+    public bool SidebarCollapsedByDefault { get; set; }
+
     /// <summary>ARIA live region verbosity: "minimal", "standard", or "verbose".</summary>
     [MaxLength(32)]
     public string AriaVerbosity { get; set; } = "standard";

@@ -675,6 +675,26 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::GetTrials_WhenCallerCannotAccessBranch_ReturnsForbidden",
         [typeof(Academy.Application.Queries.SearchGuardiansQueryHandler)] =
             "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::GetAthletes_And_SearchGuardians_EnforceBranchScope_PreventBlindOraclePhoneSearch_AndRedactPii",
+
+        // ── Marketplace platform-only and tenant-isolation handlers ──
+        [typeof(Marketplace.Application.Commands.ApproveSubmissionCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.CreateAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.DeleteAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.RejectSubmissionCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.RequestRevisionsCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.UpdateAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Commands.VerifyDeveloperCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin",
+        [typeof(Marketplace.Application.Queries.GetAppSubmissionsQueryHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetAppSubmissions_AndById_EnforceOwningDeveloperTenantIsolation",
+        [typeof(Marketplace.Application.Queries.GetDeveloperProfilesQueryHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetDeveloperProfiles_ScopesToCallerTenant_AndRejectsTenantlessNonAdmin",
     };
 
     /// <summary>
@@ -960,6 +980,10 @@ public sealed class AuthorizationRefusalCoverageTests
         // ── OrganizationCore TeamMembership NotFound-surface query ────────────────
         [typeof(OrganizationCore.Application.Queries.GetTeamMembersQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership lookup. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::GetTeamMembers_ShouldReturnNotFound_WhenCallerLacksTeamsViewForTeamTenant.",
+
+        // ── Marketplace NotFound-surface query ──────────────────────────────────
+        [typeof(Marketplace.Application.Queries.GetAppSubmissionByIdQueryHandler)] =
+            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a tenantless non-platform caller without querying StrictTenant DeveloperProfile under platform RLS scope. Covered by tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetAppSubmissions_AndById_EnforceOwningDeveloperTenantIsolation.",
     };
 
     [Fact]

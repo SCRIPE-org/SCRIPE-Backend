@@ -8,7 +8,7 @@ namespace Core.Infrastructure.Architecture;
 /// Health check that reports the status of all registered modules.
 /// <para>
 /// Monolith: Checks module DbContexts can connect.
-/// Microservice: HTTP calls to each module's /health endpoint.
+/// Microservice: HTTP calls to each module's /health/ready endpoint.
 /// </para>
 /// </summary>
 public partial class ModuleHealthCheck : IHealthCheck
@@ -51,9 +51,9 @@ public partial class ModuleHealthCheck : IHealthCheck
             {
                 if (_architecture.IsMicroservice && _httpClientFactory is not null)
                 {
-                    // Microservice: HTTP health check
+                    // Microservice: anonymous aggregate-only readiness probe (verifies ready-tagged deps)
                     var client = _httpClientFactory.CreateClient($"HealthCheck_{module.Name}");
-                    var response = await client.GetAsync("/health", cancellationToken);
+                    var response = await client.GetAsync("/health/ready", cancellationToken);
                     var status = response.IsSuccessStatusCode ? "Healthy" : "Unhealthy";
                     data[module.Name] = new
                     {

@@ -27,6 +27,7 @@ public sealed class GetGuestReservationViewQueryHandler
     private readonly IContactReader _partyReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
+    private readonly IFeatureChecker? _featureChecker;
     private readonly ILogger<GetGuestReservationViewQueryHandler> _logger;
     private readonly ILocalizer _l;
 
@@ -43,7 +44,8 @@ public sealed class GetGuestReservationViewQueryHandler
         ILogger<GetGuestReservationViewQueryHandler> logger,
         ILocalizer localizer,
         IFinanceReservationSummaryReader? financeReader = null,
-        ICommercialCapabilityResolver? capabilityResolver = null
+        ICommercialCapabilityResolver? capabilityResolver = null,
+        IFeatureChecker? featureChecker = null
     )
     {
         _accessRepository = accessRepository;
@@ -55,6 +57,7 @@ public sealed class GetGuestReservationViewQueryHandler
         _partyReader = partyReader;
         _financeReader = financeReader;
         _capabilityResolver = capabilityResolver;
+        _featureChecker = featureChecker;
         _logger = logger;
         _l = localizer;
     }
@@ -105,6 +108,26 @@ public sealed class GetGuestReservationViewQueryHandler
         {
             _logger.LogWarning("Guest reservation query rejected: invalid or expired session.");
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
+        }
+
+        // Fail closed when the feature checker is absent or either required Venue entitlement is off.
+        // Evaluated after session validation so invalid or expired credentials never leak entitlement state.
+        if (
+            _featureChecker is null
+            || !await _featureChecker.IsEnabledAsync(session.TenantId, "Venue.Enabled", ct)
+            || !await _featureChecker.IsEnabledAsync(
+                session.TenantId,
+                "Venue.GuestExperience.Enabled",
+                ct
+            )
+        )
+        {
+            _logger.LogWarning(
+                "Guest reservation query denied: required Venue entitlement disabled or feature checker unavailable (TenantId {TenantId}, GuestAccessId {GuestAccessId}).",
+                session.TenantId,
+                access.Id
+            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.featureNotLicensed"]);
         }
 
         var reservation = await _reservationRepository.GetByIdAsync(session.ReservationId, ct);

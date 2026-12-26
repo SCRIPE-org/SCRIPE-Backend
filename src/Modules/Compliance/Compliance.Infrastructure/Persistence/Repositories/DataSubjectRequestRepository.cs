@@ -214,7 +214,10 @@ public class DataSubjectRequestRepository(ComplianceDbContext context)
 
     /// <summary>
     /// Retrieves a tracked Data Subject Request with full status history for mutation and transition updates.
-    /// Ignores ambient tenant query filters to support system execution updates.
+    /// Intentionally does NOT activate <see cref="RlsElevationScope"/> itself: verified platform HTTP
+    /// handlers and background jobs (for example, <c>DsrEscalationJob</c>) must wrap calls in
+    /// <see cref="RlsElevationReason.ComplianceDsr"/>, while tenant-scoped HTTP callers remain unelevated
+    /// so database-level FORCE ROW LEVEL SECURITY stays fail-closed alongside application scope checks.
     /// </summary>
     /// <param name="id">The unique identifier of the request.</param>
     /// <param name="ct">Cancellation token.</param>

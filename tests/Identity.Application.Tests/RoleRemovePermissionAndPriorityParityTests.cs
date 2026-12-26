@@ -17,7 +17,7 @@ using RoleEntity = Identity.Domain.Entities.Role;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Verifies <see cref="RemovePermissionFromRoleCommand"/> Sudo elevation, raw GUID fallback,
+/// Verifies <see cref="RemovePermissionFromRoleCommand"/> Sudo elevation, fail-closed encrypted IDs,
 /// audit logging, and cache/navigation invalidation parity alongside strict priority inequality
 /// enforcement in <see cref="RolePriorityPolicyHelper.ValidateRequestedPriorityAsync"/>.
 /// </summary>
@@ -51,7 +51,38 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
     }
 
     [Fact]
-    public async Task RemovePermissionFromRoleHandler_SupportsRawGuidFallback_LogsAudit_AndInvalidatesCachesAndNavigation()
+    public async Task RemovePermissionFromRoleHandler_RejectsRawGuid_WhenDecryptionFails()
+    {
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        var roleRepo = Substitute.For<IRoleRepository>();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
+
+        var handler = new RemovePermissionFromRoleCommandHandler(
+            roleRepo,
+            idEncryption,
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IDataScopeService>(),
+            Substitute.For<IAdminPermissionCache>(),
+            CreateLocalizer(),
+            Substitute.For<ICurrentUser>()
+        );
+
+        var result = await handler.Handle(
+            new RemovePermissionFromRoleCommand(roleId.ToString(), permissionId.ToString()),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await roleRepo
+            .DidNotReceive()
+            .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RemovePermissionFromRoleHandler_AcceptsEncryptedIds_LogsAudit_AndInvalidatesCachesAndNavigation()
     {
         var roleId = Guid.NewGuid();
         var permissionId = Guid.NewGuid();
@@ -72,7 +103,8 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
         roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
+        idEncryption.TryDecrypt("enc-role-id").Returns(roleId);
+        idEncryption.TryDecrypt("enc-perm-id").Returns(permissionId);
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
@@ -106,7 +138,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
         );
 
         var result = await handler.Handle(
-            new RemovePermissionFromRoleCommand(roleId.ToString(), permissionId.ToString()),
+            new RemovePermissionFromRoleCommand("enc-role-id", "enc-perm-id"),
             CancellationToken.None
         );
 

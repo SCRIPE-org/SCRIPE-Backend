@@ -7,13 +7,26 @@ namespace Marketplace.Domain.Entities;
 /// Each tenant user can leave one review per app. Reviews include a 1–5 star
 /// rating and optional text content. Developers can reply via <see cref="AppReviewReply"/>.
 /// </summary>
-public class AppReview : AuditableEntity<Guid>
+public class AppReview : AuditableEntity<Guid>, ITenantAwareEntity
 {
     /// <summary>Foreign key to the app listing being reviewed.</summary>
     public Guid AppListingId { get; set; }
 
     /// <summary>Tenant that the reviewing user belongs to.</summary>
     public Guid TenantId { get; set; }
+
+    Guid? ITenantAwareEntity.TenantId
+    {
+        get => TenantId;
+        set =>
+            TenantId =
+                value is { } tenantId && tenantId != Guid.Empty
+                    ? tenantId
+                    : throw new ArgumentException(
+                        "AppReview TenantId must be a non-empty GUID.",
+                        nameof(value)
+                    );
+    }
 
     /// <summary>User who authored this review.</summary>
     public Guid UserId { get; set; }

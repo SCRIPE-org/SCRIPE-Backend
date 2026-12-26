@@ -96,10 +96,6 @@ public sealed class GetEmploymentRecordsQueryHandler
                 {
                     resolvedIds[rawId] = dec.Value;
                 }
-                else if (Guid.TryParse(rawId, out var parsed) && parsed != Guid.Empty)
-                {
-                    resolvedIds[rawId] = parsed;
-                }
             }
 
             if (resolvedIds.Count > 0)

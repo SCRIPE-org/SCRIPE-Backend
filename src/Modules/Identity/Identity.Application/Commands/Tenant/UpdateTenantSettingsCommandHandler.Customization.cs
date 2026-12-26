@@ -28,6 +28,11 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             authPagesBrandingJson: null,
             draftAuthPagesBrandingJson: null,
             request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl
+            request.PrivacyPolicyUrl,
+            request.DefaultThemeMode,
+            request.DefaultLanguage,
+            request.DefaultSidebarCollapsed,
+            request.AllowUserPreferenceOverride,
+            request.AllowedUserPreferencePathsJson
         );
 }

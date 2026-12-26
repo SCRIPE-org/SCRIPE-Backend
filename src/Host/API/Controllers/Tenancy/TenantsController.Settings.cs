@@ -88,7 +88,12 @@ public sealed partial class TenantsController
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             AuthenticationMode: request.AuthenticationMode,
             AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
-            DraftDashboardThemeJson: null
+            DraftDashboardThemeJson: null,
+            DefaultThemeMode: request.DefaultThemeMode,
+            DefaultLanguage: request.DefaultLanguage,
+            DefaultSidebarCollapsed: request.DefaultSidebarCollapsed,
+            AllowUserPreferenceOverride: request.AllowUserPreferenceOverride,
+            AllowedUserPreferencePathsJson: request.AllowedUserPreferencePathsJson
         )
         {
             RowVersion = request.RowVersion,

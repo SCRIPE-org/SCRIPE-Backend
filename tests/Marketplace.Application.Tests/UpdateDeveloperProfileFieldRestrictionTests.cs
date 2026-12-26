@@ -70,7 +70,9 @@ public sealed class UpdateDeveloperProfileFieldRestrictionTests
         };
         _repository.GetByIdAsync(_profileId, Arg.Any<CancellationToken>()).Returns(_profile);
 
-        _handler = new UpdateDeveloperProfileCommandHandler(_repository, _unitOfWork);
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(_profile.TenantId);
+        _handler = new UpdateDeveloperProfileCommandHandler(_repository, currentUser, _unitOfWork);
 
         _behavior = new FieldRestrictionEnforcementBehavior<
             UpdateDeveloperProfileCommand,

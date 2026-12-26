@@ -107,6 +107,47 @@ public sealed class SecurityHardeningContractTests
             .Single(p => p.Resource == "marketplacesettings" && p.Action == "manage")
             .PlatformOnly.Should()
             .BeTrue();
+        permissions
+            .Single(p => p.Resource == "developerprofiles" && p.Action == "verify")
+            .PlatformOnly.Should()
+            .BeTrue();
+        permissions
+            .Single(p => p.Resource == "appsubmissions" && p.Action == "update")
+            .PlatformOnly.Should()
+            .BeTrue();
+
+        AssertPlatformPolicy(
+            typeof(DeveloperProfileController),
+            nameof(DeveloperProfileController.Verify)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.Approve)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.Reject)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.RequestRevisions)
+        );
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Create));
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Update));
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Delete));
+    }
+
+    private static void AssertPlatformPolicy(Type controllerType, string actionName)
+    {
+        var method = controllerType.GetMethod(actionName);
+        method.Should().NotBeNull();
+        method!
+            .GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(
+                inherit: true
+            )
+            .Any(a => a.Policy == "PlatformAdminPolicy")
+            .Should()
+            .BeTrue();
     }
 
     [Fact]

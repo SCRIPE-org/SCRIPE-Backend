@@ -58,7 +58,11 @@ internal static class UserSettingsOverridePolicyHelper
             return null;
         }
 
-        if (!settings.AllowAdminThemeOverride)
+        var allowOverride = Services.TenantDisplayDefaultsHelper.ResolveAllowUserPreferenceOverride(
+            settings.AllowUserPreferenceOverride,
+            settings.AllowAdminThemeOverride
+        );
+        if (!allowOverride)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
@@ -66,12 +70,17 @@ internal static class UserSettingsOverridePolicyHelper
             );
         }
 
+        var effectiveAllowlist =
+            Services.TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                settings.AllowedUserPreferencePathsJson,
+                settings.AllowedAdminSettingsJson
+            );
         if (
             !string.IsNullOrWhiteSpace(adminSettingsJson)
-            && !string.IsNullOrWhiteSpace(settings.AllowedAdminSettingsJson)
+            && !string.IsNullOrWhiteSpace(effectiveAllowlist)
             && !AreKeysPermittedByWhitelist(
                 adminSettingsJson,
-                settings.AllowedAdminSettingsJson,
+                effectiveAllowlist,
                 out var disallowedKey
             )
         )
@@ -163,7 +172,7 @@ internal static class UserSettingsOverridePolicyHelper
                     return false;
                 }
 
-                allowed.Add(path);
+                PreferencePathCanonicalizer.AddCanonicalAllowlistEntries(path, allowed);
             }
 
             return true;

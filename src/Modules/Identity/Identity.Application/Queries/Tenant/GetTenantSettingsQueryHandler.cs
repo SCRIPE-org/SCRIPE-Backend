@@ -156,9 +156,35 @@ public sealed class GetTenantSettingsQueryHandler
             // Customization system
             LoginBrandingJson = settings?.LoginBrandingJson,
             DashboardThemeJson = settings?.DashboardThemeJson,
+            DefaultThemeMode = TenantDisplayDefaultsHelper.ResolveThemeMode(
+                settings?.DefaultThemeMode,
+                settings?.DashboardThemeJson
+            ),
+            DefaultLanguage = TenantDisplayDefaultsHelper.ResolveLanguage(
+                settings?.DefaultLanguage,
+                settings?.DashboardThemeJson
+            ),
+            DefaultSidebarCollapsed = TenantDisplayDefaultsHelper.ResolveSidebarCollapsed(
+                settings?.DefaultSidebarCollapsed,
+                settings?.DashboardThemeJson
+            ),
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
-            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
-            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            AllowAdminThemeOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowAdminThemeOverride
+                ?? false,
+            AllowUserPreferenceOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowAdminThemeOverride
+                ?? false,
+            AllowedAdminSettingsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedAdminSettingsJson
+                ),
+            AllowedUserPreferencePathsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedAdminSettingsJson
+                ),
             DraftBrandingJson = settings?.DraftBrandingJson,
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,
             CustomFeaturesJson = settings?.CustomFeaturesJson,

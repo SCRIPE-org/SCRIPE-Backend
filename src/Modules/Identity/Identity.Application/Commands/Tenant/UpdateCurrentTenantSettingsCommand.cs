@@ -55,7 +55,12 @@ public sealed record UpdateCurrentTenantSettingsCommand(
     int? PasswordHistoryCount = null,
     bool? CheckBreachedPasswords = null,
     Identity.Domain.Enums.TenantAuthenticationMode? AuthenticationMode = null,
-    bool? AllowOwnerBreakGlassLocalLogin = null
+    bool? AllowOwnerBreakGlassLocalLogin = null,
+    string? DefaultThemeMode = null,
+    string? DefaultLanguage = null,
+    bool? DefaultSidebarCollapsed = null,
+    bool? AllowUserPreferenceOverride = null,
+    string? AllowedUserPreferencePathsJson = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />

@@ -106,16 +106,17 @@ public static class HealthCheckExtensions
             )
             .AllowAnonymous();
 
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // /health — Detailed health (requires authentication)
-        // Shows all health checks with details. For admin dashboards.
-        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ────────────────────────────────────────────────────────────────
+        // /health — Minimal authenticated liveness response
+        // Returns aggregate-only status without dependency checks or details.
+        // Detailed diagnostics live exclusively on /health/deep (PlatformAdminPolicy).
+        // ────────────────────────────────────────────────────────────────
         app.MapHealthChecks(
                 "/health",
                 new HealthCheckOptions
                 {
-                    Predicate = _ => true,
-                    ResponseWriter = WriteDetailedJsonResponse,
+                    Predicate = _ => false,
+                    ResponseWriter = WriteJsonResponse,
                 }
             )
             .RequireAuthorization();

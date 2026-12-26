@@ -1,3 +1,5 @@
+using Core.Domain.Abstractions;
+
 namespace Marketplace.Domain.Entities;
 
 /// <summary>
@@ -5,10 +7,23 @@ namespace Marketplace.Domain.Entities;
 /// Each tenant can have at most one developer profile. Verification is performed
 /// by platform admins before the developer can publish paid apps.
 /// </summary>
-public class DeveloperProfile : AuditableEntity<Guid>
+public class DeveloperProfile : AuditableEntity<Guid>, ITenantAwareEntity
 {
     /// <summary>The tenant that owns this developer profile.</summary>
     public Guid TenantId { get; set; }
+
+    Guid? ITenantAwareEntity.TenantId
+    {
+        get => TenantId;
+        set =>
+            TenantId =
+                value is { } tenantId && tenantId != Guid.Empty
+                    ? tenantId
+                    : throw new ArgumentException(
+                        "DeveloperProfile TenantId must be a non-empty GUID.",
+                        nameof(value)
+                    );
+    }
 
     /// <summary>Public display name of the developer/organization.</summary>
     public string DeveloperName { get; set; } = string.Empty;

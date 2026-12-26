@@ -80,7 +80,7 @@ public sealed record SendNotificationRequest(
     string Body,
     NotificationTarget Target,
     string? UserId,
-    Guid? TenantId,
+    string? TenantId,
     NotificationType Type = NotificationType.Info,
     NotificationCategory Category = NotificationCategory.General,
     string? ActionUrl = null,

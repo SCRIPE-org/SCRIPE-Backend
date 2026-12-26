@@ -13,27 +13,40 @@ public sealed partial class AstraFlowConcurrencyAndMappingTests
     // ══════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public void SecureIdEncryptResolver_WhenUnconfigured_FallsBackGracefully()
+    public void SecureIdEncryptResolver_WhenUnconfigured_FailsClosed()
     {
-        // Reset ambient encryption service by setting to null
-        SecureIdEncryptResolver.Configure(null!);
+        var field = typeof(SecureIdEncryptResolver).GetField(
+            "s_encryptionService",
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+        )!;
+        var previous = field.GetValue(null);
+        try
+        {
+            field.SetValue(null, null);
 
-        var testId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+            var testId = Guid.Parse("11111111-2222-3333-4444-555555555555");
 
-        // Non-nullable
-        SecureIdEncryptResolver.Encrypt(testId).Should().Be(testId.ToString());
+            Action encrypt = () => SecureIdEncryptResolver.Encrypt(testId);
+            encrypt.Should().Throw<InvalidOperationException>();
 
-        // Nullable with value
-        SecureIdEncryptResolver.EncryptNullable(testId).Should().Be(testId.ToString());
+            Action encryptNullable = () => SecureIdEncryptResolver.EncryptNullable(testId);
+            encryptNullable.Should().Throw<InvalidOperationException>();
 
-        // Nullable with null
-        SecureIdEncryptResolver.EncryptNullable(null).Should().BeNull();
+            SecureIdEncryptResolver.EncryptNullable(null).Should().BeNull();
 
-        // NullableString with value
-        SecureIdEncryptResolver.EncryptNullableString(testId).Should().Be(testId.ToString());
+            Action encryptNullableString = () =>
+                SecureIdEncryptResolver.EncryptNullableString(testId);
+            encryptNullableString.Should().Throw<InvalidOperationException>();
 
-        // NullableString with null
-        SecureIdEncryptResolver.EncryptNullableString(null).Should().Be(string.Empty);
+            SecureIdEncryptResolver.EncryptNullableString(null).Should().Be(string.Empty);
+
+            Action configureNull = () => SecureIdEncryptResolver.Configure(null!);
+            configureNull.Should().Throw<ArgumentNullException>();
+        }
+        finally
+        {
+            field.SetValue(null, previous);
+        }
     }
 
     [Fact]
@@ -99,50 +112,54 @@ public sealed partial class AstraFlowConcurrencyAndMappingTests
         const int threadCount = 20;
         const int iterationsPerThread = 2000;
 
-        Parallel.For(0, threadCount, threadIdx =>
-        {
-            for (var i = 0; i < iterationsPerThread; i++)
+        Parallel.For(
+            0,
+            threadCount,
+            threadIdx =>
             {
-                var guid = Guid.NewGuid();
-
-                // Test Encrypt
-                var enc = SecureIdEncryptResolver.Encrypt(guid);
-                if (enc != "stress_" + guid)
+                for (var i = 0; i < iterationsPerThread; i++)
                 {
-                    throw new InvalidOperationException($"Mismatch in Encrypt: got {enc}");
-                }
+                    var guid = Guid.NewGuid();
 
-                // Test EncryptNullable
-                var encNull = SecureIdEncryptResolver.EncryptNullable(null);
-                if (encNull is not null)
-                {
-                    throw new InvalidOperationException($"Expected null, got {encNull}");
-                }
+                    // Test Encrypt
+                    var enc = SecureIdEncryptResolver.Encrypt(guid);
+                    if (enc != "stress_" + guid)
+                    {
+                        throw new InvalidOperationException($"Mismatch in Encrypt: got {enc}");
+                    }
 
-                var encVal = SecureIdEncryptResolver.EncryptNullable(guid);
-                if (encVal != "stress_" + guid)
-                {
-                    throw new InvalidOperationException(
-                        $"Mismatch in EncryptNullable: got {encVal}"
-                    );
-                }
+                    // Test EncryptNullable
+                    var encNull = SecureIdEncryptResolver.EncryptNullable(null);
+                    if (encNull is not null)
+                    {
+                        throw new InvalidOperationException($"Expected null, got {encNull}");
+                    }
 
-                // Test EncryptNullableString
-                var encStrNull = SecureIdEncryptResolver.EncryptNullableString(null);
-                if (encStrNull != string.Empty)
-                {
-                    throw new InvalidOperationException(
-                        $"Expected string.Empty, got '{encStrNull}'"
-                    );
-                }
+                    var encVal = SecureIdEncryptResolver.EncryptNullable(guid);
+                    if (encVal != "stress_" + guid)
+                    {
+                        throw new InvalidOperationException(
+                            $"Mismatch in EncryptNullable: got {encVal}"
+                        );
+                    }
 
-                // Random re-configuration stress
-                if (i % 500 == 0)
-                {
-                    SecureIdEncryptResolver.Configure(new FakeIdEncryptionService("stress_"));
+                    // Test EncryptNullableString
+                    var encStrNull = SecureIdEncryptResolver.EncryptNullableString(null);
+                    if (encStrNull != string.Empty)
+                    {
+                        throw new InvalidOperationException(
+                            $"Expected string.Empty, got '{encStrNull}'"
+                        );
+                    }
+
+                    // Random re-configuration stress
+                    if (i % 500 == 0)
+                    {
+                        SecureIdEncryptResolver.Configure(new FakeIdEncryptionService("stress_"));
+                    }
                 }
             }
-        });
+        );
     }
 
     // ══════════════════════════════════════════════════════════════════════

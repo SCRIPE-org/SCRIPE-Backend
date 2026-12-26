@@ -3620,6 +3620,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue(true)
                         .HasColumnName("allow_owner_break_glass_local_login");
 
+                    b.Property<bool?>("AllowUserPreferenceOverride")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_user_preference_override");
+
                     b.Property<string>("AllowedAdminSettingsJson")
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)")
@@ -3629,6 +3633,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)")
                         .HasColumnName("allowed_layouts_json");
+
+                    b.Property<string>("AllowedUserPreferencePathsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("allowed_user_preference_paths_json");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("boolean")
@@ -3675,6 +3684,22 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(20000)
                         .HasColumnType("character varying(20000)")
                         .HasColumnName("dashboard_theme_json");
+
+                    b.Property<string>("DefaultLanguage")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("default_language");
+
+                    b.Property<bool?>("DefaultSidebarCollapsed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("default_sidebar_collapsed");
+
+                    b.Property<string>("DefaultThemeMode")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("default_theme_mode");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4831,6 +4856,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasDefaultValue(5)
                         .HasColumnName("schema_version");
+
+                    b.Property<bool>("SidebarCollapsedByDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("sidebar_collapsed_by_default");
 
                     b.Property<string>("StartupPreferencesJson")
                         .ValueGeneratedOnAdd()

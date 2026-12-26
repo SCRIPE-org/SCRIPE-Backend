@@ -107,14 +107,29 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets the serialized dashboard theme tokens JSON payload.</summary>
     public string? DashboardThemeJson { get; init; }
 
+    /// <summary>Gets the typed tenant default UI theme mode ("light", "dark", or "system").</summary>
+    public string? DefaultThemeMode { get; init; }
+
+    /// <summary>Gets the typed tenant default interface language code ("en" or "ar").</summary>
+    public string? DefaultLanguage { get; init; }
+
+    /// <summary>Gets the typed tenant default sidebar collapsed state.</summary>
+    public bool? DefaultSidebarCollapsed { get; init; }
+
     /// <summary>Gets the JSON list of allowed login layouts for the tenant.</summary>
     public string? AllowedLayoutsJson { get; init; }
 
     /// <summary>Gets a value indicating whether administrators may customize their personal UI theme.</summary>
     public bool? AllowAdminThemeOverride { get; init; }
 
+    /// <summary>Gets the typed policy indicating whether individual users may override tenant display defaults.</summary>
+    public bool? AllowUserPreferenceOverride { get; init; }
+
     /// <summary>Gets the JSON specification of settings administrators are permitted to override.</summary>
     public string? AllowedAdminSettingsJson { get; init; }
+
+    /// <summary>Gets the typed JSON path allowlist of personal preferences users are permitted to override.</summary>
+    public string? AllowedUserPreferencePathsJson { get; init; }
 
     /// <summary>Gets the serialized unpublished draft login branding JSON payload.</summary>
     public string? DraftBrandingJson { get; init; }

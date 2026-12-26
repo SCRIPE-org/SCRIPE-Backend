@@ -281,4 +281,34 @@ public sealed class SendManualEmailQuotaTests
             .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
         await _logRepo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Handle_RejectsInvalidOrRawRecipientId_WithoutCoercingToNull()
+    {
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(-1);
+        _idEncryption.TryDecrypt("not-an-encrypted-token").Returns((Guid?)null);
+
+        var result = await CreateHandler()
+            .Handle(
+                Command() with
+                {
+                    RecipientId = "not-an-encrypted-token",
+                },
+                CancellationToken.None
+            );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await _logRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
+    }
 }

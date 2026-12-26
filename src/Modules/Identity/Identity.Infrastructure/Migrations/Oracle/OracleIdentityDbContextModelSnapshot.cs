@@ -3618,6 +3618,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasDefaultValue(true)
                         .HasColumnName("ALLOW_OWNER_BREAK_GLASS_LOCAL_LOGIN");
 
+                    b.Property<bool?>("AllowUserPreferenceOverride")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_USER_PREFERENCE_OVERRIDE");
+
                     b.Property<string>("AllowedAdminSettingsJson")
                         .HasMaxLength(5000)
                         .HasColumnType("CLOB")
@@ -3627,6 +3631,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(5000)
                         .HasColumnType("CLOB")
                         .HasColumnName("ALLOWED_LAYOUTS_JSON");
+
+                    b.Property<string>("AllowedUserPreferencePathsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("ALLOWED_USER_PREFERENCE_PATHS_JSON");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("NUMBER(1)")
@@ -3673,6 +3682,22 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(20000)
                         .HasColumnType("CLOB")
                         .HasColumnName("DASHBOARD_THEME_JSON");
+
+                    b.Property<string>("DefaultLanguage")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(16)")
+                        .HasColumnName("DEFAULT_LANGUAGE");
+
+                    b.Property<bool?>("DefaultSidebarCollapsed")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("DEFAULT_SIDEBAR_COLLAPSED");
+
+                    b.Property<string>("DefaultThemeMode")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("VARCHAR2(16)")
+                        .HasColumnName("DEFAULT_THEME_MODE");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -4829,6 +4854,12 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasDefaultValue(5)
                         .HasColumnName("SCHEMA_VERSION");
+
+                    b.Property<bool>("SidebarCollapsedByDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SIDEBAR_COLLAPSED_BY_DEFAULT");
 
                     b.Property<string>("StartupPreferencesJson")
                         .ValueGeneratedOnAdd()
