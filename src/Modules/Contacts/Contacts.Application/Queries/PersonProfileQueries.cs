@@ -23,8 +23,8 @@ public sealed record GetPersonProfilesQuery(
 /// <summary>
 /// Get personProfile by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetPartyPersonByIdQuery(Guid Id)
-    : IQuery<Result<PartyPersonResponse>>,
+public sealed record GetPersonProfileByIdQuery(Guid Id)
+    : IQuery<Result<PersonProfileResponse>>,
         ICacheable,
         IRequireFeature
 {

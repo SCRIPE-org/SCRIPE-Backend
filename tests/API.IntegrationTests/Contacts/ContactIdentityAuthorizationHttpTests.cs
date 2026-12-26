@@ -1272,9 +1272,9 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success());
             }
 
-            if (testDispatch == "person-response" && request is GetPartyPersonByIdQuery)
+            if (testDispatch == "person-response" && request is GetPersonProfileByIdQuery)
             {
-                var personResponse = new PartyPersonResponse(
+                var personResponse = new PersonProfileResponse(
                     EncryptedPersonId,
                     CanonicalPartyId,
                     "Mariam",
@@ -1291,20 +1291,20 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(personResponse));
             }
 
-            if (testDispatch == "foreign-person" && request is GetPartyPersonByIdQuery)
+            if (testDispatch == "foreign-person" && request is GetPersonProfileByIdQuery)
             {
                 return Task.FromResult(
                     (TResponse)
                         (object)
-                            Result.Failure<PartyPersonResponse>(
+                            Result.Failure<PersonProfileResponse>(
                                 Error.NotFound(ErrorCodes.NotFound, "Person was not found.")
                             )
                 );
             }
 
-            if (testDispatch == "person-profile" && request is GetPartyProfileByIdQuery)
+            if (testDispatch == "person-profile" && request is GetContactProfileByIdQuery)
             {
-                var profile = new PartyProfileResponse(
+                var profile = new ContactProfileResponse(
                     "encrypted-canonical-party-id",
                     "Person",
                     "Mariam",

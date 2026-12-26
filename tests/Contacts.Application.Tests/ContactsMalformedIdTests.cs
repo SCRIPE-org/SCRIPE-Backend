@@ -124,10 +124,10 @@ public sealed class ContactsMalformedIdTests
         );
 
         var act = async () =>
-            await handler.Handle(new GetPartyPersonByIdQuery(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new GetPersonProfileByIdQuery(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyPersonByIdQuery(Guid.Empty),
+            new GetPersonProfileByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();

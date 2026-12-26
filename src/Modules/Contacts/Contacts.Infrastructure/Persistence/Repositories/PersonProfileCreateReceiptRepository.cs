@@ -1,10 +1,10 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
-public sealed class PartyPersonCreateReceiptRepository(ContactsDbContext context)
+public sealed class PersonProfileCreateReceiptRepository(ContactsDbContext context)
     : IPartyPersonCreateReceiptRepository
 {
     public Task<PersonProfileCreateReceipt?> FindAsync(
@@ -17,6 +17,8 @@ public sealed class PartyPersonCreateReceiptRepository(ContactsDbContext context
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.KeyHash == keyHash, ct);
 
-    public async Task AddAsync(PersonProfileCreateReceipt receipt, CancellationToken ct = default) =>
-        await context.Set<PersonProfileCreateReceipt>().AddAsync(receipt, ct);
+    public async Task AddAsync(
+        PersonProfileCreateReceipt receipt,
+        CancellationToken ct = default
+    ) => await context.Set<PersonProfileCreateReceipt>().AddAsync(receipt, ct);
 }

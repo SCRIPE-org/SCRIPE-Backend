@@ -10,10 +10,10 @@ using Core.Application.Localization;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyPersonByIdQuery
+/// Handler for GetPersonProfileByIdQuery
 /// </summary>
 public sealed class GetPersonProfileByIdQueryHandler
-    : IRequestHandler<GetPartyPersonByIdQuery, Result<PartyPersonResponse>>
+    : IRequestHandler<GetPersonProfileByIdQuery, Result<PersonProfileResponse>>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
@@ -30,8 +30,8 @@ public sealed class GetPersonProfileByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyPersonResponse>> Handle(
-        GetPartyPersonByIdQuery request,
+    public async Task<Result<PersonProfileResponse>> Handle(
+        GetPersonProfileByIdQuery request,
         CancellationToken ct
     )
     {

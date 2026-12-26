@@ -190,21 +190,21 @@ public sealed class ContactApiIdBoundaryTests
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyProfileByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetContactProfileByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyProfileByIdQuery>());
+                innerCalls.Add(ci.Arg<GetContactProfileByIdQuery>());
                 return Result.Success(
-                    new PartyProfileResponse(token, "Person", "Name", "Name", null)
+                    new ContactProfileResponse(token, "Person", "Name", "Name", null)
                 );
             });
         sender
-            .Send(Arg.Any<GetPartyPersonByIdQuery>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<GetPersonProfileByIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                innerCalls.Add(ci.Arg<GetPartyPersonByIdQuery>());
+                innerCalls.Add(ci.Arg<GetPersonProfileByIdQuery>());
                 return Result.Success(
-                    new PartyPersonResponse(
+                    new PersonProfileResponse(
                         token,
                         token,
                         "Name",

@@ -92,17 +92,17 @@ public static class DependencyInjection
         services.AddScoped<IPersonProfileRepository, PartyPersonRepository>();
         services.AddScoped<
             IPartyPersonCreateReceiptRepository,
-            PartyPersonCreateReceiptRepository
+            PersonProfileCreateReceiptRepository
         >();
         services.AddScoped<
             IPartyOrganizationCreateReceiptRepository,
-            PartyOrganizationCreateReceiptRepository
+            OrganizationProfileCreateReceiptRepository
         >();
         services.AddScoped<
             IContactPointCreateReceiptRepository,
             ContactPointCreateReceiptRepository
         >();
-        services.AddScoped<IOrganizationProfileRepository, PartyOrganizationRepository>();
+        services.AddScoped<IOrganizationProfileRepository, OrganizationProfileRepository>();
         services.AddScoped<IContactRoleRepository, ContactRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();
         services.AddScoped<IContactRelationshipRepository, ContactRelationshipRepository>();

@@ -13,11 +13,11 @@ namespace Contacts.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// OrganizationProfile repository implementation
 /// </summary>
-public class PartyOrganizationRepository
+public class OrganizationProfileRepository
     : Repository<OrganizationProfile, Guid>,
         IOrganizationProfileRepository
 {
-    public PartyOrganizationRepository(ContactsDbContext context)
+    public OrganizationProfileRepository(ContactsDbContext context)
         : base(context) { }
 
     public Task<OrganizationProfile?> GetByContactIdAsync(

@@ -107,11 +107,9 @@ public sealed class ContactLookupRelationalTests
 
         if (type == ContactType.Organization)
         {
-            var genericLookup = await new PartyOrganizationRepository(context).GetLookupPagedAsync(
-                1,
-                20,
-                null
-            );
+            var genericLookup = await new OrganizationProfileRepository(
+                context
+            ).GetLookupPagedAsync(1, 20, null);
             Assert.Equal(1, genericLookup.TotalCount);
             Assert.Equal("Northstar LLC", Assert.Single(genericLookup.Items).LegalName);
         }

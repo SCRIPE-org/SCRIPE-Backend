@@ -65,7 +65,7 @@ public class PersonProfilesController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new GetPartyPersonByIdQuery(id);
+        var query = new GetPersonProfileByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

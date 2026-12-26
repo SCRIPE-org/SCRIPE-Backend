@@ -3,7 +3,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// PersonProfile detail response DTO
 /// </summary>
-public sealed record PartyPersonResponse(
+public sealed record PersonProfileResponse(
     string Id,
     string? ContactId,
     string? FirstName,

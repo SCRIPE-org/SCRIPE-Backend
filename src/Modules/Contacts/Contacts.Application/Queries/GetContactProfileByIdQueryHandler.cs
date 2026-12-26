@@ -12,8 +12,8 @@ namespace Contacts.Application.Queries;
 /// Returns the safe canonical identity and its matching profile. Repository query filters
 /// scope Contact and child rows to the caller's tenant.
 /// </summary>
-public sealed class GetPartyProfileByIdQueryHandler
-    : IRequestHandler<GetPartyProfileByIdQuery, Result<PartyProfileResponse>>
+public sealed class GetContactProfileByIdQueryHandler
+    : IRequestHandler<GetContactProfileByIdQuery, Result<ContactProfileResponse>>
 {
     private readonly IContactRepository _parties;
     private readonly IPersonProfileRepository _people;
@@ -23,7 +23,7 @@ public sealed class GetPartyProfileByIdQueryHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ILocalizer _localizer;
 
-    public GetPartyProfileByIdQueryHandler(
+    public GetContactProfileByIdQueryHandler(
         IContactRepository parties,
         IPersonProfileRepository people,
         IOrganizationProfileRepository organizations,
@@ -42,8 +42,8 @@ public sealed class GetPartyProfileByIdQueryHandler
         _localizer = localizer;
     }
 
-    public async Task<Result<PartyProfileResponse>> Handle(
-        GetPartyProfileByIdQuery request,
+    public async Task<Result<ContactProfileResponse>> Handle(
+        GetContactProfileByIdQuery request,
         CancellationToken ct
     )
     {
@@ -121,7 +121,7 @@ public sealed class GetPartyProfileByIdQueryHandler
                 || personRestrictions.Contains(nameof(person.LastName))
                     ? null
                     : (person.FamilyName ?? person.LastName);
-            return new PartyProfileResponse(
+            return new ContactProfileResponse(
                 _idEncryption.Encrypt(party.Id),
                 party.Type.ToString(),
                 displayName,
@@ -168,7 +168,7 @@ public sealed class GetPartyProfileByIdQueryHandler
             displayName = null;
         }
 
-        return new PartyProfileResponse(
+        return new ContactProfileResponse(
             _idEncryption.Encrypt(party.Id),
             party.Type.ToString(),
             displayName,

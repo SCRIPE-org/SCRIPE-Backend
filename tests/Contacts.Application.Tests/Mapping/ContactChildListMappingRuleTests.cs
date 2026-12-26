@@ -49,7 +49,7 @@ public sealed class ContactChildListMappingRuleTests
         var dto = entity.ToResponse(_ids);
 
         dto.ContactId.Should().Be($"enc-{entity.ContactId}");
-        typeof(PartyPersonResponse).GetProperty("EncryptedPartyId").Should().BeNull();
+        typeof(PersonProfileResponse).GetProperty("EncryptedPartyId").Should().BeNull();
     }
 
     [Fact]

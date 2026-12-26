@@ -98,7 +98,7 @@ public class ContactsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var result = await _mediator.Send(new GetPartyProfileByIdQuery(id), ct);
+        var result = await _mediator.Send(new GetContactProfileByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

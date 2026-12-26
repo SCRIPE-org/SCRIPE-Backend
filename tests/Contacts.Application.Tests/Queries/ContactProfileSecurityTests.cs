@@ -129,7 +129,7 @@ public sealed class ContactProfileSecurityTests
         return restrictions;
     }
 
-    private static GetPartyProfileByIdQueryHandler CreateHandler(
+    private static GetContactProfileByIdQueryHandler CreateHandler(
         IContactRepository parties,
         ICurrentUser currentUser,
         IPersonProfileRepository people,
@@ -140,7 +140,7 @@ public sealed class ContactProfileSecurityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("party-token").Returns(contactId == Guid.Empty ? Guid.NewGuid() : contactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("party-token");
-        return new GetPartyProfileByIdQueryHandler(
+        return new GetContactProfileByIdQueryHandler(
             parties,
             people,
             Substitute.For<IOrganizationProfileRepository>(),

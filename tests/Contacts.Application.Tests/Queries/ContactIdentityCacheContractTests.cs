@@ -9,7 +9,7 @@ public sealed class ContactIdentityCacheContractTests
     [Fact]
     public void Profile_read_rechecks_authorization_and_field_restrictions_on_every_request()
     {
-        Assert.False(typeof(ICacheable).IsAssignableFrom(typeof(GetPartyProfileByIdQuery)));
+        Assert.False(typeof(ICacheable).IsAssignableFrom(typeof(GetContactProfileByIdQuery)));
     }
 
     [Fact]

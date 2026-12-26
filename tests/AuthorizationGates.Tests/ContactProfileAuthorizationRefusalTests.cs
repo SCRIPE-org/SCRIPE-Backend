@@ -19,7 +19,7 @@ public sealed class ContactProfileAuthorizationRefusalTests
 {
     [Fact]
     [AuthorizationRefusal(
-        typeof(GetPartyProfileByIdQueryHandler),
+        typeof(GetContactProfileByIdQueryHandler),
         "person-profiles.view scoped to the Party tenant is required before reading a Person profile"
     )]
     public async Task PersonProfile_ShouldRefuse_WhenTypedTenantPermissionIsMissing()
@@ -35,7 +35,7 @@ public sealed class ContactProfileAuthorizationRefusalTests
         var handler = CreateHandler(caller, parties, people);
 
         var result = await handler.Handle(
-            new GetPartyProfileByIdQuery(partyId),
+            new GetContactProfileByIdQuery(partyId),
             CancellationToken.None
         );
 
@@ -60,7 +60,7 @@ public sealed class ContactProfileAuthorizationRefusalTests
         var handler = CreateHandler(caller, parties, people);
 
         var result = await handler.Handle(
-            new GetPartyProfileByIdQuery(partyId),
+            new GetContactProfileByIdQuery(partyId),
             CancellationToken.None
         );
 
@@ -86,7 +86,7 @@ public sealed class ContactProfileAuthorizationRefusalTests
         return parties;
     }
 
-    private static GetPartyProfileByIdQueryHandler CreateHandler(
+    private static GetContactProfileByIdQueryHandler CreateHandler(
         ICurrentUser caller,
         IContactRepository parties,
         IPersonProfileRepository people

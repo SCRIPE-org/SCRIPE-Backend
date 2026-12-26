@@ -9,7 +9,7 @@ AstraFlow CQRS commands, queries, lookup/audit reader ports, FluentValidation va
 - **DI Registration (`./DependencyInjection.cs`)**: `AddContactsApplication` — registers `IEntityTypeCatalog` (`ContactsEntityTypeCatalog`), `IEntityExistenceChecker` (`ContactsEntityExistenceChecker`), and `IEntityLookupProvider` (`PartyPersonLookupProvider`, `PartyOrganizationLookupProvider`).
 - **Abstractions (`./Abstractions/`)**: `IContactsUnitOfWork`, `IContactTenantUsageStore`, `IContactLookupReader`, `IContactEntityLookupReader`, `IContactIdentityAuditReader`.
 - **Commands (`./Commands/`)**: Create/Update/Delete commands, handlers, and validators across `Contact`, `PersonProfile`, `OrganizationProfile`, `ContactRole`, `ContactPoint`, `ContactRelationship`, `ContactMergeCandidate`, composite `CreatePersonCommand` / `CreateOrganizationCommand`, `BackfillPartyLookupSearchTermsCommand`, and `[IdempotencyExempt]` wire-boundary `*WireCommand` delegates (`ContactWireCommands.cs` / `ContactRootWireCommandHandlers.cs` / `ContactChildWireCommandHandlers.cs` / `ContactMergeWireCommandHandlers.cs` with `EncryptedReferenceIdParser`) that resolve encrypted body-DTO IDs fail-closed (`ErrorCodes.InvalidId`) and encrypt created IDs while preserving `Result.IsReplay()`.
-- **Queries (`./Queries/`)**: List/GetById queries for all 7 contact entities plus `GetPartyProfileByIdQueryHandler`, `GetContactLookupQuery`, and `GetContactIdentityAuditQueryHandler`.
+- **Queries (`./Queries/`)**: List/GetById queries for all 7 contact entities plus `GetContactProfileByIdQueryHandler`, `GetContactLookupQuery`, and `GetContactIdentityAuditQueryHandler`.
 - **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: Request/response DTOs and AstraFlow compile-time `*Maps.cs` rules.
 
 ## Invariants
