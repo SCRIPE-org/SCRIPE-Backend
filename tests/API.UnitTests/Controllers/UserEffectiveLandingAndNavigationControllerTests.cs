@@ -23,7 +23,7 @@ namespace API.UnitTests.Controllers;
 /// Unit tests verifying Task 6 routing/diagnostic contracts on
 /// <see cref="MenusController"/> and <see cref="UsersController"/>.
 /// </summary>
-public sealed class AdminEffectiveLandingAndNavigationControllerTests
+public sealed class UserEffectiveLandingAndNavigationControllerTests
 {
     [Fact]
     public async Task MenusController_GetAuthorizedNavigation_ForwardsRedirect_AndReturnsBootstrapEnvelope()

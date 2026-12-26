@@ -18,7 +18,7 @@ namespace Identity.Application.Tests.DataExchange;
 /// platform SuperAdmin existence/immutability oracles during bulk import lookups, while still
 /// tracking and persisting legitimate same-tenant administrator updates.
 /// </summary>
-public sealed class AdminImportCrossTenantOracleTests
+public sealed class UserImportCrossTenantOracleTests
 {
     [Fact]
     public async Task ExecuteChunkAsync_CrossTenantAndSuperAdminTargets_NeverLeakExistenceOrImmutabilityOracles_AndSameTenantUpdatePersists()

@@ -93,7 +93,7 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private readonly INotificationService? _notificationService;
     private readonly IDataTransferJobWakeupSignal? _wakeupSignal;
     private readonly IDataTransferCancellationRegistry? _cancellationRegistry;
-    private readonly IAdminInfoResolver? _adminInfoResolver;
+    private readonly IUserInfoResolver? _adminInfoResolver;
     private readonly IAdminPermissionCache? _adminPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly IRlsElevationScope? _rlsElevation;
@@ -147,7 +147,7 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         INotificationService? notificationService = null,
         IDataTransferJobWakeupSignal? wakeupSignal = null,
         IDataTransferCancellationRegistry? cancellationRegistry = null,
-        IAdminInfoResolver? adminInfoResolver = null,
+        IUserInfoResolver? adminInfoResolver = null,
         IAdminPermissionCache? adminPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         IRlsElevationScope? rlsElevation = null,

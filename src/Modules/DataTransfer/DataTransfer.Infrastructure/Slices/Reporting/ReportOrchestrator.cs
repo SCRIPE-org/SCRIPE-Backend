@@ -46,7 +46,7 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
     private readonly IRlsElevationScope? _rlsElevation;
     private readonly INotificationService? _notificationService;
     private readonly DataTransferMetrics? _metrics;
-    private readonly IAdminInfoResolver? _adminInfoResolver;
+    private readonly IUserInfoResolver? _adminInfoResolver;
     private readonly IAdminPermissionCache? _adminPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
@@ -73,7 +73,7 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
         IRlsElevationScope? rlsElevation = null,
         INotificationService? notificationService = null,
         DataTransferMetrics? metrics = null,
-        IAdminInfoResolver? adminInfoResolver = null,
+        IUserInfoResolver? adminInfoResolver = null,
         IAdminPermissionCache? adminPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         ITenantInfoResolver? tenantInfoResolver = null,

@@ -3,7 +3,7 @@ namespace Identity.Domain.Extensions;
 /// <summary>
 /// Extension methods for Admin entity
 /// </summary>
-public static class AdminExtensions
+public static class UserExtensions
 {
     /// <summary>
     /// Checks if the admin is a system-level administrator.

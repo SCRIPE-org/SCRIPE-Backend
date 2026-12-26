@@ -5,13 +5,13 @@ namespace Core.Application.Abstractions;
 /// Implemented by Identity so other modules can validate admin references
 /// without depending on Identity.Domain or querying Identity tables directly.
 /// </summary>
-public interface IAdminInfoResolver
+public interface IUserInfoResolver
 {
     /// <summary>
     /// Resolves an active admin only when the current caller may see that admin
     /// under the supplied permission's data scope.
     /// </summary>
-    Task<AdminBasicInfo?> GetAccessibleActiveAdminAsync(
+    Task<UserBasicInfo?> GetAccessibleActiveUserAsync(
         Guid adminId,
         string permissionCode,
         CancellationToken ct = default
@@ -29,14 +29,14 @@ public interface IAdminInfoResolver
     /// Verifies live active/non-deleted status for an administrator without relying on caller data scope
     /// (used by background workers re-validating queued actor snapshots).
     /// </summary>
-    Task<bool> IsActiveAdminAsync(Guid adminId, CancellationToken ct = default) =>
+    Task<bool> IsActiveUserAsync(Guid adminId, CancellationToken ct = default) =>
         Task.FromResult(true);
 }
 
 /// <summary>
 /// Minimal admin contact/display data safe for cross-module use.
 /// </summary>
-public sealed record AdminBasicInfo(
+public sealed record UserBasicInfo(
     Guid Id,
     string Username,
     string DisplayName,

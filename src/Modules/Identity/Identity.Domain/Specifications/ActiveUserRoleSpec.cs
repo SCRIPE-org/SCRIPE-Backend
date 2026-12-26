@@ -7,15 +7,15 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters <see cref="AdminRole"/> entities that are active, not deleted, and not expired.
 /// </summary>
-public sealed class ActiveAdminRoleSpec : Specification<UserRole>
+public sealed class ActiveUserRoleSpec : Specification<UserRole>
 {
     private readonly DateTime _now;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="ActiveAdminRoleSpec"/>.
+    /// Initializes a new instance of <see cref="ActiveUserRoleSpec"/>.
     /// </summary>
     /// <param name="now">Optional UTC reference timestamp; defaults to <see cref="DateTime.UtcNow"/>.</param>
-    public ActiveAdminRoleSpec(DateTime? now = null) => _now = now ?? DateTime.UtcNow;
+    public ActiveUserRoleSpec(DateTime? now = null) => _now = now ?? DateTime.UtcNow;
 
     /// <summary>
     /// Builds the predicate expression matching active, non-expired admin role assignments.

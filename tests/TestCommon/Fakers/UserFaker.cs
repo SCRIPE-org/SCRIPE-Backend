@@ -5,11 +5,11 @@ namespace TestCommon.Fakers;
 
 /// <summary>
 /// Bogus-based faker for generating random Admin entities.
-/// Usage: new AdminFaker().Generate() or new AdminFaker().Generate(10)
+/// Usage: new UserFaker().Generate() or new UserFaker().Generate(10)
 /// </summary>
-public sealed class AdminFaker : Faker<global::Identity.Domain.Entities.User>
+public sealed class UserFaker : Faker<global::Identity.Domain.Entities.User>
 {
-    public AdminFaker()
+    public UserFaker()
     {
         RuleFor(a => a.Id, f => f.Random.Guid());
         RuleFor(a => a.Username, f => f.Internet.UserName());
@@ -32,9 +32,9 @@ public sealed class AdminFaker : Faker<global::Identity.Domain.Entities.User>
     /// <summary>
     /// Creates a faker that generates super admin entities.
     /// </summary>
-    public static AdminFaker SuperAdmin()
+    public static UserFaker SuperAdmin()
     {
-        var faker = new AdminFaker();
+        var faker = new UserFaker();
         faker.RuleFor(a => a.IsSuperAdmin, _ => true);
         faker.RuleFor(a => a.TenantId, _ => (Guid?)null);
         return faker;
@@ -43,9 +43,9 @@ public sealed class AdminFaker : Faker<global::Identity.Domain.Entities.User>
     /// <summary>
     /// Creates a faker that generates blocked admin entities.
     /// </summary>
-    public static AdminFaker Blocked()
+    public static UserFaker Blocked()
     {
-        var faker = new AdminFaker();
+        var faker = new UserFaker();
         faker.RuleFor(a => a.IsActive, _ => false);
         return faker;
     }

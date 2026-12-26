@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminDelegation records in the identity schema.
 /// </summary>
-public class AdminDelegationConfiguration : IEntityTypeConfiguration<UserDelegation>
+public class UserDelegationConfiguration : IEntityTypeConfiguration<UserDelegation>
 {
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<UserDelegation> builder)

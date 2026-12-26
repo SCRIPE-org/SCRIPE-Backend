@@ -7,22 +7,22 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Resolves scoped admin contact information for cross-module workflows.
 /// </summary>
-public sealed class AdminInfoResolver : IAdminInfoResolver
+public sealed class UserInfoResolver : IUserInfoResolver
 {
     private readonly IUserRepository _adminRepository;
     private readonly IDataScopeService _dataScopeService;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminInfoResolver"/>.
+    /// Initializes a new instance of <see cref="UserInfoResolver"/>.
     /// </summary>
-    public AdminInfoResolver(IUserRepository adminRepository, IDataScopeService dataScopeService)
+    public UserInfoResolver(IUserRepository adminRepository, IDataScopeService dataScopeService)
     {
         _adminRepository = adminRepository;
         _dataScopeService = dataScopeService;
     }
 
     /// <inheritdoc />
-    public async Task<AdminBasicInfo?> GetAccessibleActiveAdminAsync(
+    public async Task<UserBasicInfo?> GetAccessibleActiveUserAsync(
         Guid adminId,
         string permissionCode,
         CancellationToken ct = default
@@ -40,7 +40,7 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         if (!CanAccessAdmin(admin, accessibleTenantIds))
             return null;
 
-        return new AdminBasicInfo(
+        return new UserBasicInfo(
             admin.Id,
             admin.Username,
             BuildDisplayName(admin),
@@ -51,7 +51,10 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         );
     }
 
-    private static bool CanAccessAdmin(global::Identity.Domain.Entities.User admin, IReadOnlyList<Guid>? accessibleTenantIds)
+    private static bool CanAccessAdmin(
+        global::Identity.Domain.Entities.User admin,
+        IReadOnlyList<Guid>? accessibleTenantIds
+    )
     {
         // Null means true platform scope. Platform admins are visible only in this scope.
         if (accessibleTenantIds is null)
@@ -77,7 +80,7 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
     }
 
     /// <inheritdoc />
-    public async Task<bool> IsActiveAdminAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<bool> IsActiveUserAsync(Guid adminId, CancellationToken ct = default)
     {
         if (adminId == Guid.Empty)
             return false;

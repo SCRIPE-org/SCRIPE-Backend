@@ -22,7 +22,7 @@ namespace Identity.Application.Tests;
 /// UpdateAdmin guardian/cache/audit enforcement, BulkDeleteAdmins tenant scoping,
 /// RemoveRoleFromAdmin non-empty TenantId fail-closed handling, and fail-closed bulk ID resolution.
 /// </summary>
-public sealed class AdminAndTenantSecurityOrderingTests
+public sealed class UserAndTenantSecurityOrderingTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");

@@ -23,7 +23,7 @@ namespace Identity.Application.Tests;
 /// <summary>
 /// Tests for AdminLoginCommandHandler covering all login scenarios.
 /// </summary>
-public class AdminLoginCommandHandlerTests
+public class UserLoginCommandHandlerTests
 {
     // ──────────────────────────────────────────────
     // Mocks
@@ -67,7 +67,7 @@ public class AdminLoginCommandHandlerTests
 
     private readonly UserLoginCommandHandler _sut;
 
-    public AdminLoginCommandHandlerTests()
+    public UserLoginCommandHandlerTests()
     {
         var options = Microsoft.Extensions.Options.Options.Create(_securityOptions);
 
