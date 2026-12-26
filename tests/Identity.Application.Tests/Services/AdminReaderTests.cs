@@ -36,7 +36,7 @@ public sealed class AdminReaderTests
         var result = await _reader.GetByIdAsync(tenantId, admin.Id, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.AdminId.Should().Be(admin.Id);
+        result.Value.UserId.Should().Be(admin.Id);
         result.Value.TenantId.Should().Be(tenantId);
         result.Value.Username.Should().Be("admin1");
         result.Value.Email.Should().Be("admin1@example.com");
@@ -47,7 +47,9 @@ public sealed class AdminReaderTests
     {
         var tenantId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
-        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
+        _repository
+            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var result = await _reader.GetByIdAsync(tenantId, adminId, CancellationToken.None);
 
@@ -69,7 +71,9 @@ public sealed class AdminReaderTests
             Email = "foreign@example.com",
         };
         _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(foreignAdmin);
-        _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
+        _repository
+            .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
             callerTenantId,
@@ -115,7 +119,7 @@ public sealed class AdminReaderTests
     }
 
     [Fact]
-    public async Task GetAdminsWithPermissionAsync_HandlesMultiSegmentPermissions_DropsMagicRoleCodes_AndFailsClosedWithoutBranchGrants()
+    public async Task GetUsersWithPermissionAsync_HandlesMultiSegmentPermissions_DropsMagicRoleCodes_AndFailsClosedWithoutBranchGrants()
     {
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
@@ -316,12 +320,12 @@ public sealed class AdminReaderTests
 
         var reader = new UserReader(_repository, context);
 
-        var tenantWide = await reader.GetAdminsWithPermissionAsync(
+        var tenantWide = await reader.GetUsersWithPermissionAsync(
             tenantId,
             "sports-core.sports.view"
         );
         tenantWide
-            .Select(a => a.AdminId)
+            .Select(a => a.UserId)
             .Should()
             .BeEquivalentTo([
                 zeroGrantOperator.Id,
@@ -332,38 +336,42 @@ public sealed class AdminReaderTests
                 protectedOwner.Id,
             ]);
 
-        var branchAScoped = await reader.GetAdminsWithPermissionAsync(
+        var branchAScoped = await reader.GetUsersWithPermissionAsync(
             tenantId,
             "sports-core.sports.view",
             branchId: branchA
         );
         branchAScoped
-            .Select(a => a.AdminId)
+            .Select(a => a.UserId)
             .Should()
             .BeEquivalentTo([branchAOperator.Id, directorWithOverride.Id, protectedOwner.Id]);
 
-        var branchBScoped = await reader.GetAdminsWithPermissionAsync(
+        var branchBScoped = await reader.GetUsersWithPermissionAsync(
             tenantId,
             "sports-core.sports.view",
             branchId: branchB
         );
         branchBScoped
-            .Select(a => a.AdminId)
+            .Select(a => a.UserId)
             .Should()
             .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
 
-        var overrideScoped = await reader.GetAdminsWithPermissionAsync(
+        var overrideScoped = await reader.GetUsersWithPermissionAsync(
             tenantId,
             "branches.scope-override",
             branchId: branchB
         );
         overrideScoped
-            .Select(a => a.AdminId)
+            .Select(a => a.UserId)
             .Should()
             .BeEquivalentTo([directorWithOverride.Id, protectedOwner.Id]);
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid tenantId, string suffix, bool isProtected = false) =>
+    private static global::Identity.Domain.Entities.User CreateAdmin(
+        Guid tenantId,
+        string suffix,
+        bool isProtected = false
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),

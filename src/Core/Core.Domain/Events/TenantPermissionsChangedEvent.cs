@@ -9,5 +9,5 @@ public sealed record TenantPermissionsChangedEvent(
     Guid TenantId,
     List<string> AddedPermissions,
     List<string> RemovedPermissions,
-    Guid ChangedByAdminId
+    Guid ChangedByUserId
 ) : DomainEvent;

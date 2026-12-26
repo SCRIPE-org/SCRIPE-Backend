@@ -606,7 +606,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         var notificationService = Substitute.For<INotificationService>();
         var adminReader = Substitute.For<IUserReader>();
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 tenantId,
                 Arg.Any<string>(),
                 branchId,

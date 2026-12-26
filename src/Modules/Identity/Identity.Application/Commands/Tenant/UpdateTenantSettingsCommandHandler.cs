@@ -164,8 +164,8 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         }
 
         // Create or update settings
-        var settings = tenant.Settings
-            ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        var settings =
+            tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
 
         // Apply quota, audit, and branding updates (security policies live under security-policy endpoints)
         if (request.MaxAdmins.HasValue)
@@ -234,7 +234,7 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             new DomainEventNotification<TenantSettingsChangedEvent>(
                 new TenantSettingsChangedEvent(
                     TenantId: tenantId,
-                    ChangedByAdminId: _currentUser.Id ?? Guid.Empty
+                    ChangedByUserId: _currentUser.Id ?? Guid.Empty
                 )
             ),
             ct
