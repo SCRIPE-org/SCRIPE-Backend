@@ -3624,6 +3624,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue(true)
                         .HasColumnName("AllowOwnerBreakGlassLocalLogin");
 
+                    b.Property<bool?>("AllowUserPreferenceOverride")
+                        .HasColumnType("bit")
+                        .HasColumnName("AllowUserPreferenceOverride");
+
                     b.Property<string>("AllowedAdminSettingsJson")
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)")
@@ -3633,6 +3637,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AllowedLayoutsJson");
+
+                    b.Property<string>("AllowedUserPreferencePathsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AllowedUserPreferencePathsJson");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("bit")
@@ -3679,6 +3688,22 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(20000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("DashboardThemeJson");
+
+                    b.Property<string>("DefaultLanguage")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("DefaultLanguage");
+
+                    b.Property<bool?>("DefaultSidebarCollapsed")
+                        .HasColumnType("bit")
+                        .HasColumnName("DefaultSidebarCollapsed");
+
+                    b.Property<string>("DefaultThemeMode")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasColumnName("DefaultThemeMode");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -4837,6 +4862,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasDefaultValue(5)
                         .HasColumnName("SchemaVersion");
+
+                    b.Property<bool>("SidebarCollapsedByDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SidebarCollapsedByDefault");
 
                     b.Property<string>("StartupPreferencesJson")
                         .ValueGeneratedOnAdd()
