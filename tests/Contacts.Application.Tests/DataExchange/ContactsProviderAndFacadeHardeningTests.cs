@@ -16,7 +16,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.DataExchange;
 
-public sealed class PartyKernelProviderAndFacadeHardeningTests
+public sealed class ContactsProviderAndFacadeHardeningTests
 {
     private static PostgreSqlContactsDbContext CreatePartyDb(
         Guid tenantId,
@@ -303,7 +303,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         currentUser.TenantId.Returns(tenantId);
 
         var parties = Substitute.For<IContactRepository>();
-        var orgs = Substitute.For<IPartyOrganizationRepository>();
+        var orgs = Substitute.For<IOrganizationProfileRepository>();
         var receipts = Substitute.For<IPartyOrganizationCreateReceiptRepository>();
         var usage = Substitute.For<IPartyTenantUsageStore>();
         usage.TryReserveAsync(tenantId, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);

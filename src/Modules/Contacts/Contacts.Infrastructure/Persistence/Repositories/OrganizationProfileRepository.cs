@@ -1,12 +1,12 @@
 using System.Linq.Expressions;
-using Core.Domain.Abstractions;
-using Core.Domain.Specifications;
-using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
 using Contacts.Domain.Specifications;
 using Contacts.Infrastructure.Persistence;
+using Core.Domain.Abstractions;
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
@@ -15,7 +15,7 @@ namespace Contacts.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class PartyOrganizationRepository
     : Repository<OrganizationProfile, Guid>,
-        IPartyOrganizationRepository
+        IOrganizationProfileRepository
 {
     public PartyOrganizationRepository(ContactsDbContext context)
         : base(context) { }
@@ -218,7 +218,10 @@ public class PartyOrganizationRepository
         return (items, totalCount);
     }
 
-    public async Task<(IReadOnlyList<OrganizationProfile> Items, int TotalCount)> GetLookupPagedAsync(
+    public async Task<(
+        IReadOnlyList<OrganizationProfile> Items,
+        int TotalCount
+    )> GetLookupPagedAsync(
         int page,
         int pageSize,
         string? search = null,

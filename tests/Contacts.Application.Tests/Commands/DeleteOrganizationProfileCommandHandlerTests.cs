@@ -1,26 +1,26 @@
 using AstraFlow.Assertions;
+using Contacts.Application.Commands;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
-public sealed class DeletePartyOrganizationCommandHandlerTests
+public sealed class DeleteOrganizationProfileCommandHandlerTests
 {
-    private readonly IPartyOrganizationRepository _repository =
-        Substitute.For<IPartyOrganizationRepository>();
+    private readonly IOrganizationProfileRepository _repository =
+        Substitute.For<IOrganizationProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly DeletePartyOrganizationCommandHandler _handler;
+    private readonly DeleteOrganizationProfileCommandHandler _handler;
 
-    public DeletePartyOrganizationCommandHandlerTests()
+    public DeleteOrganizationProfileCommandHandlerTests()
     {
-        _handler = new DeletePartyOrganizationCommandHandler(_repository, _l);
+        _handler = new DeleteOrganizationProfileCommandHandler(_repository, _l);
     }
 
     [Fact]

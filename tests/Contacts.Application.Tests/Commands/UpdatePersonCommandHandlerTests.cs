@@ -327,7 +327,7 @@ public sealed class UpdatePersonCommandHandlerTests
             LegalName = "Old Org LLC",
             TaxId = null,
         };
-        var orgs = Substitute.For<IPartyOrganizationRepository>();
+        var orgs = Substitute.For<IOrganizationProfileRepository>();
         _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
         orgs.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(org);
         _currentUser.TenantId.Returns(tenantId);

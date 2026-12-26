@@ -10,7 +10,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyProfileSecurityTests
+public sealed class ContactProfileSecurityTests
 {
     [Fact]
     public async Task Profile_read_requires_an_authenticated_tenant_before_repository_access()
@@ -143,7 +143,7 @@ public sealed class PartyProfileSecurityTests
         return new GetPartyProfileByIdQueryHandler(
             parties,
             people,
-            Substitute.For<IPartyOrganizationRepository>(),
+            Substitute.For<IOrganizationProfileRepository>(),
             ids,
             currentUser,
             restrictions,

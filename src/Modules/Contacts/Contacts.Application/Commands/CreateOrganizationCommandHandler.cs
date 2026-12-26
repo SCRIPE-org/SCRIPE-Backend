@@ -17,7 +17,7 @@ public sealed class CreateOrganizationCommandHandler
     : IRequestHandler<CreateOrganizationCommand, Result<Guid>>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyOrganizationRepository _organizations;
+    private readonly IOrganizationProfileRepository _organizations;
     private readonly IPartyOrganizationCreateReceiptRepository _receipts;
     private readonly IPartyTenantUsageStore _partyUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
@@ -30,7 +30,7 @@ public sealed class CreateOrganizationCommandHandler
 
     public CreateOrganizationCommandHandler(
         IContactRepository parties,
-        IPartyOrganizationRepository organizations,
+        IOrganizationProfileRepository organizations,
         IPartyOrganizationCreateReceiptRepository receipts,
         IPartyTenantUsageStore partyUsage,
         IContactsUnitOfWork unitOfWork,

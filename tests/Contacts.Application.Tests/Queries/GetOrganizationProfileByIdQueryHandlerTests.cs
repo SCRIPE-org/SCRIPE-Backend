@@ -1,30 +1,30 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
-public sealed class GetPartyOrganizationByIdQueryHandlerTests
+public sealed class GetOrganizationProfileByIdQueryHandlerTests
 {
-    private readonly IPartyOrganizationRepository _repository =
-        Substitute.For<IPartyOrganizationRepository>();
+    private readonly IOrganizationProfileRepository _repository =
+        Substitute.For<IOrganizationProfileRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly GetPartyOrganizationByIdQueryHandler _handler;
+    private readonly GetOrganizationProfileByIdQueryHandler _handler;
 
-    public GetPartyOrganizationByIdQueryHandlerTests()
+    public GetOrganizationProfileByIdQueryHandlerTests()
     {
-        _handler = new GetPartyOrganizationByIdQueryHandler(_repository, _ids, _l);
+        _handler = new GetOrganizationProfileByIdQueryHandler(_repository, _ids, _l);
     }
 
     [Fact]

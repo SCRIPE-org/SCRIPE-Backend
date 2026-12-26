@@ -14,7 +14,7 @@ namespace Contacts.Application.Services;
 public sealed class ContactsEntityExistenceChecker(
     IContactRepository parties,
     IPersonProfileRepository personProfiles,
-    IPartyOrganizationRepository organizationProfiles,
+    IOrganizationProfileRepository organizationProfiles,
     IPartyRoleRepository contactRoles,
     IPartyRelationshipRepository contactRelationships,
     IContactPointRepository contactPoints,

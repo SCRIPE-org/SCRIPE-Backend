@@ -22,7 +22,7 @@ namespace Contacts.Application.Tests;
 /// already intends. Uses the REAL <see cref="IdEncryptionService"/>.
 /// Contract: reports/system-recovery/SCRIPE_Encrypted_Id_Safe_Decode_Contract.md case A/C.
 /// </summary>
-public sealed class PartyKernelMalformedIdTests
+public sealed class ContactsMalformedIdTests
 {
     private static ICurrentUser CurrentUserWithTenant()
     {
@@ -185,8 +185,8 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task GetPartyOrganizationById_ReturnsEmptyInternalId_NotThrow()
     {
-        var handler = new GetPartyOrganizationByIdQueryHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new GetOrganizationProfileByIdQueryHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
@@ -209,8 +209,8 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdatePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyOrganizationCommandHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new UpdateOrganizationProfileCommandHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer()
@@ -233,8 +233,8 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task DeletePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
-        var handler = new DeletePartyOrganizationCommandHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new DeleteOrganizationProfileCommandHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             Localizer()
         );
 

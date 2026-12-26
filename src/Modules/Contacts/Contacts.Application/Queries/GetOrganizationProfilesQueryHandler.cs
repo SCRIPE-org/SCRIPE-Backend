@@ -1,28 +1,28 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
 /// Handler for GetPartyOrganizationsQuery
 /// </summary>
-public sealed class GetPartyOrganizationsQueryHandler
+public sealed class GetOrganizationProfilesQueryHandler
     : IRequestHandler<
         GetPartyOrganizationsQuery,
         Result<PagedResult<PartyOrganizationListResponse>>
     >
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetPartyOrganizationsQueryHandler(
-        IPartyOrganizationRepository repository,
+    public GetOrganizationProfilesQueryHandler(
+        IOrganizationProfileRepository repository,
         SecureIdMapper ids,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )

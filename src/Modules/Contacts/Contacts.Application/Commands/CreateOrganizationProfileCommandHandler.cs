@@ -1,12 +1,12 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Application.Commands;
 
@@ -16,14 +16,14 @@ namespace Contacts.Application.Commands;
 public sealed class CreatePartyOrganizationCommandHandler
     : IRequestHandler<CreatePartyOrganizationCommand, Result<Guid>>
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
     public CreatePartyOrganizationCommandHandler(
-        IPartyOrganizationRepository repository,
+        IOrganizationProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -70,11 +70,14 @@ public sealed class CreatePartyOrganizationCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyOrganizationConfiguration.cs)
+        // Pre-empt the DB's real unique index on ContactId (OrganizationProfileConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         if (await _repository.ContactIdExistsAsync(request.ContactId, tenantId.Value, ct: ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("organizationProfile"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("organizationProfile")
+            );
         }
 
         var entity = new OrganizationProfile

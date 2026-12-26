@@ -13,16 +13,16 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Handler for UpdatePartyOrganizationCommand
 /// </summary>
-public sealed class UpdatePartyOrganizationCommandHandler
+public sealed class UpdateOrganizationProfileCommandHandler
     : IRequestHandler<UpdatePartyOrganizationCommand, Result>
 {
-    private readonly IPartyOrganizationRepository _repository;
+    private readonly IOrganizationProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
-    public UpdatePartyOrganizationCommandHandler(
-        IPartyOrganizationRepository repository,
+    public UpdateOrganizationProfileCommandHandler(
+        IOrganizationProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer
@@ -84,7 +84,7 @@ public sealed class UpdatePartyOrganizationCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyOrganizationConfiguration.cs)
+        // Pre-empt the DB's real unique index on ContactId (OrganizationProfileConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same ContactId isn't a false conflict.
         if (

@@ -17,7 +17,7 @@ public sealed class GetPartyProfileByIdQueryHandler
 {
     private readonly IContactRepository _parties;
     private readonly IPersonProfileRepository _people;
-    private readonly IPartyOrganizationRepository _organizations;
+    private readonly IOrganizationProfileRepository _organizations;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
@@ -26,7 +26,7 @@ public sealed class GetPartyProfileByIdQueryHandler
     public GetPartyProfileByIdQueryHandler(
         IContactRepository parties,
         IPersonProfileRepository people,
-        IPartyOrganizationRepository organizations,
+        IOrganizationProfileRepository organizations,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IRestrictedFieldsResolver restrictedFieldsResolver,

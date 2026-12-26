@@ -15,7 +15,7 @@ using TestCommon.Authorization;
 
 namespace AuthorizationGates.Tests;
 
-public sealed class PartyProfileAuthorizationRefusalTests
+public sealed class ContactProfileAuthorizationRefusalTests
 {
     [Fact]
     [AuthorizationRefusal(
@@ -100,7 +100,7 @@ public sealed class PartyProfileAuthorizationRefusalTests
         return new(
             parties,
             people,
-            Substitute.For<IPartyOrganizationRepository>(),
+            Substitute.For<IOrganizationProfileRepository>(),
             new FakeIdEncryptionService(),
             caller,
             restrictions,
