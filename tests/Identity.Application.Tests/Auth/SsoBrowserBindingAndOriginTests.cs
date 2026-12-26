@@ -243,7 +243,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         adminRepo.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var sessions = Substitute.For<IExternalAdminSessionService>();
+        var sessions = Substitute.For<IExternalUserSessionService>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         var clubDomain = new TenantDomain
         {
@@ -615,7 +615,7 @@ public sealed class SsoBrowserBindingAndOriginTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             CreateIdEncryption(),
             cache,

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Identity.Application.Tests.Persistence;
 
-public sealed class AdminRepositoryBulkMutationScopeTests
+public sealed class UserRepositoryBulkMutationScopeTests
 {
     [Fact]
     public async Task ApplyBulkMutationTenantScope_ShouldExcludeForeignGlobalAndPlatformAccounts()

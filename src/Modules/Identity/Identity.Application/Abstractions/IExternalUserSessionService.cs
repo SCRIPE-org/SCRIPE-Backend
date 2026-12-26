@@ -8,7 +8,7 @@ namespace Identity.Application.Abstractions;
 /// token issuance and the set-based <c>LastLoginAt</c> stamp. Used by OIDC, the OIDC workspace picker and SAML so
 /// the security rules cannot drift between protocols.
 /// </summary>
-public interface IExternalAdminSessionService
+public interface IExternalUserSessionService
 {
     /// <summary>
     /// Completes an external admin login.

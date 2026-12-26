@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
     /// <summary>
-    /// Finishes an admin login through the shared <see cref="IExternalAdminSessionService"/>
+    /// Finishes an admin login through the shared <see cref="IExternalUserSessionService"/>
     /// (lockout, suspension, hybrid IdP MFA trust, token issuance).
     /// </summary>
     private async Task<Result<OidcAuthResult>> CompleteAdminLoginAsync(

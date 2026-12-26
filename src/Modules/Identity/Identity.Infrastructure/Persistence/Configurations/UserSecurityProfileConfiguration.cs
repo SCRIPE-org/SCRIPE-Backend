@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework configuration for AdminSecurityProfile records in the identity schema.
 /// </summary>
-public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<UserSecurityProfile>
+public class UserSecurityProfileConfiguration : IEntityTypeConfiguration<UserSecurityProfile>
 {
     /// <summary>
     /// Configures the <see cref="AdminSecurityProfile"/> entity mapping.

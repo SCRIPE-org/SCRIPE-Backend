@@ -7,15 +7,15 @@ namespace Identity.Domain.Specifications;
 /// <summary>
 /// Filters non-deleted <see cref="AdminRole"/> entities excluding a specific role.
 /// </summary>
-public sealed class AdminRoleExcludingRoleSpec : Specification<UserRole>
+public sealed class UserRoleExcludingRoleSpec : Specification<UserRole>
 {
     private readonly Guid _excludedRoleId;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="AdminRoleExcludingRoleSpec"/>.
+    /// Initializes a new instance of <see cref="UserRoleExcludingRoleSpec"/>.
     /// </summary>
     /// <param name="excludedRoleId">The role identifier to exclude from results.</param>
-    public AdminRoleExcludingRoleSpec(Guid excludedRoleId) => _excludedRoleId = excludedRoleId;
+    public UserRoleExcludingRoleSpec(Guid excludedRoleId) => _excludedRoleId = excludedRoleId;
 
     /// <summary>
     /// Builds the predicate expression matching non-deleted admin role assignments excluding the specified role.

@@ -328,7 +328,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     ProviderKey = "sub-1",
                 }
             );
-        var adminSessions = Substitute.For<IExternalAdminSessionService>();
+        var adminSessions = Substitute.For<IExternalUserSessionService>();
         adminSessions
             .CompleteLoginAsync(
                 admin.Id,
@@ -543,7 +543,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             uow,
             idEnc,
             cache,

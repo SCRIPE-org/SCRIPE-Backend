@@ -221,7 +221,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 }
             );
 
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 admin.Id,
@@ -349,7 +349,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                     Email = adminB.Email,
                 }
             );
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 adminB.Id,

@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class AdminRoleMutationScopeGuardTests
+public sealed class UserRoleMutationScopeGuardTests
 {
     [Fact]
     public void CanMutateRoleTenant_ShouldAllowAccessibleTenantWithinPermissionScope()

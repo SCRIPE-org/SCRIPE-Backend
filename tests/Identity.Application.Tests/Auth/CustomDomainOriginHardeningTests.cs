@@ -129,7 +129,7 @@ public sealed class CustomDomainOriginHardeningTests
                     Email = adminB.Email,
                 }
             );
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 adminB.Id,

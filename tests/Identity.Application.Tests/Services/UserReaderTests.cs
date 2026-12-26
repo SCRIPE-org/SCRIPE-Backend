@@ -10,12 +10,12 @@ using Xunit;
 
 namespace Identity.Application.Tests.Services;
 
-public sealed class AdminReaderTests
+public sealed class UserReaderTests
 {
     private readonly IUserRepository _repository = Substitute.For<IUserRepository>();
     private readonly UserReader _reader;
 
-    public AdminReaderTests()
+    public UserReaderTests()
     {
         _reader = new UserReader(_repository);
     }

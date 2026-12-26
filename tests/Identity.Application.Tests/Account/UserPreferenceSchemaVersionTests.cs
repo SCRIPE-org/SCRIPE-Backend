@@ -12,7 +12,7 @@ namespace Identity.Application.Tests.Account;
 /// Verifies schema version 5 defaults on <see cref="AdminPreference"/> and
 /// <see cref="GetAccountPreferencesQueryHandler"/>.
 /// </summary>
-public sealed class AdminPreferenceSchemaVersionTests
+public sealed class UserPreferenceSchemaVersionTests
 {
     [Fact]
     public async Task Defaults_UseSchemaVersion5_OnEntityAndReadQuery()

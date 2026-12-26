@@ -11,7 +11,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Security tests for the SAML SP login / link handler: (IdentityProviderId, ProviderKey) priority, subject-swap takeover
-/// guard, shared <see cref="IExternalAdminSessionService"/> hybrid MFA delegation, link-ticket semantics, end-user 2FA/lockout
+/// guard, shared <see cref="IExternalUserSessionService"/> hybrid MFA delegation, link-ticket semantics, end-user 2FA/lockout
 /// and the "never both AdminId and UserId" invariant.
 /// </summary>
 public sealed class AuthenticateExternalSamlUserCommandHandlerTests
@@ -26,8 +26,8 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwt = Substitute.For<IJwtService>();
-    private readonly IExternalAdminSessionService _adminSessions =
-        Substitute.For<IExternalAdminSessionService>();
+    private readonly IExternalUserSessionService _adminSessions =
+        Substitute.For<IExternalUserSessionService>();
     private readonly ITwoFactorPendingTicketService _tickets =
         Substitute.For<ITwoFactorPendingTicketService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -84,7 +84,10 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         );
     }
 
-    private static global::Identity.Domain.Entities.User NewAdmin(Guid? tenantId = null, bool twoFactor = false) =>
+    private static global::Identity.Domain.Entities.User NewAdmin(
+        Guid? tenantId = null,
+        bool twoFactor = false
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -171,7 +174,10 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         GivenSessionSuccess(admin.Id);
 
         // Even if assertion email does not match any admin, (IdentityProviderId, ProviderKey) wins first.
-        var command = LoginCommand(mfaSatisfied: true) with { Email = "changed@corp.example" };
+        var command = LoginCommand(mfaSatisfied: true) with
+        {
+            Email = "changed@corp.example",
+        };
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();

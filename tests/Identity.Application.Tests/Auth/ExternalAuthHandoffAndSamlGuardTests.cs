@@ -480,7 +480,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             .GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
             .Returns((TenantDomain?)null);
 
-        var sessions = Substitute.For<IExternalAdminSessionService>();
+        var sessions = Substitute.For<IExternalUserSessionService>();
         var handler = new AuthenticateExternalSamlUserCommandHandler(
             logins,
             admins,

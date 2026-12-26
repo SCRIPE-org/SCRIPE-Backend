@@ -12,7 +12,7 @@ namespace Identity.Application.Tests.Persistence;
 /// <see cref="AdminUserGroup"/> role inheritance and <see cref="UserGroupRestriction"/> caps so
 /// foreign-tenant groups never leak roles or restrictions into an administrator's home graph.
 /// </summary>
-public sealed class AdminRoleGraphTenantIsolationTests
+public sealed class UserRoleGraphTenantIsolationTests
 {
     [Fact]
     public async Task GetWithRolesAsync_ExcludesForeignTenantUserGroupRolesAndRestrictions_WhilePreservingHomeAndGlobalGroups()

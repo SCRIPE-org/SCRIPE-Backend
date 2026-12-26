@@ -9,9 +9,9 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Default <see cref="IExternalAdminSessionService"/> (registered by the Identity infrastructure composition root).
+/// Default <see cref="IExternalUserSessionService"/> (registered by the Identity infrastructure composition root).
 /// </summary>
-public sealed class ExternalAdminSessionService : IExternalAdminSessionService
+public sealed class ExternalUserSessionService : IExternalUserSessionService
 {
     private readonly IUserRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -26,9 +26,9 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
     private readonly IAuditService? _auditService;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="ExternalAdminSessionService"/>.
+    /// Initializes a new instance of <see cref="ExternalUserSessionService"/>.
     /// </summary>
-    public ExternalAdminSessionService(
+    public ExternalUserSessionService(
         IUserRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
