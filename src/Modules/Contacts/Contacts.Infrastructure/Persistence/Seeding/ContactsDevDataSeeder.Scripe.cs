@@ -1,6 +1,6 @@
+using Contacts.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Microsoft.Extensions.Logging;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Infrastructure.Persistence.Seeding;
 
@@ -26,7 +26,7 @@ public partial class ContactsDevDataSeeder
             "EG-TAX-77889900",
             "procurement@nilesports-ventures.example",
             "+20227350100",
-            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
+            [(scripeTenantId, ContactRoleType.Customer), (scripeTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -39,7 +39,7 @@ public partial class ContactsDevDataSeeder
             "EG-FED-11223344",
             "operations@egpadel-fed.example",
             "+20224010200",
-            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Booker)],
+            [(scripeTenantId, ContactRoleType.Customer), (scripeTenantId, ContactRoleType.Booker)],
             ct
         );
 
@@ -52,7 +52,7 @@ public partial class ContactsDevDataSeeder
             "EG-TAX-55667788",
             "enterprise@pyramidsacademy.example",
             "+20238200300",
-            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
+            [(scripeTenantId, ContactRoleType.Customer), (scripeTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -65,7 +65,7 @@ public partial class ContactsDevDataSeeder
             "EG-TAX-66778899",
             "sports@redsearesorts.example",
             "+20653540400",
-            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Booker)],
+            [(scripeTenantId, ContactRoleType.Customer), (scripeTenantId, ContactRoleType.Booker)],
             ct
         );
 
@@ -78,7 +78,7 @@ public partial class ContactsDevDataSeeder
             "EG-TAX-88990011",
             "it@geziraheritage.example",
             "+20227360500",
-            [(scripeTenantId, PartyRoleType.Customer), (scripeTenantId, PartyRoleType.Partner)],
+            [(scripeTenantId, ContactRoleType.Customer), (scripeTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -91,7 +91,7 @@ public partial class ContactsDevDataSeeder
             "EG-TAX-99001122",
             "procurement@deltagym.example",
             "+20502210600",
-            [(scripeTenantId, PartyRoleType.Customer)],
+            [(scripeTenantId, ContactRoleType.Customer)],
             ct
         );
 
@@ -108,9 +108,9 @@ public partial class ContactsDevDataSeeder
             email: "khaled.masry@nilesports-ventures.example",
             roles:
             [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Booker),
-                (scripeTenantId, PartyRoleType.Payer),
+                (scripeTenantId, ContactRoleType.Customer),
+                (scripeTenantId, ContactRoleType.Booker),
+                (scripeTenantId, ContactRoleType.Payer),
             ],
             ct
         );
@@ -128,8 +128,8 @@ public partial class ContactsDevDataSeeder
             email: "salma.aziz@egpadel-fed.example",
             roles:
             [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Booker),
+                (scripeTenantId, ContactRoleType.Customer),
+                (scripeTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -147,8 +147,8 @@ public partial class ContactsDevDataSeeder
             email: "hazem.farag@scripe-demo.example",
             roles:
             [
-                (scripeTenantId, PartyRoleType.Customer),
-                (scripeTenantId, PartyRoleType.Partner),
+                (scripeTenantId, ContactRoleType.Customer),
+                (scripeTenantId, ContactRoleType.Partner),
             ],
             ct
         );

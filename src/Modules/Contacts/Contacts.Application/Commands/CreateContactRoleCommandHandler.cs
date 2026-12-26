@@ -12,7 +12,7 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Handler for CreatePartyRoleCommand
 /// </summary>
-public sealed class CreatePartyRoleCommandHandler
+public sealed class CreateContactRoleCommandHandler
     : IRequestHandler<CreatePartyRoleCommand, Result<Guid>>
 {
     private readonly IPartyRoleRepository _repository;
@@ -21,7 +21,7 @@ public sealed class CreatePartyRoleCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyRoleCommandHandler(
+    public CreateContactRoleCommandHandler(
         IPartyRoleRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,

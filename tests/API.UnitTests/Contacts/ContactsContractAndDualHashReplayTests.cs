@@ -187,7 +187,7 @@ public sealed class ContactsContractAndDualHashReplayTests
                     await new ContactRoleCreateWireCommandHandler(sender, ids).Handle(
                         new ContactRoleCreateWireCommand(
                             token,
-                            PartyRoleType.Payer,
+                            ContactRoleType.Payer,
                             DateTime.UtcNow,
                             null
                         ),

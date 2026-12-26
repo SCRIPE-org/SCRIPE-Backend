@@ -140,7 +140,7 @@ public sealed record OrganizationProfileUpdateWireCommand(
 )]
 public sealed record ContactRoleCreateWireCommand(
     string ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<string>, IRequireFeature
@@ -158,7 +158,7 @@ public sealed record ContactRoleCreateWireCommand(
 public sealed record ContactRoleUpdateWireCommand(
     Guid Id,
     string ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null

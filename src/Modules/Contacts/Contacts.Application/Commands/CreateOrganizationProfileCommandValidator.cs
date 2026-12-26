@@ -5,10 +5,10 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Validator for CreatePartyOrganizationCommand.
 /// </summary>
-public sealed class CreatePartyOrganizationCommandValidator
+public sealed class CreateOrganizationProfileCommandValidator
     : AbstractValidator<CreatePartyOrganizationCommand>
 {
-    public CreatePartyOrganizationCommandValidator()
+    public CreateOrganizationProfileCommandValidator()
     {
         RuleFor(v => v.ContactId).NotEmpty();
         RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);

@@ -77,7 +77,7 @@ public class ContactRolesController : ControllerBase
     [HttpPost]
     [PermissionRequired("contact-roles.create")]
     public async Task<IActionResult> Create(
-        [FromBody] CreatePartyRoleRequest request,
+        [FromBody] CreateContactRoleRequest request,
         CancellationToken ct = default
     )
     {
@@ -105,7 +105,7 @@ public class ContactRolesController : ControllerBase
     [PermissionRequired("contact-roles.update")]
     public async Task<IActionResult> Update(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        [FromBody] UpdatePartyRoleRequest request,
+        [FromBody] UpdateContactRoleRequest request,
         CancellationToken ct = default
     )
     {

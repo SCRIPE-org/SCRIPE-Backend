@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 
 namespace Contacts.Application.Tests.Commands;
@@ -26,12 +26,12 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 /// list to be exercised.
 ///
 /// Every test here wires the real behavior in front of the real
-/// <see cref="UpdatePartyRoleCommandHandler.Handle"/> as the pipeline's <c>next</c> delegate.
+/// <see cref="UpdateContactRoleCommandHandler.Handle"/> as the pipeline's <c>next</c> delegate.
 /// Only <see cref="IRestrictedFieldsResolver"/> is mocked beyond the handler's own infra
 /// dependencies -- so a rejection here means the handler genuinely never ran and the entity's
 /// <c>RoleType</c> genuinely never changed, not merely that some layer returned an error.
 /// </summary>
-public sealed class UpdatePartyRoleFieldRestrictionTests
+public sealed class UpdateContactRoleFieldRestrictionTests
 {
     private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
@@ -41,7 +41,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyRoleCommandHandler _handler;
+    private readonly UpdateContactRoleCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdatePartyRoleCommand, Result> _behavior;
     private readonly Entity _entity;
 
@@ -49,7 +49,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     private readonly Guid _partyId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public UpdatePartyRoleFieldRestrictionTests()
+    public UpdateContactRoleFieldRestrictionTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -60,7 +60,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
         {
             Id = _entityId,
             ContactId = _partyId,
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
@@ -70,7 +70,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
             .Returns(new Contact { Id = _partyId, TenantId = _tenantId });
         _entity.TenantId = _tenantId;
 
-        _handler = new UpdatePartyRoleCommandHandler(
+        _handler = new UpdateContactRoleCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -92,7 +92,7 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private UpdatePartyRoleCommand BuildCommand(PartyRoleType roleType) =>
+    private UpdatePartyRoleCommand BuildCommand(ContactRoleType roleType) =>
         new(_entityId, _partyId, roleType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdatePartyRoleCommand command) =>
@@ -109,12 +109,12 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     {
         SetRestrictedFields("contact-roles"); // nothing restricted for "contact-roles"
 
-        var command = BuildCommand(PartyRoleType.Booker);
+        var command = BuildCommand(ContactRoleType.Booker);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RoleType.Should().Be(PartyRoleType.Booker);
+        _entity.RoleType.Should().Be(ContactRoleType.Booker);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -125,14 +125,14 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
     {
         SetRestrictedFields("contact-roles", "RoleType");
 
-        var command = BuildCommand(PartyRoleType.Booker);
+        var command = BuildCommand(ContactRoleType.Booker);
 
         var result = await RunThroughBehavior(command);
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         error.Message.Should().NotContain("RoleType");
-        _entity.RoleType.Should().Be(PartyRoleType.Customer);
+        _entity.RoleType.Should().Be(ContactRoleType.Customer);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -145,12 +145,12 @@ public sealed class UpdatePartyRoleFieldRestrictionTests
         SetRestrictedFields("someotherresource", "RoleType");
         SetRestrictedFields("contact-roles"); // nothing restricted for THIS resource
 
-        var command = BuildCommand(PartyRoleType.Booker);
+        var command = BuildCommand(ContactRoleType.Booker);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RoleType.Should().Be(PartyRoleType.Booker);
+        _entity.RoleType.Should().Be(ContactRoleType.Booker);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

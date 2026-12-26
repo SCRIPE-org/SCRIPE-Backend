@@ -278,7 +278,7 @@ public sealed class ContactsMalformedIdTests
     public async Task UpdatePartyRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyRoleCommandHandler(
+        var handler = new UpdateContactRoleCommandHandler(
             Substitute.For<IPartyRoleRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
@@ -288,7 +288,7 @@ public sealed class ContactsMalformedIdTests
         var command = new UpdatePartyRoleCommand(
             Guid.Empty,
             Guid.NewGuid(),
-            PartyRoleType.Customer,
+            ContactRoleType.Customer,
             DateTime.UtcNow,
             null
         );

@@ -237,7 +237,7 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             ContactId = contactId,
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
             ValidFrom = DateTime.UtcNow,
         };
 

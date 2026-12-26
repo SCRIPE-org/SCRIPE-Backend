@@ -5,13 +5,13 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// Update contactRole request DTO
 /// </summary>
-public sealed class UpdatePartyRoleRequest
+public sealed class UpdateContactRoleRequest
 {
     [Required]
     public string ContactId { get; set; } = string.Empty;
 
     [Required]
-    public PartyRoleType RoleType { get; set; }
+    public ContactRoleType RoleType { get; set; }
 
     [Required]
     public DateTime ValidFrom { get; set; }

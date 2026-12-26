@@ -10,7 +10,7 @@ namespace Contacts.Application.Commands;
 /// </summary>
 public sealed record CreatePartyRoleCommand(
     Guid ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -27,7 +27,7 @@ public sealed record CreatePartyRoleCommand(
 public sealed record UpdatePartyRoleCommand(
     Guid Id,
     Guid ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand

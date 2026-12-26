@@ -13,7 +13,7 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class CreatePartyPersonCommandHandlerTests
+public sealed class CreatePersonProfileCommandHandlerTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
@@ -23,7 +23,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreatePartyPersonCommandHandler _handler;
 
-    public CreatePartyPersonCommandHandlerTests()
+    public CreatePersonProfileCommandHandlerTests()
     {
         // Default: an authenticated caller has a tenant context, so existing tests below that
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the

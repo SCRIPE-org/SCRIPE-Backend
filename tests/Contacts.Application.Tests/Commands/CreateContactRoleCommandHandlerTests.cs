@@ -13,16 +13,16 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class CreatePartyRoleCommandHandlerTests
+public sealed class CreateContactRoleCommandHandlerTests
 {
     private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly CreatePartyRoleCommandHandler _handler;
+    private readonly CreateContactRoleCommandHandler _handler;
 
-    public CreatePartyRoleCommandHandlerTests()
+    public CreateContactRoleCommandHandlerTests()
     {
         // Default: an authenticated caller has a tenant context, so existing tests below that
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
@@ -39,7 +39,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
                 Id = callInfo.Arg<Guid>(),
                 TenantId = _currentUser.TenantId,
             });
-        _handler = new CreatePartyRoleCommandHandler(
+        _handler = new CreateContactRoleCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -58,7 +58,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         );
         var command = new CreatePartyRoleCommand(
             Guid.NewGuid(),
-            PartyRoleType.Payer,
+            ContactRoleType.Payer,
             DateTime.UtcNow,
             null
         );
@@ -79,7 +79,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         var command = new CreatePartyRoleCommand(
             Guid.NewGuid(),
-            PartyRoleType.AcademyOrganization,
+            ContactRoleType.AcademyOrganization,
             DateTime.UtcNow,
             DateTime.UtcNow.AddYears(1)
         );
@@ -100,7 +100,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         var contactId = Guid.NewGuid();
         var command = new CreatePartyRoleCommand(
             contactId,
-            PartyRoleType.Payer,
+            ContactRoleType.Payer,
             DateTime.UtcNow,
             null
         );
@@ -125,7 +125,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         var contactId = Guid.NewGuid();
         var command = new CreatePartyRoleCommand(
             contactId,
-            PartyRoleType.Payer,
+            ContactRoleType.Payer,
             DateTime.UtcNow,
             null
         );
@@ -152,7 +152,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
         var command = new CreatePartyRoleCommand(
             Guid.NewGuid(),
-            PartyRoleType.Payer,
+            ContactRoleType.Payer,
             DateTime.UtcNow,
             null
         );
@@ -174,7 +174,7 @@ public sealed class CreatePartyRoleCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.Empty);
         var command = new CreatePartyRoleCommand(
             Guid.NewGuid(),
-            PartyRoleType.Payer,
+            ContactRoleType.Payer,
             DateTime.UtcNow,
             null
         );

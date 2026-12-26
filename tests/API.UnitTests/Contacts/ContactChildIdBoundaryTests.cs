@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyChildIdBoundaryTests
+public sealed class ContactChildIdBoundaryTests
 {
     private readonly IIdEncryptionService _ids = new IdEncryptionService(
         Options.Create(new IdEncryptionOptions())
@@ -359,19 +359,19 @@ public sealed class PartyChildIdBoundaryTests
         {
             ("role", "read") => new ContactRolesController(sender).GetById(id),
             ("role", "create") => new ContactRolesController(sender).Create(
-                new CreatePartyRoleRequest
+                new CreateContactRoleRequest
                 {
                     ContactId = first,
-                    RoleType = PartyRoleType.Payer,
+                    RoleType = ContactRoleType.Payer,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
             ("role", "update") => new ContactRolesController(sender).Update(
                 id,
-                new UpdatePartyRoleRequest
+                new UpdateContactRoleRequest
                 {
                     ContactId = first,
-                    RoleType = PartyRoleType.Payer,
+                    RoleType = ContactRoleType.Payer,
                     ValidFrom = DateTime.UtcNow,
                 }
             ),
