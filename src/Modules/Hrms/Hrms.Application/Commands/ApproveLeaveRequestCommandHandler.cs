@@ -9,6 +9,7 @@ using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Application.Commands;
 
@@ -40,6 +41,7 @@ public sealed partial class ApproveLeaveRequestCommandHandler
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
     private readonly INotificationService? _notificationService;
     private readonly IStaffReader? _staffReader;
+    private readonly ILogger<ApproveLeaveRequestCommandHandler>? _logger;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public ApproveLeaveRequestCommandHandler(
@@ -56,7 +58,8 @@ public sealed partial class ApproveLeaveRequestCommandHandler
         IScheduleAwareLeaveCalculator? scheduleCalculator = null,
         INotificationService? notificationService = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IStaffReader? staffReader = null
+        IStaffReader? staffReader = null,
+        ILogger<ApproveLeaveRequestCommandHandler>? logger = null
     )
     {
         _requestRepository = requestRepository;
@@ -72,6 +75,7 @@ public sealed partial class ApproveLeaveRequestCommandHandler
         _scheduleCalculator = scheduleCalculator;
         _notificationService = notificationService;
         _staffReader = staffReader;
+        _logger = logger;
         _scopeResolver = scopeResolver;
     }
 
@@ -209,18 +213,14 @@ public sealed partial class ApproveLeaveRequestCommandHandler
             return Result.Success(leaveRequest.Enrich(staff, leaveType, _ids));
         }
 
-        var recipient = await _staffReader.GetByIdAsync(
+        var recipientUserId = await LeaveDecisionNotificationRecipient.ResolveAsync(
+            _staffReader,
             recipientTenant,
             leaveRequest.StaffMemberId,
+            _logger,
             ct
         );
-        if (
-            recipient.IsSuccess
-            && recipient.Value is { IsActive: true, IdentityUserId: Guid targetUserId } summary
-            && summary.StaffId == leaveRequest.StaffMemberId
-            && summary.TenantId == leaveRequest.TenantId
-            && targetUserId != Guid.Empty
-        )
+        if (recipientUserId is Guid targetUserId)
         {
             await _notificationService.SendAsync(
                 title: "Leave Request Approved",

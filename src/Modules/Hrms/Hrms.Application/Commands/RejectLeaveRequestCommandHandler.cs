@@ -7,6 +7,7 @@ using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Application.Commands;
 
@@ -34,6 +35,7 @@ public sealed class RejectLeaveRequestCommandHandler
     private readonly SecureIdMapper _ids;
     private readonly INotificationService? _notificationService;
     private readonly IStaffReader? _staffReader;
+    private readonly ILogger<RejectLeaveRequestCommandHandler>? _logger;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public RejectLeaveRequestCommandHandler(
@@ -46,7 +48,8 @@ public sealed class RejectLeaveRequestCommandHandler
         SecureIdMapper ids,
         INotificationService? notificationService = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IStaffReader? staffReader = null
+        IStaffReader? staffReader = null,
+        ILogger<RejectLeaveRequestCommandHandler>? logger = null
     )
     {
         _requestRepository = requestRepository;
@@ -58,6 +61,7 @@ public sealed class RejectLeaveRequestCommandHandler
         _ids = ids;
         _notificationService = notificationService;
         _staffReader = staffReader;
+        _logger = logger;
         _scopeResolver = scopeResolver;
     }
 
@@ -134,18 +138,14 @@ public sealed class RejectLeaveRequestCommandHandler
             return Result.Success(leaveRequest.Enrich(staff, leaveType, _ids));
         }
 
-        var recipient = await _staffReader.GetByIdAsync(
+        var recipientUserId = await LeaveDecisionNotificationRecipient.ResolveAsync(
+            _staffReader,
             recipientTenant,
             leaveRequest.StaffMemberId,
+            _logger,
             ct
         );
-        if (
-            recipient.IsSuccess
-            && recipient.Value is { IsActive: true, IdentityUserId: Guid targetUserId } summary
-            && summary.StaffId == leaveRequest.StaffMemberId
-            && summary.TenantId == leaveRequest.TenantId
-            && targetUserId != Guid.Empty
-        )
+        if (recipientUserId is Guid targetUserId)
         {
             var typeNameEn = leaveType?.NameEn ?? "Leave";
             var typeNameAr = leaveType?.NameAr ?? "الإجازة";

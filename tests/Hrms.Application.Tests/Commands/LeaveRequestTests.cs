@@ -13,6 +13,7 @@ using Hrms.Application.DTOs;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
 
@@ -515,6 +516,10 @@ public class LeaveRequestTests
     [InlineData(false, "Inactive")]
     [InlineData(true, "MissingStaff")]
     [InlineData(false, "MissingStaff")]
+    [InlineData(true, "LookupFailed")]
+    [InlineData(false, "LookupFailed")]
+    [InlineData(true, "LookupCanceled")]
+    [InlineData(false, "LookupCanceled")]
     public async Task LeaveDecision_OnlyNotifiesVerifiedActiveStaffInRequestTenant(
         bool approve,
         string recipientState
@@ -551,6 +556,8 @@ public class LeaveRequestTests
 
         var staffReader = Substitute.For<IStaffReader>();
         var notifier = Substitute.For<INotificationService>();
+        var approveLogger = Substitute.For<ILogger<ApproveLeaveRequestCommandHandler>>();
+        var rejectLogger = Substitute.For<ILogger<RejectLeaveRequestCommandHandler>>();
         var recipient = new StaffSummary(
             _staffId,
             _tenantId,
@@ -568,20 +575,36 @@ public class LeaveRequestTests
             _ => recipient,
         };
 
-        var ct = CancellationToken.None;
+        using var cancellation = new CancellationTokenSource();
+        var ct = cancellation.Token;
         var staffRead =
             recipientState == "MissingStaff"
                 ? Result.Failure<StaffSummary>(
                     Error.NotFound("StaffNotFound", "Staff member was not found.")
                 )
                 : Result.Success(recipient);
-        staffReader.GetByIdAsync(_tenantId, _staffId, ct).Returns(staffRead);
+        staffReader
+            .GetByIdAsync(_tenantId, _staffId, ct)
+            .Returns(_ =>
+            {
+                if (recipientState == "LookupCanceled")
+                {
+                    cancellation.Cancel();
+                    return Task.FromCanceled<Result<StaffSummary>>(ct);
+                }
+
+                return recipientState == "LookupFailed"
+                    ? Task.FromException<Result<StaffSummary>>(
+                        new InvalidOperationException("Sensitive lookup failure details")
+                    )
+                    : Task.FromResult(staffRead);
+            });
         _requestRepo.GetByIdAsync(_requestId, ct).Returns(leaveRequest);
         _staffRepo.GetByIdAsync(_staffId, ct).Returns(staff);
         _leaveTypeRepo.GetByIdAsync(_leaveTypeId, ct).Returns(leaveType);
 
-        var result = approve
-            ? await new ApproveLeaveRequestCommandHandler(
+        var decisionTask = approve
+            ? new ApproveLeaveRequestCommandHandler(
                 _requestRepo,
                 _staffRepo,
                 _leaveTypeRepo,
@@ -593,7 +616,8 @@ public class LeaveRequestTests
                 _ids,
                 notificationService: notifier,
                 scopeResolver: _scopeResolver,
-                staffReader: staffReader
+                staffReader: staffReader,
+                logger: approveLogger
             ).Handle(
                 new ApproveLeaveRequestCommand(
                     $"enc-{_requestId}",
@@ -601,7 +625,7 @@ public class LeaveRequestTests
                 ),
                 ct
             )
-            : await new RejectLeaveRequestCommandHandler(
+            : new RejectLeaveRequestCommandHandler(
                 _requestRepo,
                 _staffRepo,
                 _leaveTypeRepo,
@@ -611,7 +635,8 @@ public class LeaveRequestTests
                 _ids,
                 notificationService: notifier,
                 scopeResolver: _scopeResolver,
-                staffReader: staffReader
+                staffReader: staffReader,
+                logger: rejectLogger
             ).Handle(
                 new RejectLeaveRequestCommand(
                     $"enc-{_requestId}",
@@ -620,13 +645,38 @@ public class LeaveRequestTests
                 ct
             );
 
-        result.IsSuccess.Should().BeTrue();
         var status = approve ? LeaveRequestStatus.Approved : LeaveRequestStatus.Rejected;
-        result.Value.Status.Should().Be(status);
+        if (recipientState == "LookupCanceled")
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => decisionTask);
+        }
+        else
+        {
+            var result = await decisionTask;
+            result.IsSuccess.Should().BeTrue();
+            result.Value.Status.Should().Be(status);
+        }
+
         leaveRequest.Status.Should().Be(status);
         _requestRepo.Received(1).Update(leaveRequest);
         await _uow.Received(1).SaveChangesAsync(ct);
         await staffReader.Received(1).GetByIdAsync(_tenantId, _staffId, ct);
+
+        var logCalls = approve ? approveLogger.ReceivedCalls() : rejectLogger.ReceivedCalls();
+        if (recipientState == "LookupFailed")
+        {
+            var warning = Assert.Single(logCalls).GetArguments();
+            Assert.Equal(LogLevel.Warning, warning[0]);
+            Assert.Equal(
+                "Leave decision notification skipped because recipient lookup failed.",
+                warning[2]?.ToString()
+            );
+            Assert.Null(warning[3]);
+        }
+        else
+        {
+            Assert.Empty(logCalls);
+        }
 
         if (recipientState == "Verified")
         {
