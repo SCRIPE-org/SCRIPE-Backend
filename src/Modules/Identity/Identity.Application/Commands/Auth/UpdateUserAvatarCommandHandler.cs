@@ -10,8 +10,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for UpdateAdminAvatarCommand.
-/// Processes image via IImageService, saves as {username}.webp in FileHost/admins-images/.
+/// Handler for UpdateUserAvatarCommand.
+/// Processes image via IImageService, saves as {username}.webp in FileHost/profile-images/.
 /// </summary>
 public sealed class UpdateUserAvatarCommandHandler
     : IRequestHandler<UpdateUserAvatarCommand, Result<string>>
@@ -73,12 +73,12 @@ public sealed class UpdateUserAvatarCommandHandler
         // Delete old avatar if exists
         if (!string.IsNullOrEmpty(admin.ProfileImageUrl))
         {
-            await _imageService.DeleteAsync(admin.ProfileImageUrl, "admin-image", ct);
+            await _imageService.DeleteAsync(admin.ProfileImageUrl, "user-image", ct);
         }
 
         try
         {
-            // Process and save new image — named by username, stored in FileHost/admins-images/
+            // Process and save new image — named by username, stored in FileHost/profile-images/
             var imageUrl = await _imageService.ProcessAndSaveAsync(
                 request.ImageStream,
                 request.FileName,
