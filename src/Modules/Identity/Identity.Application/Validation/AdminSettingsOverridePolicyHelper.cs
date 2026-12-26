@@ -172,7 +172,7 @@ internal static class AdminSettingsOverridePolicyHelper
                     return false;
                 }
 
-                allowed.Add(path);
+                PreferencePathCanonicalizer.AddCanonicalAllowlistEntries(path, allowed);
             }
 
             return true;

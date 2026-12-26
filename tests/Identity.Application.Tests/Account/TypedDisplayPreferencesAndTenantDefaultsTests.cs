@@ -637,25 +637,90 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         currentRead.Value.AllowedUserPreferencePathsJson.Should().Be("""["appearance.theme"]""");
         currentRead.Value.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
 
-        // AdminSettingsOverridePolicyHelper honors legacy allowlist & forbids non-allowlisted paths
-        var allowedErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+        // AdminSettingsOverridePolicyHelper honors legacy allowlist symmetrically (nested + flat)
+        // and forbids non-allowlisted paths in either vocabulary.
+        var allowedNestedErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
             tenantId,
             """{"appearance":{"theme":"dark"}}""",
             featureChecker: null,
             tenantRepo,
             CancellationToken.None
         );
-        allowedErr.Should().BeNull();
+        allowedNestedErr.Should().BeNull();
 
-        var disallowedErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+        var allowedFlatErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
             tenantId,
-            """{"appearance":{"fontSize":"xl"}}""",
+            """{"theme":"dark"}""",
             featureChecker: null,
             tenantRepo,
             CancellationToken.None
         );
-        disallowedErr.Should().NotBeNull();
-        disallowedErr!.Code.Should().Be(ErrorCodes.Forbidden);
+        allowedFlatErr.Should().BeNull();
+
+        var disallowedNestedErr =
+            await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+                tenantId,
+                """{"appearance":{"fontSize":"xl"}}""",
+                featureChecker: null,
+                tenantRepo,
+                CancellationToken.None
+            );
+        disallowedNestedErr.Should().NotBeNull();
+        disallowedNestedErr!.Code.Should().Be(ErrorCodes.Forbidden);
+
+        var disallowedFlatErr = await AdminSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
+            tenantId,
+            """{"fontSize":"xl"}""",
+            featureChecker: null,
+            tenantRepo,
+            CancellationToken.None
+        );
+        disallowedFlatErr.Should().NotBeNull();
+        disallowedFlatErr!.Code.Should().Be(ErrorCodes.Forbidden);
+    }
+
+    [Fact]
+    public void DashboardThemeJsonValidator_NormalizesLogicalPreferenceContainers_AndFailsClosedOnUnsafeNestedContent()
+    {
+        var validNested = DashboardThemeJsonValidator.TryValidateStrict(
+            """{"appearance":{"theme":"dark"},"layout":{"density":"compact","sidebarCollapsed":true}}"""
+        );
+        validNested.IsValid.Should().BeTrue();
+        validNested.SanitizedJson.Should().NotBeNull();
+
+        using (var doc = System.Text.Json.JsonDocument.Parse(validNested.SanitizedJson!))
+        {
+            doc.RootElement.GetProperty("theme").GetString().Should().Be("dark");
+            doc.RootElement.GetProperty("spacingSize").GetString().Should().Be("compact");
+            doc.RootElement.GetProperty("sidebarCollapsed").GetBoolean().Should().BeTrue();
+            doc.RootElement.TryGetProperty("appearance", out _).Should().BeFalse();
+            doc.RootElement.TryGetProperty("layout", out _).Should().BeFalse();
+        }
+
+        // Explicit top-level flat key takes precedence over nested logical alias
+        var precedenceRes = DashboardThemeJsonValidator.TryValidateStrict(
+            """{"appearance":{"theme":"dark"},"theme":"light"}"""
+        );
+        precedenceRes.IsValid.Should().BeTrue();
+        using (var doc = System.Text.Json.JsonDocument.Parse(precedenceRes.SanitizedJson!))
+        {
+            doc.RootElement.GetProperty("theme").GetString().Should().Be("light");
+        }
+
+        var unsafeKeyRes = DashboardThemeJsonValidator.TryValidateStrict(
+            """{"appearance":{"customCss":"body{}","theme":"dark"}}"""
+        );
+        unsafeKeyRes.IsValid.Should().BeFalse();
+
+        var unsafeValueRes = DashboardThemeJsonValidator.TryValidateStrict(
+            """{"appearance":{"theme":"javascript:alert(1)"}}"""
+        );
+        unsafeValueRes.IsValid.Should().BeFalse();
+
+        var nonScalarRes = DashboardThemeJsonValidator.TryValidateStrict(
+            """{"appearance":{"theme":{"nested":true}}}"""
+        );
+        nonScalarRes.IsValid.Should().BeFalse();
     }
 
     [Fact]
