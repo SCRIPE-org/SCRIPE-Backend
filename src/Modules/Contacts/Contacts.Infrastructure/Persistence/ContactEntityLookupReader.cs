@@ -1,9 +1,9 @@
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Search;
 using Microsoft.EntityFrameworkCore;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -12,7 +12,8 @@ namespace Contacts.Infrastructure.Persistence;
 /// This intentionally uses IgnoreQueryFilters only after restoring the exact resolved scope,
 /// soft-delete, active, type-coherence, and root/profile ownership predicates in SQL.
 /// </summary>
-public sealed class PartyEntityLookupReader(ContactsDbContext context) : IPartyEntityLookupReader
+public sealed class ContactEntityLookupReader(ContactsDbContext context)
+    : IContactEntityLookupReader
 {
     private const int MaximumFuzzyCandidateCount = 500;
 

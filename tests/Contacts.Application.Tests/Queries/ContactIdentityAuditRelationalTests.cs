@@ -13,7 +13,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyIdentityAuditRelationalTests
+public sealed class ContactIdentityAuditRelationalTests
 {
     [Fact]
     public async Task Handler_RejectsMissingTenantWithoutQueryingAuditReader()

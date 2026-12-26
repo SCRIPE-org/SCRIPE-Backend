@@ -14,7 +14,7 @@ namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class GetPartyPersonByIdQueryHandlerTests
+public sealed class GetPersonProfileByIdQueryHandlerTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
@@ -22,7 +22,7 @@ public sealed class GetPartyPersonByIdQueryHandlerTests
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetPartyPersonByIdQueryHandler _handler;
 
-    public GetPartyPersonByIdQueryHandlerTests()
+    public GetPersonProfileByIdQueryHandlerTests()
     {
         _handler = new GetPartyPersonByIdQueryHandler(_repository, _ids, _l);
     }

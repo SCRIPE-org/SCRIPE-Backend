@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.Abstractions;
 using Contacts.Application.DTOs;
 using Contacts.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
@@ -12,8 +12,8 @@ namespace Contacts.Application.Queries;
 /// Enforces tenant presence at the application boundary and encrypts canonical Contact IDs before
 /// returning the narrow selection projection.
 /// </summary>
-public sealed class GetPartyContactLookupQueryHandler(
-    IPartyContactLookupReader reader,
+public sealed class GetContactLookupQueryHandler(
+    IContactLookupReader reader,
     ICurrentUser currentUser,
     IIdEncryptionService idEncryption,
     IRestrictedFieldsResolver restrictedFieldsResolver

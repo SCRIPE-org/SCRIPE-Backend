@@ -1,15 +1,16 @@
-using Core.Application.Abstractions;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Services;
 using Contacts.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Services;
 
-public sealed class PartyOrganizationLookupProviderTests
+public sealed class OrganizationProfileLookupProviderTests
 {
-    private readonly IPartyEntityLookupReader _reader = Substitute.For<IPartyEntityLookupReader>();
+    private readonly IContactEntityLookupReader _reader =
+        Substitute.For<IContactEntityLookupReader>();
     private readonly IRestrictedFieldsResolver _fls = Substitute.For<IRestrictedFieldsResolver>();
 
     private PartyOrganizationLookupProvider Create() => new(_reader, _fls);

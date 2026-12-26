@@ -11,14 +11,14 @@ namespace Contacts.Application.Queries;
 /// <summary>
 /// Handler for GetPartyPeopleQuery
 /// </summary>
-public sealed class GetPartyPeopleQueryHandler
+public sealed class GetPersonProfilesQueryHandler
     : IRequestHandler<GetPartyPeopleQuery, Result<PagedResult<PartyPersonListResponse>>>
 {
     private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetPartyPeopleQueryHandler(
+    public GetPersonProfilesQueryHandler(
         IPersonProfileRepository repository,
         SecureIdMapper ids,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null

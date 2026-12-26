@@ -1,6 +1,6 @@
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Application.Abstractions;
 
@@ -9,7 +9,7 @@ namespace Contacts.Application.Abstractions;
 /// flags derived from target-resource FLS; persistence applies those flags and the registry-resolved
 /// tenant scope before matching, counting, paging, or resolving a label.
 /// </summary>
-public interface IPartyEntityLookupReader
+public interface IContactEntityLookupReader
 {
     Task<PagedResult<EntityLookupRow>> SearchAsync(
         ContactType type,

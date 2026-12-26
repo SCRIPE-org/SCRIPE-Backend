@@ -33,16 +33,16 @@ namespace API.IntegrationTests.Contacts;
 /// context. The database comes only from the explicit acceptance connection variable and its
 /// configured database-name guard (or the explicit loopback development-database opt-in).
 /// </summary>
-public sealed class PartyKernelPostgreSqlApiAcceptanceTests
-    : IClassFixture<PartyKernelPostgreSqlApiAcceptanceTests.PostgreSqlPartyApiFactory>
+public sealed class ContactsPostgreSqlApiAcceptanceTests
+    : IClassFixture<ContactsPostgreSqlApiAcceptanceTests.PostgreSqlContactApiFactory>
 {
-    private readonly PostgreSqlPartyApiFactory _factory;
+    private readonly PostgreSqlContactApiFactory _factory;
     private readonly HttpClient _client;
     private readonly IIdEncryptionService _ids;
     private readonly ITestOutputHelper _output;
 
-    public PartyKernelPostgreSqlApiAcceptanceTests(
-        PostgreSqlPartyApiFactory factory,
+    public ContactsPostgreSqlApiAcceptanceTests(
+        PostgreSqlContactApiFactory factory,
         ITestOutputHelper output
     )
     {
@@ -54,7 +54,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         _ids = factory.Services.GetRequiredService<IIdEncryptionService>();
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PersonCreate_ReplaysAtomically_ReadsSafeProfile_AndHidesForeignTenant()
     {
         var tenantId = Guid.NewGuid();
@@ -158,7 +158,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PersonUpdate_UsesProfileRowVersion_AndRejectsConcurrentOrStaleWrites()
     {
         var tenantId = Guid.NewGuid();
@@ -301,7 +301,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PersonCreate_ConcurrentSameKeyRequests_ConvergeOnOneEncryptedPartyId()
     {
         var tenantId = Guid.NewGuid();
@@ -398,7 +398,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PersonCreate_ConcurrentDistinctRequests_CannotConsumeTenantLastQuotaSlotTwice()
     {
         var tenantId = Guid.NewGuid();
@@ -488,7 +488,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PersonCreate_RollsBackPartyProfileReceiptAndQuota_WhenProfileInsertFails()
     {
         var tenantId = Guid.NewGuid();
@@ -607,7 +607,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task LegacyPartyCreate_RemainsCompatible_AndPersistsExactlyOneTypedIdentity()
     {
         var tenantId = Guid.NewGuid();
@@ -802,7 +802,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task OrganizationCreate_PersistsDistinctLegalAndDisplayNames_AndContactPointIsTenantScoped()
     {
         var tenantId = Guid.NewGuid();
@@ -1027,7 +1027,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PartyIntegrityAudit_IsTenantScopedAndReportsTypedRootWithoutProfile()
     {
         var tenantId = Guid.NewGuid();
@@ -1097,7 +1097,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PartyPickerLookup_ReturnsSafeCanonicalIdsAndHidesOtherTenants()
     {
         var tenantId = Guid.NewGuid();
@@ -1410,7 +1410,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PartySearchBackfill_RebuildsLegacyTermsAndMakesThePartySearchable()
     {
         var tenantId = Guid.NewGuid();
@@ -1442,7 +1442,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                     .ExecuteDeleteAsync();
                 Assert.True(removedTerms > 0);
 
-                var reader = scope.ServiceProvider.GetRequiredService<IPartyEntityLookupReader>();
+                var reader = scope.ServiceProvider.GetRequiredService<IContactEntityLookupReader>();
                 Assert.Equal(1, await reader.BackfillAsync(1));
                 Assert.Equal(0, await reader.BackfillAsync(1));
 
@@ -1594,7 +1594,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    [PartyPostgreSqlFact]
+    [ContactPostgreSqlFact]
     public async Task PartyRoleAndRelationshipCrud_UsesEncryptedIdsAndEnforcesTenantVisibility()
     {
         var tenantId = Guid.NewGuid();
@@ -1888,10 +1888,10 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         }
     }
 
-    public sealed class PostgreSqlPartyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+    public sealed class PostgreSqlContactApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         private readonly string? _connectionString = Environment.GetEnvironmentVariable(
-            PartyPostgreSqlFactAttribute.ConnectionVariable
+            ContactPostgreSqlFactAttribute.ConnectionVariable
         );
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -1939,7 +1939,7 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
                 services.AddSingleton<IAdminPermissionCache, HeaderPermissionCache>();
                 services.RemoveAll<IFeatureChecker>();
                 services.AddHttpContextAccessor();
-                services.AddSingleton<IFeatureChecker, HeaderPartyFeatureChecker>();
+                services.AddSingleton<IFeatureChecker, HeaderContactFeatureChecker>();
                 services.RemoveAll<IAuditService>();
                 services.AddSingleton<IAuditService, NullAuditService>();
                 services
@@ -2190,7 +2190,8 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
         public void InvalidateAll() { }
     }
 
-    private sealed class HeaderPartyFeatureChecker(IHttpContextAccessor accessor) : IFeatureChecker
+    private sealed class HeaderContactFeatureChecker(IHttpContextAccessor accessor)
+        : IFeatureChecker
     {
         public Task<bool> IsEnabledAsync(
             Guid tenantId,
@@ -2310,11 +2311,11 @@ public sealed class PartyKernelPostgreSqlApiAcceptanceTests
     }
 }
 
-public sealed class PartyPostgreSqlFactAttribute : FactAttribute
+public sealed class ContactPostgreSqlFactAttribute : FactAttribute
 {
     public const string ConnectionVariable = "SCRIPE_PARTYKERNEL_TEST_CONNECTION";
 
-    public PartyPostgreSqlFactAttribute()
+    public ContactPostgreSqlFactAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
         {

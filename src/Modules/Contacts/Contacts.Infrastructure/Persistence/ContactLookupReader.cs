@@ -1,9 +1,9 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Services;
 using Contacts.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -12,12 +12,12 @@ namespace Contacts.Infrastructure.Persistence;
 /// Quick Contact wire contract (encrypted root Contact IDs) while using the same tenant-scoped search
 /// and matching semantics as the shared entity picker.
 /// </summary>
-public sealed class PartyContactLookupReader(
+public sealed class ContactLookupReader(
     ContactsDbContext context,
-    IPartyEntityLookupReader entityLookupReader
-) : IPartyContactLookupReader
+    IContactEntityLookupReader entityLookupReader
+) : IContactLookupReader
 {
-    public async Task<PagedResult<PartyContactLookupRecord>> SearchAsync(
+    public async Task<PagedResult<ContactLookupRecord>> SearchAsync(
         Guid tenantId,
         ContactType type,
         int page,
@@ -33,7 +33,7 @@ public sealed class PartyContactLookupReader(
             _ => null,
         };
         if (entityTypeKey is null)
-            return PagedResult<PartyContactLookupRecord>.Empty(page, pageSize);
+            return PagedResult<ContactLookupRecord>.Empty(page, pageSize);
 
         // The query handler fails closed if any searchable/label name field is FLS-restricted.
         // Consequently every name below is permitted for this request. IsActive remains a query
@@ -60,7 +60,7 @@ public sealed class PartyContactLookupReader(
 
         if (matchedPage.Items.Count == 0)
         {
-            return new PagedResult<PartyContactLookupRecord>(
+            return new PagedResult<ContactLookupRecord>(
                 [],
                 matchedPage.TotalCount,
                 page,
@@ -80,7 +80,7 @@ public sealed class PartyContactLookupReader(
             .Select(row => byProfileId[row.Item.Id])
             .ToArray();
 
-        return new PagedResult<PartyContactLookupRecord>(
+        return new PagedResult<ContactLookupRecord>(
             ordered,
             matchedPage.TotalCount,
             page,
@@ -118,7 +118,7 @@ public sealed class PartyContactLookupReader(
                 (person, party) =>
                     new ContactMatch(
                         person.Id,
-                        new PartyContactLookupRecord(
+                        new ContactLookupRecord(
                             party.Id,
                             party.Type,
                             party.DisplayName,
@@ -159,7 +159,7 @@ public sealed class PartyContactLookupReader(
                 (organization, party) =>
                     new ContactMatch(
                         organization.Id,
-                        new PartyContactLookupRecord(
+                        new ContactLookupRecord(
                             party.Id,
                             party.Type,
                             party.DisplayName,
@@ -171,5 +171,5 @@ public sealed class PartyContactLookupReader(
             )
             .ToListAsync(ct);
 
-    private sealed record ContactMatch(Guid ProfileId, PartyContactLookupRecord Record);
+    private sealed record ContactMatch(Guid ProfileId, ContactLookupRecord Record);
 }

@@ -15,7 +15,7 @@ using NSubstitute;
 
 namespace API.UnitTests.Contacts;
 
-public sealed class PartyApiIdBoundaryTests
+public sealed class ContactApiIdBoundaryTests
 {
     private readonly IdEncryptionService _ids = new(Options.Create(new IdEncryptionOptions()));
 

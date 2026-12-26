@@ -31,8 +31,8 @@ namespace API.IntegrationTests.Contacts;
 /// Exercises the real MVC and authorization pipeline for Contact identity routes without dispatching
 /// into persistence. Refused requests must stop before the mediator, so no database is required.
 /// </summary>
-public sealed class PartyIdentityAuthorizationHttpTests
-    : IClassFixture<PartyIdentityAuthorizationHttpTests.PartyAuthorizationWebApplicationFactory>
+public sealed class ContactIdentityAuthorizationHttpTests
+    : IClassFixture<ContactIdentityAuthorizationHttpTests.ContactAuthorizationWebApplicationFactory>
 {
     private const string EncryptedPersonId = "opaque-encrypted-person-id";
     private const string CanonicalPartyId = "encrypted-canonical-party-id";
@@ -44,10 +44,10 @@ public sealed class PartyIdentityAuthorizationHttpTests
     );
     private static readonly Guid PersonPartyId = Guid.Parse("0d54e6af-425b-4e5d-82d5-617d831b1d34");
 
-    private readonly PartyAuthorizationWebApplicationFactory _factory;
+    private readonly ContactAuthorizationWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
-    public PartyIdentityAuthorizationHttpTests(PartyAuthorizationWebApplicationFactory factory)
+    public ContactIdentityAuthorizationHttpTests(ContactAuthorizationWebApplicationFactory factory)
     {
         _factory = factory;
         _client = factory.CreateClient(
@@ -918,9 +918,9 @@ public sealed class PartyIdentityAuthorizationHttpTests
         return request;
     }
 
-    public sealed class PartyAuthorizationWebApplicationFactory : WebApplicationFactory<Program>
+    public sealed class ContactAuthorizationWebApplicationFactory : WebApplicationFactory<Program>
     {
-        internal PartyHttpDispatchState DispatchState { get; } = new();
+        internal ContactHttpDispatchState DispatchState { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -956,28 +956,29 @@ public sealed class PartyIdentityAuthorizationHttpTests
                 services.RemoveAll<IAuditService>();
 
                 services.AddSingleton(DispatchState);
-                services.AddSingleton<PartyHttpUnusedSender>();
-                services.AddScoped<ISender>(sp => sp.GetRequiredService<PartyHttpUnusedSender>());
-                services.AddScoped<IAdminPermissionCache, PartyHttpPermissionCache>();
-                services.AddSingleton<IFeatureChecker, PartyHttpAllowAllFeatureChecker>();
-                services.AddSingleton<IAuditService, PartyHttpNullAuditService>();
+                services.AddSingleton<ContactHttpUnusedSender>();
+                services.AddScoped<ISender>(sp => sp.GetRequiredService<ContactHttpUnusedSender>());
+                services.AddScoped<IAdminPermissionCache, ContactHttpPermissionCache>();
+                services.AddSingleton<IFeatureChecker, ContactHttpAllowAllFeatureChecker>();
+                services.AddSingleton<IAuditService, ContactHttpNullAuditService>();
 
                 services
                     .AddAuthentication(options =>
                     {
                         options.DefaultAuthenticateScheme =
-                            PartyHttpAuthenticationHandler.SchemeName;
-                        options.DefaultChallengeScheme = PartyHttpAuthenticationHandler.SchemeName;
+                            ContactHttpAuthenticationHandler.SchemeName;
+                        options.DefaultChallengeScheme =
+                            ContactHttpAuthenticationHandler.SchemeName;
                     })
-                    .AddScheme<AuthenticationSchemeOptions, PartyHttpAuthenticationHandler>(
-                        PartyHttpAuthenticationHandler.SchemeName,
+                    .AddScheme<AuthenticationSchemeOptions, ContactHttpAuthenticationHandler>(
+                        ContactHttpAuthenticationHandler.SchemeName,
                         _ => { }
                     );
             });
         }
     }
 
-    internal sealed class PartyHttpDispatchState
+    internal sealed class ContactHttpDispatchState
     {
         public int Calls;
         public object? LastCommand;
@@ -985,7 +986,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         public Guid CreatedPartyId;
     }
 
-    private sealed class PartyHttpAuthenticationHandler(
+    private sealed class ContactHttpAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder
@@ -1036,7 +1037,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
         }
     }
 
-    private sealed class PartyHttpPermissionCache(IHttpContextAccessor accessor)
+    private sealed class ContactHttpPermissionCache(IHttpContextAccessor accessor)
         : IAdminPermissionCache
     {
         public Task<HashSet<string>> GetPermissionsAsync(
@@ -1131,8 +1132,8 @@ public sealed class PartyIdentityAuthorizationHttpTests
         public void InvalidateAll() { }
     }
 
-    private sealed class PartyHttpUnusedSender(
-        PartyHttpDispatchState state,
+    private sealed class ContactHttpUnusedSender(
+        ContactHttpDispatchState state,
         IHttpContextAccessor accessor,
         IIdEncryptionService idEncryption
     ) : ISender
@@ -1443,7 +1444,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
             );
     }
 
-    private sealed class PartyHttpAllowAllFeatureChecker : IFeatureChecker
+    private sealed class ContactHttpAllowAllFeatureChecker : IFeatureChecker
     {
         public Task<bool> IsEnabledAsync(
             Guid tenantId,
@@ -1461,7 +1462,7 @@ public sealed class PartyIdentityAuthorizationHttpTests
             Task.FromResult(int.MaxValue);
     }
 
-    private sealed class PartyHttpNullAuditService : IAuditService
+    private sealed class ContactHttpNullAuditService : IAuditService
     {
         public Task LogRequestAsync(
             string httpMethod,
