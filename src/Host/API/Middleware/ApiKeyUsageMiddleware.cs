@@ -21,17 +21,41 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 {
     private static readonly System.Threading.SemaphoreSlim _incrementLock = new(1, 1);
 
-    public async Task InvokeAsync(
-        HttpContext context,
-        IntegrationsDbContext db,
-        ICacheService cache,
-        IAdminPermissionCache permissionCache
-    )
+    public async Task InvokeAsync(HttpContext context)
     {
-        var apiKeyHeader = context.Request.Headers["X-API-Key"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(apiKeyHeader))
+        if (!context.Request.Headers.TryGetValue("X-API-Key", out var values))
         {
             await next(context);
+            return;
+        }
+
+        var apiKeyHeader = values.Count == 1 ? values[0] : null;
+        if (string.IsNullOrWhiteSpace(apiKeyHeader))
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "Invalid, expired, or revoked API key."
+            );
+            return;
+        }
+
+        // ASP.NET binds InvokeAsync parameters before the header check. Split hosts
+        // without Integrations must still run the normal authorization pipeline.
+        var services = context.RequestServices;
+        if (
+            services.GetService<IntegrationsDbContext>() is not { } db
+            || services.GetService<ICacheService>() is not { } cache
+            || services.GetService<IAdminPermissionCache>() is not { } permissionCache
+        )
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status503ServiceUnavailable,
+                Core.Application.Localization.ErrorCodes.ServiceUnavailable,
+                "API key verification is unavailable."
+            );
             return;
         }
 
@@ -686,7 +710,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         IReadOnlyDictionary<string, string> PermissionScopes
     );
 
-    private async Task<(
+    private static async Task<(
         CreatorSecurityContext? Context,
         int? FailureStatus,
         string? FailureError,
@@ -708,18 +732,15 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         }
 
         var creatorId = apiKey.CreatedBy.Value;
-        using var fallbackScope = context.RequestServices is null
-            ? serviceProvider.CreateScope()
-            : null;
-        var scopedProvider = context.RequestServices ?? fallbackScope?.ServiceProvider;
-        var rlsElevation = scopedProvider?.GetService<IRlsElevationScope>();
+        var scopedProvider = context.RequestServices;
+        var rlsElevation = scopedProvider.GetService<IRlsElevationScope>();
 
         using var _ = rlsElevation?.Begin(
             RlsElevationReason.PreAuthLookup,
             "ApiKeyUsageMiddleware.ResolveCreatorSecurity"
         );
 
-        var tenantRepo = scopedProvider?.GetService<ITenantRepository>();
+        var tenantRepo = scopedProvider.GetService<ITenantRepository>();
         if (
             tenantRepo is not null
             && !await tenantRepo.IsActiveTenantAsync(apiKey.TenantId, context.RequestAborted)
@@ -733,11 +754,14 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
         }
 
-        var adminRepo = scopedProvider?.GetService<IUserRepository>();
-        var securityService = scopedProvider?.GetService<IUserSecurityService>();
-        if (adminRepo is not null && securityService is not null)
+        var creatorRepository = scopedProvider.GetService<IUserRepository>();
+        var securityService = scopedProvider.GetService<IUserSecurityService>();
+        if (creatorRepository is not null && securityService is not null)
         {
-            var creator = await adminRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
+            var creator = await creatorRepository.GetWithRolesAsync(
+                creatorId,
+                context.RequestAborted
+            );
             if (creator is null || creator.IsDeleted || !creator.IsActive)
             {
                 return (

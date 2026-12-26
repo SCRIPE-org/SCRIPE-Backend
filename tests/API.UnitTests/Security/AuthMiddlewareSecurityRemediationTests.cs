@@ -361,7 +361,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     {
         Guid? createdBy = useEmptyGuid ? Guid.Empty : null;
         var rawKey = "sc_live_unbound_key_test_1234567890";
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: Guid.NewGuid(),
             createdBy: createdBy,
             rawKey: rawKey,
@@ -380,8 +380,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
             (httpCtx.User.Identity?.IsAuthenticated ?? false).Should().BeFalse();
@@ -423,7 +423,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(crossTenantCreator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: keyTenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -447,8 +447,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
             nextCalled.Should().BeFalse();
@@ -468,8 +468,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
                 .Returns(inactiveCreator);
 
-            var inactiveCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(inactiveCtx, db, cache, permCache);
+            var inactiveCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(inactiveCtx);
 
             inactiveCtx.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
             nextCalled.Should().BeFalse();
@@ -488,7 +488,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var creatorId = Guid.NewGuid();
         var rawKey = "sc_live_wildcard_or_platform_scope";
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -523,8 +523,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
             nextCalled.Should().BeFalse();
@@ -563,7 +563,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -595,8 +595,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             nextCalled.Should().BeTrue();
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
@@ -693,7 +693,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -719,8 +719,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
             permCache
@@ -795,10 +795,26 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var rawKey = "sc_live_rls_preauth_scope_test";
 
         var elevation = Substitute.For<IRlsElevationScope>();
-        var disp = Substitute.For<IDisposable>();
-        elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(disp);
+        var keyLookup = Substitute.For<IDisposable>();
+        var creatorLookup = Substitute.For<IDisposable>();
+        var permissionLookup = Substitute.For<IDisposable>();
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveApiKeyByHash")
+            .Returns(keyLookup);
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveCreatorSecurity")
+            .Returns(creatorLookup);
+        elevation
+            .Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
+            )
+            .Returns(permissionLookup);
+        elevation
+            .Begin(RlsElevationReason.BackgroundJob, Arg.Any<string>())
+            .Returns(_ => Substitute.For<IDisposable>());
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -824,9 +840,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            httpCtx.RequestServices = services;
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
             elevation
@@ -847,7 +862,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     RlsElevationReason.PreAuthLookup,
                     "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
                 );
-            disp.Received(3).Dispose();
+            keyLookup.Received(1).Dispose();
+            creatorLookup.Received(1).Dispose();
+            permissionLookup.Received(1).Dispose();
         }
     }
 
@@ -1164,7 +1181,6 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     private static async Task<(
         SqlServerIntegrationsDbContext Db,
         ServiceProvider Services,
-        ICacheService Cache,
         IAdminPermissionCache PermCache
     )> CreateApiKeyTestContextAsync(
         Guid tenantId,
@@ -1205,17 +1221,20 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var serviceCollection = new ServiceCollection();
         configureServices?.Invoke(serviceCollection);
 
-        return (
-            db,
-            serviceCollection.BuildServiceProvider(),
-            Substitute.For<ICacheService>(),
-            Substitute.For<IAdminPermissionCache>()
-        );
+        var permCache = Substitute.For<IAdminPermissionCache>();
+        serviceCollection.AddSingleton<IntegrationsDbContext>(db);
+        serviceCollection.AddSingleton(Substitute.For<ICacheService>());
+        serviceCollection.AddSingleton(permCache);
+        return (db, serviceCollection.BuildServiceProvider(), permCache);
     }
 
-    private static DefaultHttpContext CreateApiKeyHttpContext(string rawKey)
+    private static DefaultHttpContext CreateApiKeyHttpContext(
+        string rawKey,
+        IServiceProvider services
+    )
     {
-        var httpCtx = new DefaultHttpContext();
+        var httpCtx = new DefaultHttpContext { RequestServices = services };
+
         httpCtx.Request.Method = HttpMethods.Get;
         httpCtx.Request.Path = "/api/v1/crm/leads";
         httpCtx.Request.Headers["X-API-Key"] = rawKey;
