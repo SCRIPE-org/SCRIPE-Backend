@@ -22,11 +22,24 @@ public record UpdateDataInventoryRequest(
     string EntityName,
     string FieldName,
     string DataCategory,
-    string? Description,
-    bool IsErasable,
-    bool IsExportable,
+    bool? IsErasable,
+    bool? IsExportable,
     string LegalBasis
 )
 {
+    // An absent description keeps the current text. An explicit null clears it.
+    public string? Description
+    {
+        get;
+        init
+        {
+            field = value;
+            DescriptionSpecified = true;
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool DescriptionSpecified { get; private init; }
+
     public byte[]? RowVersion { get; set; }
 }
