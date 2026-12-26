@@ -473,16 +473,29 @@ public sealed class GetAppSubmissionByIdQueryHandler(
         if (s is null)
             return Result.Failure<AppSubmissionResponse>(Error.NotFound("Submission not found"));
 
-        var ownerTenantId = s.AppListing?.DeveloperProfile?.TenantId;
-        if (!ownerTenantId.HasValue && s.AppListing is { } listing)
-            ownerTenantId = (await devRepo.GetByIdAsync(listing.DeveloperProfileId, ct))?.TenantId;
-
-        if (
-            !ownerTenantId.HasValue
-            || !MarketplaceTenantScope.CanAccessTenant(currentUser, ownerTenantId.Value)
-        )
+        // Avoid joining or querying StrictTenant DeveloperProfile under platform scope
+        // (CurrentTenantId == null), where EF tenant filters and DB-RLS intentionally hide it.
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue)
         {
-            return Result.Failure<AppSubmissionResponse>(Error.NotFound("Submission not found"));
+            if (!currentUser.IsSystemProtectedAdmin)
+                return Result.Failure<AppSubmissionResponse>(
+                    Error.NotFound("Submission not found")
+                );
+        }
+        else
+        {
+            var callerProfile = await devRepo.GetByTenantIdAsync(callerTenantId.Value, ct);
+            if (
+                callerProfile is null
+                || s.AppListing is null
+                || callerProfile.Id != s.AppListing.DeveloperProfileId
+            )
+            {
+                return Result.Failure<AppSubmissionResponse>(
+                    Error.NotFound("Submission not found")
+                );
+            }
         }
 
         return Result.Success(

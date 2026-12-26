@@ -53,7 +53,8 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Create a new marketplace category</summary>
     [HttpPost]
-    [PermissionRequired("applistings.create")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
+    [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -80,7 +81,8 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Update an existing category</summary>
     [HttpPut("{id}")]
-    [PermissionRequired("applistings.update")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
+    [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -113,7 +115,8 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Delete a category</summary>
     [HttpDelete("{id}")]
-    [PermissionRequired("applistings.delete")]
+    [Authorize(Policy = "PlatformAdminPolicy")]
+    [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

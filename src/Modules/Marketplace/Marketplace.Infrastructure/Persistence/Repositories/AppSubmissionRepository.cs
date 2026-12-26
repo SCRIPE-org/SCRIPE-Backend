@@ -26,8 +26,7 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
     )
     {
         return await AsQueryable()
-            .Include(s => s.AppListing!)
-                .ThenInclude(l => l.DeveloperProfile)
+            .Include(s => s.AppListing)
             .Include(s => s.ReviewTask)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
     }
