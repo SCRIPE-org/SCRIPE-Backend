@@ -76,7 +76,7 @@
     <PackageVersion Include="NCrontab.Signed" Version="3.4.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-    <PackageVersion Include="NSubstitute" Version="6.0.0" />
+    <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="OpenIddict.Abstractions" Version="7.7.0" />
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.7.0" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.7.0" />
