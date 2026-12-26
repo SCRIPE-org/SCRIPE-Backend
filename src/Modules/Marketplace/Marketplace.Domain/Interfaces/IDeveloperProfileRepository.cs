@@ -24,12 +24,14 @@ public interface IDeveloperProfileRepository : IRepository<DeveloperProfile, Gui
     /// <param name="page">1-based page number.</param>
     /// <param name="pageSize">Maximum items per page.</param>
     /// <param name="search">Optional search across developer name and email.</param>
+    /// <param name="tenantId">Optional tenant filter for tenant-scoped queries.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching profiles and total count for pagination.</returns>
     Task<(List<DeveloperProfile> Items, int Total)> GetPagedAsync(
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? tenantId = null
     );
 }

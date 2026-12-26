@@ -1,5 +1,6 @@
 // FILE-EXCEPTION: file length
 using Core.Application.Events;
+using Marketplace.Application.Services;
 using Marketplace.Domain.Events;
 
 namespace Marketplace.Application.Commands;
@@ -65,10 +66,11 @@ public sealed class RegisterDeveloperProfileCommandHandler(
 /// </summary>
 public sealed class UpdateDeveloperProfileCommandHandler(
     IDeveloperProfileRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UpdateDeveloperProfileCommand, Result<bool>>
 {
-    /// <summary>Loads the profile by ID, applies field updates, and persists.</summary>
+    /// <summary>Loads the profile by ID, verifies tenant ownership (D4 NotFound), applies field updates, and persists.</summary>
     public async Task<Result<bool>> Handle(
         UpdateDeveloperProfileCommand request,
         CancellationToken ct
@@ -76,6 +78,10 @@ public sealed class UpdateDeveloperProfileCommandHandler(
     {
         var profile = await repo.GetByIdAsync(request.Id, ct);
         if (profile is null)
+            return Result.Failure<bool>(Error.NotFound("Developer profile not found"));
+
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue || profile.TenantId != callerTenantId.Value)
             return Result.Failure<bool>(Error.NotFound("Developer profile not found"));
 
         profile.DeveloperName = request.DeveloperName;
@@ -559,16 +565,26 @@ public sealed class SubmitAppForReviewCommandHandler(
     IAppListingRepository listingRepo,
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     ISecurityScanService securityScanner,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<SubmitAppForReviewCommand, Result<Guid>>
 {
-    /// <summary>Creates submission + review task atomically in a single transaction.</summary>
+    /// <summary>Verifies listing ownership (D4 NotFound), then creates submission + review task atomically.</summary>
     public async Task<Result<Guid>> Handle(SubmitAppForReviewCommand request, CancellationToken ct)
     {
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
         if (listing is null)
+            return Result.Failure<Guid>(Error.NotFound("App listing not found"));
+
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue)
+            return Result.Failure<Guid>(Error.NotFound("App listing not found"));
+
+        var callerProfile = await devRepo.GetByTenantIdAsync(callerTenantId.Value, ct);
+        if (callerProfile is null || callerProfile.Id != listing.DeveloperProfileId)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
         var existingPending = await submissionRepo.GetPendingByListingAsync(
