@@ -66,31 +66,30 @@ public sealed class EntityReferenceCleanupService(
 
         if (context.Database.IsRelational())
         {
-            customFieldValuesCleared = await context
-                .CustomFieldValues.IgnoreQueryFilters()
-                .Where(v =>
-                    v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
-                )
-                .ExecuteUpdateAsync(
-                    setters =>
-                        setters
-                            .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
-                            .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
-                    ct
+            if (context.Database.CurrentTransaction is not null)
+            {
+                (customFieldValuesCleared, entityFieldValuesCleared) =
+                    await ExecuteRelationalClearAsync(entityTypeKey, entityId, ct);
+            }
+            else
+            {
+                var strategy = context.Database.CreateExecutionStrategy();
+                (customFieldValuesCleared, entityFieldValuesCleared) = await strategy.ExecuteAsync(
+                    async () =>
+                    {
+                        await using var transaction = await context.Database.BeginTransactionAsync(
+                            ct
+                        );
+                        var cleared = await ExecuteRelationalClearAsync(
+                            entityTypeKey,
+                            entityId,
+                            ct
+                        );
+                        await transaction.CommitAsync(ct);
+                        return cleared;
+                    }
                 );
-
-            entityFieldValuesCleared = await context
-                .EntityFieldValues.IgnoreQueryFilters()
-                .Where(v =>
-                    v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
-                )
-                .ExecuteUpdateAsync(
-                    setters =>
-                        setters
-                            .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
-                            .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
-                    ct
-                );
+            }
         }
         else
         {
@@ -156,5 +155,39 @@ public sealed class EntityReferenceCleanupService(
         );
 
         return result;
+    }
+
+    private async Task<(
+        int CustomFieldValuesCleared,
+        int EntityFieldValuesCleared
+    )> ExecuteRelationalClearAsync(string entityTypeKey, Guid entityId, CancellationToken ct)
+    {
+        var customFieldValuesCleared = await context
+            .CustomFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
+                        .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
+                ct
+            );
+
+        var entityFieldValuesCleared = await context
+            .EntityFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
+                        .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
+                ct
+            );
+
+        return (customFieldValuesCleared, entityFieldValuesCleared);
     }
 }
