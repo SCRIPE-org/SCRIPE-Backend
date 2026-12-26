@@ -68,7 +68,7 @@ namespace AuthorizationGates.Tests;
 /// and the handler was restored and confirmed GREEN again.
 /// </para>
 /// </summary>
-public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
+public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 

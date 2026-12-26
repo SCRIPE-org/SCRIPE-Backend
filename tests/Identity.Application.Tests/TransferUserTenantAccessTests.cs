@@ -11,7 +11,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests;
 
-public sealed class TransferAdminTenantAccessTests
+public sealed class TransferUserTenantAccessTests
 {
     private static readonly Guid AdminId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid SourceTenantId = Guid.Parse(
@@ -27,7 +27,13 @@ public sealed class TransferAdminTenantAccessTests
         var admins = Substitute.For<IUserRepository>();
         admins
             .GetByIdIgnoreFiltersAsync(AdminId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = AdminId, TenantId = SourceTenantId });
+            .Returns(
+                new global::Identity.Domain.Entities.User
+                {
+                    Id = AdminId,
+                    TenantId = SourceTenantId,
+                }
+            );
         var tenants = Substitute.For<ITenantRepository>();
         var roles = Substitute.For<IRoleRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
