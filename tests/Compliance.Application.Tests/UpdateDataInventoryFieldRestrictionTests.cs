@@ -7,6 +7,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Services;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -14,17 +15,7 @@ using Xunit;
 namespace Compliance.Application.Tests;
 
 /// <summary>
-/// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateDataInventoryCommand"/> for the "compliancedatainventory" resource -- Wave 3
-/// of <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>.
-///
-/// Wires the real behavior in front of the real
-/// <see cref="UpdateDataInventoryCommandHandler.Handle"/> as the pipeline's <c>next</c> delegate
-/// -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own infra dependencies are
-/// mocked, so a rejection here means the handler genuinely never ran and the item genuinely never
-/// changed. The caller is set up as the item's own tenant so every case exercises the FLS
-/// mechanism itself, not the unrelated tenant-ownership guard already covered by
-/// <c>UpdateDataInventoryCommandHandlerTests</c>.
+/// Exercises data inventory restrictions with the actual resolver and tenant-scoped handler.
 /// </summary>
 public sealed class UpdateDataInventoryFieldRestrictionTests
 {
@@ -33,8 +24,7 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         Substitute.For<IDataInventoryRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
-        Substitute.For<IRestrictedFieldsResolver>();
+    private readonly Dictionary<string, List<string>> _restrictions = new();
 
     private readonly UpdateDataInventoryCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
@@ -51,6 +41,7 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
     {
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
         _currentUser.TenantId.Returns(TenantId);
+        _currentUser.RestrictedFields.Returns(_restrictions);
 
         _item = new DataInventoryItem
         {
@@ -66,17 +57,9 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         _handler = new UpdateDataInventoryCommandHandler(_unitOfWork, _repository, _currentUser);
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateDataInventoryCommand, Result>(
-            _restrictedFieldsResolver,
+            new RestrictedFieldsResolver(_currentUser),
             _l
         );
-    }
-
-    private void SetRestrictedFields(string resource, params string[] fields)
-    {
-        var set = new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
-        _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(set));
     }
 
     private Task<Result> RunThroughBehavior(UpdateDataInventoryCommand command) =>
@@ -89,11 +72,14 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
     private static UpdateDataInventoryCommand Command(string? description) =>
         new(ItemId, "Identity", "User", "Email", "PII", description, true, true, "Consent");
 
-    // (a) Description restricted, real value sent -> Forbidden, item unchanged, no save.
-    [Fact]
-    public async Task Handle_DescriptionRestricted_RealValueSent_ReturnsForbidden_AndLeavesItemUnchanged()
+    [Theory]
+    [InlineData("compliance_data_inventory", "Description")]
+    [InlineData("ComplianceDataInventory", "Description")]
+    [InlineData("compliance_data_inventory", "DataCategory")]
+    [InlineData("compliance_data_inventory", "Category")]
+    public async Task RestrictedInventory_RefusesTextBeforeMutation(string key, string field)
     {
-        SetRestrictedFields("compliancedatainventory", "Description");
+        _restrictions[key] = [field];
 
         var result = await RunThroughBehavior(Command(description: "attacker description"));
 
@@ -109,8 +95,6 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
     [Fact]
     public async Task Handle_DescriptionNotRestricted_RealValueSent_UpdatesDescription()
     {
-        SetRestrictedFields("compliancedatainventory"); // nothing restricted
-
         var result = await RunThroughBehavior(Command(description: "new description"));
 
         result.ShouldBeSuccess();
@@ -122,8 +106,7 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
     [Fact]
     public async Task Handle_RestrictionOnDifferentResourceKey_DoesNotAffectDataInventoryWrite()
     {
-        SetRestrictedFields("someOtherResource", "Description");
-        SetRestrictedFields("compliancedatainventory"); // this resource itself has nothing restricted
+        _restrictions["someOtherResource"] = ["Description"];
 
         var result = await RunThroughBehavior(Command(description: "new description"));
 
@@ -132,18 +115,87 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // (d) Description restricted, request OMITS Description (sends null) -> passthrough, not
-    // rejected -- null is the CLR default, indistinguishable from "not sent" by this mechanism.
-    // Documented limitation: the handler's own unconditional assignment still clears the field.
-    [Fact]
-    public async Task Handle_DescriptionRestricted_RequestOmitsDescription_PassesThrough_ButClearsField()
+    [Theory]
+    [InlineData("compliance_data_inventory")]
+    [InlineData("compliancedatainventory")]
+    public async Task RestrictedDescription_OmissionKeepsExistingText(string resource)
     {
-        SetRestrictedFields("compliancedatainventory", "Description");
-
-        var result = await RunThroughBehavior(Command(description: null));
-
-        result.ShouldBeSuccess();
-        _item.Description.Should().BeNull();
+        _restrictions[resource] = ["Description"];
+        (await RunThroughBehavior(Command(null))).ShouldBeSuccess();
+        _item.Description.Should().Be(OriginalDescription);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UnrestrictedDescription_NullStillClearsText()
+    {
+        (await RunThroughBehavior(Command(null))).ShouldBeSuccess();
+        _item.Description.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("IsIncludedInExport", true)]
+    [InlineData("IsExportable", false)]
+    [InlineData("IsAnonymizedOnErasure", true)]
+    [InlineData("IsErasable", false)]
+    public async Task RestrictedFlags_RejectChangesInBothDirections(string field, bool initial)
+    {
+        _restrictions["compliance_data_inventory"] = [field];
+        _item.IsIncludedInExport = initial;
+        _item.IsAnonymizedOnErasure = initial;
+        var command = Command("changed") with { IsErasable = !initial, IsExportable = !initial };
+
+        (await RunThroughBehavior(command)).ShouldBeFailure(ErrorCodes.FieldRestricted);
+
+        _item.Description.Should().Be(OriginalDescription);
+        _item.IsIncludedInExport.Should().Be(initial);
+        _item.IsAnonymizedOnErasure.Should().Be(initial);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RestrictedFlags_AllowUnchangedValuesWhileEditingAnotherField()
+    {
+        _restrictions["compliancedatainventory"] = ["IsErasable", "IsIncludedInExport"];
+        _item.IsIncludedInExport = true;
+        _item.IsAnonymizedOnErasure = true;
+
+        (await RunThroughBehavior(Command("new"))).ShouldBeSuccess();
+        _item.Description.Should().Be("new");
+    }
+
+    [Theory]
+    [InlineData("DataCategory", true)]
+    [InlineData("IsIncludedInExport", false)]
+    [InlineData("IsErasable", true)]
+    [InlineData("Description", true)]
+    public async Task RestrictedInventory_CreationRefusesProtectedInputs(string field, bool flag)
+    {
+        _restrictions["compliance_data_inventory"] = [field];
+        var handler = new CreateDataInventoryCommandHandler(_unitOfWork, _repository, _currentUser);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            CreateDataInventoryCommand,
+            Result<Guid>
+        >(new RestrictedFieldsResolver(_currentUser), _l);
+        var command = new CreateDataInventoryCommand(
+            TenantId,
+            "Identity",
+            "User",
+            "Email",
+            "PII",
+            "text",
+            flag,
+            flag,
+            "Consent"
+        );
+
+        var result = await behavior.Handle(
+            command,
+            () => handler.Handle(command, default),
+            default
+        );
+
+        result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

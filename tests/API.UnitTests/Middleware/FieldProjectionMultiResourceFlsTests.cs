@@ -73,6 +73,34 @@ public sealed class FieldProjectionMultiResourceFlsTests
     }
 
     [Fact]
+    public async Task Inventory_ProjectsBothNamesWithoutAffectingOtherResources()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>
+            {
+                ["compliance_data_inventory"] = ["DataCategory", "IsExportable"],
+                ["ComplianceDataInventory"] = ["IsAnonymizedOnErasure"],
+                ["compliance_dsr"] = ["SubjectEmail"],
+            }
+        );
+
+        var resolver = new Core.Application.Services.RestrictedFieldsResolver(user);
+        var fields = await resolver.GetRestrictedFieldsAsync("compliance_data_inventory");
+        fields
+            .SetEquals([
+                "DataCategory",
+                "Category",
+                "IsExportable",
+                "IsIncludedInExport",
+                "IsAnonymizedOnErasure",
+                "IsErasable",
+            ])
+            .Should()
+            .BeTrue();
+    }
+
+    [Fact]
     public void ResolveAll_ReturnsEveryDistinctPermissionResource_WithoutDroppingRestrictions()
     {
         var context = new DefaultHttpContext();

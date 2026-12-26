@@ -2,6 +2,8 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Services;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -48,11 +50,32 @@ public sealed class UpdateDataInventoryCommandHandler(
             );
         }
 
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        // Compare actual flag changes, including true to false, before mutating any field.
+        if (
+            (request.Description is not null && fields.Contains(nameof(request.Description)))
+            || (
+                fields.Contains(nameof(request.IsErasable))
+                && item.IsAnonymizedOnErasure != request.IsErasable
+            )
+            || (
+                fields.Contains(nameof(request.IsExportable))
+                && item.IsIncludedInExport != request.IsExportable
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.FieldRestricted,
+                "Write access denied for restricted fields on compliance_data_inventory."
+            );
+        }
+
         item.ModuleName = request.ModuleName;
         item.EntityName = request.EntityName;
         item.FieldName = request.FieldName;
         item.DataCategory = request.Category;
-        item.Description = request.Description;
+        if (!fields.Contains(nameof(request.Description)))
+            item.Description = request.Description;
         item.IsAnonymizedOnErasure = request.IsErasable;
         item.IsIncludedInExport = request.IsExportable;
         item.LegalBasis = request.LegalBasis;

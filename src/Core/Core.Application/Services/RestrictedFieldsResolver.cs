@@ -46,6 +46,19 @@ public class RestrictedFieldsResolver(ICurrentUser currentUser) : IRestrictedFie
                 fields.Add("Notes");
             }
         }
+        else if (IsInventory(resource))
+        {
+            foreach (var entry in policies)
+            {
+                if (IsInventory(entry.Key))
+                    fields.UnionWith(entry.Value);
+            }
+
+            // The inventory edit DTO and the read model expose different names.
+            IncludeBoth(fields, "Category", "DataCategory");
+            IncludeBoth(fields, "IsErasable", "IsAnonymizedOnErasure");
+            IncludeBoth(fields, "IsExportable", "IsIncludedInExport");
+        }
         else if (policies.TryGetValue(resource, out var exact))
         {
             fields.UnionWith(exact);
@@ -61,6 +74,19 @@ public class RestrictedFieldsResolver(ICurrentUser currentUser) : IRestrictedFie
 
         return fields;
     }
+
+    private static void IncludeBoth(HashSet<string> fields, string input, string output)
+    {
+        if (fields.Contains(input) || fields.Contains(output))
+        {
+            fields.Add(input);
+            fields.Add(output);
+        }
+    }
+
+    private static bool IsInventory(string key) =>
+        string.Equals(key, "compliance_data_inventory", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(key, "compliancedatainventory", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDsr(string key) =>
         string.Equals(key, "compliance_dsr", StringComparison.OrdinalIgnoreCase)
