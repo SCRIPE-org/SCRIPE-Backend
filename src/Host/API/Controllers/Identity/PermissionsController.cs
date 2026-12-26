@@ -151,58 +151,58 @@ public sealed class PermissionsController : ControllerBase
         return Ok(ids);
     }
 
-    /// <summary>Internal service endpoint retrieving cached permissions for an administrator.</summary>
-    [HttpGet("internal/admin/{adminId}/permissions")]
+    /// <summary>Internal service endpoint retrieving cached permissions for an operational user.</summary>
+    [HttpGet("internal/user/{userId}/permissions")]
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetAdminPermissions(Guid adminId, CancellationToken ct)
+    public async Task<IActionResult> GetUserPermissions(Guid userId, CancellationToken ct)
     {
-        var permissions = await _permissionCache.GetPermissionsAsync(adminId, ct);
+        var permissions = await _permissionCache.GetPermissionsAsync(userId, ct);
         return Ok(permissions);
     }
 
-    /// <summary>Internal service endpoint retrieving cached role codes for an administrator.</summary>
-    [HttpGet("internal/admin/{adminId}/roles")]
+    /// <summary>Internal service endpoint retrieving cached role codes for an operational user.</summary>
+    [HttpGet("internal/user/{userId}/roles")]
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetAdminRoles(Guid adminId, CancellationToken ct)
+    public async Task<IActionResult> GetUserRoles(Guid userId, CancellationToken ct)
     {
-        var roles = await _permissionCache.GetRolesAsync(adminId, ct);
+        var roles = await _permissionCache.GetRolesAsync(userId, ct);
         return Ok(roles);
     }
 
-    /// <summary>Internal service endpoint retrieving restricted fields for an administrator.</summary>
-    [HttpGet("internal/admin/{adminId}/restricted-fields")]
+    /// <summary>Internal service endpoint retrieving restricted fields for an operational user.</summary>
+    [HttpGet("internal/user/{userId}/restricted-fields")]
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetAdminRestrictedFields(Guid adminId, CancellationToken ct)
+    public async Task<IActionResult> GetUserRestrictedFields(Guid userId, CancellationToken ct)
     {
-        var fields = await _permissionCache.GetRestrictedFieldsAsync(adminId, ct);
+        var fields = await _permissionCache.GetRestrictedFieldsAsync(userId, ct);
         return Ok(fields);
     }
 
-    /// <summary>Internal service endpoint retrieving permission scope overrides for an administrator.</summary>
-    [HttpGet("internal/admin/{adminId}/permission-scopes")]
+    /// <summary>Internal service endpoint retrieving permission scope overrides for an operational user.</summary>
+    [HttpGet("internal/user/{userId}/permission-scopes")]
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetAdminPermissionScopes(Guid adminId, CancellationToken ct)
+    public async Task<IActionResult> GetUserPermissionScopes(Guid userId, CancellationToken ct)
     {
-        var scopes = await _permissionCache.GetPermissionScopesAsync(adminId, ct);
+        var scopes = await _permissionCache.GetPermissionScopesAsync(userId, ct);
         return Ok(scopes);
     }
 
-    /// <summary>Internal service endpoint checking whether an administrator is system-protected.</summary>
-    [HttpGet("internal/admin/{adminId}/is-system-protected")]
+    /// <summary>Internal service endpoint checking whether an operational user is system-protected.</summary>
+    [HttpGet("internal/user/{userId}/is-system-protected")]
     [AllowAnonymous]
     [InternalServiceOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
-    public async Task<IActionResult> GetAdminIsSystemProtected(Guid adminId, CancellationToken ct)
+    public async Task<IActionResult> GetUserIsSystemProtected(Guid userId, CancellationToken ct)
     {
-        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(adminId, ct);
+        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(userId, ct);
         return Ok(isProtected);
     }
 

@@ -55,7 +55,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 OwningModule = "Contacts",
                 DisplayNameEn = "Person",
                 DisplayNameAr = "شخص",
-                PermissionResource = "parties",
+                PermissionResource = "contacts",
                 HasFrontendScreen = true,
                 CreatedAt = utcNow,
             },
@@ -721,21 +721,21 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         // Omar Farouk (Athlete at Ahly)
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AthleteOmarPartyId,
+            DevSeedConstants.AthleteOmarContactId,
             "contacts.person",
             "jersey_number",
             v => v.ValueNumber = 10
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AthleteOmarPartyId,
+            DevSeedConstants.AthleteOmarContactId,
             "contacts.person",
             "playing_position",
             v => v.ValueText = "Forward"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AthleteOmarPartyId,
+            DevSeedConstants.AthleteOmarContactId,
             "contacts.person",
             "emergency_contact_phone",
             v => v.ValueText = "+201009876543"
@@ -744,14 +744,14 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
         // Captain Tarek (Coach at Ahly & City)
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.CoachTarekPartyId,
+            DevSeedConstants.CoachTarekContactId,
             "contacts.person",
             "playing_position",
             v => v.ValueText = "Midfielder"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.CoachTarekPartyId,
+            DevSeedConstants.CoachTarekContactId,
             "contacts.person",
             "emergency_contact_phone",
             v => v.ValueText = "+201001122334"

@@ -1,29 +1,29 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRelationshipsQuery
+/// Handler for GetContactRelationshipsQuery
 /// </summary>
-public sealed class GetPartyRelationshipsQueryHandler
+public sealed class GetContactRelationshipsQueryHandler
     : IRequestHandler<
-        GetPartyRelationshipsQuery,
-        Result<PagedResult<PartyRelationshipListResponse>>
+        GetContactRelationshipsQuery,
+        Result<PagedResult<ContactRelationshipListResponse>>
     >
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
-    public GetPartyRelationshipsQueryHandler(
-        IPartyRelationshipRepository repository,
+    public GetContactRelationshipsQueryHandler(
+        IContactRelationshipRepository repository,
         SecureIdMapper ids,
         ICurrentUser currentUser
     )
@@ -33,8 +33,8 @@ public sealed class GetPartyRelationshipsQueryHandler
         _currentUser = currentUser;
     }
 
-    public async Task<Result<PagedResult<PartyRelationshipListResponse>>> Handle(
-        GetPartyRelationshipsQuery request,
+    public async Task<Result<PagedResult<ContactRelationshipListResponse>>> Handle(
+        GetContactRelationshipsQuery request,
         CancellationToken ct
     )
     {
@@ -62,7 +62,7 @@ public sealed class GetPartyRelationshipsQueryHandler
             );
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
-        return new PagedResult<PartyRelationshipListResponse>(
+        return new PagedResult<ContactRelationshipListResponse>(
             dtos,
             totalCount,
             request.Page,

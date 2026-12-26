@@ -35,16 +35,16 @@ public sealed class TeamMembershipScopeChangedEventHandler
         var @event = notification.Event;
         if (
             _scopeCacheStamp is not null
-            && @event.AdminId != Guid.Empty
+            && @event.UserId != Guid.Empty
             && @event.TenantId != Guid.Empty
         )
         {
-            await _scopeCacheStamp.BumpAsync(@event.AdminId, @event.TenantId, ct);
+            await _scopeCacheStamp.BumpAsync(@event.UserId, @event.TenantId, ct);
         }
 
-        if (_navCacheStampService is not null && @event.AdminId != Guid.Empty)
+        if (_navCacheStampService is not null && @event.UserId != Guid.Empty)
         {
-            await _navCacheStampService.BumpUserAsync(@event.AdminId, ct);
+            await _navCacheStampService.BumpUserAsync(@event.UserId, ct);
         }
     }
 }

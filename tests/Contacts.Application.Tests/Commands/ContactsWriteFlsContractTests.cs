@@ -1,10 +1,10 @@
-using Core.Application.Abstractions;
 using Contacts.Application.Commands;
+using Core.Application.Abstractions;
 using Xunit;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class PartyKernelWriteFlsContractTests
+public sealed class ContactsWriteFlsContractTests
 {
     [Fact]
     public void Atomic_organization_create_uses_the_endpoint_fls_resource()
@@ -27,14 +27,14 @@ public sealed class PartyKernelWriteFlsContractTests
             typeof(UpdateContactCommand),
             typeof(CreateOrganizationCommand),
             typeof(CreatePersonCommand),
-            typeof(CreatePartyOrganizationCommand),
-            typeof(UpdatePartyOrganizationCommand),
-            typeof(CreatePartyPersonCommand),
-            typeof(UpdatePartyPersonCommand),
-            typeof(CreatePartyRelationshipCommand),
-            typeof(UpdatePartyRelationshipCommand),
-            typeof(CreatePartyRoleCommand),
-            typeof(UpdatePartyRoleCommand),
+            typeof(CreateOrganizationProfileCommand),
+            typeof(UpdateOrganizationProfileCommand),
+            typeof(CreatePersonProfileCommand),
+            typeof(UpdatePersonProfileCommand),
+            typeof(CreateContactRelationshipCommand),
+            typeof(UpdateContactRelationshipCommand),
+            typeof(CreateContactRoleCommand),
+            typeof(UpdateContactRoleCommand),
         };
 
         var missingMarker = writeCommands

@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 /// Completes an SSO login for the workspace the user picked. The single-use ticket created by
 /// <see cref="ProcessOidcCallbackCommandHandler"/> or <see cref="AuthenticateExternalSamlUserCommandHandler"/>
 /// binds the exact admin set, provider, subject and MFA facts; the selected tenant can only be one of
-/// those admins, and the shared <see cref="IExternalAdminSessionService"/> applies lockout / suspension / hybrid MFA.
+/// those admins, and the shared <see cref="IExternalUserSessionService"/> applies lockout / suspension / hybrid MFA.
 /// </summary>
 public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>
@@ -26,7 +26,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IUserRepository _adminRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IExternalAdminSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _adminSessionService;
     private readonly ILocalizer _l;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly IIdentityUnitOfWork? _unitOfWork;
@@ -46,7 +46,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         IIdEncryptionService idEncryption,
         IUserRepository adminRepository,
         IExternalLoginRepository externalLoginRepository,
-        IExternalAdminSessionService adminSessionService,
+        IExternalUserSessionService adminSessionService,
         ILocalizer localizer,
         ITenantDomainRepository? tenantDomainRepository = null,
         IIdentityUnitOfWork? unitOfWork = null,

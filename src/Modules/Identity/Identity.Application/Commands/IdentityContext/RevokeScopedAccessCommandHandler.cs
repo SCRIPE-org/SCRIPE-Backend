@@ -108,7 +108,7 @@ public sealed class RevokeScopedAccessCommandHandler
                     "identity_context.scopes_manage",
                     ct
                 );
-                if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                if (!UserMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
                 }

@@ -70,7 +70,7 @@ public sealed class UpdateCustomerAccountCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The user record was modified by another operation. Please refresh and retry."
+                    ? "The customer account record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
@@ -118,7 +118,7 @@ public sealed class UpdateCustomerAccountCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The user record was modified by another operation. Please refresh and retry."
+                    ? "The customer account record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }

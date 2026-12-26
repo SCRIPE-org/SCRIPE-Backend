@@ -21,7 +21,7 @@ public sealed class BeginPasskeyRegistrationHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IUserRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -37,7 +37,7 @@ public sealed class BeginPasskeyRegistrationHandler
     public BeginPasskeyRegistrationHandler(
         ICurrentUser currentUser,
         IUserRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,

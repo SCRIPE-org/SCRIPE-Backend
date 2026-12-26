@@ -2,8 +2,8 @@ using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Entities;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -123,7 +123,7 @@ public sealed partial class ForceChangePasswordCommandHandler
             tokenData.TenantId,
             tokenData.HierarchyPath,
             mustChangePassword: false,
-            impersonatorAdminId: null,
+            impersonatorUserId: null,
             requireMfaEnrollment: requireMfaEnrollment,
             issuedAtUtc: issuedAtOffset
         );

@@ -211,7 +211,7 @@ public sealed partial class UserAuthController
 
     /// <summary>
     /// Stop impersonation and restore the original admin session.
-    /// The current refresh token's ImpersonatorAdminId is used to identify the original admin.
+    /// The current refresh token's ImpersonatorUserId is used to identify the original admin.
     /// Returns new TokenResponse for the original admin.
     /// </summary>
     [HttpPost("stop-impersonation")]

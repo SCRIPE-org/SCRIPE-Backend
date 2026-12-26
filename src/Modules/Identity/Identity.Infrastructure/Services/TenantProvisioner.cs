@@ -110,7 +110,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         return new TenantProvisionResult(
             TenantId: r.TenantId,
-            AdminId: r.AdminId,
+            AdminId: r.UserId,
             AdminUsername: r.AdminUsername,
             AdminEmail: r.AdminEmail,
             AccountSetupUrl: r.AccountSetupUrl,

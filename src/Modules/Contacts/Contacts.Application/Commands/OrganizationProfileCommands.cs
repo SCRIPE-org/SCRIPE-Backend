@@ -8,12 +8,11 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new organizationProfile
 /// </summary>
-public sealed record CreatePartyOrganizationCommand(Guid ContactId, string LegalName, string? TaxId)
-    : ICommand<Guid>,
-        IInvalidatesCache,
-        IRequireFeature,
-        IBlanketRestrictedWrite,
-        IIdempotentCommand
+public sealed record CreateOrganizationProfileCommand(
+    Guid ContactId,
+    string LegalName,
+    string? TaxId
+) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Contacts.Enabled";
@@ -24,7 +23,7 @@ public sealed record CreatePartyOrganizationCommand(Guid ContactId, string Legal
 /// <summary>
 /// Update an existing organizationProfile
 /// </summary>
-public sealed record UpdatePartyOrganizationCommand(
+public sealed record UpdateOrganizationProfileCommand(
     Guid Id,
     Guid ContactId,
     string LegalName,
@@ -66,7 +65,7 @@ public sealed record UpdateOrganizationCommand(
 /// <summary>
 /// Delete a organizationProfile (soft delete)
 /// </summary>
-public sealed record DeletePartyOrganizationCommand(Guid Id)
+public sealed record DeleteOrganizationProfileCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

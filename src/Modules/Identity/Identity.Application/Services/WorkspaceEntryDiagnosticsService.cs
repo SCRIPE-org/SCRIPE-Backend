@@ -80,7 +80,7 @@ public sealed class WorkspaceEntryDiagnosticsService : IWorkspaceEntryDiagnostic
                 continue;
             }
 
-            var resolved = AdminLandingResolutionService.ComputeWorkspaceEntry(
+            var resolved = UserLandingResolutionService.ComputeWorkspaceEntry(
                 wsEval,
                 evaluation,
                 hasTenantContext,

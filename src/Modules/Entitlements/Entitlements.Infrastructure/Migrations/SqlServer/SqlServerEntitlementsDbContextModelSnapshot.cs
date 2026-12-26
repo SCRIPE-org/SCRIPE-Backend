@@ -171,9 +171,9 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AdminId");
+                        .HasColumnName("UserId");
 
                     b.Property<string>("Cadence")
                         .IsRequired()
@@ -252,7 +252,7 @@ namespace Entitlements.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AdminId")
+                    b.HasIndex("UserId")
                         .IsUnique();
 
                     b.HasIndex("Cadence");

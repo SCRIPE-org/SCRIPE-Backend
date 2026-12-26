@@ -46,7 +46,7 @@ Read-only baseline inspection of live Supabase `SCRIPE-Platform` (`rtpucujpmkkxb
 | 14 | `integrations` | `IntegrationsDbContext` | `false` | `USAGE` + DML + sequences | Tier A / B1 / C / E |
 | 15 | `media` | `MediaDbContext` | `false` | `USAGE` + DML + sequences | Tier A / B1 / E |
 | 16 | `organizationcore` | `OrganizationCoreDbContext` | `false` | `USAGE` + DML + sequences | Tier A / C |
-| 17 | `partykernel` | `PartyKernelDbContext` | `false` | `USAGE` + DML + sequences | Tier A / C |
+| 17 | `partykernel` | `ContactsDbContext` | `false` | `USAGE` + DML + sequences | Tier A / C |
 | 18 | `sportscore` | `SportsCoreDbContext` | `false` | `USAGE` + DML + sequences | Tier A / D (`Sports`, `Disciplines` global catalog) |
 | 19 | `academy` | `AcademyDbContext` | `false` | `USAGE` + DML + sequences | Tier A / C / E (public athlete card lookup via scoped elevation) |
 | 20 | `venue` | `VenueDbContext` | `false` | `USAGE` + DML + sequences | Tier A / C / E (guest booking token lookup via scoped elevation) |

@@ -1,29 +1,29 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class CreatePartyRelationshipCommandHandlerTests
+public sealed class CreateContactRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly CreatePartyRelationshipCommandHandler _handler;
+    private readonly CreateContactRelationshipCommandHandler _handler;
 
-    public CreatePartyRelationshipCommandHandlerTests()
+    public CreateContactRelationshipCommandHandlerTests()
     {
         // Default: an authenticated caller has a tenant context, so existing tests below that
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
@@ -39,7 +39,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
                 Id = callInfo.Arg<Guid>(),
                 TenantId = _currentUser.TenantId,
             });
-        _handler = new CreatePartyRelationshipCommandHandler(
+        _handler = new CreateContactRelationshipCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -56,10 +56,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
             Arg.Do<Entity>(entity => captured = entity),
             Arg.Any<CancellationToken>()
         );
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -78,10 +78,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.EmergencyContact,
+            ContactRelationshipType.EmergencyContact,
             DateTime.UtcNow,
             DateTime.UtcNow.AddYears(1)
         );
@@ -102,10 +102,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // zero existence/tenant check.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -131,10 +131,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // independent of the target side.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -158,10 +158,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // caused specifically by the target party check, independent of the source side.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -185,10 +185,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // it surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -211,10 +211,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // Gap: nothing previously stopped a party from being recorded in a relationship with
         // itself.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             contactId,
             contactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -238,10 +238,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -261,10 +261,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
     {
         _currentUser.TenantId.Returns(Guid.Empty);
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -305,10 +305,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns(targetParty);
 
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -347,10 +347,10 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns(targetParty);
 
-        var command = new CreatePartyRelationshipCommand(
+        var command = new CreateContactRelationshipCommand(
             sourceContactId,
             targetContactId,
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );

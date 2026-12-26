@@ -132,7 +132,7 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public Guid? ImpersonatorAdminId
+    public Guid? ImpersonatorUserId
     {
         get
         {
@@ -143,7 +143,7 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public bool IsImpersonating => ImpersonatorAdminId.HasValue;
+    public bool IsImpersonating => ImpersonatorUserId.HasValue;
 
     public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 

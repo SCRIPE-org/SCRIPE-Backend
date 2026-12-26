@@ -1,28 +1,28 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for CreatePartyRelationshipCommand
+/// Handler for CreateContactRelationshipCommand
 /// </summary>
-public sealed class CreatePartyRelationshipCommandHandler
-    : IRequestHandler<CreatePartyRelationshipCommand, Result<Guid>>
+public sealed class CreateContactRelationshipCommandHandler
+    : IRequestHandler<CreateContactRelationshipCommand, Result<Guid>>
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public CreatePartyRelationshipCommandHandler(
-        IPartyRelationshipRepository repository,
+    public CreateContactRelationshipCommandHandler(
+        IContactRelationshipRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -37,7 +37,7 @@ public sealed class CreatePartyRelationshipCommandHandler
     }
 
     public async Task<Result<Guid>> Handle(
-        CreatePartyRelationshipCommand request,
+        CreateContactRelationshipCommand request,
         CancellationToken ct
     )
     {
@@ -82,7 +82,7 @@ public sealed class CreatePartyRelationshipCommandHandler
         }
 
         if (
-            request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian
+            request.RelationshipType == Domain.Enums.ContactRelationshipType.Guardian
             && (
                 sourceParty.Type == Domain.Enums.ContactType.Organization
                 || targetParty.Type == Domain.Enums.ContactType.Organization

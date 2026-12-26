@@ -1,10 +1,10 @@
-using Core.Application.Common;
 using Contacts.Domain.Enums;
+using Core.Application.Common;
 
 namespace Contacts.Application.Abstractions;
 
 /// <summary>A deliberately small, canonical Contact projection for contact selection.</summary>
-public sealed record PartyContactLookupRecord(
+public sealed record ContactLookupRecord(
     Guid ContactId,
     ContactType Type,
     string DisplayName,
@@ -17,9 +17,9 @@ public sealed record PartyContactLookupRecord(
 /// Reads only active, type-coherent Contact/profile pairs owned by the requested tenant.
 /// Implementations must not broaden scope based on request-supplied tenant identifiers.
 /// </summary>
-public interface IPartyContactLookupReader
+public interface IContactLookupReader
 {
-    Task<PagedResult<PartyContactLookupRecord>> SearchAsync(
+    Task<PagedResult<ContactLookupRecord>> SearchAsync(
         Guid tenantId,
         ContactType type,
         int page,

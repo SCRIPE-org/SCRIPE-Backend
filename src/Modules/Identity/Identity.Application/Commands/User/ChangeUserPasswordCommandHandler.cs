@@ -10,7 +10,7 @@ using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.User;
 
@@ -43,7 +43,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
@@ -71,7 +71,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         IDistributedLock? distributedLock = null,
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         ITenantRepository? tenantRepository = null
     )
     {
@@ -135,7 +135,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
         if (scopeError is not null)
             return scopeError;
 
-        var policyTenantId = adminWithRoles.TenantId
+        var policyTenantId =
+            adminWithRoles.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
@@ -145,8 +146,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
             ct
         );
 
-        var targetAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct)
-            ?? adminWithRoles;
+        var targetAdmin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
         if (!ReferenceEquals(targetAdmin, adminWithRoles))
         {
             targetAdmin.Tenant ??= adminWithRoles.Tenant;
@@ -232,7 +233,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         return await RotateLegacyFallbackAsync(targetAdmin, id, request.NewPassword, ct);
     }
 
-    private Error? ValidateAdminHealth(AdminEntity admin)
+    private Error? ValidateAdminHealth(DomainUser admin)
     {
         if (admin.IsDeleted || !admin.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

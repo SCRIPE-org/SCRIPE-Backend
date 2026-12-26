@@ -24,7 +24,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
 
     public SubjectType SubjectType { get; set; }
 
-    /// <summary>ID of the Admin or User — NOT a FK (cross-module reference).</summary>
+    /// <summary>ID of the User or CustomerAccount — NOT a FK (cross-module reference).</summary>
     public Guid SubjectId { get; set; }
 
     /// <summary>Email of the subject at request time (denormalized for display after anonymization).</summary>
@@ -41,8 +41,8 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// <summary>SLA deadline: CreatedAt + RegulationProfile.DsrDeadlineDays. Auto-calculated.</summary>
     public DateTime Deadline { get; set; }
 
-    /// <summary>Admin who is handling this DSR (auto-assigned or manually assigned).</summary>
-    public Guid? AssignedToAdminId { get; set; }
+    /// <summary>Operational user who is handling this DSR (auto-assigned or manually assigned).</summary>
+    public Guid? AssignedToUserId { get; set; }
 
     /// <summary>Reason for approval or rejection.</summary>
     [Core.Domain.Abstractions.AuditRedacted]

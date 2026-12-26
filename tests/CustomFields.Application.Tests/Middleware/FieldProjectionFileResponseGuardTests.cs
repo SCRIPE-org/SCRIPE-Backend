@@ -40,20 +40,23 @@ public sealed class FieldProjectionFileResponseGuardTests
     public async Task UsesEndpointResourceNameForRestrictionsBeforePathFallback()
     {
         var context = new DefaultHttpContext();
-        context.Request.Path = "/api/v1/PartyPeople/person-id";
+        context.Request.Path = "/api/v1/person-profiles/person-id";
         context.Response.Body = new MemoryStream();
         context.SetEndpoint(
             new Endpoint(
                 requestDelegate: null,
                 metadata: new EndpointMetadataCollection(new ResourceAttribute("person-profiles")),
-                displayName: "PartyPeople.GetById"
+                displayName: "PersonProfiles.GetById"
             )
         );
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsSystemProtectedAdmin.Returns(false);
         currentUser.RestrictedFields.Returns(
-            new Dictionary<string, List<string>> { ["person-profiles"] = ["DateOfBirth", "IsMinor"] }
+            new Dictionary<string, List<string>>
+            {
+                ["person-profiles"] = ["DateOfBirth", "IsMinor"],
+            }
         );
 
         var middleware = new FieldProjectionMiddleware(

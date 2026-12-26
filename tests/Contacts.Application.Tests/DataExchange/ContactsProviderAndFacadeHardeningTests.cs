@@ -16,7 +16,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.DataExchange;
 
-public sealed class PartyKernelProviderAndFacadeHardeningTests
+public sealed class ContactsProviderAndFacadeHardeningTests
 {
     private static PostgreSqlContactsDbContext CreatePartyDb(
         Guid tenantId,
@@ -66,7 +66,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
     {
         var tenantId = Guid.NewGuid();
         await using var db = CreatePartyDb(tenantId);
-        var provider = new PartyContactPointDataExchangeProvider(db);
+        var provider = new ContactPointDataExchangeProvider(db);
 
         var descriptor = await provider.GetDescriptorAsync(tenantId);
 
@@ -102,7 +102,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         db.PersonProfiles.Add(personProfile);
         await db.SaveChangesAsync();
 
-        var provider = new PartyContactPointDataExchangeProvider(db);
+        var provider = new ContactPointDataExchangeProvider(db);
         var insertCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -168,7 +168,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
             }
         );
         await otherUserDb.SaveChangesAsync();
-        var otherProvider = new PartyContactPointDataExchangeProvider(otherUserDb);
+        var otherProvider = new ContactPointDataExchangeProvider(otherUserDb);
         (await otherProvider.GetCurrentUsageCountAsync(tenantId)).Should().Be(1);
 
         // Restricted field "Value" excluded from Search oracle
@@ -217,7 +217,7 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         db.OrganizationProfiles.Add(orgProfile);
         await db.SaveChangesAsync();
 
-        var orgProvider = new PartyOrganizationDataExchangeProvider(db);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(db);
 
         // Match via DisplayName fallback
         var updateByDisplayCtx = CreateContext(
@@ -303,9 +303,9 @@ public sealed class PartyKernelProviderAndFacadeHardeningTests
         currentUser.TenantId.Returns(tenantId);
 
         var parties = Substitute.For<IContactRepository>();
-        var orgs = Substitute.For<IPartyOrganizationRepository>();
-        var receipts = Substitute.For<IPartyOrganizationCreateReceiptRepository>();
-        var usage = Substitute.For<IPartyTenantUsageStore>();
+        var orgs = Substitute.For<IOrganizationProfileRepository>();
+        var receipts = Substitute.For<IOrganizationProfileCreateReceiptRepository>();
+        var usage = Substitute.For<IContactTenantUsageStore>();
         usage.TryReserveAsync(tenantId, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         var uow = Substitute.For<IContactsUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();

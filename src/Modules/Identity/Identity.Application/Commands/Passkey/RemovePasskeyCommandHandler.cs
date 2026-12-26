@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly ISudoService _sudoService;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -32,7 +32,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
     /// </summary>
     public RemovePasskeyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         ISudoService sudoService,
         IIdEncryptionService idEncryptionService,
         IIdentityUnitOfWork unitOfWork,

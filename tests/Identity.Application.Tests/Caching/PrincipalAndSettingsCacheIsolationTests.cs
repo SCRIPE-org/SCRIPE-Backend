@@ -6,14 +6,14 @@ using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.DTOs.User;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Events;
-using Identity.Application.Queries.User;
 using Identity.Application.Queries.Role;
+using Identity.Application.Queries.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -127,7 +127,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var currentUser = Substitute.For<ICurrentUser>();
         var mapper = Substitute.For<IMapper>();
         var localizer = Substitute.For<ILocalizer>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permCache = Substitute.For<IAdminPermissionCache>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -217,10 +217,10 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         // 4. Impersonated session by Impersonator A vs B must NOT reuse cache
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns(impersonatorA);
+        currentUser.ImpersonatorUserId.Returns(impersonatorA);
         await handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
-        currentUser.ImpersonatorAdminId.Returns(impersonatorB);
+        currentUser.ImpersonatorUserId.Returns(impersonatorB);
         await handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
         await adminRepo.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());

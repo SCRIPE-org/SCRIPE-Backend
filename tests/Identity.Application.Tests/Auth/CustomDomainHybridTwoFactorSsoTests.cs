@@ -14,7 +14,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -149,7 +148,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         return (tenant, domain);
     }
 
-    private static AdminEntity Create2FaAdmin(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
+    private static User Create2FaAdmin(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -221,7 +220,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 }
             );
 
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 admin.Id,
@@ -234,7 +233,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-mfa-token",
                         AccessToken: string.Empty,
@@ -349,7 +348,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                     Email = adminB.Email,
                 }
             );
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
                 adminB.Id,
@@ -362,7 +361,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: false,
                         TwoFactorPendingToken: null,
                         AccessToken: "jwt-b",
@@ -503,7 +502,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
@@ -634,7 +633,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
@@ -730,7 +729,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),

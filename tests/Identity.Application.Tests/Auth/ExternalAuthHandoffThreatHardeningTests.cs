@@ -15,7 +15,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -161,7 +160,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
@@ -237,7 +236,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         );
         missingCodeErr!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
-        // Non-federated sources (magic-link / user:login) cannot mint cross-origin handoff
+        // Non-federated sources (magic-link / customer_account:login) cannot mint cross-origin handoff
         var magicRes = await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             "https://ahly.admin.scripe.org",
             "/",
@@ -286,7 +285,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var handoffStore = CreateHandoffStore(cache);
         var idEnc = CreateIdEncryption();
         var tenantId = Guid.NewGuid();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = Guid.NewGuid(),
             Username = "admin.a",
@@ -328,7 +327,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     ProviderKey = "sub-1",
                 }
             );
-        var adminSessions = Substitute.For<IExternalAdminSessionService>();
+        var adminSessions = Substitute.For<IExternalUserSessionService>();
         adminSessions
             .CompleteLoginAsync(
                 admin.Id,
@@ -340,7 +339,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     false,
                     null,
                     "secret-jwt",
@@ -412,7 +411,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     "mfa-tok-bind",
                     "",
@@ -438,7 +437,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     boundToken,
                     "",
@@ -514,7 +513,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     ReturnOrigin = "https://portal.x.com",
                 }
             );
-        var ownerAdmin = new AdminEntity
+        var ownerAdmin = new User
         {
             Id = ownerId,
             TenantId = tenantId,
@@ -543,7 +542,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             uow,
             idEnc,
             cache,

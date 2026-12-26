@@ -85,8 +85,8 @@ public sealed class ScripeInternalVenueDevDataSeederTests
 
         HashSet<Guid> allowedScripePartyIds =
         [
-            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId),
             DevSeedConstants.GetScripeDemoDirectorPartyId(scripeId),
             DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeId),
             DevSeedConstants.GetScripeDemoCoachPartyId(scripeId),

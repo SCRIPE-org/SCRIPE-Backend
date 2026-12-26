@@ -1,15 +1,15 @@
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Batch legal/display name synchronization helper for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static class PartyBatchUpdateHelper
+internal static class ContactBatchUpdateHelper
 {
     public static async Task UpdateContactsBatchInternalAsync(
         ContactsDbContext dbContext,

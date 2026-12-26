@@ -26,7 +26,7 @@ public sealed class OidcAndPasskeyRateLimitingTests
     }
 
     [Theory]
-    [InlineData(nameof(OidcClientController.GetAdminProviders), "providers/user")]
+    [InlineData(nameof(OidcClientController.GetUserProviders), "providers/user")]
     [InlineData(
         nameof(OidcClientController.GetCustomerAccountProviders),
         "providers/customer-account"

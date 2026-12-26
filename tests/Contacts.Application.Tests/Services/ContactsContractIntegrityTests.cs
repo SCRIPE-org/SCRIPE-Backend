@@ -1,29 +1,29 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
 using Contacts.Infrastructure.Services;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Services;
 
-public class PartyKernelContractIntegrityTests
+public class ContactsContractIntegrityTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
-    private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
-    private readonly IPartyRelationshipRepository _relationships =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
+    private readonly IContactRelationshipRepository _relationships =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactPointRepository _contactPoints =
         Substitute.For<IContactPointRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts =
-        Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IPersonProfileCreateReceiptRepository _receipts =
+        Substitute.For<IPersonProfileCreateReceiptRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
 
     private readonly ContactsContract _sut;
 
-    public PartyKernelContractIntegrityTests()
+    public ContactsContractIntegrityTests()
     {
         _sut = new ContactsContract(
             _parties,
@@ -186,7 +186,7 @@ public class PartyKernelContractIntegrityTests
                     r.TenantId == tenantId
                     && r.SourceContactId == guardianId
                     && r.TargetContactId == childId
-                    && r.RelationshipType == PartyRelationshipType.Guardian
+                    && r.RelationshipType == ContactRelationshipType.Guardian
                 ),
                 Arg.Any<CancellationToken>()
             );

@@ -9,7 +9,6 @@ using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.IdentityProvider;
@@ -18,9 +17,10 @@ using Identity.Application.Commands.RecycleBin;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.TenantDomain;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Role;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -38,7 +38,7 @@ namespace Identity.Application.Tests.Security;
 
 /// <summary>
 /// Wave-2 regression tests covering TransferProtection, Role/Permission bounds, ScopeGrants,
-/// DataScopeService, AdminPermissionCache, AdminSecurityService, Cross-Tenant/RecycleBin guards,
+/// DataScopeService, AdminPermissionCache, UserSecurityService, Cross-Tenant/RecycleBin guards,
 /// UserGroup/BulkUsers isolation, and Identity repository soft-delete/delegation filters.
 /// </summary>
 public sealed class RbacScopeTenantMediaSecurityTests
@@ -789,7 +789,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             NearestDelegationBoundaryUtc = DateTime.UtcNow.AddMinutes(30),
         };
 
-        var securityService = new AdminSecurityService();
+        var securityService = new UserSecurityService();
         var model = securityService.ExtractTokenData(admin);
         model.Permissions.Should().Contain("bookings.view");
         model.Permissions.Should().NotContain("finance.manage");
@@ -820,7 +820,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
 
         var sp = new ServiceCollection()
             .AddScoped(_ => repoMock)
-            .AddScoped<IAdminSecurityService>(_ => securityService)
+            .AddScoped<IUserSecurityService>(_ => securityService)
             .BuildServiceProvider();
         var memCache = new MemoryCache(new MemoryCacheOptions());
         var cache = new AdminPermissionCache(

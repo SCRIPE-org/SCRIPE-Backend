@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Verify2FACommandHandler
 {
     private async Task RecordFailed2FAAttemptAsync(
-        AdminEntity admin,
+        DomainUser admin,
         string failureReason,
         CancellationToken ct
     )

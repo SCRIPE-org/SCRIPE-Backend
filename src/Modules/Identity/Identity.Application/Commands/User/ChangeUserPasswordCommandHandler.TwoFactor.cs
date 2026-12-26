@@ -1,7 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.User;
 
@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.User;
 public sealed partial class ChangeUserPasswordCommandHandler
 {
     private async Task<Error?> VerifySecondFactorAsync(
-        AdminEntity admin,
+        DomainUser admin,
         Guid? policyTenantId,
         string? rawCode,
         bool allowPasskeySudoFallback,

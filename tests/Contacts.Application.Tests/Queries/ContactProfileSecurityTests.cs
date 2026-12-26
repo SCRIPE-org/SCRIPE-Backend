@@ -1,16 +1,16 @@
-﻿using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
-using Contacts.Application.DTOs;
+﻿using Contacts.Application.DTOs;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyProfileSecurityTests
+public sealed class ContactProfileSecurityTests
 {
     [Fact]
     public async Task Profile_read_requires_an_authenticated_tenant_before_repository_access()
@@ -21,7 +21,7 @@ public sealed class PartyProfileSecurityTests
         var handler = CreateHandler(
             parties,
             currentUser,
-            Substitute.For<IPartyPersonRepository>(),
+            Substitute.For<IPersonProfileRepository>(),
             EmptyRestrictions()
         );
 
@@ -51,7 +51,7 @@ public sealed class PartyProfileSecurityTests
                     DisplayName = "Mariam",
                 }
             );
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         var handler = CreateHandler(parties, currentUser, people, EmptyRestrictions(), contactId);
 
         var result = await handler.Handle(new(contactId), default);
@@ -84,7 +84,7 @@ public sealed class PartyProfileSecurityTests
                     ModifiedAt = DateTime.UtcNow,
                 }
             );
-        var people = Substitute.For<IPartyPersonRepository>();
+        var people = Substitute.For<IPersonProfileRepository>();
         people
             .GetByContactIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
@@ -129,10 +129,10 @@ public sealed class PartyProfileSecurityTests
         return restrictions;
     }
 
-    private static GetPartyProfileByIdQueryHandler CreateHandler(
+    private static GetContactProfileByIdQueryHandler CreateHandler(
         IContactRepository parties,
         ICurrentUser currentUser,
-        IPartyPersonRepository people,
+        IPersonProfileRepository people,
         IRestrictedFieldsResolver restrictions,
         Guid contactId = default
     )
@@ -140,10 +140,10 @@ public sealed class PartyProfileSecurityTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("party-token").Returns(contactId == Guid.Empty ? Guid.NewGuid() : contactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("party-token");
-        return new GetPartyProfileByIdQueryHandler(
+        return new GetContactProfileByIdQueryHandler(
             parties,
             people,
-            Substitute.For<IPartyOrganizationRepository>(),
+            Substitute.For<IOrganizationProfileRepository>(),
             ids,
             currentUser,
             restrictions,

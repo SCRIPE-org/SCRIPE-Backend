@@ -20,7 +20,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     : IRequestHandler<BeginPasskeyAuthenticationCommand, Result<PasskeyAuthenticationOptions>>
 {
     private readonly IUserRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -45,7 +45,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <param name="localizer">Optional localizer for user-facing error responses.</param>
     public BeginPasskeyAuthenticationHandler(
         IUserRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,

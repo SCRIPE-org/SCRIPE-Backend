@@ -1,3 +1,12 @@
+using Contacts.Application;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
+using Contacts.Infrastructure.BackgroundJobs;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
+using Contacts.Infrastructure.Persistence.Seeding;
+using Contacts.Infrastructure.Providers;
+using Contacts.Infrastructure.Services;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Abstractions.Seeding;
@@ -10,15 +19,6 @@ using Core.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Contacts.Application;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
-using Contacts.Infrastructure.BackgroundJobs;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
-using Contacts.Infrastructure.Persistence.Seeding;
-using Contacts.Infrastructure.Providers;
-using Contacts.Infrastructure.Services;
 
 namespace Contacts.Infrastructure;
 
@@ -78,37 +78,34 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, ContactsFeatureProvider>();
 
         services.AddScoped<IContactRepository, ContactRepository>();
-        services.AddScoped<IPartyTenantUsageStore, PartyTenantUsageStore>();
-        services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
-        services.AddScoped<IPartyContactLookupReader, PartyContactLookupReader>();
-        services.AddScoped<IPartyEntityLookupReader, PartyEntityLookupReader>();
+        services.AddScoped<IContactTenantUsageStore, ContactTenantUsageStore>();
+        services.AddScoped<IContactIdentityAuditReader, ContactIdentityAuditReader>();
+        services.AddScoped<IContactLookupReader, ContactLookupReader>();
+        services.AddScoped<IContactEntityLookupReader, ContactEntityLookupReader>();
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IContactReader, ContactReader>();
         services.TryAddEnumerable(
-            ServiceDescriptor.Scoped<
-                IPersonnelDirectorySource,
-                ContactsPersonnelDirectoryReader
-            >()
+            ServiceDescriptor.Scoped<IPersonnelDirectorySource, ContactsPersonnelDirectoryReader>()
         );
         services.AddScoped<IContactsContract, ContactsContract>();
-        services.AddScoped<IPartyPersonRepository, PartyPersonRepository>();
+        services.AddScoped<IPersonProfileRepository, PersonProfileRepository>();
         services.AddScoped<
-            IPartyPersonCreateReceiptRepository,
-            PartyPersonCreateReceiptRepository
+            IPersonProfileCreateReceiptRepository,
+            PersonProfileCreateReceiptRepository
         >();
         services.AddScoped<
-            IPartyOrganizationCreateReceiptRepository,
-            PartyOrganizationCreateReceiptRepository
+            IOrganizationProfileCreateReceiptRepository,
+            OrganizationProfileCreateReceiptRepository
         >();
         services.AddScoped<
             IContactPointCreateReceiptRepository,
             ContactPointCreateReceiptRepository
         >();
-        services.AddScoped<IPartyOrganizationRepository, PartyOrganizationRepository>();
-        services.AddScoped<IPartyRoleRepository, PartyRoleRepository>();
+        services.AddScoped<IOrganizationProfileRepository, OrganizationProfileRepository>();
+        services.AddScoped<IContactRoleRepository, ContactRoleRepository>();
         services.AddScoped<IContactPointRepository, ContactPointRepository>();
-        services.AddScoped<IPartyRelationshipRepository, PartyRelationshipRepository>();
+        services.AddScoped<IContactRelationshipRepository, ContactRelationshipRepository>();
         services.AddScoped<IMergeCandidateRepository, MergeCandidateRepository>();
 
         // CRM Contact Seam (SCRIPE-732)
@@ -124,15 +121,15 @@ public static class DependencyInjection
         // SCRIPE Data Exchange Studio providers
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyPersonDataExchangeProvider
+            DataExchange.PersonProfileDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyOrganizationDataExchangeProvider
+            DataExchange.OrganizationProfileDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyContactPointDataExchangeProvider
+            DataExchange.ContactPointDataExchangeProvider
         >();
 
         return services;

@@ -21,7 +21,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
     private readonly AcademyDbContext _dbContext;
     private readonly INotificationService _notificationService;
     private readonly IPersonnelDirectoryReader _personnelDirectory;
-    private readonly IUserReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ILogger<SessionLifecycleNotificationService> _logger;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantInfoResolver _tenantInfoResolver;
@@ -30,7 +30,7 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         AcademyDbContext dbContext,
         INotificationService notificationService,
         IPersonnelDirectoryReader personnelDirectory,
-        IUserReader adminReader,
+        IUserReader userReader,
         ILogger<SessionLifecycleNotificationService> logger,
         IIdEncryptionService idEncryption,
         ITenantInfoResolver tenantInfoResolver
@@ -39,11 +39,11 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         _dbContext = dbContext;
         _notificationService = notificationService;
         _personnelDirectory = personnelDirectory;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _logger = logger;
         _idEncryption = idEncryption ?? throw new ArgumentNullException(nameof(idEncryption));
-        _tenantInfoResolver = tenantInfoResolver
-            ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
+        _tenantInfoResolver =
+            tenantInfoResolver ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
     }
 
     public async Task<int> ProcessDueRemindersAsync(
@@ -303,18 +303,18 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
             }
         }
 
-        var opsUsers = await _adminReader.GetAdminsWithPermissionAsync(
+        var opsUsers = await _userReader.GetUsersWithPermissionAsync(
             tenantId,
             "academy-sessions.view",
             session.BranchId,
             ct
         );
 
-        foreach (var admin in opsUsers)
+        foreach (var user in opsUsers)
         {
-            if (!map.ContainsKey(admin.AdminId))
+            if (!map.ContainsKey(user.UserId))
             {
-                map[admin.AdminId] = ("Operations", admin.Locale);
+                map[user.UserId] = ("Operations", user.Locale);
             }
         }
 

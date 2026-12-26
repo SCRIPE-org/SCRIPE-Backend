@@ -11,18 +11,18 @@ using Core.Domain.Abstractions;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Handler for UpdatePartyPersonCommand
+/// Handler for UpdatePersonProfileCommand
 /// </summary>
-public sealed class UpdatePartyPersonCommandHandler
-    : IRequestHandler<UpdatePartyPersonCommand, Result>
+public sealed class UpdatePersonProfileCommandHandler
+    : IRequestHandler<UpdatePersonProfileCommand, Result>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
-    public UpdatePartyPersonCommandHandler(
-        IPartyPersonRepository repository,
+    public UpdatePersonProfileCommandHandler(
+        IPersonProfileRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer
@@ -34,7 +34,7 @@ public sealed class UpdatePartyPersonCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdatePartyPersonCommand request, CancellationToken ct)
+    public async Task<Result> Handle(UpdatePersonProfileCommand request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty)
         {
@@ -58,7 +58,7 @@ public sealed class UpdatePartyPersonCommandHandler
         }
 
         // Type invariant: PersonProfile is the Person-side child table (see
-        // CreatePartyPersonCommandHandler for the full rationale) -- also enforced here since
+        // CreatePersonProfileCommandHandler for the full rationale) -- also enforced here since
         // Update can reassign ContactId to a different party.
         if (party.Type != ContactType.Person)
         {
@@ -118,7 +118,7 @@ public sealed class UpdatePartyPersonCommandHandler
             );
         }
 
-        // Pre-empt the DB's real unique index on ContactId (PartyPersonConfiguration.cs) with a
+        // Pre-empt the DB's real unique index on ContactId (PersonProfileConfiguration.cs) with a
         // clean Conflict instead of an unhandled DbUpdateException at SaveChanges. Excludes
         // this entity's own id so re-saving the same ContactId isn't a false conflict.
         if (

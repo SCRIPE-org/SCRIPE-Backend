@@ -5,7 +5,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// OrganizationProfile detail response DTO
 /// </summary>
-public sealed record PartyOrganizationResponse(
+public sealed record OrganizationProfileResponse(
     string Id,
     string ContactId,
     string LegalName,

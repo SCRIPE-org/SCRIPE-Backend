@@ -1,28 +1,29 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class CreatePartyPersonCommandHandlerTests
+public sealed class CreatePersonProfileCommandHandlerTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly CreatePartyPersonCommandHandler _handler;
+    private readonly CreatePersonProfileCommandHandler _handler;
 
-    public CreatePartyPersonCommandHandlerTests()
+    public CreatePersonProfileCommandHandlerTests()
     {
         // Default: an authenticated caller has a tenant context, so existing tests below that
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
@@ -42,7 +43,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
                 TenantId = _currentUser.TenantId,
                 Type = ContactType.Person,
             });
-        _handler = new CreatePartyPersonCommandHandler(
+        _handler = new CreatePersonProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -59,7 +60,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
             Arg.Do<Entity>(entity => entity.Id = generatedId),
             Arg.Any<CancellationToken>()
         );
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             Guid.NewGuid(),
             "Yusuf",
             "Karim",
@@ -81,7 +82,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             Guid.NewGuid(),
             "Mariam",
             "Saleh",
@@ -103,14 +104,16 @@ public sealed class CreatePartyPersonCommandHandlerTests
     {
         // Recovery: ContactId was previously assigned with zero existence/tenant check.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             contactId,
             "Yusuf",
             "Karim",
             new DateTime(2010, 4, 3),
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -127,14 +130,16 @@ public sealed class CreatePartyPersonCommandHandlerTests
         // A cross-tenant party is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var contactId = Guid.NewGuid();
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             contactId,
             "Yusuf",
             "Karim",
             new DateTime(2010, 4, 3),
             true
         );
-        _partyRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns((Contact?)null);
+        _partyRepository
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
+            .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -152,7 +157,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
         // PersonProfile row, even though ContactType models the two as mutually exclusive.
         var contactId = Guid.NewGuid();
         var tenantId = _currentUser.TenantId;
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             contactId,
             "Yusuf",
             "Karim",
@@ -185,7 +190,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
         // an unhandled DbUpdateException against the DB's unique index on ContactId.
         var contactId = Guid.NewGuid();
         var tenantId = _currentUser.TenantId.GetValueOrDefault();
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             contactId,
             "Yusuf",
             "Karim",
@@ -213,7 +218,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreatePartyPersonCommand(
+        var command = new CreatePersonProfileCommand(
             Guid.NewGuid(),
             "Yusuf",
             "Karim",
@@ -248,7 +253,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
             );
 
         var result = await _handler.Handle(
-            new CreatePartyPersonCommand(contactId, "Yusuf", "Karim", null, false),
+            new CreatePersonProfileCommand(contactId, "Yusuf", "Karim", null, false),
             CancellationToken.None
         );
 
@@ -263,7 +268,7 @@ public sealed class CreatePartyPersonCommandHandlerTests
     {
         _currentUser.TenantId.Returns(Guid.Empty);
         var result = await _handler.Handle(
-            new CreatePartyPersonCommand(Guid.NewGuid(), "Yusuf", "Karim", null, false),
+            new CreatePersonProfileCommand(Guid.NewGuid(), "Yusuf", "Karim", null, false),
             CancellationToken.None
         );
 

@@ -8,12 +8,12 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Mapping;
 
-public sealed class PartyChildMapsTests
+public sealed class ContactChildListMappingRuleTests
 {
     private readonly ISecureIdCodec _codec;
     private readonly SecureIdMapper _ids;
 
-    public PartyChildMapsTests()
+    public ContactChildListMappingRuleTests()
     {
         _codec = Substitute.For<ISecureIdCodec>();
         _codec.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>()}");
@@ -49,7 +49,7 @@ public sealed class PartyChildMapsTests
         var dto = entity.ToResponse(_ids);
 
         dto.ContactId.Should().Be($"enc-{entity.ContactId}");
-        typeof(PartyPersonResponse).GetProperty("EncryptedPartyId").Should().BeNull();
+        typeof(PersonProfileResponse).GetProperty("EncryptedPartyId").Should().BeNull();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public sealed class PartyChildMapsTests
         {
             Id = Guid.NewGuid(),
             ContactId = Guid.NewGuid(),
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
             ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             CreatedAt = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc),
         };
@@ -114,7 +114,7 @@ public sealed class PartyChildMapsTests
         {
             Id = Guid.NewGuid(),
             ContactId = Guid.NewGuid(),
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
         };
 
         var dto = entity.ToResponse(_ids);

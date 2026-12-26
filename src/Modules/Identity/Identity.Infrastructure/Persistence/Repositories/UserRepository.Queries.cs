@@ -13,7 +13,10 @@ public partial class UserRepository
     /// <summary>
     /// Retrieves a paginated list of administrators filtered by tenant scope, search text, and status.
     /// </summary>
-    public async Task<(IReadOnlyList<global::Identity.Domain.Entities.User> Items, int TotalCount)> GetPagedAsync(
+    public async Task<(
+        IReadOnlyList<global::Identity.Domain.Entities.User> Items,
+        int TotalCount
+    )> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
@@ -44,7 +47,7 @@ public partial class UserRepository
             if (accessibleTenantIds.Count == 0)
                 return (Array.Empty<global::Identity.Domain.Entities.User>(), 0);
 
-            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+            query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
         }
         else
         {
@@ -52,10 +55,10 @@ public partial class UserRepository
         }
 
         if (!string.IsNullOrEmpty(search))
-            query = query.Where(new AdminSearchSpec(search, emailSearchAliases));
+            query = query.Where(new UserSearchSpec(search, emailSearchAliases));
 
         if (isActive.HasValue)
-            query = query.Where(new AdminStatusSpec(isActive.Value));
+            query = query.Where(new UserStatusSpec(isActive.Value));
 
         var totalCount = await query.CountAsync(ct);
 
@@ -93,7 +96,9 @@ public partial class UserRepository
     /// <summary>
     /// Resolves administrators matching any supplied email or username natural keys within accessible tenants.
     /// </summary>
-    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetLookupByNaturalKeysAsync(
+    public async Task<
+        IReadOnlyList<global::Identity.Domain.Entities.User>
+    > GetLookupByNaturalKeysAsync(
         IReadOnlyList<string> naturalKeys,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default
@@ -138,7 +143,7 @@ public partial class UserRepository
         CancellationToken ct = default
     )
     {
-        var spec = new AdminStatusSpec(true).And(new AdminSearchSpec(query));
+        var spec = new UserStatusSpec(true).And(new UserSearchSpec(query));
         var scoped = AsNoTracking().Where(spec);
 
         if (_currentUser.TenantId.HasValue)
@@ -174,7 +179,7 @@ public partial class UserRepository
         {
             if (accessibleTenantIds.Count == 0)
                 return 0;
-            query = query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+            query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
         }
         else
         {
@@ -182,7 +187,7 @@ public partial class UserRepository
         }
 
         if (isActive.HasValue)
-            query = query.Where(new AdminStatusSpec(isActive.Value));
+            query = query.Where(new UserStatusSpec(isActive.Value));
 
         return await query.CountAsync(ct);
     }
@@ -214,7 +219,10 @@ public partial class UserRepository
     /// <summary>
     /// Retrieves the single protected guardian administrator for a tenant scope (or platform when null).
     /// </summary>
-    public async Task<global::Identity.Domain.Entities.User?> GetProtectedAdminAsync(Guid? tenantId, CancellationToken ct = default)
+    public async Task<global::Identity.Domain.Entities.User?> GetProtectedAdminAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.IsProtected, ct);
@@ -239,6 +247,6 @@ public partial class UserRepository
         }
 
         isEmpty = false;
-        return query.Where(new AdminByTenantScopeSpec(accessibleTenantIds));
+        return query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
     }
 }

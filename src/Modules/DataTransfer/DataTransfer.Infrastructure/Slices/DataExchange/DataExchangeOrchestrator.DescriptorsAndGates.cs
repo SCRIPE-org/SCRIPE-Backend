@@ -576,7 +576,7 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
-        if (!await _adminInfoResolver.IsActiveAdminAsync(snapshot.UserId, ct))
+        if (!await _adminInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
             return (false, snapshot, "Initiating actor account is inactive or deleted.");
 
         if (_accountRevocationCache is null)

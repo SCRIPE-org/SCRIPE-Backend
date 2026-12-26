@@ -126,7 +126,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByAdminSpec(adminId))
+            .Where(new RefreshTokenActiveByUserSpec(adminId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
@@ -139,7 +139,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByAdminSpec(adminId))
+            .Where(new RefreshTokenActiveByUserSpec(adminId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
@@ -181,7 +181,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
+            .Where(new RefreshTokenNonRevokedByUserSpec(adminId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 

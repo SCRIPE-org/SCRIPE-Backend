@@ -100,17 +100,31 @@ public sealed partial class FileService
     {
         relativePath = relativePath.Replace('\\', '/');
 
-        if (relativePath.StartsWith("/api/files/admin-images", StringComparison.OrdinalIgnoreCase))
+        if (relativePath.StartsWith("/api/files/user-images", StringComparison.OrdinalIgnoreCase))
         {
             relativePath =
-                "FileHost/profile-images" + relativePath["/api/files/admin-images".Length..];
+                "FileHost/profile-images" + relativePath["/api/files/user-images".Length..];
         }
         else if (
-            relativePath.StartsWith("api/files/admin-images", StringComparison.OrdinalIgnoreCase)
+            relativePath.StartsWith("api/files/user-images", StringComparison.OrdinalIgnoreCase)
         )
         {
             relativePath =
-                "FileHost/profile-images" + relativePath["api/files/admin-images".Length..];
+                "FileHost/profile-images" + relativePath["api/files/user-images".Length..];
+        }
+        else if (
+            relativePath.StartsWith("/FileHost/user-images", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            relativePath =
+                "FileHost/profile-images" + relativePath["/FileHost/user-images".Length..];
+        }
+        else if (
+            relativePath.StartsWith("FileHost/user-images", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            relativePath =
+                "FileHost/profile-images" + relativePath["FileHost/user-images".Length..];
         }
         else
         {

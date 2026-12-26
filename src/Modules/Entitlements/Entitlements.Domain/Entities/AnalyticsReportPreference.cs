@@ -2,19 +2,19 @@
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// Per-admin scheduled analytics report preferences.
-/// Controls what digest emails an admin receives and at what cadence.
+/// Per-user scheduled analytics report preferences.
+/// Controls what digest emails an operational user receives and at what cadence.
 /// Default cadence is None (opt-in, not opt-out).
 /// </summary>
 public class AnalyticsReportPreference : AuditableEntity<Guid>
 {
-    /// <summary>The admin user this preference belongs to.</summary>
-    public Guid AdminId { get; set; }
+    /// <summary>The operational user this preference belongs to.</summary>
+    public Guid UserId { get; set; }
 
     /// <summary>Report delivery cadence. Default: None (no emails).</summary>
     public ReportCadence Cadence { get; set; } = ReportCadence.None;
 
-    /// <summary>Override email address (default: admin's primary email).</summary>
+    /// <summary>Override email address (default: user's primary email).</summary>
     [Core.Domain.Abstractions.AuditRedacted]
     public string Email { get; set; } = string.Empty;
 
@@ -33,7 +33,7 @@ public class AnalyticsReportPreference : AuditableEntity<Guid>
     /// <summary>Currency for the report's monetary values.</summary>
     public string Currency { get; set; } = "USD";
 
-    /// <summary>When the last report was sent to this admin.</summary>
+    /// <summary>When the last report was sent to this user.</summary>
     public DateTime? LastSentAt { get; set; }
 }
 

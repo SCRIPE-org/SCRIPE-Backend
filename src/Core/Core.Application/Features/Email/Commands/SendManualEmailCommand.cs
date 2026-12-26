@@ -237,7 +237,7 @@ public sealed class SendManualEmailCommandHandler
             Body = body,
             Status = EmailDeliveryStatus.Pending,
             ScheduledAt = scheduledAt,
-            SentByAdminId = _currentUser.Id.Value,
+            SentByUserId = _currentUser.Id.Value,
             TemplateKey = request.TemplateKey,
             RecipientType = recipientType,
             RecipientId = recipientId,

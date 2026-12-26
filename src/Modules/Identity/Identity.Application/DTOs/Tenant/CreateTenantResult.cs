@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.Tenant;
 /// </summary>
 public sealed record CreateTenantResult(
     string TenantId, // Encrypted
-    string AdminId, // Encrypted
+    string UserId, // Encrypted
     string AdminUsername, // e.g., "acme_admin"
     string AdminEmail, // e.g., "john@acme.com"
     string AccountSetupUrl, // Token-based setup link for password creation

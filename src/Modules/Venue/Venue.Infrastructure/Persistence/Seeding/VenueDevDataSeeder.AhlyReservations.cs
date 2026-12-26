@@ -25,9 +25,9 @@ public partial class VenueDevDataSeeder
                 ahlyPitch.Id,
                 now.AddMinutes(-35),
                 now.AddMinutes(55),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -40,9 +40,9 @@ public partial class VenueDevDataSeeder
                 ahlyPitch.Id,
                 today.AddDays(1).AddHours(19),
                 today.AddDays(1).AddHours(21),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -71,8 +71,8 @@ public partial class VenueDevDataSeeder
                 today.AddDays(4).AddHours(16),
                 today.AddDays(4).AddHours(18),
                 new Guid("7c8d9e0f-1a23-4233-9445-c3d4e5f6a7b8"), // Ashour
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.Requested,
                 ct
             );
@@ -121,9 +121,9 @@ public partial class VenueDevDataSeeder
                 zayedPadel.Id,
                 now.AddMinutes(-40),
                 now.AddMinutes(50),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -136,9 +136,9 @@ public partial class VenueDevDataSeeder
                 zayedPadel.Id,
                 today.AddDays(1).AddHours(20),
                 today.AddDays(1).AddHours(21).AddMinutes(30),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -151,9 +151,9 @@ public partial class VenueDevDataSeeder
                 zayedPadel.Id,
                 today.AddDays(-1).AddHours(17),
                 today.AddDays(-1).AddHours(18).AddMinutes(30),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 ReservationStatus.Cancelled,
                 ct
             );
@@ -170,8 +170,8 @@ public partial class VenueDevDataSeeder
                 now.AddMinutes(-20),
                 now.AddMinutes(70),
                 new Guid("7c8d9e0f-1a23-4233-9445-c3d4e5f6a7b8"), // Ashour
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -183,9 +183,9 @@ public partial class VenueDevDataSeeder
                 zayedPadel2.Id,
                 today.AddDays(1).AddHours(18),
                 today.AddDays(1).AddHours(19).AddMinutes(30),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -201,9 +201,9 @@ public partial class VenueDevDataSeeder
                 zayedPitch7.Id,
                 now.AddMinutes(-15),
                 now.AddMinutes(75),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -215,9 +215,9 @@ public partial class VenueDevDataSeeder
                 zayedPitch7.Id,
                 today.AddDays(1).AddHours(19),
                 today.AddDays(1).AddHours(21),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 ReservationStatus.Confirmed,
                 ct
             );

@@ -18,7 +18,7 @@ public sealed class ListPasskeysQueryHandler
     : IRequestHandler<ListPasskeysQuery, Result<IReadOnlyList<PasskeyListResponse>>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IIdEncryptionService _idEncryptionService;
 
     /// <summary>
@@ -29,7 +29,7 @@ public sealed class ListPasskeysQueryHandler
     /// <param name="idEncryptionService">Service for encrypting and decrypting external entity identifiers.</param>
     public ListPasskeysQueryHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IIdEncryptionService idEncryptionService
     )
     {

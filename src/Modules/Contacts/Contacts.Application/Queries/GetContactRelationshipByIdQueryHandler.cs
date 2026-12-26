@@ -1,27 +1,27 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyRelationshipByIdQuery
+/// Handler for GetContactRelationshipByIdQuery
 /// </summary>
-public sealed class GetPartyRelationshipByIdQueryHandler
-    : IRequestHandler<GetPartyRelationshipByIdQuery, Result<PartyRelationshipResponse>>
+public sealed class GetContactRelationshipByIdQueryHandler
+    : IRequestHandler<GetContactRelationshipByIdQuery, Result<ContactRelationshipResponse>>
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly ICurrentUser _currentUser;
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
-    public GetPartyRelationshipByIdQueryHandler(
-        IPartyRelationshipRepository repository,
+    public GetContactRelationshipByIdQueryHandler(
+        IContactRelationshipRepository repository,
         ICurrentUser currentUser,
         SecureIdMapper ids,
         ILocalizer localizer
@@ -33,8 +33,8 @@ public sealed class GetPartyRelationshipByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<PartyRelationshipResponse>> Handle(
-        GetPartyRelationshipByIdQuery request,
+    public async Task<Result<ContactRelationshipResponse>> Handle(
+        GetContactRelationshipByIdQuery request,
         CancellationToken ct
     )
     {

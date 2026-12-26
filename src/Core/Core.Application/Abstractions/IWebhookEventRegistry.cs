@@ -12,8 +12,8 @@ public interface IWebhookEventRegistry
     /// <summary>
     /// Register a new webhook event type.
     /// </summary>
-    /// <param name="key">Event type key, e.g. "admin.created"</param>
-    /// <param name="category">Grouping category, e.g. "Admin", "Billing"</param>
+    /// <param name="key">Event type key, e.g. "user.created"</param>
+    /// <param name="category">Grouping category, e.g. "User", "Billing"</param>
     /// <param name="descriptionEn">English description for UI display</param>
     void Register(string key, string category, string descriptionEn);
 

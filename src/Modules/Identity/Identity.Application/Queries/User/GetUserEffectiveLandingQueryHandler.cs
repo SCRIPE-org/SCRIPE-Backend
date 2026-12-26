@@ -20,14 +20,14 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ILocalizer _l;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
@@ -36,7 +36,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
     private readonly IWorkspaceEntryDiagnosticsService? _workspaceEntryDiagnosticsService;
 
     /// <summary>
@@ -46,14 +46,14 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         ISovereignAccountRepository sovereignRepository,
         ILocalizer localizer,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
@@ -62,7 +62,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         ITenantMembershipContextResolver? membershipContextResolver = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
         IWorkspaceEntryDiagnosticsService? workspaceEntryDiagnosticsService = null
     )
     {
@@ -95,7 +95,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         CancellationToken ct
     )
     {
-        var adminId = _idEncryption.TryDecrypt(request.AdminId);
+        var adminId = _idEncryption.TryDecrypt(request.UserId);
         if (adminId is null || adminId == Guid.Empty)
         {
             return Error.NotFound(
@@ -161,10 +161,9 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         }
 
         var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(admin.Id, ct);
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
 
         var outcome = resolver.ResolveWithTrace(
             evaluation: evaluation,
@@ -186,8 +185,8 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
             accessibleTenantIds
         );
 
-        var diagnosticsService = _workspaceEntryDiagnosticsService
-            ?? new WorkspaceEntryDiagnosticsService();
+        var diagnosticsService =
+            _workspaceEntryDiagnosticsService ?? new WorkspaceEntryDiagnosticsService();
         var workspaceEntries = diagnosticsService.BuildDiagnostics(
             evaluation,
             effectiveTenantId,
@@ -198,7 +197,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
 
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
         return new EffectiveLandingDiagnosticResponse(
-            AdminId: request.AdminId,
+            UserId: request.UserId,
             EffectiveTenantId: effectiveTenantId.HasValue
                 ? _idEncryption.Encrypt(effectiveTenantId.Value)
                 : null,

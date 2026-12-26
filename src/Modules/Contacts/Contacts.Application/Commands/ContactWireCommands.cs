@@ -61,10 +61,10 @@ public sealed record ContactUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyPersonCommand"/> and encrypts the returned profile ID.
+/// <see cref="CreatePersonProfileCommand"/> and encrypts the returned profile ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyPersonCommand after strict encrypted ID resolution."
+    "Delegates directly to CreatePersonProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record PersonProfileCreateWireCommand(
     string ContactId,
@@ -79,10 +79,10 @@ public sealed record PersonProfileCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyPersonCommand"/>.
+/// <see cref="UpdatePersonProfileCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyPersonCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdatePersonProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record PersonProfileUpdateWireCommand(
     Guid Id,
@@ -99,10 +99,10 @@ public sealed record PersonProfileUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyOrganizationCommand"/> and encrypts the returned profile ID.
+/// <see cref="CreateOrganizationProfileCommand"/> and encrypts the returned profile ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyOrganizationCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateOrganizationProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record OrganizationProfileCreateWireCommand(
     string ContactId,
@@ -115,10 +115,10 @@ public sealed record OrganizationProfileCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyOrganizationCommand"/>.
+/// <see cref="UpdateOrganizationProfileCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyOrganizationCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateOrganizationProfileCommand after strict encrypted ID resolution."
 )]
 public sealed record OrganizationProfileUpdateWireCommand(
     Guid Id,
@@ -133,14 +133,14 @@ public sealed record OrganizationProfileUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="CreatePartyRoleCommand"/> and encrypts the returned role ID.
+/// <see cref="CreateContactRoleCommand"/> and encrypts the returned role ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyRoleCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateContactRoleCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRoleCreateWireCommand(
     string ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<string>, IRequireFeature
@@ -150,15 +150,15 @@ public sealed record ContactRoleCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts <paramref name="ContactId"/> before dispatching
-/// <see cref="UpdatePartyRoleCommand"/>.
+/// <see cref="UpdateContactRoleCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyRoleCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateContactRoleCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRoleUpdateWireCommand(
     Guid Id,
     string ContactId,
-    PartyRoleType RoleType,
+    ContactRoleType RoleType,
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null
@@ -169,15 +169,15 @@ public sealed record ContactRoleUpdateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
-/// <see cref="CreatePartyRelationshipCommand"/> and encrypts the returned relationship ID.
+/// <see cref="CreateContactRelationshipCommand"/> and encrypts the returned relationship ID.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to CreatePartyRelationshipCommand after strict encrypted ID resolution."
+    "Delegates directly to CreateContactRelationshipCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRelationshipCreateWireCommand(
     string SourceContactId,
     string TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<string>, IRequireFeature
@@ -187,16 +187,16 @@ public sealed record ContactRelationshipCreateWireCommand(
 
 /// <summary>
 /// Wire-boundary command that decrypts source and target Contact references before dispatching
-/// <see cref="UpdatePartyRelationshipCommand"/>.
+/// <see cref="UpdateContactRelationshipCommand"/>.
 /// </summary>
 [IdempotencyExempt(
-    "Delegates directly to UpdatePartyRelationshipCommand after strict encrypted ID resolution."
+    "Delegates directly to UpdateContactRelationshipCommand after strict encrypted ID resolution."
 )]
 public sealed record ContactRelationshipUpdateWireCommand(
     Guid Id,
     string SourceContactId,
     string TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo,
     byte[]? RowVersion = null

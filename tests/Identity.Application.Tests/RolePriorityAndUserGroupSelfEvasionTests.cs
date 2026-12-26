@@ -10,7 +10,6 @@ using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence.Repositories;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 using UserGroupEntity = Identity.Domain.Entities.UserGroup;
@@ -48,9 +47,9 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         return enc;
     }
 
-    private static AdminEntity AdminWithRoles(params UserRole[] roles)
+    private static User AdminWithRoles(params UserRole[] roles)
     {
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = CallerId,
             TenantId = TenantA,
@@ -733,7 +732,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     }
 
     [Fact]
-    public async Task BulkDeleteUserGroups_CascadeAdmins_FailsClosed_WhenCallerAdminRecordMissing()
+    public async Task BulkDeleteUserGroups_CascadeUsers_FailsClosed_WhenCallerAdminRecordMissing()
     {
         var groupId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
@@ -773,9 +772,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             );
 
         var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
-            .Returns((AdminEntity?)null);
+        adminRepo.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns((User?)null);
 
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(CallerId);
@@ -796,7 +793,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         );
 
         var result = await handler.Handle(
-            new BulkDeleteUserGroupsCommand([groupId.ToString()], CascadeAdmins: true),
+            new BulkDeleteUserGroupsCommand([groupId.ToString()], CascadeUsers: true),
             CancellationToken.None
         );
 

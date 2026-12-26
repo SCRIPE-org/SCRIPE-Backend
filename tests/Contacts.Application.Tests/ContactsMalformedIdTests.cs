@@ -1,16 +1,16 @@
 using AstraFlow.Mapper;
 using AstraFlow.Testing;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using Core.Infrastructure.Services;
-using Microsoft.Extensions.Options;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 
 namespace Contacts.Application.Tests;
 
@@ -22,7 +22,7 @@ namespace Contacts.Application.Tests;
 /// already intends. Uses the REAL <see cref="IdEncryptionService"/>.
 /// Contract: reports/system-recovery/SCRIPE_Encrypted_Id_Safe_Decode_Contract.md case A/C.
 /// </summary>
-public sealed class PartyKernelMalformedIdTests
+public sealed class ContactsMalformedIdTests
 {
     private static ICurrentUser CurrentUserWithTenant()
     {
@@ -96,7 +96,7 @@ public sealed class PartyKernelMalformedIdTests
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
-            Substitute.For<IPartyTenantUsageStore>(),
+            Substitute.For<IContactTenantUsageStore>(),
             Substitute.For<ICurrentUser>()
         );
 
@@ -117,17 +117,17 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task GetPartyPersonById_ReturnsEmptyInternalId_NotThrow()
     {
-        var handler = new GetPartyPersonByIdQueryHandler(
-            Substitute.For<IPartyPersonRepository>(),
+        var handler = new GetPersonProfileByIdQueryHandler(
+            Substitute.For<IPersonProfileRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
         var act = async () =>
-            await handler.Handle(new GetPartyPersonByIdQuery(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new GetPersonProfileByIdQuery(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyPersonByIdQuery(Guid.Empty),
+            new GetPersonProfileByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -138,13 +138,13 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdatePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyPersonCommandHandler(
-            Substitute.For<IPartyPersonRepository>(),
+        var handler = new UpdatePersonProfileCommandHandler(
+            Substitute.For<IPersonProfileRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer()
         );
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "First",
@@ -164,16 +164,19 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task DeletePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
-        var handler = new DeletePartyPersonCommandHandler(
-            Substitute.For<IPartyPersonRepository>(),
+        var handler = new DeletePersonProfileCommandHandler(
+            Substitute.For<IPersonProfileRepository>(),
             Localizer()
         );
 
         var act = async () =>
-            await handler.Handle(new DeletePartyPersonCommand(Guid.Empty), CancellationToken.None);
+            await handler.Handle(
+                new DeletePersonProfileCommand(Guid.Empty),
+                CancellationToken.None
+            );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyPersonCommand(Guid.Empty),
+            new DeletePersonProfileCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -185,20 +188,20 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task GetPartyOrganizationById_ReturnsEmptyInternalId_NotThrow()
     {
-        var handler = new GetPartyOrganizationByIdQueryHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new GetOrganizationProfileByIdQueryHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
         var act = async () =>
             await handler.Handle(
-                new GetPartyOrganizationByIdQuery(Guid.Empty),
+                new GetOrganizationProfileByIdQuery(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyOrganizationByIdQuery(Guid.Empty),
+            new GetOrganizationProfileByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -209,13 +212,13 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdatePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyOrganizationCommandHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new UpdateOrganizationProfileCommandHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer()
         );
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "LegalName",
@@ -233,19 +236,19 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task DeletePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
-        var handler = new DeletePartyOrganizationCommandHandler(
-            Substitute.For<IPartyOrganizationRepository>(),
+        var handler = new DeleteOrganizationProfileCommandHandler(
+            Substitute.For<IOrganizationProfileRepository>(),
             Localizer()
         );
 
         var act = async () =>
             await handler.Handle(
-                new DeletePartyOrganizationCommand(Guid.Empty),
+                new DeleteOrganizationProfileCommand(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyOrganizationCommand(Guid.Empty),
+            new DeleteOrganizationProfileCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -257,17 +260,17 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task GetPartyRoleById_ReturnsEmptyId_NotThrow()
     {
-        var handler = new GetPartyRoleByIdQueryHandler(
-            Substitute.For<IPartyRoleRepository>(),
+        var handler = new GetContactRoleByIdQueryHandler(
+            Substitute.For<IContactRoleRepository>(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
         );
 
         var act = async () =>
-            await handler.Handle(new GetPartyRoleByIdQuery(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new GetContactRoleByIdQuery(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyRoleByIdQuery(Guid.Empty),
+            new GetContactRoleByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -278,17 +281,17 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdatePartyRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyRoleCommandHandler(
-            Substitute.For<IPartyRoleRepository>(),
+        var handler = new UpdateContactRoleCommandHandler(
+            Substitute.For<IContactRoleRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()
         );
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.Empty,
             Guid.NewGuid(),
-            PartyRoleType.Customer,
+            ContactRoleType.Customer,
             DateTime.UtcNow,
             null
         );
@@ -305,18 +308,18 @@ public sealed class PartyKernelMalformedIdTests
     public async Task DeletePartyRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new DeletePartyRoleCommandHandler(
-            Substitute.For<IPartyRoleRepository>(),
+        var handler = new DeleteContactRoleCommandHandler(
+            Substitute.For<IContactRoleRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()
         );
 
         var act = async () =>
-            await handler.Handle(new DeletePartyRoleCommand(Guid.Empty), CancellationToken.None);
+            await handler.Handle(new DeleteContactRoleCommand(Guid.Empty), CancellationToken.None);
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyRoleCommand(Guid.Empty),
+            new DeleteContactRoleCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -329,8 +332,8 @@ public sealed class PartyKernelMalformedIdTests
     [Fact]
     public async Task GetPartyRelationshipById_ReturnsEmptyId_NotThrow()
     {
-        var handler = new GetPartyRelationshipByIdQueryHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new GetContactRelationshipByIdQueryHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             CurrentUserWithTenant(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
@@ -338,12 +341,12 @@ public sealed class PartyKernelMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new GetPartyRelationshipByIdQuery(Guid.Empty),
+                new GetContactRelationshipByIdQuery(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new GetPartyRelationshipByIdQuery(Guid.Empty),
+            new GetContactRelationshipByIdQuery(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();
@@ -354,18 +357,18 @@ public sealed class PartyKernelMalformedIdTests
     public async Task UpdatePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyRelationshipCommandHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new UpdateContactRelationshipCommandHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()
         );
-        var command = new UpdatePartyRelationshipCommand(
+        var command = new UpdateContactRelationshipCommand(
             Guid.Empty,
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRelationshipType.Guardian,
+            ContactRelationshipType.Guardian,
             DateTime.UtcNow,
             null
         );
@@ -382,8 +385,8 @@ public sealed class PartyKernelMalformedIdTests
     public async Task DeletePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new DeletePartyRelationshipCommandHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new DeleteContactRelationshipCommandHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()
@@ -391,12 +394,12 @@ public sealed class PartyKernelMalformedIdTests
 
         var act = async () =>
             await handler.Handle(
-                new DeletePartyRelationshipCommand(Guid.Empty),
+                new DeleteContactRelationshipCommand(Guid.Empty),
                 CancellationToken.None
             );
         await act.Should().NotThrowAsync();
         var result = await handler.Handle(
-            new DeletePartyRelationshipCommand(Guid.Empty),
+            new DeleteContactRelationshipCommand(Guid.Empty),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeFalse();

@@ -8,10 +8,10 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Create a new contactRelationship
 /// </summary>
-public sealed record CreatePartyRelationshipCommand(
+public sealed record CreateContactRelationshipCommand(
     Guid SourceContactId,
     Guid TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand<Guid>, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -25,11 +25,11 @@ public sealed record CreatePartyRelationshipCommand(
 /// <summary>
 /// Update an existing contactRelationship
 /// </summary>
-public sealed record UpdatePartyRelationshipCommand(
+public sealed record UpdateContactRelationshipCommand(
     Guid Id,
     Guid SourceContactId,
     Guid TargetContactId,
-    PartyRelationshipType RelationshipType,
+    ContactRelationshipType RelationshipType,
     DateTime ValidFrom,
     DateTime? ValidTo
 ) : ICommand, IInvalidatesCache, IRequireFeature, IBlanketRestrictedWrite, IIdempotentCommand
@@ -54,7 +54,7 @@ public sealed record UpdatePartyRelationshipCommand(
 /// <summary>
 /// Delete a contactRelationship (soft delete)
 /// </summary>
-public sealed record DeletePartyRelationshipCommand(Guid Id)
+public sealed record DeleteContactRelationshipCommand(Guid Id)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

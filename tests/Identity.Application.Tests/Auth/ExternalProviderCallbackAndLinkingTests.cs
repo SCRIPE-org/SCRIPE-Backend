@@ -155,7 +155,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             strictEnc,
             CreateCache(),
@@ -387,7 +387,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdWithSettingsAsync(club.Id, Arg.Any<CancellationToken>()).Returns(club);
 
-        var sessionSvc = Substitute.For<IExternalAdminSessionService>();
+        var sessionSvc = Substitute.For<IExternalUserSessionService>();
         sessionSvc
             .CompleteLoginAsync(
                 adminNoNav.Id,
@@ -400,7 +400,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         false,
                         null,
                         "jwt-a",

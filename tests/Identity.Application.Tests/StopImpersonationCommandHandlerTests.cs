@@ -17,8 +17,8 @@ public sealed class StopImpersonationCommandHandlerTests
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();

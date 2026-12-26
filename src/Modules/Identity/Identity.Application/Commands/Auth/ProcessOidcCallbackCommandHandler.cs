@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Auth;
 /// 1. the server-verified state ticket decides <c>login</c> vs <c>link</c>;
 /// 2. an existing <c>(IdentityProviderId, ProviderKey == sub)</c> link always wins;
 /// 3. only a <b>verified</b> email may auto-link an existing account, and never over a different already-linked subject;
-/// 4. the shared <see cref="IExternalAdminSessionService"/> enforces lockout/suspension and the hybrid MFA rule.
+/// 4. the shared <see cref="IExternalUserSessionService"/> enforces lockout/suspension and the hybrid MFA rule.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
     : IRequestHandler<ProcessOidcCallbackCommand, Result<OidcAuthResult>>
@@ -27,7 +27,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IExternalAdminSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _adminSessionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICacheService _cache;
@@ -49,7 +49,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IExternalAdminSessionService adminSessionService,
+        IExternalUserSessionService adminSessionService,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICacheService cache,

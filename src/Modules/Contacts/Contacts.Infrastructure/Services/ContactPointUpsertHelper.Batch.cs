@@ -1,16 +1,16 @@
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// In-memory contact-point tracking, search variant generation, and primary flag promotion helpers for <see cref="PartyContactPointUpsertHelper"/>.
+/// In-memory contact-point tracking, search variant generation, and primary flag promotion helpers for <see cref="ContactPointUpsertHelper"/>.
 /// </summary>
-internal static partial class PartyContactPointUpsertHelper
+internal static partial class ContactPointUpsertHelper
 {
     public static ContactPoint? UpsertBatchContactPoint(
         ContactsDbContext dbContext,
@@ -93,7 +93,7 @@ internal static partial class PartyContactPointUpsertHelper
                 set.Add(raw);
                 set.Add(raw.ToLowerInvariant());
                 if (
-                    PartyDataExchangeHelpers.NormalizeContactValue(ContactPointType.Email, raw) is
+                    ContactDataExchangeHelpers.NormalizeContactValue(ContactPointType.Email, raw) is
                     { } normEmail
                 )
                 {
@@ -107,7 +107,7 @@ internal static partial class PartyContactPointUpsertHelper
                 var raw = item.PrimaryPhone.Trim();
                 set.Add(raw);
                 if (
-                    PartyDataExchangeHelpers.NormalizeContactValue(ContactPointType.Phone, raw) is
+                    ContactDataExchangeHelpers.NormalizeContactValue(ContactPointType.Phone, raw) is
                     { } normPhone
                 )
                     set.Add(normPhone);

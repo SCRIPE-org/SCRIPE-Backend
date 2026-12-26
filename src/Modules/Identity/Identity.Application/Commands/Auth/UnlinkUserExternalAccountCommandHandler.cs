@@ -14,21 +14,19 @@ public sealed class UnlinkUserExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityUnitOfWork unitOfWork,
     IUserRepository adminRepository,
-    IAdminPasskeyRepository passkeyRepository
+    IUserPasskeyRepository passkeyRepository
 ) : IRequestHandler<UnlinkUserExternalAccountCommand, Result>
 {
     /// <inheritdoc />
-    public async Task<Result> Handle(
-        UnlinkUserExternalAccountCommand request,
-        CancellationToken ct
-    )
+    public async Task<Result> Handle(UnlinkUserExternalAccountCommand request, CancellationToken ct)
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
         if (login is null || login.UserId != request.AdminId)
             return Error.NotFound("External login not found or does not belong to you");
 
         // Lockout prevention: never strip the only way to sign in.
-        var admin = await adminRepository.GetByIdAsync(request.AdminId, ct)
+        var admin =
+            await adminRepository.GetByIdAsync(request.AdminId, ct)
             ?? await adminRepository.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
         if (admin is null)
             return Error.NotFound("Admin not found");

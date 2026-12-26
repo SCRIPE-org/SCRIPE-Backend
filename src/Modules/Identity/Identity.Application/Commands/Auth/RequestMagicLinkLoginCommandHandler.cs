@@ -6,7 +6,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -105,7 +105,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
         // If tenantId is set (tenant-scoped login), scope to that tenant only.
         // On the platform login page (tenantId = null), discover ALL admin accounts
         // for this email so all workspaces get the same magic-link token.
-        IReadOnlyList<AdminEntity> admins;
+        IReadOnlyList<DomainUser> admins;
 
         if (tenantId.HasValue)
         {
@@ -221,7 +221,7 @@ public sealed class RequestMagicLinkLoginCommandHandler
     /// Builds the link target: tenant-scoped for a single tenant workspace, platform otherwise.
     /// </summary>
     private async Task<string> BuildMagicLinkUrlAsync(
-        IReadOnlyList<AdminEntity> eligibleAdmins,
+        IReadOnlyList<DomainUser> eligibleAdmins,
         string rawToken,
         CancellationToken ct
     )

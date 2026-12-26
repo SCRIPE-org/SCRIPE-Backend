@@ -1,7 +1,7 @@
-using Core.Application.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
+using Core.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -10,11 +10,11 @@ namespace Contacts.Infrastructure.Persistence;
 /// row changes participate in the same SaveChanges transaction as the root mutation. Revision is an
 /// EF optimistic concurrency token, so competing writers cannot consume one slot twice.
 /// </summary>
-public sealed class PartyTenantUsageStore(
+public sealed class ContactTenantUsageStore(
     ContactsDbContext db,
     ICurrentUser currentUser,
     IContactsUnitOfWork unitOfWork
-) : IPartyTenantUsageStore
+) : IContactTenantUsageStore
 {
     private ContactTenantUsage? _trackedUsage;
 

@@ -180,7 +180,7 @@ internal static class DataTransferSecurityHelper
     )> RevalidateQueuedActorAsync(
         DataTransferJob job,
         DataTransferActorSnapshot snapshot,
-        IAdminInfoResolver? adminInfoResolver,
+        IUserInfoResolver? adminInfoResolver,
         IAccountRevocationCache? accountRevocationCache,
         ITenantInfoResolver? tenantInfoResolver,
         IPersonalAccessTokenAuthenticator? patAuthenticator,
@@ -202,7 +202,7 @@ internal static class DataTransferSecurityHelper
             );
         }
 
-        if (!await adminInfoResolver.IsActiveAdminAsync(snapshot.UserId, ct))
+        if (!await adminInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
             return (false, snapshot, "Initiating actor account is inactive or deleted.");
 
         if (accountRevocationCache is null)
@@ -644,19 +644,20 @@ internal static class DataTransferSecurityHelper
                 )
             )
             {
-                var callerGrants = currentUser
-                    .BoundGrants?.Where(g =>
-                        g.ActionCode.Equals(
-                            creatorGrant.ActionCode,
-                            StringComparison.OrdinalIgnoreCase
+                var callerGrants =
+                    currentUser
+                        .BoundGrants?.Where(g =>
+                            g.ActionCode.Equals(
+                                creatorGrant.ActionCode,
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                            && (
+                                !g.Provenance.ExpiresAtUtc.HasValue
+                                || g.Provenance.ExpiresAtUtc.Value > now
+                            )
+                            && g.TenantBinding.MatchesTenant(tenantId)
                         )
-                        && (
-                            !g.Provenance.ExpiresAtUtc.HasValue
-                            || g.Provenance.ExpiresAtUtc.Value > now
-                        )
-                        && g.TenantBinding.MatchesTenant(tenantId)
-                    )
-                    .ToList()
+                        .ToList()
                     ?? [];
 
                 var covered = callerGrants.Any(callerGrant =>

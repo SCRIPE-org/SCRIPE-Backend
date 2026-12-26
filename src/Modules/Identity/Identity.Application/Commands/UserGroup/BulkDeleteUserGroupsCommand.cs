@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Bulk delete user groups by IDs.
 /// </summary>
-public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeAdmins = false)
+public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeUsers = false)
     : ICommand<int>,
         IInvalidatesCache,
         IIdempotentCommand

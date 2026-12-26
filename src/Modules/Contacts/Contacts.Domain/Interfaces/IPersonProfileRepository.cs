@@ -1,17 +1,20 @@
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Interfaces;
 
 /// <summary>
 /// PersonProfile repository interface
 /// </summary>
-public interface IPartyPersonRepository : IRepository<PersonProfile, Guid>
+public interface IPersonProfileRepository : IRepository<PersonProfile, Guid>
 {
     Task<PersonProfile?> GetByContactIdAsync(Guid contactId, CancellationToken ct = default);
 
     /// <summary>Returns the active profile tracked for a canonical identity update.</summary>
-    Task<PersonProfile?> GetByContactIdForUpdateAsync(Guid contactId, CancellationToken ct = default);
+    Task<PersonProfile?> GetByContactIdForUpdateAsync(
+        Guid contactId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get paginated list of personProfiles with optional search

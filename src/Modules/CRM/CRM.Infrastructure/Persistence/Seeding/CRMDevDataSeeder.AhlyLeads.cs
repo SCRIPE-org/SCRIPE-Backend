@@ -137,7 +137,7 @@ public partial class CRMDevDataSeeder
                     QualificationDecision = QualificationDecision.Qualified,
                     OwnerUserId = adminUserId,
                     OrganizationPartyId = DevSeedConstants.VendorProSportPartyId,
-                    PersonPartyId = DevSeedConstants.CoachTarekPartyId,
+                    PersonPartyId = DevSeedConstants.CoachTarekContactId,
                     CreatedAt = utcNow.AddDays(-20),
                     ModifiedAt = utcNow.AddDays(-14),
                 },

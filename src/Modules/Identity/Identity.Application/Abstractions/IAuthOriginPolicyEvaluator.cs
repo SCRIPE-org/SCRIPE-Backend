@@ -21,7 +21,7 @@ public interface IAuthOriginPolicyEvaluator
     );
 
     /// <summary>
-    /// Validates that a consumer user login attempt arriving from <paramref name="requestOrigin"/>
+    /// Validates that a customer account login attempt arriving from <paramref name="requestOrigin"/>
     /// is permitted for the target principal's tenant scope.
     /// </summary>
     Task<Error?> ValidateCustomerAccountLoginOriginAsync(

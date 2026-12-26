@@ -23,7 +23,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     private readonly IUserRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
@@ -33,7 +33,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ILogger<ResetUserMfaCommandHandler> _logger;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly ISudoService? _sudoService;
 
     /// <summary>
@@ -43,7 +43,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         IUserRepository adminRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
         IAuditHubSubscriptionRegistry auditHubSubscriptions,
@@ -53,7 +53,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         ICurrentUser currentUser,
         ILocalizer localizer,
         ILogger<ResetUserMfaCommandHandler> logger,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         ISudoService? sudoService = null
     )
     {
@@ -106,7 +106,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             "users.update",
             ct
         );
-        if (!AdminMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         if (
@@ -119,7 +119,7 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var guardError = await AdminPrivilegeGuard.ValidateAdminControlActionAsync(
+        var guardError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
             _currentUser,
             _adminSecurityService,
             _dataScopeService,

@@ -2,7 +2,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using AdminEntity = global::Identity.Domain.Entities.User;
+using DomainUser = global::Identity.Domain.Entities.User;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class Disable2FACommandHandler
 {
-    private bool HasSelfTenantAccess(AdminEntity admin, AdminEntity adminWithRoles)
+    private bool HasSelfTenantAccess(DomainUser admin, DomainUser adminWithRoles)
     {
         if (_currentUser?.TenantId is not { } currentTenantId || currentTenantId == Guid.Empty)
             return true;
@@ -25,7 +25,7 @@ public sealed partial class Disable2FACommandHandler
         );
     }
 
-    private Error? ValidateAdminAndTenantHealth(AdminEntity admin, TenantEntity? rolesTenant)
+    private Error? ValidateAdminAndTenantHealth(DomainUser admin, TenantEntity? rolesTenant)
     {
         if (!admin.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

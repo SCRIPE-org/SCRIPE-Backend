@@ -16,7 +16,6 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -224,7 +223,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         var oidcClient = Substitute.For<IOidcClientService>();
         var idpId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = Guid.NewGuid(),
             Email = "a@club.com",
@@ -243,7 +242,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         adminRepo.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var sessions = Substitute.For<IExternalAdminSessionService>();
+        var sessions = Substitute.For<IExternalUserSessionService>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         var clubDomain = new TenantDomain
         {
@@ -317,7 +316,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         // Workspace selection stores BrowserBindingHash in SsoTempLoginData and forwards it into handoff ticket.
         var bindingNonce = ExternalAuthTokenHash.NewToken();
         var bindingHash = ExternalAuthTokenHash.HashBase64Url(bindingNonce);
-        var otherAdmin = new AdminEntity
+        var otherAdmin = new User
         {
             Id = Guid.NewGuid(),
             Email = "a@club.com",
@@ -390,7 +389,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     false,
                     null,
                     "jwt-ws",
@@ -585,7 +584,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         adminRepo
             .FindByEmailAcrossTenantsAsync("u@club.org", Arg.Any<CancellationToken>())
             .Returns([
-                new AdminEntity
+                new User
                 {
                     Id = Guid.NewGuid(),
                     Email = "u@club.org",
@@ -615,7 +614,7 @@ public sealed class SsoBrowserBindingAndOriginTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             CreateIdEncryption(),
             cache,

@@ -9,7 +9,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Analytics.GetReportPreference;
 
 /// <summary>
-/// Handler for UpdateReportPreferenceCommand — upsert admin's report preference.
+/// Handler for UpdateReportPreferenceCommand — upsert user's report preference.
 /// </summary>
 public sealed class UpdateReportPreferenceCommandHandler
     : IRequestHandler<UpdateReportPreferenceCommand, Result<ReportPreferenceResponse>>
@@ -34,7 +34,7 @@ public sealed class UpdateReportPreferenceCommandHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id ?? Guid.Empty;
+        var userId = _currentUser.Id ?? Guid.Empty;
 
         if (!Enum.TryParse<ReportCadence>(request.Cadence, true, out var cadence))
             return Result.Failure<ReportPreferenceResponse>(
@@ -42,13 +42,13 @@ public sealed class UpdateReportPreferenceCommandHandler
             );
 
         // Try to load existing preference
-        var pref = await _prefRepo.GetByAdminIdAsync(adminId, ct);
+        var pref = await _prefRepo.GetByUserIdAsync(userId, ct);
 
         if (pref == null)
         {
             pref = new AnalyticsReportPreference
             {
-                AdminId = adminId,
+                UserId = userId,
                 Cadence = cadence,
                 Email = request.Email ?? string.Empty,
                 IncludeTenantBreakdown = request.IncludeTenantBreakdown,

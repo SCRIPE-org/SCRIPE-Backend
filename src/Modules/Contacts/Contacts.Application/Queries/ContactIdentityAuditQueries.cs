@@ -1,13 +1,13 @@
 using AstraFlow.Mediator;
+using Contacts.Application.DTOs;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Contacts.Application.DTOs;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>Read-only integrity counts for the authenticated tenant's Contact identities.</summary>
-public sealed record GetPartyIdentityAuditQuery
-    : IQuery<Result<PartyIdentityAuditResponse>>,
+public sealed record GetContactIdentityAuditQuery
+    : IQuery<Result<ContactIdentityAuditResponse>>,
         IRequireFeature
 {
     /// <inheritdoc />

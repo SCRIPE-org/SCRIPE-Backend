@@ -100,7 +100,9 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         peeked.StaySignedIn.Should().BeTrue();
 
         // Raw token must never appear verbatim in cache: only its SHA-256 hex digest is stored.
-        (await cache.ExistsAsync($"auth:2fa-pending:{adminToken}")).Should().BeFalse();
+        (await cache.ExistsAsync($"auth:2fa-pending:{adminToken}"))
+            .Should()
+            .BeFalse();
         var expectedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(adminToken)));
         (await cache.ExistsAsync($"auth:2fa-pending:{expectedHash}")).Should().BeTrue();
 
@@ -210,7 +212,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("refresh-ok");
 
-        var sec = Substitute.For<IAdminSecurityService>();
+        var sec = Substitute.For<IUserSecurityService>();
         sec.ExtractTokenData(admin)
             .Returns(
                 new DTOs.Auth.TokenGenerationModel(
@@ -355,6 +357,8 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
 
         (await repo.GetByEmailAsync("deleted@ahly.club", tenantId)).Should().BeNull();
         // Null tenantId strictly scopes to platform admins (TenantId == null) — never leaks tenant admins.
-        (await repo.GetByEmailAsync("coach@ahly.club", tenantId: null)).Should().BeNull();
+        (await repo.GetByEmailAsync("coach@ahly.club", tenantId: null))
+            .Should()
+            .BeNull();
     }
 }

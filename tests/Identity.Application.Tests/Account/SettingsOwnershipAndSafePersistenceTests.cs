@@ -454,13 +454,13 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             .Returns(admin);
 
         var tenantUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
-        var getAdminSettings = new GetCurrentAdminSettingsQueryHandler(
+        var getAdminSettings = new GetCurrentUserSettingsQueryHandler(
             adminRepo,
             tenantUser,
             localizer
         );
         var adminSettingsRes = await getAdminSettings.Handle(
-            new GetCurrentAdminSettingsQuery(),
+            new GetCurrentUserSettingsQuery(),
             CancellationToken.None
         );
         adminSettingsRes.IsSuccess.Should().BeTrue();

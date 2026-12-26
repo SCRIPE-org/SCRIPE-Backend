@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
@@ -240,7 +240,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             : null;
     }
 
-    private Error? ValidateAdminState(AdminEntity admin)
+    private Error? ValidateAdminState(DomainUser admin)
     {
         if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

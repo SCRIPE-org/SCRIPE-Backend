@@ -14,9 +14,9 @@ namespace Contacts.Application.Commands;
 public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCommand, Result<Guid>>
 {
     private readonly IContactRepository _parties;
-    private readonly IPartyPersonRepository _people;
-    private readonly IPartyPersonCreateReceiptRepository _receipts;
-    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly IPersonProfileRepository _people;
+    private readonly IPersonProfileCreateReceiptRepository _receipts;
+    private readonly IContactTenantUsageStore _partyUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -27,9 +27,9 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
     public CreatePersonCommandHandler(
         IContactRepository parties,
-        IPartyPersonRepository people,
-        IPartyPersonCreateReceiptRepository receipts,
-        IPartyTenantUsageStore partyUsage,
+        IPersonProfileRepository people,
+        IPersonProfileCreateReceiptRepository receipts,
+        IContactTenantUsageStore partyUsage,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,

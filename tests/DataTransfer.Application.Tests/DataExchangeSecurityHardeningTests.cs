@@ -119,8 +119,8 @@ public sealed class DataExchangeSecurityHardeningTests
         var jobId = enqueue.Value.JobId;
 
         // Revoke test.update in live server-side permission cache before background worker runs
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var adminInfo = Substitute.For<IUserInfoResolver>();
+        adminInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         var permCache = Substitute.For<IAdminPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
@@ -219,7 +219,7 @@ public sealed class DataExchangeSecurityHardeningTests
         enqueue.IsSuccess.Should().BeTrue();
         var jobId = enqueue.Value.JobId;
 
-        // 1. Missing IAdminInfoResolver -> must fail closed (cannot skip active-admin check)
+        // 1. Missing IUserInfoResolver -> must fail closed (cannot skip active-admin check)
         var permCache = Substitute.For<IAdminPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
@@ -255,8 +255,8 @@ public sealed class DataExchangeSecurityHardeningTests
         jobAfter1.RowVersion = Guid.NewGuid().ToByteArray();
         await dtDb.SaveChangesAsync();
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var adminInfo = Substitute.For<IUserInfoResolver>();
+        adminInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         var (missingPermCacheOrch, _, _) = CreateOrchestrator(
             dbName,
             new UnauthenticatedWorkerUser(),
@@ -667,8 +667,8 @@ public sealed class DataExchangeSecurityHardeningTests
             sideDb.SaveChanges();
         };
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var adminInfo = Substitute.For<IUserInfoResolver>();
+        adminInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         var permCache = Substitute.For<IAdminPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
@@ -755,8 +755,8 @@ public sealed class DataExchangeSecurityHardeningTests
         enqueue.IsSuccess.Should().BeTrue();
         var jobId = enqueue.Value.JobId;
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var adminInfo = Substitute.For<IUserInfoResolver>();
+        adminInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         var permCache = Substitute.For<IAdminPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
@@ -1238,7 +1238,7 @@ public sealed class DataExchangeSecurityHardeningTests
         RecordingBlobStorage blobs,
         IEnumerable<IEntityDataExchangeProvider> providers,
         IQuotaCounterService? quotaCounter = null,
-        IAdminInfoResolver? adminInfoResolver = null,
+        IUserInfoResolver? adminInfoResolver = null,
         IAdminPermissionCache? adminPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         bool omitDefaultSecurityResolvers = false,
@@ -1303,9 +1303,9 @@ public sealed class DataExchangeSecurityHardeningTests
         {
             if (adminInfoResolver is null)
             {
-                adminInfoResolver = Substitute.For<IAdminInfoResolver>();
+                adminInfoResolver = Substitute.For<IUserInfoResolver>();
                 adminInfoResolver
-                    .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                    .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                     .Returns(true);
             }
             if (adminPermissionCache is null)
@@ -1570,9 +1570,11 @@ public sealed class DataExchangeSecurityHardeningTests
             _tenantId = tenantId;
             _userId = userId;
             _permissions = permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            PermissionScopes = permissionScopes
+            PermissionScopes =
+                permissionScopes
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            PermissionRecordScopes = permissionRecordScopes
+            PermissionRecordScopes =
+                permissionRecordScopes
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             BoundGrants = boundGrants ?? Array.Empty<BoundGrant>();
             _isMembership = isMembershipContext;

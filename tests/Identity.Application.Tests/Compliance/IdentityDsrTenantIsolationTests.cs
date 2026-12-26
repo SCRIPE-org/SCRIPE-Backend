@@ -70,8 +70,8 @@ public sealed class IdentityDsrTenantIsolationTests
         await db.SaveChangesAsync();
 
         var verifier = new IdentityDsrSubjectOwnershipVerifier(db);
-        var adminResult = await verifier.VerifySubjectAsync(adminId, SubjectType.Admin);
-        var protectedResult = await verifier.VerifySubjectAsync(protectedId, SubjectType.Admin);
+        var adminResult = await verifier.VerifySubjectAsync(adminId, SubjectType.User);
+        var protectedResult = await verifier.VerifySubjectAsync(protectedId, SubjectType.User);
 
         adminResult.Exists.Should().BeTrue();
         adminResult.HomeTenantId.Should().Be(tenantA);
@@ -140,7 +140,7 @@ public sealed class IdentityDsrTenantIsolationTests
         );
 
         // Tenant A exporting its own admin works even when ambient CurrentTenantId is null
-        var ownExport = await provider.ExportUserDataAsync(adminAId, SubjectType.Admin, tenantA);
+        var ownExport = await provider.ExportUserDataAsync(adminAId, SubjectType.User, tenantA);
         var ownJson = JsonSerializer.Serialize(ownExport.Data);
         ownJson.Should().Contain("alice@a.test");
         ownJson.Should().Contain("198.51.100.10");
@@ -148,14 +148,14 @@ public sealed class IdentityDsrTenantIsolationTests
         // Tenant B attempting to export Tenant A admin or Platform Admin receives empty data (no tokens/logins leaked)
         var crossTenantExport = await provider.ExportUserDataAsync(
             adminAId,
-            SubjectType.Admin,
+            SubjectType.User,
             tenantB
         );
         crossTenantExport.Data.Should().BeEmpty();
 
         var platformProbe = await provider.ExportUserDataAsync(
             platformAdminId,
-            SubjectType.Admin,
+            SubjectType.User,
             tenantA
         );
         platformProbe.Data.Should().BeEmpty();
@@ -190,13 +190,13 @@ public sealed class IdentityDsrTenantIsolationTests
 
         var anonResult = await anonymizer.AnonymizeUserDataAsync(
             protectedId,
-            SubjectType.Admin,
+            SubjectType.User,
             "ANONYMIZED-test",
             tenantId: null
         );
         var restrictResult = await restrictor.RestrictUserDataAsync(
             protectedId,
-            SubjectType.Admin,
+            SubjectType.User,
             tenantId: null
         );
 

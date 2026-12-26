@@ -3,15 +3,12 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Repository for AnalyticsReportPreference — per-admin scheduled report settings.
+/// Repository for AnalyticsReportPreference — per-user scheduled report settings.
 /// </summary>
 public interface IAnalyticsReportPreferenceRepository
 {
-    /// <summary>Get preference by admin ID.</summary>
-    Task<AnalyticsReportPreference?> GetByAdminIdAsync(
-        Guid adminId,
-        CancellationToken ct = default
-    );
+    /// <summary>Get preference by user ID.</summary>
+    Task<AnalyticsReportPreference?> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Get all preferences matching a specific cadence (for scheduled job).</summary>
     Task<IReadOnlyList<AnalyticsReportPreference>> GetByCadenceAsync(

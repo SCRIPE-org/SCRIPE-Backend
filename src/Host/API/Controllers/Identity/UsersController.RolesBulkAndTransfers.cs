@@ -239,7 +239,7 @@ public sealed partial class UsersController
         [FromBody] TransferProtectionRequest request
     )
     {
-        var command = new TransferProtectionCommand(request.TargetAdminId);
+        var command = new TransferProtectionCommand(request.TargetUserId);
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

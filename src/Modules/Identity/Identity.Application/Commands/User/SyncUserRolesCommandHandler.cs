@@ -110,7 +110,7 @@ public sealed partial class SyncUserRolesCommandHandler
             ct
         );
         if (
-            !AdminMutationScopeGuard.CanMutateRoleTenant(
+            !UserMutationScopeGuard.CanMutateRoleTenant(
                 _currentUser,
                 scopeTenantId,
                 accessibleTenantIds
@@ -222,7 +222,7 @@ public sealed partial class SyncUserRolesCommandHandler
 
         // Post-commit: Audit Log
         await _auditService.LogAdminRolesSyncAsync(
-            new AdminRolesSyncAuditEvent(
+            new UserRolesSyncAuditEvent(
                 AdminId: adminId.Value,
                 AddedRoleIds: addedRoleIds,
                 RemovedRoleIds: removedRoleIds,

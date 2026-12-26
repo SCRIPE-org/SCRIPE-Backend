@@ -1,33 +1,33 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Application.Queries;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Queries;
 
 using Entity = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class GetPartyRelationshipByIdQueryHandlerTests
+public sealed class GetContactRelationshipByIdQueryHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly GetPartyRelationshipByIdQueryHandler _handler;
+    private readonly GetContactRelationshipByIdQueryHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public GetPartyRelationshipByIdQueryHandlerTests()
+    public GetContactRelationshipByIdQueryHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new GetPartyRelationshipByIdQueryHandler(_repository, _currentUser, _ids, _l);
+        _handler = new GetContactRelationshipByIdQueryHandler(_repository, _currentUser, _ids, _l);
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
+        var query = new GetContactRelationshipByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
         var expectedResponse = existingEntity.ToResponse(_ids);
 
@@ -55,7 +55,7 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenIdIsInvalid()
     {
         // Arrange
-        var query = new GetPartyRelationshipByIdQuery(Guid.Empty);
+        var query = new GetContactRelationshipByIdQuery(Guid.Empty);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -70,7 +70,7 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
-        var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
+        var query = new GetContactRelationshipByIdQuery(decryptedGuid);
 
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())

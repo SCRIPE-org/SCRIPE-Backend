@@ -11,7 +11,7 @@ namespace CustomFields.Infrastructure.Compliance;
 /// See <see cref="CustomFieldsUserDataProvider"/> for why this module had no DSR participation at
 /// all, and for the coverage limit that applies identically here: a subject id matches an
 /// <c>OwnerEntityId</c> only for entity types that ARE the subject (<c>identity.customer-account</c>,
-/// <c>identity.admin</c>). Values on person-like records owned by other modules are not resolvable
+/// <c>identity.user</c>). Values on person-like records owned by other modules are not resolvable
 /// from here, and closing that needs prerequisite P-1's cross-module contract.
 ///
 /// DELETED, NOT TOKEN-REPLACED, AND THAT IS DELIBERATE

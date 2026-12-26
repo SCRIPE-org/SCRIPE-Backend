@@ -10,7 +10,7 @@ public sealed partial class SovereignAccountRepository
 {
     /// <inheritdoc />
     public async Task<
-        IReadOnlyList<AdminIdentityProviderLinkReadModel>
+        IReadOnlyList<UserIdentityProviderLinkReadModel>
     > GetIdentityProvidersWithLinksAsync(
         Guid adminId,
         Guid? tenantId,
@@ -65,7 +65,7 @@ public sealed partial class SovereignAccountRepository
                     l.IdentityProviderId == p.Id
                     || string.Equals(l.ProviderName, p.Slug, StringComparison.OrdinalIgnoreCase)
                 );
-                return new AdminIdentityProviderLinkReadModel(
+                return new UserIdentityProviderLinkReadModel(
                     p.Id,
                     p.Name,
                     p.Slug,

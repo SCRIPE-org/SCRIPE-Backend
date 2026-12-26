@@ -1,8 +1,8 @@
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Infrastructure.Services;
 
@@ -15,7 +15,11 @@ public sealed partial class ContactsContract
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || guardianContactId == Guid.Empty || childContactId == Guid.Empty)
+        if (
+            tenantId == Guid.Empty
+            || guardianContactId == Guid.Empty
+            || childContactId == Guid.Empty
+        )
         {
             return Error.Validation(
                 ErrorCodes.Required,
@@ -64,7 +68,7 @@ public sealed partial class ContactsContract
             r.TenantId == tenantId
             && r.SourceContactId == guardianContactId
             && r.TargetContactId == childContactId
-            && r.RelationshipType == PartyRelationshipType.Guardian
+            && r.RelationshipType == ContactRelationshipType.Guardian
             && r.ValidTo == null
         );
 
@@ -84,7 +88,7 @@ public sealed partial class ContactsContract
             TenantId = tenantId,
             SourceContactId = guardianContactId,
             TargetContactId = childContactId,
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow,
             ValidTo = null,
         };
@@ -110,7 +114,7 @@ public sealed partial class ContactsContract
                 r.TenantId == tenantId
                 && r.SourceContactId == guardianContactId
                 && r.TargetContactId == childContactId
-                && r.RelationshipType == PartyRelationshipType.Guardian
+                && r.RelationshipType == ContactRelationshipType.Guardian
                 && r.ValidTo == null
             );
 
@@ -186,7 +190,8 @@ public sealed partial class ContactsContract
     {
         if (tenantId == Guid.Empty)
         {
-            IReadOnlyList<CanonicalPersonContactDto> empty = Array.Empty<CanonicalPersonContactDto>();
+            IReadOnlyList<CanonicalPersonContactDto> empty =
+                Array.Empty<CanonicalPersonContactDto>();
             return Result.Success(empty);
         }
 

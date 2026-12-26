@@ -1,15 +1,15 @@
-using Core.Application.Abstractions.Crm;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.Abstractions.Crm;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Batch natural-key (name and email) Contact resolution helper for <see cref="CrmContactDirectoryReadService"/>.
 /// </summary>
-internal static partial class PartyNaturalKeyBatchResolver
+internal static partial class ContactNaturalKeyBatchResolver
 {
     public static async Task<CrmContactBatchMatchResult> ResolveContactIdsBatchAsync(
         ContactsDbContext dbContext,
@@ -64,7 +64,7 @@ internal static partial class PartyNaturalKeyBatchResolver
         if (cleanNames.Count == 0)
             return;
 
-        var variants = PartyDataExchangeHelpers.BuildCaseVariants(cleanNames);
+        var variants = ContactDataExchangeHelpers.BuildCaseVariants(cleanNames);
         await QueryNamesByExactListAsync(
             dbContext,
             tenantId,
@@ -80,7 +80,7 @@ internal static partial class PartyNaturalKeyBatchResolver
         if (unresolved.Count > 0)
         {
             var candidatePartyIds =
-                await PartyDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
+                await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                     dbContext,
                     tenantId,
                     targetType,
@@ -222,7 +222,9 @@ internal static partial class PartyNaturalKeyBatchResolver
         {
             var found = await dbContext
                 .OrganizationProfiles.AsNoTracking()
-                .Where(o => o.TenantId == tenantId && !o.IsDeleted && chunkIds.Contains(o.ContactId))
+                .Where(o =>
+                    o.TenantId == tenantId && !o.IsDeleted && chunkIds.Contains(o.ContactId)
+                )
                 .Select(o => new { o.LegalName, o.ContactId })
                 .ToListAsync(cancellationToken);
             foreach (var f in found)

@@ -13,8 +13,8 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -166,7 +166,7 @@ public sealed class IdentityAuthOriginRefusalTests
     [Fact]
     public async Task RefreshToken_RefusesAdminTokenOnUserPortalEndpoint_AndEnforcesOriginPolicy()
     {
-        var admin = new AdminEntity
+        var admin = new DomainUser
         {
             Id = AdminAId,
             TenantId = TenantA,
@@ -212,7 +212,7 @@ public sealed class IdentityAuthOriginRefusalTests
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),

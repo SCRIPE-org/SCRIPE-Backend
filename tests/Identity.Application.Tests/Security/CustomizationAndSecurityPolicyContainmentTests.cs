@@ -1040,7 +1040,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .Should()
             .BeFalse();
         typeof(IRequireFeature)
-            .IsAssignableFrom(typeof(GetCurrentAdminSettingsQuery))
+            .IsAssignableFrom(typeof(GetCurrentUserSettingsQuery))
             .Should()
             .BeFalse();
         typeof(IRequireFeature)

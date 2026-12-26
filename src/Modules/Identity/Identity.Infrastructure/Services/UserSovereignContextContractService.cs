@@ -1,0 +1,72 @@
+using Core.Application.Abstractions;
+using Identity.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Services;
+
+/// <summary>
+/// Default implementation of <see cref="IUserSovereignContextContract"/> backed by <see cref="IdentityDbContext"/>.
+/// </summary>
+public sealed class UserSovereignContextContractService : IUserSovereignContextContract
+{
+    private readonly IdentityDbContext _dbContext;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserSovereignContextContractService"/>.
+    /// </summary>
+    public UserSovereignContextContractService(IdentityDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    /// <inheritdoc />
+    public async Task<UserSovereignContextDto?> GetUserContextAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
+    {
+        var admin = await _dbContext
+            .Users.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Select(a => new
+            {
+                a.Id,
+                a.TenantId,
+                a.FirstName,
+                a.LastName,
+                a.Username,
+                a.Email,
+                a.StaffCode,
+                a.ActiveBranchName,
+                a.IsAvailableForOperations,
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (admin is null)
+            return null;
+
+        var pref = await _dbContext
+            .UserPreferences.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Select(p => new { p.OperatingTimezone, p.LanguageCode })
+            .FirstOrDefaultAsync(ct);
+
+        var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
+        if (string.IsNullOrWhiteSpace(fullName))
+            fullName = admin.Username;
+
+        return new UserSovereignContextDto(
+            admin.Id,
+            admin.TenantId,
+            fullName,
+            admin.Email,
+            admin.StaffCode,
+            admin.ActiveBranchName,
+            admin.IsAvailableForOperations,
+            pref?.OperatingTimezone ?? "Africa/Cairo",
+            pref?.LanguageCode ?? "en"
+        );
+    }
+}

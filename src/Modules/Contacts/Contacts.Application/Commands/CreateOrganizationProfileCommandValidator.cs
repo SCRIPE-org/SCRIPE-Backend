@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyOrganizationCommand.
+/// Validator for CreateOrganizationProfileCommand.
 /// </summary>
-public sealed class CreatePartyOrganizationCommandValidator
-    : AbstractValidator<CreatePartyOrganizationCommand>
+public sealed class CreateOrganizationProfileCommandValidator
+    : AbstractValidator<CreateOrganizationProfileCommand>
 {
-    public CreatePartyOrganizationCommandValidator()
+    public CreateOrganizationProfileCommandValidator()
     {
         RuleFor(v => v.ContactId).NotEmpty();
         RuleFor(v => v.LegalName).NotEmpty().MaximumLength(200);

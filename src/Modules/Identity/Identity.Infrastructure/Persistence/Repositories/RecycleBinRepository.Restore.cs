@@ -114,7 +114,7 @@ public partial class RecycleBinRepository
     /// <inheritdoc />
     public async Task<UserGroup?> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins = false,
+        bool restoreUsers = false,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
@@ -160,7 +160,7 @@ public partial class RecycleBinRepository
                     );
             }
 
-            if (restoreAdmins)
+            if (restoreUsers)
             {
                 var adminIdsInGroup = await _context
                     .UserGroupMemberships.Where(aug => aug.UserGroupId == id)

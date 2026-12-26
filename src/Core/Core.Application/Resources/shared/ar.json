@@ -349,7 +349,7 @@
   },
   "email": {
     "mustBeAuthenticated": "يجب المصادقة لإرسال رسائل البريد الإلكتروني",
-    "invalidRecipientType": "نوع المستلم غير صالح. يجب أن يكون 'Admin' أو 'CustomerAccount' أو 'Custom'",
+    "invalidRecipientType": "نوع المستلم غير صالح. يجب أن يكون 'User' أو 'CustomerAccount' أو 'Custom'",
     "sendSuccess": "تم إرسال البريد الإلكتروني بنجاح",
     "sendFailed": "فشل إرسال البريد الإلكتروني",
     "templateRenderFailed": "فشل في عرض قالب البريد الإلكتروني"

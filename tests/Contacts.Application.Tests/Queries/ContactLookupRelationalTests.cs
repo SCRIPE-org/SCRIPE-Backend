@@ -1,3 +1,9 @@
+using Contacts.Application.Abstractions;
+using Contacts.Application.Queries;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -5,16 +11,10 @@ using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Queries;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
-using Contacts.Infrastructure.Persistence.Repositories;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyContactLookupRelationalTests
+public sealed class ContactLookupRelationalTests
 {
     [Theory]
     [InlineData(ContactType.Person)]
@@ -88,9 +88,9 @@ public sealed class PartyContactLookupRelationalTests
         }
 
         await using var context = database.CreateContext(tenant);
-        var page = await new PartyContactLookupReader(
+        var page = await new ContactLookupReader(
             context,
-            new PartyEntityLookupReader(context)
+            new ContactEntityLookupReader(context)
         ).SearchAsync(tenant, type, 1, 20, null);
 
         Assert.Equal(1, page.TotalCount);
@@ -107,11 +107,9 @@ public sealed class PartyContactLookupRelationalTests
 
         if (type == ContactType.Organization)
         {
-            var genericLookup = await new PartyOrganizationRepository(context).GetLookupPagedAsync(
-                1,
-                20,
-                null
-            );
+            var genericLookup = await new OrganizationProfileRepository(
+                context
+            ).GetLookupPagedAsync(1, 20, null);
             Assert.Equal(1, genericLookup.TotalCount);
             Assert.Equal("Northstar LLC", Assert.Single(genericLookup.Items).LegalName);
         }
@@ -135,7 +133,7 @@ public sealed class PartyContactLookupRelationalTests
         }
 
         await using var context = database.CreateContext(tenant);
-        var reader = new PartyContactLookupReader(context, new PartyEntityLookupReader(context));
+        var reader = new ContactLookupReader(context, new ContactEntityLookupReader(context));
         foreach (
             var (name, query) in new[]
             {
@@ -171,14 +169,14 @@ public sealed class PartyContactLookupRelationalTests
     {
         var tenant = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var reader = Substitute.For<IPartyContactLookupReader>();
+        var reader = Substitute.For<IContactLookupReader>();
         var currentUser = Substitute.For<ICurrentUser>();
         var encryptor = Substitute.For<IIdEncryptionService>();
         currentUser.TenantId.Returns(tenant);
         reader
             .SearchAsync(tenant, ContactType.Person, 1, 20, null, Arg.Any<CancellationToken>())
             .Returns(
-                new PagedResult<PartyContactLookupRecord>(
+                new PagedResult<ContactLookupRecord>(
                     [new(contactId, ContactType.Person, "مريم", "مريم", null, DateTime.UtcNow)],
                     1,
                     1,
@@ -188,7 +186,7 @@ public sealed class PartyContactLookupRelationalTests
             );
         encryptor.Encrypt(contactId).Returns("opaque-party-id");
 
-        var handler = new GetPartyContactLookupQueryHandler(
+        var handler = new GetContactLookupQueryHandler(
             reader,
             currentUser,
             encryptor,
@@ -231,7 +229,7 @@ public sealed class PartyContactLookupRelationalTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(Guid.NewGuid());
-        var reader = Substitute.For<IPartyContactLookupReader>();
+        var reader = Substitute.For<IContactLookupReader>();
         var restrictions = EmptyRestrictions();
         restrictions
             .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
@@ -240,7 +238,7 @@ public sealed class PartyContactLookupRelationalTests
                     new HashSet<string>([restrictedField], StringComparer.OrdinalIgnoreCase)
                 )
             );
-        var handler = new GetPartyContactLookupQueryHandler(
+        var handler = new GetContactLookupQueryHandler(
             reader,
             currentUser,
             Substitute.For<IIdEncryptionService>(),
@@ -268,8 +266,8 @@ public sealed class PartyContactLookupRelationalTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(Guid.NewGuid());
-        var reader = Substitute.For<IPartyContactLookupReader>();
-        var handler = new GetPartyContactLookupQueryHandler(
+        var reader = Substitute.For<IContactLookupReader>();
+        var handler = new GetContactLookupQueryHandler(
             reader,
             currentUser,
             Substitute.For<IIdEncryptionService>(),
@@ -354,13 +352,13 @@ public sealed class PartyContactLookupRelationalTests
 
         public ContactsDbContext CreateContext(Guid tenantId)
         {
-            var options = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>()
+            var options = new DbContextOptionsBuilder<SqliteContactsDbContext>()
                 .UseSqlite(_connectionString)
                 .Options;
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -370,8 +368,8 @@ public sealed class PartyContactLookupRelationalTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

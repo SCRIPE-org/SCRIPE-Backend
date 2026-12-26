@@ -61,9 +61,9 @@ public class SentEmailLog : AuditableEntity<Guid>
     public string? ErrorMessage { get; set; }
 
     /// <summary>
-    /// Admin who triggered this email send.
+    /// User who triggered this email send.
     /// </summary>
-    public Guid SentByAdminId { get; set; }
+    public Guid SentByUserId { get; set; }
 
     /// <summary>
     /// Template key used (null if freeform).
@@ -72,12 +72,12 @@ public class SentEmailLog : AuditableEntity<Guid>
     public string? TemplateKey { get; set; }
 
     /// <summary>
-    /// Recipient type for an administrator, a customer account, or a custom address.
+    /// Recipient type for an operational user, a customer account, or a custom address.
     /// </summary>
     public RecipientType RecipientType { get; set; }
 
     /// <summary>
-    /// ID of the administrator or customer account, or null for a custom address.
+    /// ID of the operational user or customer account, or null for a custom address.
     /// </summary>
     public Guid? RecipientId { get; set; }
 
@@ -134,7 +134,7 @@ public enum EmailDeliveryStatus
 /// </summary>
 public enum RecipientType
 {
-    Admin = 0,
+    User = 0,
     CustomerAccount = 1,
     Custom = 2,
 }

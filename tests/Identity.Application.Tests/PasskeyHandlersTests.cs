@@ -9,8 +9,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Application.Queries.Passkey;
 using Identity.Domain.Entities;
@@ -27,8 +27,8 @@ public sealed class PasskeyHandlersTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepository =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepository =
+        Substitute.For<IUserPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepository =
         Substitute.For<IWebAuthnChallengeRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -39,8 +39,8 @@ public sealed class PasskeyHandlersTests
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
+    private readonly IUserSecurityService _adminSecurityService =
+        Substitute.For<IUserSecurityService>();
     private readonly IAdminPermissionCache _permissionCache =
         Substitute.For<IAdminPermissionCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
@@ -597,9 +597,7 @@ public sealed class PasskeyHandlersTests
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == adminId && rt.Token == "refresh-token-123"
-                ),
+                Arg.Is<RefreshToken>(rt => rt.UserId == adminId && rt.Token == "refresh-token-123"),
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());

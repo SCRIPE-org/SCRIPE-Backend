@@ -91,7 +91,7 @@ public static partial class MenuItemSeeder
         // system items cycle-safely reparent surviving custom children and preserve active
         // custom menu items that reuse a retired slug even when pruneOrphans is enabled.
         await MigrateLegacyDashboardMenuItemAsync(context, logger, ct);
-        await RetireLegacyPartyKernelMenuItemsAsync(context, logger, ct);
+        await RetireLegacyContactsMenuItemsAsync(context, logger, ct);
         await RetireLegacyVenueMenuItemsAsync(context, logger, ct);
         await RetireLegacyMyAccountMenuItemsAsync(context, logger, ct);
         await RetireLegacyCustomizationMenuItemsAsync(context, logger, ct);

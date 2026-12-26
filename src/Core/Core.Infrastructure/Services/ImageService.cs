@@ -37,8 +37,9 @@ public sealed class ImageService : IImageService
         _logger = logger;
         _fileService = fileService;
 
-        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
-            ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+        var profileSettings =
+            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+            ?? configuration.GetSection("UserImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {
                 StoragePath = "FileHost/profile-images",
@@ -49,14 +50,14 @@ public sealed class ImageService : IImageService
 
         // Enforce unified profile-images directory path
         if (
-            profileSettings.StoragePath == "FileHost/admins-images"
+            profileSettings.StoragePath == "FileHost/user-images"
             || string.IsNullOrEmpty(profileSettings.StoragePath)
         )
         {
             profileSettings.StoragePath = "FileHost/profile-images";
         }
         if (
-            profileSettings.RequestPath == "/api/files/admin-images"
+            profileSettings.RequestPath == "/api/files/user-images"
             || string.IsNullOrEmpty(profileSettings.RequestPath)
         )
         {
@@ -67,7 +68,7 @@ public sealed class ImageService : IImageService
         _schemeSettings = new Dictionary<string, FileSettings>(StringComparer.OrdinalIgnoreCase)
         {
             ["profile-image"] = profileSettings,
-            ["admin-image"] = profileSettings,
+            ["user-image"] = profileSettings,
         };
     }
 
@@ -75,7 +76,7 @@ public sealed class ImageService : IImageService
         Stream imageStream,
         string fileName,
         string preferredName,
-        string scheme = "admin-image",
+        string scheme = "user-image",
         int maxDimension = 256,
         long maxSizeBytes = 2 * 1024 * 1024,
         CancellationToken ct = default
@@ -162,7 +163,7 @@ public sealed class ImageService : IImageService
 
     public async Task DeleteAsync(
         string relativeUrl,
-        string scheme = "admin-image",
+        string scheme = "user-image",
         CancellationToken ct = default
     )
     {

@@ -654,9 +654,9 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<Guid>("AdminId")
+                    b.Property<Guid>("UserId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ADMIN_ID");
+                        .HasColumnName("USER_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -729,14 +729,14 @@ namespace OrganizationCore.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("TenantId", "AdminId");
+                    b.HasIndex("TenantId", "UserId");
 
                     b.HasIndex("TenantId", "TeamId");
 
-                    b.HasIndex("TenantId", "AdminId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+                    b.HasIndex("TenantId", "UserId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
 
-                    b.HasIndex("TenantId", "TeamId", "AdminId")
+                    b.HasIndex("TenantId", "TeamId", "UserId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "TeamId", "IsActive")

@@ -1,14 +1,14 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
 /// Single-record relationship upsert helper for <see cref="CrmContactDirectoryWriteFacade"/>.
 /// </summary>
-internal static class PartyRelationshipUpsertHelper
+internal static class ContactRelationshipUpsertHelper
 {
     public static async Task EnsureRelationshipInternalAsync(
         ContactsDbContext dbContext,
@@ -33,13 +33,13 @@ internal static class PartyRelationshipUpsertHelper
         if (ownedCount != expectedParties)
             return;
 
-        var relType = Enum.TryParse<PartyRelationshipType>(
+        var relType = Enum.TryParse<ContactRelationshipType>(
             relationshipKind,
             true,
             out var parsedRel
         )
             ? parsedRel
-            : PartyRelationshipType.PrimaryContact;
+            : ContactRelationshipType.PrimaryContact;
 
         var existing = await dbContext.ContactRelationships.FirstOrDefaultAsync(
             r =>

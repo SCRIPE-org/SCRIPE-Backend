@@ -109,7 +109,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                     isProtected,
                     ct
                 ),
-                "admin" => await RestoreAsync(() =>
+                "user" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct)
                 ),
                 "customeraccount" => await RestoreAsync(() =>
@@ -120,7 +120,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 ),
                 "usergroup" => await RestoreUserGroupAsync(
                     id,
-                    item.RestoreAdmins,
+                    item.RestoreUsers,
                     callerTenantId,
                     ct
                 ),
@@ -167,14 +167,14 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 
     private async Task<bool> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins,
+        bool restoreUsers,
         Guid? callerTenantId,
         CancellationToken ct
     )
     {
         var userGroup = await _recycleBinRepository.RestoreUserGroupAsync(
             id,
-            restoreAdmins,
+            restoreUsers,
             callerTenantId,
             ct
         );

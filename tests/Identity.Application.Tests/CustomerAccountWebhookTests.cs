@@ -6,7 +6,7 @@ namespace Identity.Application.Tests;
 public sealed class CustomerAccountWebhookTests
 {
     [Fact]
-    public void CatalogSeparatesCustomerAccountsFromOperationalAdmins()
+    public void CatalogSeparatesCustomerAccountsFromOperationalUsers()
     {
         var registry = new WebhookEventRegistry();
         new IdentityWebhookEventCatalog().Register(registry);
@@ -16,8 +16,8 @@ public sealed class CustomerAccountWebhookTests
         foreach (var action in actions)
         {
             Assert.Equal("Customer Account", events[$"customer_account.{action}"].Category);
-            Assert.Equal("Admin", events[$"admin.{action}"].Category);
-            Assert.DoesNotContain($"user.{action}", events.Keys);
+            Assert.Equal("User", events[$"user.{action}"].Category);
+            Assert.DoesNotContain($"admin.{action}", events.Keys);
         }
     }
 

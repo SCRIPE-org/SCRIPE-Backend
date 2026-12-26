@@ -1,3 +1,8 @@
+using Contacts.Application.Abstractions;
+using Contacts.Application.Queries;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -5,29 +10,27 @@ using Core.Infrastructure.Database;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Queries;
-using Contacts.Domain.Entities;
-using Contacts.Domain.Enums;
-using Contacts.Infrastructure.Persistence;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyIdentityAuditRelationalTests
+public sealed class ContactIdentityAuditRelationalTests
 {
     [Fact]
     public async Task Handler_RejectsMissingTenantWithoutQueryingAuditReader()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        var auditReader = Substitute.For<IPartyIdentityAuditReader>();
-        var handler = new GetPartyIdentityAuditQueryHandler(
+        var auditReader = Substitute.For<IContactIdentityAuditReader>();
+        var handler = new GetContactIdentityAuditQueryHandler(
             currentUser,
             auditReader,
             Substitute.For<ILocalizer>()
         );
 
-        var result = await handler.Handle(new GetPartyIdentityAuditQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetContactIdentityAuditQuery(),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotAuthenticated, result.Error.Code);
@@ -71,16 +74,18 @@ public sealed class PartyIdentityAuditRelationalTests
         }
 
         await using var auditContext = database.CreateContext(tenantId);
-        var response = await new PartyIdentityAuditReader(auditContext).GetForTenantAsync(tenantId);
+        var response = await new ContactIdentityAuditReader(auditContext).GetForTenantAsync(
+            tenantId
+        );
 
-        Assert.Equal(2, response.PersonPartiesWithoutMatchingProfile);
-        Assert.Equal(2, response.OrganizationPartiesWithoutMatchingProfile);
+        Assert.Equal(2, response.PersonContactsWithoutMatchingProfile);
+        Assert.Equal(2, response.OrganizationContactsWithoutMatchingProfile);
         // The mismatched Person profile is also counted as lacking a matching Person root.
-        Assert.Equal(2, response.PersonProfilesWithoutMatchingParty);
-        Assert.Equal(1, response.OrganizationProfilesWithoutMatchingParty);
+        Assert.Equal(2, response.PersonProfilesWithoutMatchingContact);
+        Assert.Equal(1, response.OrganizationProfilesWithoutMatchingContact);
         Assert.Equal(1, response.MismatchedPersonProfiles);
         Assert.Equal(1, response.MismatchedOrganizationProfiles);
-        Assert.Equal(1, response.PartiesWithBothProfiles);
+        Assert.Equal(1, response.ContactsWithBothProfiles);
         Assert.Equal(2, response.TenantOwnershipMismatches);
     }
 
@@ -126,13 +131,13 @@ public sealed class PartyIdentityAuditRelationalTests
 
         public ContactsDbContext CreateContext(Guid tenantId)
         {
-            var options = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>()
+            var options = new DbContextOptionsBuilder<SqliteContactsDbContext>()
                 .UseSqlite(_connectionString)
                 .Options;
             var currentUser = NSubstitute.Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
-            return new SqlitePartyKernelDbContext(
+            return new SqliteContactsDbContext(
                 options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -142,8 +147,8 @@ public sealed class PartyIdentityAuditRelationalTests
         public ValueTask DisposeAsync() => _connection.DisposeAsync();
     }
 
-    private sealed class SqlitePartyKernelDbContext(
-        DbContextOptions<SqlitePartyKernelDbContext> options,
+    private sealed class SqliteContactsDbContext(
+        DbContextOptions<SqliteContactsDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

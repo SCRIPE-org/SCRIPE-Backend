@@ -51,7 +51,7 @@ public sealed partial class CreateTenantCommandHandler
 
         return new CreateTenantResult(
             TenantId: encryptedTenantId,
-            AdminId: _idEncryption.Encrypt(superAdminUser.Id),
+            UserId: _idEncryption.Encrypt(superAdminUser.Id),
             AdminUsername: adminUsername,
             AdminEmail: request.AdminEmail.Trim().ToLowerInvariant(),
             AccountSetupUrl: accountSetupUrl,

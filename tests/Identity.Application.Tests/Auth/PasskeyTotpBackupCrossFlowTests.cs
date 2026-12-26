@@ -64,7 +64,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
 
         var policySvc = Substitute.For<ISecurityPolicyService>();
@@ -172,7 +172,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             .GetByIdentifierForLoginAsync("backup.replay", tenantId, Arg.Any<CancellationToken>())
             .Returns(admin);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
 
         var hasher = Substitute.For<IPasswordHasher>();
@@ -206,7 +206,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
@@ -228,7 +228,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
     private static SudoService CreateSudo(
         Guid adminId,
         IUserRepository adminRepo,
-        IAdminPasskeyRepository passkeyRepo,
+        IUserPasskeyRepository passkeyRepo,
         ISecurityPolicyService? policySvc,
         IPasswordHasher hasher,
         ITfaService tfa

@@ -23,7 +23,7 @@ public sealed partial class GetCurrentPrincipalQueryHandler
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IMemoryCache _cache;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IPermissionCatalogCache? _permissionCatalog;
@@ -46,7 +46,7 @@ public sealed partial class GetCurrentPrincipalQueryHandler
         IMapper mapper,
         ILocalizer localizer,
         IMemoryCache cache,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IFeatureChecker? featureChecker = null,
         IPermissionCatalogCache? permissionCatalog = null
@@ -79,13 +79,16 @@ public sealed partial class GetCurrentPrincipalQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var effectiveTenantScope = (
-            _currentUser.EffectiveTenantId ?? _currentUser.ContextTenantId ?? _currentUser.TenantId
-        )?.ToString("N") ?? "platform";
+        var effectiveTenantScope =
+            (
+                _currentUser.EffectiveTenantId
+                ?? _currentUser.ContextTenantId
+                ?? _currentUser.TenantId
+            )?.ToString("N") ?? "platform";
         var claimTenantScope = _currentUser.ClaimTenantId?.ToString("N") ?? "platform";
         var hierarchyScope = _currentUser.IncludeChildTenants ? "h1" : "h0";
         var impersonatorScope = _currentUser.IsImpersonating
-            ? $"imp={_currentUser.ImpersonatorAdminId?.ToString("N") ?? "1"}"
+            ? $"imp={_currentUser.ImpersonatorUserId?.ToString("N") ?? "1"}"
             : "imp=0";
         var contextModeSuffix = _currentUser.IsMembershipContext ? ":membership" : string.Empty;
         var securityContextSuffix = ComputePrincipalContextFingerprint();
@@ -136,7 +139,8 @@ public sealed partial class GetCurrentPrincipalQueryHandler
         // the admin's home TenantId. During authorized child-tenant drill-down or standing
         // TenantMembership context (validated upstream by TenantContextMiddleware),
         // CurrentUser.TenantId returns ContextTenantId while ClaimTenantId stays on the home tenant.
-        var homeTenantId = _currentUser.ClaimTenantId
+        var homeTenantId =
+            _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
         if (homeTenantId.HasValue && homeTenantId.Value != admin.TenantId)
         {

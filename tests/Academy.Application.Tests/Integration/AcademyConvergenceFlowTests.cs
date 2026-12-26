@@ -1143,7 +1143,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var notificationService = Substitute.For<INotificationService>();
         var adminReader = Substitute.For<IUserReader>();
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
                 _branchId,

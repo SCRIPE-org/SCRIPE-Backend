@@ -431,7 +431,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
 
@@ -557,7 +557,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             permCode: "crm.leads.view",
             scopeOverride: "own",
             restrictedFieldsJson: "[\"estimatedValue\",\"privateNotes\"]",
-            extraGroupRestrictions: [("parties", "[\"nationalId\"]")]
+            extraGroupRestrictions: [("contacts", "[\"nationalId\"]")]
         );
 
         var adminRepo = Substitute.For<IUserRepository>();
@@ -572,7 +572,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
 
@@ -611,8 +611,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                         && rf.ContainsKey("crm.leads")
                         && rf["crm.leads"].Contains("estimatedValue")
                         && rf["crm.leads"].Contains("privateNotes")
-                        && rf.ContainsKey("parties")
-                        && rf["parties"].Contains("nationalId")
+                        && rf.ContainsKey("contacts")
+                        && rf["contacts"].Contains("nationalId")
                     ),
                     Arg.Is<IReadOnlyDictionary<string, string>?>(ps =>
                         ps != null
@@ -701,7 +701,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(adminRepo);
-                sc.AddSingleton<IAdminSecurityService>(new AdminSecurityService());
+                sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
         permCache

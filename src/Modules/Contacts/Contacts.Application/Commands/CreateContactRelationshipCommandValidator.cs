@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Validator for CreatePartyRelationshipCommand.
+/// Validator for CreateContactRelationshipCommand.
 /// </summary>
-public sealed class CreatePartyRelationshipCommandValidator
-    : AbstractValidator<CreatePartyRelationshipCommand>
+public sealed class CreateContactRelationshipCommandValidator
+    : AbstractValidator<CreateContactRelationshipCommand>
 {
-    public CreatePartyRelationshipCommandValidator()
+    public CreateContactRelationshipCommandValidator()
     {
         RuleFor(v => v.SourceContactId).NotEmpty();
         RuleFor(v => v.TargetContactId).NotEmpty();

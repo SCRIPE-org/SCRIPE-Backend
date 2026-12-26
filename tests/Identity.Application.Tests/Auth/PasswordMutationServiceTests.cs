@@ -11,7 +11,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
 namespace Identity.Application.Tests.Auth;
@@ -87,7 +86,7 @@ public sealed class PasswordMutationServiceTests
     public async Task MutateAdminPasswordAsync_ShouldRejectImpersonationUnlessExplicitlyAllowed()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -127,7 +126,7 @@ public sealed class PasswordMutationServiceTests
         var tenantId = Guid.NewGuid();
         var currentHash = _hasher.Hash("Current!Pass9");
         var historyHash = _hasher.Hash("Older!Pass8");
-        var admin = new AdminEntity
+        var admin = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,

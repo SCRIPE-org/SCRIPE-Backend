@@ -1,20 +1,20 @@
 using AstraFlow.Mediator;
+using Contacts.Application.DTOs;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
-using Contacts.Application.DTOs;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
 /// Get personProfiles with pagination
 /// </summary>
-public sealed record GetPartyPeopleQuery(
+public sealed record GetPersonProfilesQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
     Guid? ContactId = null
-) : IQuery<Result<PagedResult<PartyPersonListResponse>>>, IRequireFeature
+) : IQuery<Result<PagedResult<PersonProfileListResponse>>>, IRequireFeature
 {
     /// <inheritdoc />
     public string RequiredFeatureName => "Contacts.Enabled";
@@ -23,8 +23,8 @@ public sealed record GetPartyPeopleQuery(
 /// <summary>
 /// Get personProfile by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetPartyPersonByIdQuery(Guid Id)
-    : IQuery<Result<PartyPersonResponse>>,
+public sealed record GetPersonProfileByIdQuery(Guid Id)
+    : IQuery<Result<PersonProfileResponse>>,
         ICacheable,
         IRequireFeature
 {

@@ -75,7 +75,7 @@ public sealed class DeleteTeamCommandHandlerTests
         // A stored EntityReference/UserReference value pointing at this team must be cleared when
         // it is deleted -- see Team.RaiseDeletedEvent. The event must be on the entity BEFORE
         // Delete runs, in the same unit of work, so it reaches the outbox in the same transaction
-        // as the delete itself (same ordering as DeletePartyPersonCommandHandler).
+        // as the delete itself (same ordering as DeletePersonProfileCommandHandler).
         var command = new DeleteTeamCommand("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
         var tenantId = Guid.NewGuid();

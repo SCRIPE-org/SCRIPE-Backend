@@ -1,24 +1,27 @@
 using System.Linq.Expressions;
-using Core.Domain.Abstractions;
-using Core.Domain.Specifications;
-using Core.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Interfaces;
 using Contacts.Domain.Specifications;
 using Contacts.Infrastructure.Persistence;
+using Core.Domain.Abstractions;
+using Core.Domain.Specifications;
+using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// PersonProfile repository implementation
 /// </summary>
-public class PartyPersonRepository : Repository<PersonProfile, Guid>, IPartyPersonRepository
+public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonProfileRepository
 {
-    public PartyPersonRepository(ContactsDbContext context)
+    public PersonProfileRepository(ContactsDbContext context)
         : base(context) { }
 
-    public Task<PersonProfile?> GetByContactIdAsync(Guid contactId, CancellationToken ct = default) =>
+    public Task<PersonProfile?> GetByContactIdAsync(
+        Guid contactId,
+        CancellationToken ct = default
+    ) =>
         AsNoTracking()
             .Where(HasActiveParty())
             .FirstOrDefaultAsync(person => person.ContactId == contactId && !person.IsDeleted, ct);
@@ -154,7 +157,9 @@ public class PartyPersonRepository : Repository<PersonProfile, Guid>, IPartyPers
         if (pageSize < 1)
             pageSize = 1;
 
-        var query = AsNoTracking().Where(HasActiveParty()).Where(new NotDeletedSpec<PersonProfile>());
+        var query = AsNoTracking()
+            .Where(HasActiveParty())
+            .Where(new NotDeletedSpec<PersonProfile>());
 
         if (contactId.HasValue && contactId.Value != Guid.Empty)
         {

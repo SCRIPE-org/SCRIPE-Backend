@@ -80,7 +80,7 @@ public sealed class SubmitDsrCommandHandlerTests
         var handler = CreateHandler(tenantId);
         var command = new SubmitDsrCommand(
             TenantId: tenantId,
-            SubjectType: SubjectType.User,
+            SubjectType: SubjectType.CustomerAccount,
             SubjectId: subjectId,
             SubjectEmail: "subject@example.test",
             RequestType: DsrRequestType.Export,
@@ -116,7 +116,7 @@ public sealed class SubmitDsrCommandHandlerTests
         var handler = CreateHandler(tenantId);
         var command = new SubmitDsrCommand(
             TenantId: tenantId,
-            SubjectType: SubjectType.User,
+            SubjectType: SubjectType.CustomerAccount,
             SubjectId: subjectId,
             SubjectEmail: "subject@example.test",
             RequestType: DsrRequestType.Export,

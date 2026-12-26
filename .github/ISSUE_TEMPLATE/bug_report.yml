@@ -13,7 +13,7 @@ body:
         - Entitlements
         - Compliance
         - OrganizationCore
-        - PartyKernel
+        - Contacts
         - Hrms
         - FacilityOperations
         - ResourceSchedulingBooking

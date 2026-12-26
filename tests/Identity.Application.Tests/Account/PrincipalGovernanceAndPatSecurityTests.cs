@@ -132,13 +132,13 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
 
         _sovereignRepo
             .GetClubMembershipsAsync(platId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
         _sovereignRepo.CountActivePlatformSuperAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         _sovereignRepo
             .GetClubMembershipsAsync(tenantAdminId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminClubMembershipReadModel(
+                new UserClubMembershipReadModel(
                     MembershipId: Guid.NewGuid(),
                     TenantId: tenantId,
                     TenantName: "Al-Ahly Sporting Club",
@@ -673,7 +673,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .Returns([existingPat]);
         _sovereignRepo
             .GetIdentityProvidersWithLinksAsync(ownerId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminIdentityProviderLinkReadModel>());
+            .Returns(Array.Empty<UserIdentityProviderLinkReadModel>());
 
         // 1. Integrations query returns empty SSO providers (NO Entra/Okta/Google fabrication) & honest null rates.
         var intQueryHandler = new GetAccountIntegrationsQueryHandler(
@@ -792,7 +792,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         _adminRepo.GetWithRolesAsync(platId, Arg.Any<CancellationToken>()).Returns(platAdmin);
         _sovereignRepo
             .GetClubMembershipsAsync(platId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminClubMembershipReadModel>());
+            .Returns(Array.Empty<UserClubMembershipReadModel>());
         _sovereignRepo.CountActivePlatformSuperAdminsAsync(Arg.Any<CancellationToken>()).Returns(2);
         _sovereignRepo
             .GetResourceUsageCountsAsync(platId, null, Arg.Any<CancellationToken>())

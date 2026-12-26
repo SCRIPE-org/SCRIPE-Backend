@@ -1,26 +1,27 @@
+using Contacts.Application.Abstractions;
+using Contacts.Application.Services;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Abstractions;
-using Contacts.Application.Services;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Application.Tests.Services;
 
-public sealed class PartyPersonLookupProviderTests
+public sealed class PersonProfileLookupProviderTests
 {
     private static readonly Guid Tenant = Guid.NewGuid();
-    private readonly IPartyEntityLookupReader _reader = Substitute.For<IPartyEntityLookupReader>();
+    private readonly IContactEntityLookupReader _reader =
+        Substitute.For<IContactEntityLookupReader>();
     private readonly IRestrictedFieldsResolver _fls = Substitute.For<IRestrictedFieldsResolver>();
 
-    private PartyPersonLookupProvider Create() => new(_reader, _fls);
+    private PersonProfileLookupProvider Create() => new(_reader, _fls);
 
     [Fact]
     public void Declares_only_the_capabilities_implemented_by_its_query_adapter()
     {
         var provider = Create();
-        Assert.Equal([PartyPersonLookupProvider.PartyPersonKey], provider.HandledKeys);
+        Assert.Equal([PersonProfileLookupProvider.PartyPersonKey], provider.HandledKeys);
         Assert.True(provider.EnforcesScopeInSearchQuery);
         Assert.True(provider.EnforcesFieldVisibilityForResolution);
     }
@@ -35,7 +36,7 @@ public sealed class PartyPersonLookupProviderTests
                 new HashSet<string>(["FullName", "IsMinor"], StringComparer.OrdinalIgnoreCase)
             );
         var request = new EntityLookupRequest(
-            PartyPersonLookupProvider.PartyPersonKey,
+            PersonProfileLookupProvider.PartyPersonKey,
             "Sara",
             2,
             15
@@ -74,7 +75,7 @@ public sealed class PartyPersonLookupProviderTests
         var id = Guid.NewGuid();
         var scope = EntityLookupScope.ForTenants([Tenant]);
 
-        await Create().ResolveAsync(PartyPersonLookupProvider.PartyPersonKey, id, scope, default);
+        await Create().ResolveAsync(PersonProfileLookupProvider.PartyPersonKey, id, scope, default);
 
         await _reader
             .Received(1)

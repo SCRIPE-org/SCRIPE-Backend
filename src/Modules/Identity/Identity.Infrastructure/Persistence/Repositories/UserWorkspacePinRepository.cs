@@ -1,0 +1,126 @@
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Defines utility methods and parameters for the Admin Workspace Pin Repository component within the identity, billing, or system layers.
+/// </summary>
+public class UserWorkspacePinRepository : IUserWorkspacePinRepository
+{
+    private readonly IdentityDbContext _context;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserWorkspacePinRepository"/>.
+    /// </summary>
+    public UserWorkspacePinRepository(IdentityDbContext context)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<UserWorkspacePin>> GetByAdminIdAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .UserWorkspacePins.AsNoTracking()
+            .Where(p => p.UserId == adminId && p.TenantId == tenantId && !p.IsDeleted)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.PinnedAt)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<UserWorkspacePin?> GetAsync(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.UserWorkspacePins.FirstOrDefaultAsync(
+            p =>
+                p.UserId == adminId
+                && p.TenantId == tenantId
+                && p.WorkspaceId == workspaceId
+                && !p.IsDeleted,
+            ct
+        );
+    }
+
+    /// <inheritdoc />
+    public async Task<UserWorkspacePin?> GetIncludingDeletedAsync(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context.UserWorkspacePins.FirstOrDefaultAsync(
+            p => p.UserId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
+            ct
+        );
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasAnyPinsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .UserWorkspacePins.AsNoTracking()
+            .AnyAsync(p => p.UserId == adminId && p.TenantId == tenantId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<UserWorkspacePinSnapshot> GetSnapshotForAdminAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var allPins = await _context
+            .UserWorkspacePins.AsNoTracking()
+            .Where(p => p.UserId == adminId && p.TenantId == tenantId)
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => p.PinnedAt)
+            .ToListAsync(ct);
+
+        var activePins = allPins.Where(p => !p.IsDeleted).ToArray();
+        return new UserWorkspacePinSnapshot(activePins, allPins.Count > 0);
+    }
+
+    /// <inheritdoc />
+    public async Task AddAsync(UserWorkspacePin pin, CancellationToken ct = default)
+    {
+        await _context.UserWorkspacePins.AddAsync(pin, ct);
+    }
+
+    /// <inheritdoc />
+    public void Remove(UserWorkspacePin pin)
+    {
+        _context.UserWorkspacePins.Remove(pin);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetNextSortOrderAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        var maxOrder = await _context
+            .UserWorkspacePins.AsNoTracking()
+            .Where(p => p.UserId == adminId && p.TenantId == tenantId && !p.IsDeleted)
+            .Select(p => (int?)p.SortOrder)
+            .MaxAsync(ct);
+
+        return (maxOrder ?? -10) + 10;
+    }
+}

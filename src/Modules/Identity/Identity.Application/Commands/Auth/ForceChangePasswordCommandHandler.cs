@@ -26,7 +26,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITenantPasswordValidator _passwordValidator;
-    private readonly IAdminSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly IJwtService _jwtService;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
@@ -37,7 +37,7 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly ILogger<ForceChangePasswordCommandHandler> _logger;
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository? _adminPasskeyRepository;
     private readonly IPasswordMutationService? _passwordMutationService;
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly ITenantRepository? _tenantRepository;
@@ -51,7 +51,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         ITenantPasswordValidator passwordValidator,
-        IAdminSecurityService adminSecurityService,
+        IUserSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
         IJwtService jwtService,
         ISubscriptionStatusProvider subscriptionStatusProvider,
@@ -62,7 +62,7 @@ public sealed partial class ForceChangePasswordCommandHandler
         ILogger<ForceChangePasswordCommandHandler> logger,
         IAccountRevocationCache? accountRevocationCache = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? adminPasskeyRepository = null,
+        IUserPasskeyRepository? adminPasskeyRepository = null,
         IPasswordMutationService? passwordMutationService = null,
         ISessionIssuerService? sessionIssuerService = null,
         ITenantRepository? tenantRepository = null
@@ -112,10 +112,9 @@ public sealed partial class ForceChangePasswordCommandHandler
             );
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-            _currentUser.Id.Value,
-            ct
-        ) ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+            ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (admin is null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -205,7 +204,8 @@ public sealed partial class ForceChangePasswordCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        var policyTenantId = admin.TenantId
+        var policyTenantId =
+            admin.TenantId
             ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         if (_passwordMutationService is null)

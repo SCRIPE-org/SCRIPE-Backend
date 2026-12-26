@@ -32,16 +32,17 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
             );
         }
 
-        using var rlsScope = rlsElevation?.Begin(
-            RlsElevationReason.ComplianceDsr,
-            "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
-        )
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.ComplianceDsr,
+                "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
+            )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.ComplianceDsr,
                 "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
             );
 
-        if (subjectType == SubjectType.Admin)
+        if (subjectType == SubjectType.User)
         {
             var admin = await context
                 .Users.AsNoTracking()

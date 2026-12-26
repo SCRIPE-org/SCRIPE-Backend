@@ -166,7 +166,7 @@ public sealed class GetDeletedItemsQueryHandler
         var admins = deletedAdmins
             .Select(a => new DeletedItemDto(
                 Id: _idEncryption.Encrypt(a.Id),
-                EntityType: "Admin",
+                EntityType: "User",
                 Name: $"{a.FirstName} {a.LastName}".Trim(),
                 Email: string.IsNullOrWhiteSpace(a.Email) ? a.Username : a.Email,
                 TenantName: a.Tenant?.Name,
@@ -217,7 +217,7 @@ public sealed class GetDeletedItemsQueryHandler
 
         return new DeletedItemsResponse(
             Tenants: tenants,
-            Admins: admins,
+            Users: admins,
             CustomerAccounts: users,
             Roles: roles,
             UserGroups: userGroups,

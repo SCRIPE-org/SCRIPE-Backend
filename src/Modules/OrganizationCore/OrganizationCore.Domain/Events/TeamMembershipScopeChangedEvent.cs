@@ -11,6 +11,6 @@ public sealed record TeamMembershipScopeChangedEvent(
     Guid MembershipId,
     Guid TenantId,
     Guid TeamId,
-    Guid AdminId,
+    Guid UserId,
     bool IsRevoked
 ) : DomainEvent;

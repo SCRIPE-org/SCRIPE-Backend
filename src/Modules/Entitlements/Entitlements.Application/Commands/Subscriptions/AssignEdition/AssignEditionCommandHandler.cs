@@ -505,7 +505,7 @@ public sealed class AssignEditionCommandHandler
                 Id = Guid.NewGuid(),
                 SubscriptionId = subscription.Id,
                 TenantId = tenantId,
-                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                AdminCount = await _resourceCountProvider.GetUserCountAsync(tenantId, ct),
                 RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
                 SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
                 UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),

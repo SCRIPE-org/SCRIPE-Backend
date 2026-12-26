@@ -19,7 +19,7 @@ public sealed class ToggleWorkspacePinCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
@@ -32,7 +32,7 @@ public sealed class ToggleWorkspacePinCommandHandler
     public ToggleWorkspacePinCommandHandler(
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,

@@ -86,7 +86,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         }
 
         if (
-            request.CascadeAdmins
+            request.CascadeUsers
             && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
             && !AccountScopePolicyHelper.HasPermissionForTenant(
                 _currentUser,
@@ -104,11 +104,11 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        var affectedAdminIds = details?.UserGroupMemberships.Select(m => m.UserId).Distinct().ToList()
-            ?? [];
+        var affectedAdminIds =
+            details?.UserGroupMemberships.Select(m => m.UserId).Distinct().ToList() ?? [];
 
         if (
-            request.CascadeAdmins
+            request.CascadeUsers
             && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
             && details != null
             && affectedAdminIds.Count > 0
@@ -122,7 +122,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
                 failClosedWhenCallerMissing: true
             );
 
-            var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
+            var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                 details.UserGroupMemberships,
                 callerMinPriority,
                 _adminRepository,
@@ -134,7 +134,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
                 return cascadeCheck.Error;
         }
 
-        var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeAdmins, ct);
+        var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeUsers, ct);
 
         if (count == 0)
             return Error.NotFound(

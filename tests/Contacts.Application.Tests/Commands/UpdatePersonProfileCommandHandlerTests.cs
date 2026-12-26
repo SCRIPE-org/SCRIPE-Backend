@@ -1,29 +1,30 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.PersonProfile;
 
-public sealed class UpdatePartyPersonCommandHandlerTests
+public sealed class UpdatePersonProfileCommandHandlerTests
 {
-    private readonly IPartyPersonRepository _repository = Substitute.For<IPartyPersonRepository>();
+    private readonly IPersonProfileRepository _repository =
+        Substitute.For<IPersonProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly UpdatePartyPersonCommandHandler _handler;
+    private readonly UpdatePersonProfileCommandHandler _handler;
 
-    public UpdatePartyPersonCommandHandlerTests()
+    public UpdatePersonProfileCommandHandlerTests()
     {
-        _handler = new UpdatePartyPersonCommandHandler(
+        _handler = new UpdatePersonProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -35,7 +36,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             "Yusuf",
@@ -79,7 +80,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             "Yusuf",
@@ -114,7 +115,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.FullName.Should().Be("مريم");
         existing.FirstName.Should().Be("Mariam");
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -122,7 +125,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             contactId,
             null,
@@ -169,7 +172,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.Empty,
             Guid.NewGuid(),
             "Yusuf",
@@ -182,13 +185,15 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -207,14 +212,16 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -237,13 +244,15 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotPerson()
     {
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -270,14 +279,16 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherPersonRecord()
     {
         var tenantId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
             "Yusuf",
@@ -321,7 +332,9 @@ public sealed class UpdatePartyPersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -330,7 +343,7 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         var originalPartyId = Guid.NewGuid();
         var otherPartyId = Guid.NewGuid();
         var childId = Guid.NewGuid();
-        var command = new UpdatePartyPersonCommand(
+        var command = new UpdatePersonProfileCommand(
             childId,
             otherPartyId,
             "Yusuf",
@@ -356,6 +369,8 @@ public sealed class UpdatePartyPersonCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         existing.ContactId.Should().Be(originalPartyId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

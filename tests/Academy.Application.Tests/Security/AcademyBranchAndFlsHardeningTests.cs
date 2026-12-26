@@ -1934,7 +1934,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         idEncryption.Encrypt(BranchA).Returns("enc-branch-active");
 
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 TenantA,
                 "academy-sessions.view",
                 BranchA,
@@ -1947,7 +1947,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 }
             );
         adminReader
-            .GetAdminsWithPermissionAsync(
+            .GetUsersWithPermissionAsync(
                 TenantB,
                 "academy-sessions.view",
                 BranchB,

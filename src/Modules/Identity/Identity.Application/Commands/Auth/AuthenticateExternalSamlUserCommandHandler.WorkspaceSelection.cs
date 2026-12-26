@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -17,7 +17,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private const int WorkspaceTicketMinutes = 15;
 
     private async Task<Result<SamlAuthResult>> CreateSamlWorkspaceSelectionResultAsync(
-        List<AdminEntity> admins,
+        List<DomainUser> admins,
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string email,
@@ -93,8 +93,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private Task<List<AdminEntity>> FilterAllowedWorkspaceAdminsAsync(
-        IEnumerable<AdminEntity> admins,
+    private Task<List<DomainUser>> FilterAllowedWorkspaceAdminsAsync(
+        IEnumerable<DomainUser> admins,
         Guid? providerTenantId,
         string? providerSlug,
         Guid? targetTenantId,

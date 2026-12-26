@@ -1,13 +1,13 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// N-gram, SQL LIKE, and fuzzy slice name matching strategies for <see cref="PartyCandidateSearchEngine"/>.
+/// N-gram, SQL LIKE, and fuzzy slice name matching strategies for <see cref="ContactCandidateSearchEngine"/>.
 /// </summary>
-internal static partial class PartyCandidateSearchEngine
+internal static partial class ContactCandidateSearchEngine
 {
     private static async Task AppendNGramMatchesAsync(
         ContactsDbContext dbContext,
@@ -68,7 +68,7 @@ internal static partial class PartyCandidateSearchEngine
         );
         foreach (var (pid, summary) in summaries)
         {
-            if (PartyFuzzySearchMatcher.IsMatch(summary.LegalNameEn, summary.LegalNameAr, term))
+            if (ContactFuzzySearchMatcher.IsMatch(summary.LegalNameEn, summary.LegalNameAr, term))
                 candidateIds.Add(pid);
         }
     }
@@ -117,7 +117,7 @@ internal static partial class PartyCandidateSearchEngine
         if (candidateIds.Count >= take)
             return;
 
-        var slices = PartyFuzzySearchMatcher.ExtractSqlProbeSlices(term);
+        var slices = ContactFuzzySearchMatcher.ExtractSqlProbeSlices(term);
         if (slices.Length == 0)
             return;
 
@@ -154,7 +154,7 @@ internal static partial class PartyCandidateSearchEngine
                 .ToListAsync(cancellationToken)
         )
         {
-            if (PartyFuzzySearchMatcher.IsMatch(row.DisplayName, null, term))
+            if (ContactFuzzySearchMatcher.IsMatch(row.DisplayName, null, term))
             {
                 candidateIds.Add(row.Id);
                 if (candidateIds.Count >= take)
@@ -185,7 +185,7 @@ internal static partial class PartyCandidateSearchEngine
 
             foreach (var row in peopleRows)
             {
-                if (PartyFuzzySearchMatcher.IsMatch(row.FullName, null, term))
+                if (ContactFuzzySearchMatcher.IsMatch(row.FullName, null, term))
                 {
                     candidateIds.Add(row.ContactId);
                     if (candidateIds.Count >= take)
@@ -216,7 +216,7 @@ internal static partial class PartyCandidateSearchEngine
 
             foreach (var row in orgRows)
             {
-                if (PartyFuzzySearchMatcher.IsMatch(row.LegalName, null, term))
+                if (ContactFuzzySearchMatcher.IsMatch(row.LegalName, null, term))
                 {
                     candidateIds.Add(row.ContactId);
                     if (candidateIds.Count >= take)

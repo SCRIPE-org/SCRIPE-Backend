@@ -138,13 +138,16 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         global::Identity.Domain.Entities.User? provisionedAdmin = null;
         var adminRepo = Substitute.For<IUserRepository>();
         adminRepo
-            .AddAsync(Arg.Do<global::Identity.Domain.Entities.User>(a => provisionedAdmin = a), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(a => provisionedAdmin = a),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci => Task.FromResult(ci.Arg<global::Identity.Domain.Entities.User>()));
         adminRepo
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => provisionedAdmin);
 
-        var adminSecurityService = Substitute.For<IAdminSecurityService>();
+        var adminSecurityService = Substitute.For<IUserSecurityService>();
         adminSecurityService
             .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(new TokenGenerationModel([], [], null, null, [], [], false));

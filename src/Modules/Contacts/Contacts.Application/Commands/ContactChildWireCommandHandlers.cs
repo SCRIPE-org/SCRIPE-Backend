@@ -26,7 +26,7 @@ public sealed class ContactRoleCreateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Contact ID is invalid.");
 
         var result = await sender.Send(
-            new CreatePartyRoleCommand(
+            new CreateContactRoleCommand(
                 contactId,
                 request.RoleType,
                 request.ValidFrom,
@@ -56,7 +56,7 @@ public sealed class ContactRoleUpdateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Contact ID is invalid.");
 
         return await sender.Send(
-            new UpdatePartyRoleCommand(
+            new UpdateContactRoleCommand(
                 request.Id,
                 contactId,
                 request.RoleType,
@@ -101,7 +101,7 @@ public sealed class ContactRelationshipCreateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Target Contact ID is invalid.");
 
         var result = await sender.Send(
-            new CreatePartyRelationshipCommand(
+            new CreateContactRelationshipCommand(
                 sourceId,
                 targetId,
                 request.RelationshipType,
@@ -144,7 +144,7 @@ public sealed class ContactRelationshipUpdateWireCommandHandler(
             return WireIdResultHelper.InvalidId("Target Contact ID is invalid.");
 
         return await sender.Send(
-            new UpdatePartyRelationshipCommand(
+            new UpdateContactRelationshipCommand(
                 request.Id,
                 sourceId,
                 targetId,

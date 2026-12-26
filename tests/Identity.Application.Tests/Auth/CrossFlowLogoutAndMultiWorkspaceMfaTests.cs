@@ -101,7 +101,9 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
 
         // Ambient query filter hides GetByIdAsync (returns null), while IgnoreFilters finds admin.
         var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((global::Identity.Domain.Entities.User?)null);
+        adminRepo
+            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
@@ -272,7 +274,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         dataScope
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
         secSvc
             .ExtractTokenData(target)
             .Returns(
@@ -371,7 +373,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             refreshRepo,
             hasher,
             pwValidator,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ISubscriptionStatusProvider>(),

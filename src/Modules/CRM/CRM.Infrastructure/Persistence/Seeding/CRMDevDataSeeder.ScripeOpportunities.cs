@@ -56,7 +56,7 @@ public partial class CRMDevDataSeeder
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     LeadId = leadConvertedId,
                     AccountId = accounts.ClubAccountId,
-                    PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                    PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = discovery.Id,
                     StageKey = discovery.StageKey,
@@ -103,7 +103,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     HqOutcomeKind = HqOutcomeKind.NewSaaS,
                     AccountId = accounts.FederationAccountId,
-                    PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
+                    PartyId = DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
                     PipelineId = pipeline.Id,
                     StageId = qualification.Id,
                     StageKey = qualification.StageKey,
@@ -232,7 +232,7 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp3,
                 accounts.ClubAccountId,
-                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 accounts.AcademyAccountId,
                 DevSeedConstants.GetScripeDemoAcademyOrgPartyId(tenantId)
             );
@@ -292,7 +292,7 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp4,
                 accounts.ClubAccountId,
-                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 accounts.ResortAccountId,
                 DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId)
             );

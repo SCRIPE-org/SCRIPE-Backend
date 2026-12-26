@@ -156,13 +156,13 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeTrue();
-        result.Value.AdminUsername.Should().Be("johndoe");
+        result.Value.Username.Should().Be("johndoe");
         result.Value.Email.Should().Be("john@example.com");
         result.Value.FirstName.Should().Be("John");
         result.Value.LastName.Should().Be("Doe");
         result.Value.PhoneNumber.Should().Be("+1234567890");
         result.Value.ProfileImageUrl.Should().Be("https://example.com/avatar.png");
-        result.Value.AdminId.Should().Be("enc-" + _adminId);
+        result.Value.UserId.Should().Be("enc-" + _adminId);
         result.Value.TenantId.Should().Be("enc-" + _tenantId);
         result.Value.PasswordPolicy.Should().NotBeNull();
         result.Value.PasswordMinLength.Should().Be(8);
@@ -196,7 +196,7 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeFalse();
-        result.Value.AdminUsername.Should().BeEmpty();
+        result.Value.Username.Should().BeEmpty();
         result.Value.Email.Should().BeEmpty();
         result.Value.TenantName.Should().BeEmpty();
         result.Value.TenantId.Should().BeNull();
@@ -324,7 +324,7 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeFalse();
-        result.Value.AdminUsername.Should().BeEmpty();
+        result.Value.Username.Should().BeEmpty();
         result.Value.Email.Should().BeEmpty();
         result.Value.TenantName.Should().BeEmpty();
         result.Value.PasswordPolicy.Should().BeNull();

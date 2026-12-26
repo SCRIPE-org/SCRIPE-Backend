@@ -1,14 +1,14 @@
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.DataExchange;
 using Contacts.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// Email contact-point batch resolution helpers for <see cref="PartyNaturalKeyBatchResolver"/>.
+/// Email contact-point batch resolution helpers for <see cref="ContactNaturalKeyBatchResolver"/>.
 /// </summary>
-internal static partial class PartyNaturalKeyBatchResolver
+internal static partial class ContactNaturalKeyBatchResolver
 {
     private static async Task ResolveByEmailsAsync(
         ContactsDbContext dbContext,
@@ -28,7 +28,7 @@ internal static partial class PartyNaturalKeyBatchResolver
             emailVariants.Add(trimmed);
             emailVariants.Add(trimmed.ToLowerInvariant());
             if (
-                PartyDataExchangeHelpers.NormalizeContactValue(ContactPointType.Email, trimmed) is
+                ContactDataExchangeHelpers.NormalizeContactValue(ContactPointType.Email, trimmed) is
                 { } norm
             )
                 emailVariants.Add(norm);

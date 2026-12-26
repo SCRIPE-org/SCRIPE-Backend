@@ -5,7 +5,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// Update contactRelationship request DTO
 /// </summary>
-public sealed class UpdatePartyRelationshipRequest
+public sealed class UpdateContactRelationshipRequest
 {
     [Required]
     [StringLength(200)]
@@ -16,7 +16,7 @@ public sealed class UpdatePartyRelationshipRequest
     public string TargetContactId { get; set; } = string.Empty;
 
     [Required]
-    public PartyRelationshipType RelationshipType { get; set; }
+    public ContactRelationshipType RelationshipType { get; set; }
 
     [Required]
     public DateTime ValidFrom { get; set; }

@@ -6,8 +6,8 @@ namespace Identity.Application.DTOs.Tenant;
 /// </summary>
 public sealed record TenantStatsResponse
 {
-    /// <summary>Number of admins assigned to this tenant</summary>
-    public int AdminsCount { get; init; }
+    /// <summary>Number of operational users assigned to this tenant</summary>
+    public int UsersCount { get; init; }
 
     /// <summary>Number of roles defined for this tenant</summary>
     public int RolesCount { get; init; }

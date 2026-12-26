@@ -116,7 +116,8 @@ public sealed class DisableCustomerAccount2FACommandHandler
             ct
         );
         var trackedFromTenantQuery = trackedUser is not null;
-        var user = trackedUser
+        var user =
+            trackedUser
             ?? await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
         if (user == null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
             return Result.Failure<bool>(
@@ -153,7 +154,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
         {
             await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
                 user,
-                "Invalid password during user 2FA disable",
+                "Invalid password during customer account 2FA disable",
                 _securityPolicyService,
                 _unitOfWork,
                 _auditService,

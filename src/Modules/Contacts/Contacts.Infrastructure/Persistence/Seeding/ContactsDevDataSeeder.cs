@@ -44,7 +44,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Coach: Captain Tarek El-Sayed (Ahly + City FC)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.CoachTarekPartyId,
+            DevSeedConstants.CoachTarekContactId,
             DevSeedConstants.AhlyTenantId,
             "Captain Tarek El-Sayed / كابتن طارق السيد",
             "Tarek",
@@ -55,8 +55,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "tarek.coach@scripe-dev.local",
             roles:
             [
-                (DevSeedConstants.AhlyTenantId, PartyRoleType.Customer),
-                (DevSeedConstants.CityTenantId, PartyRoleType.Partner),
+                (DevSeedConstants.AhlyTenantId, ContactRoleType.Customer),
+                (DevSeedConstants.CityTenantId, ContactRoleType.Partner),
             ],
             ct
         );
@@ -64,7 +64,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Physio: Dr. Sarah Jenkins (Falcon + Apex)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.PhysioSarahPartyId,
+            DevSeedConstants.PhysioSarahContactId,
             DevSeedConstants.FalconTenantId,
             "Dr. Sarah Jenkins / د. سارة جينكينز",
             "Sarah",
@@ -75,8 +75,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "sarah.physio@scripe-dev.local",
             roles:
             [
-                (DevSeedConstants.FalconTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.ApexTenantId, PartyRoleType.Partner),
+                (DevSeedConstants.FalconTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.ApexTenantId, ContactRoleType.Partner),
             ],
             ct
         );
@@ -84,7 +84,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Parent: Farouk Abdel-Rahman (Ahly + Falcon)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.ParentFaroukPartyId,
+            DevSeedConstants.ParentFaroukContactId,
             DevSeedConstants.AhlyTenantId,
             "Farouk Abdel-Rahman / فاروق عبد الرحمن",
             "Farouk",
@@ -95,9 +95,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "farouk.parent@scripe-dev.local",
             roles:
             [
-                (DevSeedConstants.AhlyTenantId, PartyRoleType.Booker),
-                (DevSeedConstants.AhlyTenantId, PartyRoleType.Payer),
-                (DevSeedConstants.FalconTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.AhlyTenantId, ContactRoleType.Booker),
+                (DevSeedConstants.AhlyTenantId, ContactRoleType.Payer),
+                (DevSeedConstants.FalconTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -105,7 +105,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Youth Athlete: Omar Farouk (Ahly + Falcon)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.AthleteOmarPartyId,
+            DevSeedConstants.AthleteOmarContactId,
             DevSeedConstants.AhlyTenantId,
             "Omar Farouk / عمر فاروق",
             "Omar",
@@ -116,8 +116,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "omar.athlete@scripe-dev.local",
             roles:
             [
-                (DevSeedConstants.AhlyTenantId, PartyRoleType.Customer),
-                (DevSeedConstants.FalconTenantId, PartyRoleType.Customer),
+                (DevSeedConstants.AhlyTenantId, ContactRoleType.Customer),
+                (DevSeedConstants.FalconTenantId, ContactRoleType.Customer),
             ],
             ct
         );
@@ -133,8 +133,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "sales@prosport-gear.example",
             "+20227950000",
             [
-                (DevSeedConstants.AhlyTenantId, PartyRoleType.Vendor),
-                (DevSeedConstants.CityTenantId, PartyRoleType.Vendor),
+                (DevSeedConstants.AhlyTenantId, ContactRoleType.Vendor),
+                (DevSeedConstants.CityTenantId, ContactRoleType.Vendor),
             ],
             ct
         );
@@ -153,8 +153,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "ahmed.hassan@acfc-dev.local",
             roles:
             [
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -172,8 +172,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "omar.gamal@acfc-dev.local",
             roles:
             [
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -191,8 +191,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "karim.mustafa@acfc-dev.local",
             roles:
             [
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -210,8 +210,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "tarek.elashry@acfc-dev.local",
             roles:
             [
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.ArabContractorsTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.ArabContractorsTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -231,7 +231,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201000001907",
                 Email = "president@alahlyegypt.example",
-                Roles = new[] { PartyRoleType.Partner, PartyRoleType.Booker },
+                Roles = new[] { ContactRoleType.Partner, ContactRoleType.Booker },
             },
             new
             {
@@ -243,7 +243,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201001110001",
                 Email = "m.shenawy@alahlyegypt.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -255,7 +255,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201001110002",
                 Email = "e.ashour@alahlyegypt.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -267,7 +267,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201002220001",
                 Email = "m.koller@alahlyegypt.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Partner },
             },
             new
             {
@@ -279,7 +279,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201003330001",
                 Email = "medical@alahlyegypt.example",
-                Roles = new[] { PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Partner },
             },
             new
             {
@@ -291,7 +291,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201005550001",
                 Email = "hany.soliman@legal-cairo.example",
-                Roles = new[] { PartyRoleType.Booker, PartyRoleType.Payer },
+                Roles = new[] { ContactRoleType.Booker, ContactRoleType.Payer },
             },
             new
             {
@@ -303,7 +303,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = true,
                 Phone = "+201005550002",
                 Email = "youssef.soliman@example.com",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -315,7 +315,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201008880001",
                 Email = "nouran.gohar@squash-egypt.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
         };
 
@@ -347,7 +347,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "EG-TAX-100200300",
             "sponsorship@te.eg",
             "+20231310000",
-            [(DevSeedConstants.AhlyTenantId, PartyRoleType.Partner)],
+            [(DevSeedConstants.AhlyTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -360,7 +360,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "EG-TAX-400500600",
             "corporate@fabmisr.com.eg",
             "+20227980000",
-            [(DevSeedConstants.AhlyTenantId, PartyRoleType.Partner)],
+            [(DevSeedConstants.AhlyTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -379,7 +379,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+447911999001",
                 Email = "kdb@cityfootball.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -391,7 +391,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+447911999002",
                 Email = "e.haaland@cityfootball.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -403,7 +403,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+447911999010",
                 Email = "pep@cityfootball.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Partner },
             },
             new
             {
@@ -415,7 +415,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+447911999050",
                 Email = "marcus.walker@example.co.uk",
-                Roles = new[] { PartyRoleType.Booker, PartyRoleType.Payer },
+                Roles = new[] { ContactRoleType.Booker, ContactRoleType.Payer },
             },
             new
             {
@@ -427,7 +427,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = true,
                 Phone = "+447911999051",
                 Email = "leo.walker@example.co.uk",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
         };
 
@@ -459,8 +459,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "partnerships@etihad.ae",
             "+441618880000",
             [
-                (DevSeedConstants.CityTenantId, PartyRoleType.Partner),
-                (DevSeedConstants.CityTenantId, PartyRoleType.Booker),
+                (DevSeedConstants.CityTenantId, ContactRoleType.Partner),
+                (DevSeedConstants.CityTenantId, ContactRoleType.Booker),
             ],
             ct
         );
@@ -481,8 +481,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             email: "karim.padel@scripe-dev.local",
             roles:
             [
-                (DevSeedConstants.FalconTenantId, PartyRoleType.Customer),
-                (DevSeedConstants.FalconTenantId, PartyRoleType.Partner),
+                (DevSeedConstants.FalconTenantId, ContactRoleType.Customer),
+                (DevSeedConstants.FalconTenantId, ContactRoleType.Partner),
             ],
             ct
         );
@@ -499,7 +499,12 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+971501110001",
                 Email = "rashid.nuaimi@falconsports.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Booker, PartyRoleType.Payer },
+                Roles = new[]
+                {
+                    ContactRoleType.Customer,
+                    ContactRoleType.Booker,
+                    ContactRoleType.Payer,
+                },
             },
             new
             {
@@ -511,7 +516,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+971502220001",
                 Email = "bela.padel@example.com",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Partner },
             },
             new
             {
@@ -523,7 +528,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+971502220002",
                 Email = "paula.padel@example.com",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -535,7 +540,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+971504440001",
                 Email = "mariam.m@example.ae",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
         };
 
@@ -566,7 +571,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "AE-TRN-100200300400003",
             "corporate@emiratesnbd.com",
             "+97143160000",
-            [(DevSeedConstants.FalconTenantId, PartyRoleType.Partner)],
+            [(DevSeedConstants.FalconTenantId, ContactRoleType.Partner)],
             ct
         );
 
@@ -579,7 +584,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "ES-B99228833",
             "info@visionpadel.com",
             "+34912345678",
-            [(DevSeedConstants.FalconTenantId, PartyRoleType.Vendor)],
+            [(DevSeedConstants.FalconTenantId, ContactRoleType.Vendor)],
             ct
         );
 
@@ -598,7 +603,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+15125550201",
                 Email = "bob.coach@apexchampions.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Partner },
             },
             new
             {
@@ -610,7 +615,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+15125550202",
                 Email = "michael.foster@swimfast.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -622,7 +627,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+15125550203",
                 Email = "katie.ledecky@swimfast.example",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
             new
             {
@@ -634,7 +639,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+15125550205",
                 Email = "sarah.connor@example.com",
-                Roles = new[] { PartyRoleType.Booker, PartyRoleType.Payer },
+                Roles = new[] { ContactRoleType.Booker, ContactRoleType.Payer },
             },
             new
             {
@@ -646,7 +651,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = true,
                 Phone = "+15125550206",
                 Email = "john.connor@example.com",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
         };
 
@@ -678,8 +683,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "team.sales@speedousa.example",
             "+18005557946",
             [
-                (DevSeedConstants.ApexTenantId, PartyRoleType.Vendor),
-                (DevSeedConstants.ApexTenantId, PartyRoleType.Partner),
+                (DevSeedConstants.ApexTenantId, ContactRoleType.Vendor),
+                (DevSeedConstants.ApexTenantId, ContactRoleType.Partner),
             ],
             ct
         );
@@ -699,7 +704,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201200000001",
                 Email = "elhadary@alexsports.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Partner },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Partner },
             },
             new
             {
@@ -711,7 +716,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201200000002",
                 Email = "mostafa.gamal@alexsports.example",
-                Roles = new[] { PartyRoleType.Customer, PartyRoleType.Booker },
+                Roles = new[] { ContactRoleType.Customer, ContactRoleType.Booker },
             },
             new
             {
@@ -723,7 +728,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = false,
                 Phone = "+201200000005",
                 Email = "dr.kareem@alexhealth.example",
-                Roles = new[] { PartyRoleType.Booker, PartyRoleType.Payer },
+                Roles = new[] { ContactRoleType.Booker, ContactRoleType.Payer },
             },
             new
             {
@@ -735,7 +740,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 IsMinor = true,
                 Phone = "+201200000004",
                 Email = "nour.said@example.com",
-                Roles = new[] { PartyRoleType.Customer },
+                Roles = new[] { ContactRoleType.Customer },
             },
         };
 
@@ -767,8 +772,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             "info@alexfoundation.example",
             "+2034800000",
             [
-                (DevSeedConstants.CommunityTenantId, PartyRoleType.AcademyOrganization),
-                (DevSeedConstants.CommunityTenantId, PartyRoleType.Partner),
+                (DevSeedConstants.CommunityTenantId, ContactRoleType.AcademyOrganization),
+                (DevSeedConstants.CommunityTenantId, ContactRoleType.Partner),
             ],
             ct
         );
@@ -781,9 +786,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             // Farouk Abdel-Rahman -> Omar Farouk (Ahly)
             (
                 DevSeedConstants.AhlyTenantId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.AthleteOmarPartyId,
-                PartyRelationshipType.Guardian,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.AthleteOmarContactId,
+                ContactRelationshipType.Guardian,
                 new DateTime(2008, 3, 10, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Hany Soliman -> Youssef Soliman (Ahly)
@@ -791,7 +796,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.AhlyTenantId,
                 new Guid("1b2c3d4e-5f60-4566-9778-f6a7b8c9d0e1"),
                 new Guid("2c3d4e5f-6a71-4677-8889-a7b8c9d0e1f2"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2011, 6, 15, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Marcus Walker -> Leo Walker (City)
@@ -799,7 +804,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.CityTenantId,
                 new Guid("9d0e1f2a-3b48-4344-9556-b4c5d6e7f8a9"),
                 new Guid("0e1f2a3b-4c59-4455-8667-c5d6e7f8a9b0"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2012, 4, 18, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Sarah Connor -> John Connor (Apex)
@@ -807,7 +812,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.ApexTenantId,
                 new Guid("1d2e3f4a-5b60-4566-9778-b6c7d8e9f0a1"),
                 new Guid("2e3f4a5b-6c71-4677-8889-c7d8e9f0a1b2"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2009, 2, 28, 0, 0, 0, DateTimeKind.Utc)
             ),
             // Kareem Said -> Nour Said (Community)
@@ -815,7 +820,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DevSeedConstants.CommunityTenantId,
                 new Guid("6c7d8e9f-0a15-4011-8223-a1b2c3d4e5f6"),
                 new Guid("7d8e9f0a-1b26-4122-9334-b2c3d4e5f6a7"),
-                PartyRelationshipType.Guardian,
+                ContactRelationshipType.Guardian,
                 new DateTime(2010, 12, 5, 0, 0, 0, DateTimeKind.Utc)
             ),
         };
@@ -935,7 +940,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         bool isMinor,
         string phone,
         string email,
-        (Guid TenantId, PartyRoleType Role)[] roles,
+        (Guid TenantId, ContactRoleType Role)[] roles,
         CancellationToken ct
     )
     {
@@ -1036,7 +1041,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         string taxId,
         string email,
         string phone,
-        (Guid TenantId, PartyRoleType Role)[] roles,
+        (Guid TenantId, ContactRoleType Role)[] roles,
         CancellationToken ct
     )
     {
@@ -1147,7 +1152,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                PrimaryContactId = DevSeedConstants.AthleteOmarPartyId,
+                PrimaryContactId = DevSeedConstants.AthleteOmarContactId,
                 DuplicateContactId = DevSeedConstants.DuplicateOmarPartyId,
                 DisplayName = "Omar F. Abdel-Rahman / عمر ف. عبد الرحمن",
                 GivenName = "Omar F.",
@@ -2477,7 +2482,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Customer,
+                            RoleType = ContactRoleType.Customer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2491,7 +2496,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Booker,
+                            RoleType = ContactRoleType.Booker,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2502,7 +2507,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Payer,
+                            RoleType = ContactRoleType.Payer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2516,7 +2521,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Customer,
+                            RoleType = ContactRoleType.Customer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2527,7 +2532,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Booker,
+                            RoleType = ContactRoleType.Booker,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2538,7 +2543,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Payer,
+                            RoleType = ContactRoleType.Payer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2552,7 +2557,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Customer,
+                            RoleType = ContactRoleType.Customer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2563,7 +2568,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Booker,
+                            RoleType = ContactRoleType.Booker,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2574,7 +2579,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Payer,
+                            RoleType = ContactRoleType.Payer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2588,7 +2593,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Partner,
+                            RoleType = ContactRoleType.Partner,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2599,7 +2604,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Customer,
+                            RoleType = ContactRoleType.Customer,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2610,7 +2615,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                             Id = Guid.NewGuid(),
                             TenantId = td.TenantId,
                             ContactId = contactId,
-                            RoleType = PartyRoleType.Booker,
+                            RoleType = ContactRoleType.Booker,
                             ValidFrom = DateTime.UtcNow.AddYears(-1),
                             CreatedAt = DateTime.UtcNow.AddYears(-1),
                         }
@@ -2639,7 +2644,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = guardianContactId,
                         TargetContactId = minorPartyId,
-                        RelationshipType = PartyRelationshipType.Guardian,
+                        RelationshipType = ContactRelationshipType.Guardian,
                         ValidFrom = DateTime.UtcNow.AddYears(-8),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }
@@ -2667,7 +2672,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = parentPartyId,
                         TargetContactId = emergencyContactId,
-                        RelationshipType = PartyRelationshipType.EmergencyContact,
+                        RelationshipType = ContactRelationshipType.EmergencyContact,
                         ValidFrom = DateTime.UtcNow.AddYears(-5),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }
@@ -2691,7 +2696,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         SourceContactId = sourceId,
                         TargetContactId = targetId,
-                        RelationshipType = PartyRelationshipType.EmergencyContact,
+                        RelationshipType = ContactRelationshipType.EmergencyContact,
                         ValidFrom = DateTime.UtcNow.AddYears(-3),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
                     }
@@ -2795,9 +2800,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = td.TenantId,
                         ContactId = orgPartyId,
                         RoleType =
-                            (i % 3 == 0) ? PartyRoleType.Partner
-                            : (i % 3 == 1) ? PartyRoleType.Vendor
-                            : PartyRoleType.AcademyOrganization,
+                            (i % 3 == 0) ? ContactRoleType.Partner
+                            : (i % 3 == 1) ? ContactRoleType.Vendor
+                            : ContactRoleType.AcademyOrganization,
                         ValidFrom = DateTime.UtcNow.AddYears(-2),
                         CreatedAt = DateTime.UtcNow.AddYears(-2),
                     }
@@ -2809,7 +2814,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
                         ContactId = orgPartyId,
-                        RoleType = PartyRoleType.Booker,
+                        RoleType = ContactRoleType.Booker,
                         ValidFrom = DateTime.UtcNow.AddYears(-2),
                         CreatedAt = DateTime.UtcNow.AddYears(-2),
                     }
@@ -2821,7 +2826,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
                         ContactId = orgPartyId,
-                        RoleType = PartyRoleType.Payer,
+                        RoleType = ContactRoleType.Payer,
                         ValidFrom = DateTime.UtcNow.AddYears(-2),
                         CreatedAt = DateTime.UtcNow.AddYears(-2),
                     }

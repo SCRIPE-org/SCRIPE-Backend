@@ -20,7 +20,7 @@ public sealed class GetAccountPreferencesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ILocalizer _l;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
@@ -30,7 +30,7 @@ public sealed class GetAccountPreferencesQueryHandler
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
         ILocalizer localizer,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
@@ -77,9 +77,8 @@ public sealed class GetAccountPreferencesQueryHandler
         if (_landingResolutionService is not null && _menuEvaluationService is not null)
         {
             var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
-            var effectiveTenantId = _currentUser.ContextTenantId
-                ?? _currentUser.ClaimTenantId
-                ?? _currentUser.TenantId;
+            var effectiveTenantId =
+                _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
             var landing = await _landingResolutionService.ResolveAsync(
                 evaluation,
                 pref,

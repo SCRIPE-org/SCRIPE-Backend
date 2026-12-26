@@ -73,7 +73,7 @@ public static partial class DependencyInjection
         // Cross-module read contracts (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<IUserReader, UserReader>();
         services.AddScoped<ICustomerAccountReader, CustomerAccountReader>();
-        services.AddScoped<IAdminSovereignContextContract, AdminSovereignContextContractService>();
+        services.AddScoped<IUserSovereignContextContract, UserSovereignContextContractService>();
 
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
@@ -91,18 +91,18 @@ public static partial class DependencyInjection
         services.AddScoped<IRecycleBinRepository, RecycleBinRepository>();
         services.AddScoped<IUserGroupRepository, UserGroupRepository>();
         services.AddScoped<ICustomizationRepository, CustomizationRepository>();
-        services.AddScoped<IAdminWorkspacePinRepository, AdminWorkspacePinRepository>();
+        services.AddScoped<IUserWorkspacePinRepository, UserWorkspacePinRepository>();
         services.AddScoped<
             IRoleWorkspaceEntryPolicyRepository,
             RoleWorkspaceEntryPolicyRepository
         >();
         services.AddScoped<
-            IAdminWorkspaceEntryPreferenceRepository,
-            AdminWorkspaceEntryPreferenceRepository
+            IUserWorkspaceEntryPreferenceRepository,
+            UserWorkspaceEntryPreferenceRepository
         >();
 
         // Auth Redesign: Passkey / QR Login / WebAuthn
-        services.AddScoped<IAdminPasskeyRepository, AdminPasskeyRepository>();
+        services.AddScoped<IUserPasskeyRepository, UserPasskeyRepository>();
         services.AddScoped<IWebAuthnChallengeRepository, WebAuthnChallengeRepository>();
         services.AddScoped<IQrLoginSessionRepository, QrLoginSessionRepository>();
 
@@ -134,7 +134,7 @@ public static partial class DependencyInjection
 
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            AdminDataExchangeProvider
+            UserDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,

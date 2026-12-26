@@ -1,32 +1,32 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRole;
 
-public sealed class UpdatePartyRoleCommandHandlerTests
+public sealed class UpdateContactRoleCommandHandlerTests
 {
-    private readonly IPartyRoleRepository _repository = Substitute.For<IPartyRoleRepository>();
+    private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly UpdatePartyRoleCommandHandler _handler;
+    private readonly UpdateContactRoleCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public UpdatePartyRoleCommandHandlerTests()
+    public UpdateContactRoleCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new UpdatePartyRoleCommandHandler(
+        _handler = new UpdateContactRoleCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -42,10 +42,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         var newValidFrom = DateTime.UtcNow;
         var newValidTo = DateTime.UtcNow.AddYears(2);
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             newPartyId,
-            PartyRoleType.Vendor,
+            ContactRoleType.Vendor,
             newValidFrom,
             newValidTo
         );
@@ -54,7 +54,7 @@ public sealed class UpdatePartyRoleCommandHandlerTests
             Id = decryptedGuid,
             TenantId = _tenantId,
             ContactId = Guid.NewGuid(),
-            RoleType = PartyRoleType.Customer,
+            RoleType = ContactRoleType.Customer,
             ValidFrom = DateTime.UtcNow.AddYears(-1),
             ValidTo = null,
         };
@@ -72,7 +72,7 @@ public sealed class UpdatePartyRoleCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         existingEntity.ContactId.Should().Be(newPartyId);
-        existingEntity.RoleType.Should().Be(PartyRoleType.Vendor);
+        existingEntity.RoleType.Should().Be(ContactRoleType.Vendor);
         existingEntity.ValidFrom.Should().Be(newValidFrom);
         existingEntity.ValidTo.Should().Be(newValidTo);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -81,10 +81,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnInvalidId_WhenIdIsInvalid()
     {
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.Empty,
             Guid.NewGuid(),
-            PartyRoleType.Booker,
+            ContactRoleType.Booker,
             DateTime.UtcNow,
             null
         );
@@ -100,10 +100,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenEntityDoesNotExist()
     {
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             Guid.NewGuid(),
-            PartyRoleType.Partner,
+            ContactRoleType.Partner,
             DateTime.UtcNow,
             null
         );
@@ -125,10 +125,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             decryptedGuid,
             Guid.NewGuid(),
-            PartyRoleType.Customer,
+            ContactRoleType.Customer,
             DateTime.UtcNow,
             null
         );
@@ -153,10 +153,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
     public async Task Handle_RejectsMissingTenantContextBeforeRepositoryAccess()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new UpdatePartyRoleCommand(
+        var command = new UpdateContactRoleCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            PartyRoleType.Customer,
+            ContactRoleType.Customer,
             DateTime.UtcNow,
             null
         );
@@ -181,10 +181,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new UpdatePartyRoleCommand(
+            new UpdateContactRoleCommand(
                 roleId,
                 Guid.NewGuid(),
-                PartyRoleType.Customer,
+                ContactRoleType.Customer,
                 DateTime.UtcNow,
                 null
             ),
@@ -215,10 +215,10 @@ public sealed class UpdatePartyRoleCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new UpdatePartyRoleCommand(
+            new UpdateContactRoleCommand(
                 roleId,
                 contactId,
-                PartyRoleType.Customer,
+                ContactRoleType.Customer,
                 DateTime.UtcNow,
                 null
             ),

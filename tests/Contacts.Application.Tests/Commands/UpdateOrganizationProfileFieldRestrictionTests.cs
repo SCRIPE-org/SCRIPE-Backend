@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -18,12 +18,12 @@ using Entity = Contacts.Domain.Entities.OrganizationProfile;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyOrganizationCommand"/> ("organization-profiles" resource, restriction
+/// <see cref="UpdateOrganizationProfileCommand"/> ("organization-profiles" resource, restriction
 /// candidates: <c>LegalName</c> and <c>TaxId</c> -- a tax/financial identifier), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
 /// Every test wires the real <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>
-/// in front of the real <see cref="UpdatePartyOrganizationCommandHandler.Handle"/> as the
+/// in front of the real <see cref="UpdateOrganizationProfileCommandHandler.Handle"/> as the
 /// pipeline's <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the
 /// handler's own infra dependencies are mocked, so a rejection here means the handler genuinely
 /// never ran.
@@ -31,19 +31,19 @@ using Entity = Contacts.Domain.Entities.OrganizationProfile;
 /// This is a full-replacement command, so any configured restriction for this resource blocks the
 /// entire write. That protects nullable TaxId clears as well as default-valued fields.
 /// </summary>
-public sealed class UpdatePartyOrganizationFieldRestrictionTests
+public sealed class UpdateOrganizationProfileFieldRestrictionTests
 {
-    private readonly IPartyOrganizationRepository _repository =
-        Substitute.For<IPartyOrganizationRepository>();
+    private readonly IOrganizationProfileRepository _repository =
+        Substitute.For<IOrganizationProfileRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyOrganizationCommandHandler _handler;
+    private readonly UpdateOrganizationProfileCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyOrganizationCommand,
+        UpdateOrganizationProfileCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -53,7 +53,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     private const string OriginalLegalName = "Old Legal Name";
     private const string OriginalTaxId = "EG-0000000";
 
-    public UpdatePartyOrganizationFieldRestrictionTests()
+    public UpdateOrganizationProfileFieldRestrictionTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
@@ -71,17 +71,17 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
             .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = _partyId, Type = ContactType.Organization });
 
-        _handler = new UpdatePartyOrganizationCommandHandler(
+        _handler = new UpdateOrganizationProfileCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyOrganizationCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateOrganizationProfileCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -92,7 +92,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdatePartyOrganizationCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateOrganizationProfileCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
@@ -105,7 +105,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles"); // nothing restricted
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "New Legal Name",
@@ -125,7 +125,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "LegalName");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "Attacker LLC",
@@ -141,7 +141,9 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         _entity.LegalName.Should().Be(OriginalLegalName);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) LegalName restricted, but the resolver's restriction is keyed on a DIFFERENT resource
@@ -156,7 +158,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
             .GetRestrictedFieldsAsync("organization-profiles", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             "New Legal Name",
@@ -177,7 +179,7 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(
+        var command = new UpdateOrganizationProfileCommand(
             _id,
             _partyId,
             OriginalLegalName,
@@ -190,7 +192,9 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.TaxId.Should().Be(OriginalTaxId);
         _repository.DidNotReceive().Update(Arg.Any<Entity>());
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // A restricted nullable TaxId sent as null must not be cleared through the CLR-default gap.
@@ -199,13 +203,15 @@ public sealed class UpdatePartyOrganizationFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "TaxId");
 
-        var command = new UpdatePartyOrganizationCommand(_id, _partyId, OriginalLegalName, null);
+        var command = new UpdateOrganizationProfileCommand(_id, _partyId, OriginalLegalName, null);
 
         var result = await RunThroughBehavior(command);
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         _entity.TaxId.Should().Be(OriginalTaxId);
-        await _unitOfWork.DidNotReceive().SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -203,7 +203,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
                     EnforceMfaChallenge: true,
-                    TwoFactorSource: "user:login",
+                    TwoFactorSource: "customer_account:login",
                     CheckPasswordExpiry: true,
                     EnforceConcurrentSessionLimit: true,
                     CommitUnitOfWork: true,
@@ -227,7 +227,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
             var pendingToken = _twoFactorTickets is not null
                 ? await _twoFactorTickets.IssueForCustomerAccountAsync(
                     user.Id,
-                    "user:login",
+                    "customer_account:login",
                     request.StaySignedIn,
                     ct
                 )

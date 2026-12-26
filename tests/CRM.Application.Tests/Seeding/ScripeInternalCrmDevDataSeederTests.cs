@@ -267,12 +267,12 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 if (opp.Title.StartsWith("Delta Regional", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyFedAccountId;
-                    opp.PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId);
+                    opp.PartyId = DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId);
                 }
                 else if (!opp.Title.StartsWith("Egyptian Padel", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyClubAccountId;
-                    opp.PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId);
+                    opp.PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
                 }
             }
 
@@ -285,7 +285,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .SalesActivities.IgnoreQueryFilters()
                 .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == redSeaOppId);
             redSeaActivity.AccountId = legacyClubAccountId;
-            redSeaActivity.PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId);
+            redSeaActivity.PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
 
             await staleCtx.SaveChangesAsync();
         }

@@ -1,14 +1,14 @@
 using AstraFlow.Assertions;
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
-using NSubstitute;
 using Contacts.Application.Abstractions;
 using Contacts.Application.Commands;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 using TestCommon.Helpers;
 
 namespace Contacts.Application.Tests.Commands;
@@ -17,21 +17,21 @@ using Entity = Contacts.Domain.Entities.ContactRelationship;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdatePartyRelationshipCommand"/>'s <c>RelationshipType</c> field -- SCRIPE FLS
+/// <see cref="UpdateContactRelationshipCommand"/>'s <c>RelationshipType</c> field -- SCRIPE FLS
 /// write-path Tier 2 rollout, Contacts module (see
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>).
 ///
 /// Unlike a test that mocks <c>next</c> and never touches a real handler, every test here wires
-/// the real behavior in front of the real <see cref="UpdatePartyRelationshipCommandHandler.Handle"/>
+/// the real behavior in front of the real <see cref="UpdateContactRelationshipCommandHandler.Handle"/>
 /// as the pipeline's <c>next</c> delegate. Only <see cref="IRestrictedFieldsResolver"/> is mocked
 /// beyond the handler's own infra dependencies -- so a rejection here means the handler genuinely
 /// never ran and the entity's <c>RelationshipType</c> genuinely never changed, not merely that
 /// some layer returned an error.
 /// </summary>
-public sealed class UpdatePartyRelationshipFieldRestrictionTests
+public sealed class UpdateContactRelationshipFieldRestrictionTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -39,9 +39,9 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyRelationshipCommandHandler _handler;
+    private readonly UpdateContactRelationshipCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
-        UpdatePartyRelationshipCommand,
+        UpdateContactRelationshipCommand,
         Result
     > _behavior;
     private readonly Entity _entity;
@@ -51,7 +51,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly Guid _targetPartyId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public UpdatePartyRelationshipFieldRestrictionTests()
+    public UpdateContactRelationshipFieldRestrictionTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -64,7 +64,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             TenantId = _tenantId,
             SourceContactId = _sourcePartyId,
             TargetContactId = _targetPartyId,
-            RelationshipType = PartyRelationshipType.Guardian,
+            RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
@@ -76,7 +76,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             .GetByIdAsync(_targetPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = _targetPartyId, TenantId = _tenantId });
 
-        _handler = new UpdatePartyRelationshipCommandHandler(
+        _handler = new UpdateContactRelationshipCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
@@ -84,10 +84,10 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             _currentUser
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result>(
-            _restrictedFieldsResolver,
-            _l
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateContactRelationshipCommand,
+            Result
+        >(_restrictedFieldsResolver, _l);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)
@@ -98,10 +98,11 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private UpdatePartyRelationshipCommand BuildCommand(PartyRelationshipType relationshipType) =>
-        new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
+    private UpdateContactRelationshipCommand BuildCommand(
+        ContactRelationshipType relationshipType
+    ) => new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
 
-    private Task<Result> RunThroughBehavior(UpdatePartyRelationshipCommand command) =>
+    private Task<Result> RunThroughBehavior(UpdateContactRelationshipCommand command) =>
         _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
@@ -115,12 +116,12 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     {
         SetRestrictedFields("contact-relationships"); // nothing restricted for "contact-relationships"
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.EmergencyContact);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -131,14 +132,14 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     {
         SetRestrictedFields("contact-relationships", "RelationshipType");
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         error.Message.Should().NotContain("RelationshipType");
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.Guardian);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.Guardian);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -151,12 +152,12 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
         SetRestrictedFields("someotherresource", "RelationshipType");
         SetRestrictedFields("contact-relationships"); // nothing restricted for THIS resource
 
-        var command = BuildCommand(PartyRelationshipType.EmergencyContact);
+        var command = BuildCommand(ContactRelationshipType.EmergencyContact);
 
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _entity.RelationshipType.Should().Be(PartyRelationshipType.EmergencyContact);
+        _entity.RelationshipType.Should().Be(ContactRelationshipType.EmergencyContact);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -150,7 +150,7 @@ public partial interface IUserRepository
     /// </param>
     /// <param name="withinDays">Number of days from now to include in the alert window.</param>
     /// <param name="ct">Cancellation token.</param>
-    Task<IReadOnlyList<ExpiringAdminRoleProjection>> GetExpiringRoleAssignmentsAsync(
+    Task<IReadOnlyList<ExpiringUserRoleProjection>> GetExpiringRoleAssignmentsAsync(
         IReadOnlyList<Guid>? accessibleTenantIds,
         int withinDays,
         CancellationToken ct = default

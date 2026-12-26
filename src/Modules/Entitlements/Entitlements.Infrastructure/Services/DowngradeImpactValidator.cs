@@ -73,7 +73,7 @@ public sealed class DowngradeImpactValidator : IDowngradeImpactValidator
         // Get current resource counts
         var counts = new Dictionary<string, int>
         {
-            ["user"] = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+            ["user"] = await _resourceCountProvider.GetUserCountAsync(tenantId, ct),
             ["role"] = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
             ["subTenant"] = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
             ["userGroup"] = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),

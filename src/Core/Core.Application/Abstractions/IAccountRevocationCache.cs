@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Tracks the most recent "sign everyone out" moment for an admin or user account, so an
+/// Tracks the most recent "sign everyone out" moment for a user or customer account, so an
 /// already-issued access token can be rejected before its natural expiry.
 ///
 /// Access tokens carry no per-device/per-session identifier (they're intentionally lean — see

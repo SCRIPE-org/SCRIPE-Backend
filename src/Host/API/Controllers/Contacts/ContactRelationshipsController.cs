@@ -49,7 +49,7 @@ public class ContactRelationshipsController : ControllerBase
     {
         PaginationBounds.Normalize(ref page, ref pageSize);
 
-        var query = new GetPartyRelationshipsQuery(page, pageSize, search, contactId);
+        var query = new GetContactRelationshipsQuery(page, pageSize, search, contactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -65,7 +65,7 @@ public class ContactRelationshipsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var query = new GetPartyRelationshipByIdQuery(id);
+        var query = new GetContactRelationshipByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -77,7 +77,7 @@ public class ContactRelationshipsController : ControllerBase
     [HttpPost]
     [PermissionRequired("contact-relationships.create")]
     public async Task<IActionResult> Create(
-        [FromBody] CreatePartyRelationshipRequest request,
+        [FromBody] CreateContactRelationshipRequest request,
         CancellationToken ct = default
     )
     {
@@ -106,7 +106,7 @@ public class ContactRelationshipsController : ControllerBase
     [PermissionRequired("contact-relationships.update")]
     public async Task<IActionResult> Update(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        [FromBody] UpdatePartyRelationshipRequest request,
+        [FromBody] UpdateContactRelationshipRequest request,
         CancellationToken ct = default
     )
     {
@@ -134,7 +134,7 @@ public class ContactRelationshipsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        var command = new DeletePartyRelationshipCommand(id);
+        var command = new DeleteContactRelationshipCommand(id);
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

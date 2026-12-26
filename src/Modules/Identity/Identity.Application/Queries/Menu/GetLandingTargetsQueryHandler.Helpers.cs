@@ -83,7 +83,7 @@ public sealed partial class GetLandingTargetsQueryHandler
         IReadOnlyList<EvaluatedMenuItem> scopedVisibleLeaves
     )
     {
-        var candidate = AdminLandingResolutionService.ComputeEffectiveHomeRoute(
+        var candidate = UserLandingResolutionService.ComputeEffectiveHomeRoute(
             wsEval,
             hasTenantContext
         );

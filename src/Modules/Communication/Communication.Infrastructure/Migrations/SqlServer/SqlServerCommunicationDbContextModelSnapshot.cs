@@ -657,9 +657,9 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("SentAt");
 
-                    b.Property<Guid>("SentByAdminId")
+                    b.Property<Guid>("SentByUserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SentByAdminId");
+                        .HasColumnName("SentByUserId");
 
                     b.Property<int>("Status")
                         .HasColumnType("int")

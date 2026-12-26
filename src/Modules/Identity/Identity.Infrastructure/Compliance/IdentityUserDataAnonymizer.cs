@@ -31,7 +31,7 @@ public class IdentityUserDataAnonymizer(
 
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
             {
                 var targetAdmin = await context
                     .Users.AsNoTracking()

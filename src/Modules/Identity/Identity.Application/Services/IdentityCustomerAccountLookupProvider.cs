@@ -12,7 +12,7 @@ namespace Identity.Application.Services;
 /// any hierarchy tenants beyond the caller's home tenant. The registry rechecks each row's owner.
 /// </summary>
 /// <remarks>
-/// <see cref="IdentityAdminLookupProvider"/> handles admins separately because platform admins
+/// <see cref="IdentityUserLookupProvider"/> handles admins separately because platform admins
 /// can have no tenant. Customer accounts always belong to a tenant. Themes and groups are outside
 /// this person selector. Displaying the username distinguishes namesakes without publishing email.
 /// </remarks>

@@ -36,7 +36,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
             Id = dsrId,
             TenantId = tenantId,
             SubjectId = subjectId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "athlete@club.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Approved,
@@ -55,7 +55,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
         provider
             .ExportUserDataAsync(
                 subjectId,
-                CoreSubjectType.User,
+                CoreSubjectType.CustomerAccount,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -68,7 +68,11 @@ public sealed class ComplianceSecurityAndDsrUrlTests
 
         var ownershipVerifier = Substitute.For<IDsrSubjectOwnershipVerifier>();
         ownershipVerifier
-            .VerifySubjectAsync(subjectId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                subjectId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DsrSubjectOwnershipResult(true, tenantId, false));
 
         var idEnc = Substitute.For<IIdEncryptionService>();
@@ -128,7 +132,7 @@ public sealed class ComplianceSecurityAndDsrUrlTests
             Id = dsrId,
             TenantId = tenantId,
             SubjectId = Guid.NewGuid(),
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "athlete@club.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Completed,

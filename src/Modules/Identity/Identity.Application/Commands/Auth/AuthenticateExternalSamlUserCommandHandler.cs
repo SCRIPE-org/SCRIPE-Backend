@@ -21,7 +21,7 @@ namespace Identity.Application.Commands.Auth;
 /// <item>E-mail auto-linking is tenant-scoped (<c>IUserRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
 /// <c>AdminId</c> and <c>UserId</c>.</item>
 /// <item>Admin lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
-/// the shared <see cref="IExternalAdminSessionService"/> so SAML and OIDC security rules never drift.</item>
+/// the shared <see cref="IExternalUserSessionService"/> so SAML and OIDC security rules never drift.</item>
 /// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the admin recorded in the server-side ticket and
 /// issues no tokens.</item>
 /// </list>
@@ -36,7 +36,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IExternalAdminSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _adminSessionService;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdentityProviderRepository _idpRepository;
@@ -57,7 +57,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IExternalAdminSessionService adminSessionService,
+        IExternalUserSessionService adminSessionService,
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdentityUnitOfWork unitOfWork,
         IIdentityProviderRepository idpRepository,

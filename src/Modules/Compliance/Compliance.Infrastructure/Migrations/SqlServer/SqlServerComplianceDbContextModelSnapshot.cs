@@ -529,9 +529,9 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid?>("AssignedToAdminId")
+                    b.Property<Guid?>("AssignedToUserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AssignedToAdminId");
+                        .HasColumnName("AssignedToUserId");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2")
@@ -751,9 +751,9 @@ namespace Compliance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid?>("ChangedByAdminId")
+                    b.Property<Guid?>("ChangedByUserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ChangedByAdminId");
+                        .HasColumnName("ChangedByUserId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")

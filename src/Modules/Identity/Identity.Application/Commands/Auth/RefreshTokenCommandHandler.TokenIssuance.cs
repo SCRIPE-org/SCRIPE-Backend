@@ -50,7 +50,7 @@ public sealed partial class RefreshTokenCommandHandler
         )>
     > BuildAdminRefreshSessionAsync(
         Guid adminId,
-        Guid? impersonatorAdminId,
+        Guid? impersonatorUserId,
         string? requestOrigin,
         CancellationToken ct
     )
@@ -81,10 +81,10 @@ public sealed partial class RefreshTokenCommandHandler
                 return originError;
         }
 
-        if (impersonatorAdminId.HasValue)
+        if (impersonatorUserId.HasValue)
         {
             var impersonator = await _adminRepository.GetWithRolesAsync(
-                impersonatorAdminId.Value,
+                impersonatorUserId.Value,
                 ct
             );
             if (impersonator == null)
@@ -115,7 +115,7 @@ public sealed partial class RefreshTokenCommandHandler
             tokenData.TenantId,
             tokenData.HierarchyPath,
             admin.MustChangePassword,
-            impersonatorAdminId
+            impersonatorUserId
         );
 
         // Capture mustChangePassword from the already-loaded admin

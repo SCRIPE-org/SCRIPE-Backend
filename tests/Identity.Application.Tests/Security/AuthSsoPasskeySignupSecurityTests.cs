@@ -67,11 +67,11 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
             .Returns(unactivatedAdmin);
 
-        var service = new ExternalAdminSessionService(
+        var service = new ExternalUserSessionService(
             adminRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<ISubscriptionStatusProvider>(),
@@ -128,7 +128,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
-        var adminSession = Substitute.For<IExternalAdminSessionService>();
+        var adminSession = Substitute.For<IExternalUserSessionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         var cache = Substitute.For<ICacheService>();
@@ -253,7 +253,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwt = Substitute.For<IJwtService>();
-        var adminSession = Substitute.For<IExternalAdminSessionService>();
+        var adminSession = Substitute.For<IExternalUserSessionService>();
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
@@ -449,7 +449,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 }
             );
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
             .GetByCredentialIdAsync("Y3JlZC0x", Arg.Any<CancellationToken>())
             .Returns(passkey);
@@ -495,7 +495,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             Substitute.For<IIdentityUnitOfWork>(),
             webAuthn,
             Substitute.For<IJwtService>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<IAuditService>(),
@@ -594,7 +594,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             signupPwVal,
             Substitute.For<IPasswordMutationService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IEmailSender>(),
@@ -894,7 +894,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             userRepo,
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),

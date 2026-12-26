@@ -56,7 +56,7 @@ public sealed partial class UsersController : ControllerBase
     [HttpGet]
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAdmins(
+    public async Task<IActionResult> GetUsers(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -78,7 +78,7 @@ public sealed partial class UsersController : ControllerBase
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetAdminsByTenantId(
+    public async Task<IActionResult> GetUsersByTenantId(
         string tenantId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -102,7 +102,7 @@ public sealed partial class UsersController : ControllerBase
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> GetCurrentTenantAdmins(
+    public async Task<IActionResult> GetCurrentTenantUsers(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
@@ -124,7 +124,7 @@ public sealed partial class UsersController : ControllerBase
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAdmin(string id)
+    public async Task<IActionResult> GetUser(string id)
     {
         var query = new GetUserByIdQuery(id);
         var result = await _mediator.Send(query);
@@ -139,7 +139,7 @@ public sealed partial class UsersController : ControllerBase
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(List<UserRoleResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAdminRoles(string id)
+    public async Task<IActionResult> GetUserRoles(string id)
     {
         var query = new GetUserRolesQuery(id);
         var result = await _mediator.Send(query);
@@ -184,7 +184,7 @@ public sealed partial class UsersController : ControllerBase
     [HttpGet("stream")]
     [PermissionRequired("users.view")]
     [ProducesResponseType(typeof(IAsyncEnumerable<UserListResponse>), StatusCodes.Status200OK)]
-    public async IAsyncEnumerable<UserListResponse> StreamAdmins(
+    public async IAsyncEnumerable<UserListResponse> StreamUsers(
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
         [FromQuery] bool? IsSuperAdmin,

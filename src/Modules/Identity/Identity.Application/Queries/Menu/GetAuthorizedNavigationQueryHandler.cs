@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Handles <see cref="GetAuthorizedNavigationQuery"/> via the shared <see cref="IMenuAccessEvaluator"/>
-/// and <see cref="AdminLandingResolutionService"/>.
+/// and <see cref="UserLandingResolutionService"/>.
 /// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
     : IRequestHandler<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
@@ -22,17 +22,17 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IAdminPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly ISovereignAccountRepository? _sovereignRepository;
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedNavigationQueryHandler"/>.
@@ -45,17 +45,17 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IAdminPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         ISovereignAccountRepository? sovereignRepository = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         _menuItemRepository = menuItemRepository;
@@ -121,11 +121,10 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             ct
         );
 
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
-        var isSuperAdminImmune = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
+        var isSuperAdminImmune = UserLandingResolutionService.ComputeIsSuperAdminImmune(
             evaluation,
             adminTenantId,
             _currentUser.ClaimTenantId,

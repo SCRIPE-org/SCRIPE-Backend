@@ -2,7 +2,7 @@ using Contacts.Domain.Entities;
 
 namespace Contacts.Domain.Interfaces;
 
-public interface IPartyOrganizationCreateReceiptRepository
+public interface IOrganizationProfileCreateReceiptRepository
 {
     Task<OrganizationProfileCreateReceipt?> FindAsync(
         Guid tenantId,

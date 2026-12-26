@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.Compliance;
 
 /// <summary>
 /// Restricts/unrestricts data processing for Identity module subjects.
-/// Sets IsProcessingRestricted = true/false on Admin or User.
+/// Sets IsProcessingRestricted = true/false on User or CustomerAccount.
 /// Idempotent.
 /// </summary>
 public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRestrictor
@@ -24,7 +24,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
             {
                 var targetAdmin = await context
                     .Users.AsNoTracking()
@@ -88,7 +88,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
                 await context
                     .Users.IgnoreQueryFilters()
                     .Where(a =>

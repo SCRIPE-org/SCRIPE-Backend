@@ -170,7 +170,9 @@ public sealed class OperationalScopeBranchTests
     {
         _admins
             .GetProtectedAdminAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = _adminId, TenantId = _tenantId });
+            .Returns(
+                new global::Identity.Domain.Entities.User { Id = _adminId, TenantId = _tenantId }
+            );
         var resolver = CreateResolver();
 
         _currentUser.IsMembershipContext.Returns(false);
@@ -302,7 +304,9 @@ public sealed class OperationalScopeBranchTests
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
         admins
             .GetByIdAsync(_peerId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = _peerId, TenantId = _tenantId });
+            .Returns(
+                new global::Identity.Domain.Entities.User { Id = _peerId, TenantId = _tenantId }
+            );
 
         // Branch ownership verifiers intentionally return TargetCoordinates = null.
         verifier
@@ -592,12 +596,7 @@ public sealed class OperationalScopeBranchTests
         db.Permissions.Add(perm);
         db.Roles.Add(role);
         db.RolePermissions.Add(rolePerm);
-        db.Users.AddRange(
-            adminActiveGrant,
-            adminFutureGrant,
-            adminRevokedGrant,
-            adminDeletedGrant
-        );
+        db.Users.AddRange(adminActiveGrant, adminFutureGrant, adminRevokedGrant, adminDeletedGrant);
         db.UserRoles.AddRange(
             new UserRole
             {
@@ -730,12 +729,12 @@ public sealed class OperationalScopeBranchTests
         activeGrants[0].TargetId.Should().Be(_branchA);
 
         var adminReader = new UserReader(Substitute.For<IUserRepository>(), db);
-        var branchAdmins = await adminReader.GetAdminsWithPermissionAsync(
+        var branchAdmins = await adminReader.GetUsersWithPermissionAsync(
             _tenantId,
             "hrms.leave.approve",
             _branchA
         );
-        branchAdmins.Select(a => a.AdminId).Should().BeEquivalentTo([adminActiveGrant.Id]);
+        branchAdmins.Select(a => a.UserId).Should().BeEquivalentTo([adminActiveGrant.Id]);
     }
 
     [Fact]

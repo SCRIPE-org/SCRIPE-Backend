@@ -120,7 +120,7 @@ public sealed class AccountStartupPreferencesTests
     {
         _ctx.CurrentUser.Id.Returns(Guid.NewGuid());
         _ctx.CurrentUser.IsImpersonating.Returns(true);
-        _ctx.CurrentUser.ImpersonatorAdminId.Returns(Guid.NewGuid());
+        _ctx.CurrentUser.ImpersonatorUserId.Returns(Guid.NewGuid());
 
         var handler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
@@ -156,10 +156,10 @@ public sealed class AccountStartupPreferencesTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns((Guid?)Guid.NewGuid());
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns((Guid?)Guid.NewGuid());
+        currentUser.ImpersonatorUserId.Returns((Guid?)Guid.NewGuid());
 
         var wsRepo = Substitute.For<IWorkspaceRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var featureChecker = Substitute.For<IFeatureChecker>();

@@ -155,7 +155,7 @@ public sealed class JwtAndImpersonationClaimTests
             tenantId,
             $"/{tenantId}/",
             mustChangePassword: false,
-            impersonatorAdminId: impersonatorId
+            impersonatorUserId: impersonatorId
         );
 
         var principal = ValidateJwt(token);
@@ -164,7 +164,7 @@ public sealed class JwtAndImpersonationClaimTests
 
         var currentUser = CreateCurrentUser(principal);
         currentUser.IsImpersonating.Should().BeTrue();
-        currentUser.ImpersonatorAdminId.Should().Be(impersonatorId);
+        currentUser.ImpersonatorUserId.Should().Be(impersonatorId);
 
         // Tampering the payload signature must fail token validation cleanly.
         var parts = token.Split('.');
@@ -185,7 +185,7 @@ public sealed class JwtAndImpersonationClaimTests
         adminPrincipal.FindFirst("imp").Should().BeNull();
         var currentAdmin = CreateCurrentUser(adminPrincipal);
         currentAdmin.IsImpersonating.Should().BeFalse();
-        currentAdmin.ImpersonatorAdminId.Should().BeNull();
+        currentAdmin.ImpersonatorUserId.Should().BeNull();
 
         var userToken = jwtService.GenerateCustomerAccountToken(
             userId,
@@ -221,7 +221,7 @@ public sealed class JwtAndImpersonationClaimTests
 
         var currentUser = CreateCurrentUser(principal);
 
-        currentUser.ImpersonatorAdminId.Should().BeNull();
+        currentUser.ImpersonatorUserId.Should().BeNull();
         currentUser.IsImpersonating.Should().BeFalse();
     }
 
@@ -237,7 +237,7 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -358,7 +358,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var auditService = Substitute.For<IAuditService>();
@@ -488,7 +488,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -604,7 +604,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var jwtService = Substitute.For<IJwtService>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -617,7 +617,7 @@ public sealed class JwtAndImpersonationClaimTests
         localizer[Arg.Any<string>()].Returns(ci => (string)ci[0]);
         currentUser.Id.Returns(adminId);
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns(impersonatorId);
+        currentUser.ImpersonatorUserId.Returns(impersonatorId);
 
         var handler = new ForceChangePasswordCommandHandler(
             currentUser,
@@ -659,14 +659,14 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
         var localizer = Substitute.For<ILocalizer>();
 
         currentUser.Id.Returns(callerId);
-        currentUser.ImpersonatorAdminId.Returns(outerImpersonatorId);
+        currentUser.ImpersonatorUserId.Returns(outerImpersonatorId);
         currentUser.IsImpersonating.Returns(true);
         idEncryption.TryDecrypt("enc-target").Returns(targetId);
 
@@ -706,7 +706,7 @@ public sealed class JwtAndImpersonationClaimTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var auditService = Substitute.For<IAuditService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -762,7 +762,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -862,7 +862,7 @@ public sealed class JwtAndImpersonationClaimTests
         var userRepo = Substitute.For<ICustomerAccountRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();
@@ -948,7 +948,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var jwtService = Substitute.For<IJwtService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var auditService = Substitute.For<IAuditService>();
@@ -1032,7 +1032,7 @@ public sealed class JwtAndImpersonationClaimTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         var permissionCache = Substitute.For<IAdminPermissionCache>();
         var jwtService = Substitute.For<IJwtService>();
         var subscriptions = Substitute.For<ISubscriptionStatusProvider>();

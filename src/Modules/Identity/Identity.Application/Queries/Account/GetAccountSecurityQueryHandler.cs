@@ -22,7 +22,7 @@ public sealed class GetAccountSecurityQueryHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IUserRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly ISudoService _sudoService;
@@ -42,7 +42,7 @@ public sealed class GetAccountSecurityQueryHandler
     public GetAccountSecurityQueryHandler(
         ICurrentUser currentUser,
         IUserRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,
         ISudoService sudoService,
@@ -124,7 +124,8 @@ public sealed class GetAccountSecurityQueryHandler
         {
             try
             {
-                cidrs = JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
+                cidrs =
+                    JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
                     ?? ["0.0.0.0/0"];
             }
             catch (JsonException) { }

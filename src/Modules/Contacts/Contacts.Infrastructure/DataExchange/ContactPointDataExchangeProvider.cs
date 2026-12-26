@@ -11,7 +11,7 @@ namespace Contacts.Infrastructure.DataExchange;
 /// SCRIPE Data Exchange provider for Contact Contact Points (<c>party.contact-point</c>).
 /// Resolves parent <see cref="Contact"/> records either directly or from resolved Person/Organization profile IDs.
 /// </summary>
-public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
+public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
     : IEntityDataExchangeProvider
 {
     public string EntityKey => "contacts.contact-point";
@@ -161,15 +161,15 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
     )
     {
         var errs = new List<DataExchangeRowValidationError>();
-        var partyRef = PartyDataExchangeHelpers.GetValue(row.Values, "ContactRef");
-        var typeStr = PartyDataExchangeHelpers.GetValue(row.Values, "Type");
-        var valueStr = PartyDataExchangeHelpers.GetValue(row.Values, "Value");
+        var partyRef = ContactDataExchangeHelpers.GetValue(row.Values, "ContactRef");
+        var typeStr = ContactDataExchangeHelpers.GetValue(row.Values, "Type");
+        var valueStr = ContactDataExchangeHelpers.GetValue(row.Values, "Value");
         var hasUpdateKey =
             context.Mode == DataExchangeImportMode.Update
             && (
                 row.ResolvedLookups.ContainsKey("ExternalKey")
                 || (
-                    PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
+                    ContactDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
                     && Guid.TryParse(idStr, out _)
                 )
             );
@@ -181,7 +181,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         )
         {
             errs.Add(
-                PartyDataExchangeHelpers.Error(
+                ContactDataExchangeHelpers.Error(
                     row,
                     "ContactRef",
                     "REQUIRED_LOOKUP",
@@ -194,14 +194,14 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         ContactPointType cpType = default;
         if (!hasUpdateKey || !string.IsNullOrWhiteSpace(typeStr))
         {
-            hasValidType = PartyDataExchangeHelpers.TryResolveEnum<ContactPointType>(
+            hasValidType = ContactDataExchangeHelpers.TryResolveEnum<ContactPointType>(
                 typeStr,
                 out cpType
             );
             if (!hasValidType)
             {
                 errs.Add(
-                    PartyDataExchangeHelpers.Error(
+                    ContactDataExchangeHelpers.Error(
                         row,
                         "Type",
                         "INVALID_ENUM",
@@ -216,7 +216,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             if (!hasUpdateKey)
             {
                 errs.Add(
-                    PartyDataExchangeHelpers.Error(
+                    ContactDataExchangeHelpers.Error(
                         row,
                         "Value",
                         "REQUIRED_FIELD",
@@ -227,7 +227,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         }
         else if (
             hasValidType
-            && !PartyDataExchangeHelpers.TryValidateContactValue(
+            && !ContactDataExchangeHelpers.TryValidateContactValue(
                 cpType,
                 valueStr,
                 300,
@@ -236,16 +236,16 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             )
         )
         {
-            errs.Add(PartyDataExchangeHelpers.Error(row, "Value", cpErrCode, cpErrMsg));
+            errs.Add(ContactDataExchangeHelpers.Error(row, "Value", cpErrCode, cpErrMsg));
         }
 
         if (
-            PartyDataExchangeHelpers.GetValue(row.Values, "IsPrimary") is { } primaryStr
-            && !PartyDataExchangeHelpers.TryParseBool(primaryStr, out _)
+            ContactDataExchangeHelpers.GetValue(row.Values, "IsPrimary") is { } primaryStr
+            && !ContactDataExchangeHelpers.TryParseBool(primaryStr, out _)
         )
         {
             errs.Add(
-                PartyDataExchangeHelpers.Error(
+                ContactDataExchangeHelpers.Error(
                     row,
                     "IsPrimary",
                     "INVALID_BOOLEAN",
@@ -275,7 +275,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             )
                 directTargetIds.Add(extEntityId);
             if (
-                PartyDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
+                ContactDataExchangeHelpers.GetValue(r.Values, "Id") is { } idStr
                 && Guid.TryParse(idStr, out var explicitId)
                 && explicitId != Guid.Empty
             )
@@ -332,7 +332,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         }
 
         var unresolvedNames = rows.Where(r => !r.ResolvedLookups.ContainsKey("ContactRef"))
-            .Select(r => PartyDataExchangeHelpers.GetValue(r.Values, "ContactRef"))
+            .Select(r => ContactDataExchangeHelpers.GetValue(r.Values, "ContactRef"))
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => n!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -341,7 +341,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         var partyByName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         if (unresolvedNames.Count > 0)
         {
-            var variants = PartyDataExchangeHelpers.BuildCaseVariants(unresolvedNames);
+            var variants = ContactDataExchangeHelpers.BuildCaseVariants(unresolvedNames);
             foreach (var chunk in variants.Chunk(200))
             {
                 var namedParties = await db
@@ -386,7 +386,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             if (stillMissing.Count > 0)
             {
                 var candidatePartyIds =
-                    await PartyDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
+                    await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                         db,
                         context.TenantId,
                         contactType: null,
@@ -469,7 +469,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                 )
                     existingByKey = byExt;
                 else if (
-                    PartyDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
+                    ContactDataExchangeHelpers.GetValue(row.Values, "Id") is { } idStr
                     && Guid.TryParse(idStr, out var rawId)
                     && existingById.TryGetValue(rawId, out var byId)
                 )
@@ -485,7 +485,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                 targetContactId = mappedParty;
             }
             else if (
-                PartyDataExchangeHelpers.GetValue(row.Values, "ContactRef") is { } rawRef
+                ContactDataExchangeHelpers.GetValue(row.Values, "ContactRef") is { } rawRef
                 && partyByName.TryGetValue(rawRef, out var matchedByName)
             )
             {
@@ -509,13 +509,13 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                 continue;
             }
 
-            var typeRaw = PartyDataExchangeHelpers.GetValue(row.Values, "Type");
+            var typeRaw = ContactDataExchangeHelpers.GetValue(row.Values, "Type");
             ContactPointType cpType;
             if (typeRaw is null && existingByKey is not null)
             {
                 cpType = existingByKey.Type;
             }
-            else if (!PartyDataExchangeHelpers.TryResolveEnum(typeRaw, out cpType))
+            else if (!ContactDataExchangeHelpers.TryResolveEnum(typeRaw, out cpType))
             {
                 outcomes.Add(
                     new DataExchangeRowOutcome(
@@ -532,7 +532,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                 continue;
             }
 
-            var rawValue = PartyDataExchangeHelpers.GetValue(row.Values, "Value");
+            var rawValue = ContactDataExchangeHelpers.GetValue(row.Values, "Value");
             string normalizedValue;
             if (rawValue is null && existingByKey is not null)
             {
@@ -541,7 +541,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             else
             {
                 if (
-                    !PartyDataExchangeHelpers.TryValidateContactValue(
+                    !ContactDataExchangeHelpers.TryValidateContactValue(
                         cpType,
                         rawValue,
                         300,
@@ -565,14 +565,14 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                     continue;
                 }
                 normalizedValue =
-                    PartyDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
+                    ContactDataExchangeHelpers.NormalizeContactValue(cpType, rawValue)
                     ?? string.Empty;
             }
 
             bool? parsedIsPrimary = null;
-            if (PartyDataExchangeHelpers.GetValue(row.Values, "IsPrimary") is { } primaryRaw)
+            if (ContactDataExchangeHelpers.GetValue(row.Values, "IsPrimary") is { } primaryRaw)
             {
-                if (!PartyDataExchangeHelpers.TryParseBool(primaryRaw, out var pVal))
+                if (!ContactDataExchangeHelpers.TryParseBool(primaryRaw, out var pVal))
                 {
                     outcomes.Add(
                         new DataExchangeRowOutcome(
@@ -604,7 +604,8 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
                     c.ContactId == targetContactId.Value
                     && c.Type == cpType
                     && string.Equals(
-                        PartyDataExchangeHelpers.NormalizeContactValue(cpType, c.Value) ?? c.Value,
+                        ContactDataExchangeHelpers.NormalizeContactValue(cpType, c.Value)
+                            ?? c.Value,
                         normalizedValue,
                         comparer
                     )
@@ -692,23 +693,23 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             {
                 var utcNow = DateTime.UtcNow;
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "ContactRef")
+                    ContactDataExchangeHelpers.HasMappedField(context, "ContactRef")
                     && targetContactId.HasValue
                     && existing.ContactId != targetContactId.Value
                 )
                     existing.ContactId = targetContactId.Value;
-                if (PartyDataExchangeHelpers.HasMappedField(context, "Type"))
+                if (ContactDataExchangeHelpers.HasMappedField(context, "Type"))
                     existing.Type = cpType;
                 if (
                     (
-                        PartyDataExchangeHelpers.HasMappedField(context, "Value")
+                        ContactDataExchangeHelpers.HasMappedField(context, "Value")
                         || rawValue is not null
                     ) && !string.Equals(existing.Value, normalizedValue, StringComparison.Ordinal)
                 )
                     existing.Value = normalizedValue;
 
                 if (
-                    PartyDataExchangeHelpers.HasMappedField(context, "IsPrimary")
+                    ContactDataExchangeHelpers.HasMappedField(context, "IsPrimary")
                     && parsedIsPrimary.HasValue
                 )
                 {
@@ -758,7 +759,7 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
-        var selected = PartyDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
+        var selected = ContactDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
         var q = db
             .ContactPoints.AsNoTracking()
             .Include(c => c.ContactNavigation)
@@ -813,54 +814,54 @@ public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
             foreach (var c in page)
             {
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Id",
                     c.Id.ToString()
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "ContactRef",
                     c.ContactNavigation?.DisplayName ?? c.ContactId.ToString()
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Type",
                     c.Type.ToString()
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "Value",
                     c.Value
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "IsPrimary",
                     c.IsPrimary ? "true" : "false"
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "CreatedAt",
-                    PartyDataExchangeHelpers.FormatUtcTimestamp(c.CreatedAt)
+                    ContactDataExchangeHelpers.FormatUtcTimestamp(c.CreatedAt)
                 );
-                PartyDataExchangeHelpers.TryAddColumn(
+                ContactDataExchangeHelpers.TryAddColumn(
                     row,
                     selected,
                     query.RestrictedFields,
                     "UpdatedAt",
-                    PartyDataExchangeHelpers.FormatUtcTimestamp(c.ModifiedAt ?? c.CreatedAt)
+                    ContactDataExchangeHelpers.FormatUtcTimestamp(c.ModifiedAt ?? c.CreatedAt)
                 );
                 yield return row;
             }

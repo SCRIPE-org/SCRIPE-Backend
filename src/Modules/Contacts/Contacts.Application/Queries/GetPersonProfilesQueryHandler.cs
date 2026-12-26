@@ -1,25 +1,25 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Handler for GetPartyPeopleQuery
+/// Handler for GetPersonProfilesQuery
 /// </summary>
-public sealed class GetPartyPeopleQueryHandler
-    : IRequestHandler<GetPartyPeopleQuery, Result<PagedResult<PartyPersonListResponse>>>
+public sealed class GetPersonProfilesQueryHandler
+    : IRequestHandler<GetPersonProfilesQuery, Result<PagedResult<PersonProfileListResponse>>>
 {
-    private readonly IPartyPersonRepository _repository;
+    private readonly IPersonProfileRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetPartyPeopleQueryHandler(
-        IPartyPersonRepository repository,
+    public GetPersonProfilesQueryHandler(
+        IPersonProfileRepository repository,
         SecureIdMapper ids,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
@@ -29,8 +29,8 @@ public sealed class GetPartyPeopleQueryHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<PagedResult<PartyPersonListResponse>>> Handle(
-        GetPartyPeopleQuery request,
+    public async Task<Result<PagedResult<PersonProfileListResponse>>> Handle(
+        GetPersonProfilesQuery request,
         CancellationToken ct
     )
     {
@@ -70,7 +70,7 @@ public sealed class GetPartyPeopleQueryHandler
             }
         }
 
-        return new PagedResult<PartyPersonListResponse>(
+        return new PagedResult<PersonProfileListResponse>(
             dtos,
             totalCount,
             request.Page,

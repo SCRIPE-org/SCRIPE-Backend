@@ -17,8 +17,8 @@ public class TeamMembership : AggregateRoot<Guid>, ITenantAwareEntity
     /// <summary>Identifier of the <see cref="Team"/> within the same tenant.</summary>
     public Guid TeamId { get; set; }
 
-    /// <summary>Logical identifier of the Identity administrator (no cross-module FK).</summary>
-    public Guid AdminId { get; set; }
+    /// <summary>Logical identifier of the Identity user (no cross-module FK).</summary>
+    public Guid UserId { get; set; }
 
     /// <summary>Optional logical identifier of the linked HRMS staff profile.</summary>
     public Guid? StaffMemberId { get; set; }
@@ -47,7 +47,7 @@ public class TeamMembership : AggregateRoot<Guid>, ITenantAwareEntity
                 MembershipId: Id,
                 TenantId: TenantId ?? Guid.Empty,
                 TeamId: TeamId,
-                AdminId: AdminId,
+                UserId: UserId,
                 IsRevoked: isRevoked
             )
         );

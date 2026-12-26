@@ -38,8 +38,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly ITfaService _tfa = Substitute.For<ITfaService>();
@@ -222,7 +221,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
             jwt,
             _tfa,
             _uow,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             _audit,
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
@@ -327,7 +326,12 @@ public sealed class TenantLockoutAndMfaHardeningTests
 
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         tickets
-            .IssueForCustomerAccountAsync(user.Id, "user:login", true, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                user.Id,
+                "customer_account:login",
+                true,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("user-2fa-ticket");
 
         var handler = new CustomerAccountLoginCommandHandler(
@@ -416,7 +420,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
             _refreshRepo,
             Substitute.For<IJwtService>(),
             _currentUser,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),
             _uow,
             _audit,

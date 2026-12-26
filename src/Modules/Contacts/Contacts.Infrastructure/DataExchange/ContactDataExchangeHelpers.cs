@@ -1,16 +1,16 @@
 using System.Globalization;
-using Core.Application.DataExchange;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
 using Contacts.Infrastructure.Persistence;
+using Core.Application.DataExchange;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.DataExchange;
 
 /// <summary>
 /// Shared helper primitives for Contacts <see cref="IEntityDataExchangeProvider"/> implementations.
 /// </summary>
-internal static class PartyDataExchangeHelpers
+internal static class ContactDataExchangeHelpers
 {
     public static string? GetValue(IReadOnlyDictionary<string, string?> values, string key)
     {
@@ -301,7 +301,10 @@ internal static class PartyDataExchangeHelpers
         {
             var dbContacts = await db
                 .ContactPoints.Where(c =>
-                    !c.IsDeleted && c.TenantId == tenantId && c.ContactId == contactId && c.Type == type
+                    !c.IsDeleted
+                    && c.TenantId == tenantId
+                    && c.ContactId == contactId
+                    && c.Type == type
                 )
                 .ToListAsync(ct);
 
@@ -563,7 +566,10 @@ internal static class PartyDataExchangeHelpers
         if (createdCount <= 0)
             return;
 
-        var usage = await db.ContactTenantUsages.FirstOrDefaultAsync(x => x.TenantId == tenantId, ct);
+        var usage = await db.ContactTenantUsages.FirstOrDefaultAsync(
+            x => x.TenantId == tenantId,
+            ct
+        );
         if (usage is null)
             return;
 

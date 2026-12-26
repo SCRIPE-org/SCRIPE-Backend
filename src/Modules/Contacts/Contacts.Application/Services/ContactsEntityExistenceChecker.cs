@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
 
 namespace Contacts.Application.Services;
 
@@ -13,10 +13,10 @@ namespace Contacts.Application.Services;
 /// </summary>
 public sealed class ContactsEntityExistenceChecker(
     IContactRepository parties,
-    IPartyPersonRepository personProfiles,
-    IPartyOrganizationRepository organizationProfiles,
-    IPartyRoleRepository contactRoles,
-    IPartyRelationshipRepository contactRelationships,
+    IPersonProfileRepository personProfiles,
+    IOrganizationProfileRepository organizationProfiles,
+    IContactRoleRepository contactRoles,
+    IContactRelationshipRepository contactRelationships,
     IContactPointRepository contactPoints,
     IMergeCandidateRepository contactMergeCandidates
 ) : IEntityExistenceChecker
@@ -43,11 +43,14 @@ public sealed class ContactsEntityExistenceChecker(
         {
             "contacts.contact" => await parties.GetByIdAsync(entityId, ct) is not null,
             "contacts.person" => await personProfiles.GetByIdAsync(entityId, ct) is not null,
-            "contacts.organization" => await organizationProfiles.GetByIdAsync(entityId, ct) is not null,
+            "contacts.organization" => await organizationProfiles.GetByIdAsync(entityId, ct)
+                is not null,
             "contacts.role" => await contactRoles.GetByIdAsync(entityId, ct) is not null,
-            "contacts.relationship" => await contactRelationships.GetByIdAsync(entityId, ct) is not null,
+            "contacts.relationship" => await contactRelationships.GetByIdAsync(entityId, ct)
+                is not null,
             "contacts.contact-point" => await contactPoints.GetByIdAsync(entityId, ct) is not null,
-            "contacts.merge-candidate" => await contactMergeCandidates.GetByIdAsync(entityId, ct) is not null,
+            "contacts.merge-candidate" => await contactMergeCandidates.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }

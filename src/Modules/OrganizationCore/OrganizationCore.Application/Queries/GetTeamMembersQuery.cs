@@ -57,7 +57,7 @@ public sealed class GetTeamMembersQueryHandler
             .Select(m => new TeamMemberResponse(
                 _idEncryption.Encrypt(m.Id),
                 _idEncryption.Encrypt(m.TeamId),
-                _idEncryption.Encrypt(m.AdminId),
+                _idEncryption.Encrypt(m.UserId),
                 m.StaffMemberId.HasValue ? _idEncryption.Encrypt(m.StaffMemberId.Value) : null,
                 m.IsLead,
                 m.ValidFromUtc,

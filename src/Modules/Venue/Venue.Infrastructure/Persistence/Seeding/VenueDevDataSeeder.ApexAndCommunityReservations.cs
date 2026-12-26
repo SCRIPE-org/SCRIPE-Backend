@@ -57,9 +57,9 @@ public partial class VenueDevDataSeeder
                 apexLanes.Id,
                 today.AddDays(2).AddHours(14),
                 today.AddDays(2).AddHours(15).AddMinutes(30),
-                DevSeedConstants.PhysioSarahPartyId,
-                DevSeedConstants.PhysioSarahPartyId,
-                DevSeedConstants.PhysioSarahPartyId,
+                DevSeedConstants.PhysioSarahContactId,
+                DevSeedConstants.PhysioSarahContactId,
+                DevSeedConstants.PhysioSarahContactId,
                 ReservationStatus.Confirmed,
                 ct
             );

@@ -143,7 +143,7 @@ public sealed class PersonProfileCreateWireCommandHandler(
         }
 
         var result = await sender.Send(
-            new CreatePartyPersonCommand(
+            new CreatePersonProfileCommand(
                 contactId,
                 request.FirstName,
                 request.LastName,
@@ -176,7 +176,7 @@ public sealed class PersonProfileUpdateWireCommandHandler(
         }
 
         return await sender.Send(
-            new UpdatePartyPersonCommand(
+            new UpdatePersonProfileCommand(
                 request.Id,
                 contactId,
                 request.FirstName,
@@ -215,7 +215,7 @@ public sealed class OrganizationProfileCreateWireCommandHandler(
         }
 
         var result = await sender.Send(
-            new CreatePartyOrganizationCommand(contactId, request.LegalName, request.TaxId),
+            new CreateOrganizationProfileCommand(contactId, request.LegalName, request.TaxId),
             ct
         );
         return WireIdResultHelper.EncryptCreatedId(idEncryption, result);
@@ -245,7 +245,7 @@ public sealed class OrganizationProfileUpdateWireCommandHandler(
         }
 
         return await sender.Send(
-            new UpdatePartyOrganizationCommand(
+            new UpdateOrganizationProfileCommand(
                 request.Id,
                 contactId,
                 request.LegalName,

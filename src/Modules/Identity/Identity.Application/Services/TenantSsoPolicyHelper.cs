@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.User;
+using DomainUser = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Services;
@@ -60,7 +60,7 @@ public static class TenantSsoPolicyHelper
     /// <summary>
     /// Returns true if the administrator qualifies as a break-glass tenant owner/primary emergency operator.
     /// </summary>
-    public static bool IsEligibleBreakGlassOwner(AdminEntity admin) =>
+    public static bool IsEligibleBreakGlassOwner(DomainUser admin) =>
         admin.IsProtected || admin.IsLastSuperAdminInTenant || admin.IsSuperAdmin;
 
     /// <summary>
@@ -69,7 +69,7 @@ public static class TenantSsoPolicyHelper
     /// credential verification succeeds; denied break-glass attempts are audited immediately.
     /// </summary>
     public static async Task<(Error? Error, bool UsedBreakGlass)> EvaluateAdminLoginAsync(
-        AdminEntity admin,
+        DomainUser admin,
         bool breakGlassRequested,
         ISecurityPolicyService? securityPolicyService,
         ITenantRepository? tenantRepository,

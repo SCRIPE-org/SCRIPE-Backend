@@ -60,7 +60,7 @@ public sealed class NavigationRedirectPostProcessor
         }
 
         var response = baseResponse.Value;
-        var resolvedLanding = AdminLandingResolutionService.ApplyPostCacheDeepLink(
+        var resolvedLanding = UserLandingResolutionService.ApplyPostCacheDeepLink(
             request.Redirect,
             response.RouteDescriptors,
             response.AuthorizedRoutes,

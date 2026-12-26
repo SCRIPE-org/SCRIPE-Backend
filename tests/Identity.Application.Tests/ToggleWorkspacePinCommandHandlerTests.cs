@@ -18,8 +18,8 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
-    private readonly IAdminWorkspacePinRepository _pinRepository =
-        Substitute.For<IAdminWorkspacePinRepository>();
+    private readonly IUserWorkspacePinRepository _pinRepository =
+        Substitute.For<IUserWorkspacePinRepository>();
     private readonly IMenuItemRepository _menuItemRepository =
         Substitute.For<IMenuItemRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -170,12 +170,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         var adminId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var softDeletedPin = UserWorkspacePin.Create(
-            adminId,
-            tenantId,
-            workspace.Id,
-            sortOrder: 0
-        );
+        var softDeletedPin = UserWorkspacePin.Create(adminId, tenantId, workspace.Id, sortOrder: 0);
         softDeletedPin.IsDeleted = true;
         softDeletedPin.DeletedAt = DateTime.UtcNow.AddMinutes(-5);
         softDeletedPin.DeletedBy = adminId;

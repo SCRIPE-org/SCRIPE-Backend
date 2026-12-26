@@ -5,7 +5,7 @@ namespace Contacts.Application.DTOs;
 /// <summary>
 /// Update personProfile request DTO
 /// </summary>
-public sealed class UpdatePartyPersonRequest
+public sealed class UpdatePersonProfileRequest
 {
     [Required]
     public string ContactId { get; set; } = string.Empty;

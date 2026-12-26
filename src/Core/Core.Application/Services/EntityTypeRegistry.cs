@@ -28,7 +28,7 @@ public sealed class EntityTypeRegistry : IEntityTypeRegistry
         {
             throw new ArgumentException(
                 $"Entity type '{key}' registered by '{owningModule}' must supply a non-empty "
-                    + "permissionResource (the permission resource, e.g. \"party-people\", that guards "
+                    + "permissionResource (the permission resource, e.g. \"person-profiles\", that guards "
                     + "reads/writes on this entity type's custom-field values). See "
                     + "reports/SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4.",
                 nameof(permissionResource)

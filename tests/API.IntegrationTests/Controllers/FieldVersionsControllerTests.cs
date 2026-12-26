@@ -506,7 +506,7 @@ public sealed class FieldVersionsControllerTests
         };
 
         // A platform-scoped admin's token carries no tenantId claim at all -- see
-        // AdminSecurityService.ExtractTokenData -- which is exactly what the PlatformOnly re-check
+        // UserSecurityService.ExtractTokenData -- which is exactly what the PlatformOnly re-check
         // keys off.
         if (tenantId is not null)
         {

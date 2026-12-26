@@ -20,7 +20,7 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MenuAccessEvaluationService"/>.
@@ -38,7 +38,7 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
     )
     {
         _currentUser = currentUser;
@@ -61,9 +61,8 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         CancellationToken ct = default
     )
     {
-        var effectiveTenantId = _currentUser.ContextTenantId
-            ?? _currentUser.ClaimTenantId
-            ?? _currentUser.TenantId;
+        var effectiveTenantId =
+            _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
 
         return MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
             adminId: _currentUser.Id,
