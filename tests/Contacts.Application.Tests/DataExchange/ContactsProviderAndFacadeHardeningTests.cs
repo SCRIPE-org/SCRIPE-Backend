@@ -305,7 +305,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         var parties = Substitute.For<IContactRepository>();
         var orgs = Substitute.For<IOrganizationProfileRepository>();
         var receipts = Substitute.For<IPartyOrganizationCreateReceiptRepository>();
-        var usage = Substitute.For<IPartyTenantUsageStore>();
+        var usage = Substitute.For<IContactTenantUsageStore>();
         usage.TryReserveAsync(tenantId, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
         var uow = Substitute.For<IContactsUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();

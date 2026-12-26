@@ -1,10 +1,10 @@
-using Core.Application.Abstractions;
 using Contacts.Application.Commands;
+using Core.Application.Abstractions;
 using Xunit;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class PartyKernelWriteFlsContractTests
+public sealed class ContactsWriteFlsContractTests
 {
     [Fact]
     public void Atomic_organization_create_uses_the_endpoint_fls_resource()

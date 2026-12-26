@@ -1,7 +1,7 @@
-using Core.Application.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Contacts.Application.Abstractions;
 using Contacts.Domain.Entities;
+using Core.Application.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Contacts.Infrastructure.Persistence;
 
@@ -14,7 +14,7 @@ public sealed class PartyTenantUsageStore(
     ContactsDbContext db,
     ICurrentUser currentUser,
     IContactsUnitOfWork unitOfWork
-) : IPartyTenantUsageStore
+) : IContactTenantUsageStore
 {
     private ContactTenantUsage? _trackedUsage;
 

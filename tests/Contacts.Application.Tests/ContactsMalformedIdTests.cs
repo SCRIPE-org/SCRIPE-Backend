@@ -96,7 +96,7 @@ public sealed class ContactsMalformedIdTests
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
-            Substitute.For<IPartyTenantUsageStore>(),
+            Substitute.For<IContactTenantUsageStore>(),
             Substitute.For<ICurrentUser>()
         );
 

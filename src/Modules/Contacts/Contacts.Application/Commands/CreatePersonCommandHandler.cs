@@ -16,7 +16,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private readonly IContactRepository _parties;
     private readonly IPersonProfileRepository _people;
     private readonly IPartyPersonCreateReceiptRepository _receipts;
-    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly IContactTenantUsageStore _partyUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -29,7 +29,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         IContactRepository parties,
         IPersonProfileRepository people,
         IPartyPersonCreateReceiptRepository receipts,
-        IPartyTenantUsageStore partyUsage,
+        IContactTenantUsageStore partyUsage,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,

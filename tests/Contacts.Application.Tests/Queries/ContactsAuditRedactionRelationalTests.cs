@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Contacts.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
@@ -7,11 +8,10 @@ using Core.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Contacts.Domain.Entities;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyKernelAuditRedactionRelationalTests
+public sealed class ContactsAuditRedactionRelationalTests
 {
     [Fact]
     public async Task ContactPoint_value_is_redacted_in_create_update_and_delete_audit_payloads()

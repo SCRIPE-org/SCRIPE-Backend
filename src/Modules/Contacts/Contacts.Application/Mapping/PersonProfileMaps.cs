@@ -8,7 +8,7 @@ namespace Contacts.Application.Mapping;
 /// Flat PersonProfile projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Inherits directly from System.Object per AFM001 source generator invariants.
 /// </summary>
-public sealed class PartyPersonModel
+public sealed class PersonProfileModel
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
@@ -27,22 +27,28 @@ public sealed class PartyPersonModel
 /// <summary>
 /// Compile-time source-generated detail DTO projection for <see cref="PersonProfile"/> records.
 /// </summary>
-public sealed class PartyPersonDto
+public sealed class PersonProfileDto
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PersonProfileMaps),
+        nameof(PersonProfileMaps.IdentityNullableDateTime)
+    )]
     public DateTime? DateOfBirth { get; set; }
 
     public bool IsMinor { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityDateTime))]
+    [AstraValueConverter(typeof(PersonProfileMaps), nameof(PersonProfileMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PersonProfileMaps),
+        nameof(PersonProfileMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 
     public string? FullName { get; set; }
@@ -54,19 +60,22 @@ public sealed class PartyPersonDto
 /// <summary>
 /// Compile-time source-generated list DTO projection for <see cref="PersonProfile"/> records.
 /// </summary>
-public sealed class PartyPersonListDto
+public sealed class PersonProfileListDto
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PersonProfileMaps),
+        nameof(PersonProfileMaps.IdentityNullableDateTime)
+    )]
     public DateTime? DateOfBirth { get; set; }
 
     public bool IsMinor { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityDateTime))]
+    [AstraValueConverter(typeof(PersonProfileMaps), nameof(PersonProfileMaps.IdentityDateTime))]
     public DateTime CreatedAt { get; set; }
 
     public string? FullName { get; set; }
@@ -74,22 +83,25 @@ public sealed class PartyPersonListDto
     public string? MiddleNames { get; set; }
     public string? FamilyName { get; set; }
 
-    [AstraValueConverter(typeof(PartyPersonMaps), nameof(PartyPersonMaps.IdentityNullableDateTime))]
+    [AstraValueConverter(
+        typeof(PersonProfileMaps),
+        nameof(PersonProfileMaps.IdentityNullableDateTime)
+    )]
     public DateTime? ModifiedAt { get; set; }
 }
 
 /// <summary>
 /// Compile-time source-generated mapper for <see cref="PersonProfile"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class PartyPersonMaps
+public static partial class PersonProfileMaps
 {
-    /// <summary>Maps a <see cref="PartyPersonModel"/> to a <see cref="PartyPersonDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="PersonProfileModel"/> to a <see cref="PersonProfileDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyPersonDto ToDto(this PartyPersonModel model);
+    public static partial PersonProfileDto ToDto(this PersonProfileModel model);
 
-    /// <summary>Maps a <see cref="PartyPersonModel"/> to a <see cref="PartyPersonListDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="PersonProfileModel"/> to a <see cref="PersonProfileListDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyPersonListDto ToListDto(this PartyPersonModel model);
+    public static partial PersonProfileListDto ToListDto(this PersonProfileModel model);
 
     /// <summary>Identity converter for <see cref="DateTime"/>.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -97,15 +109,15 @@ public static partial class PartyPersonMaps
     /// <summary>Identity converter for nullable <see cref="DateTime"/>.</summary>
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
-    /// <summary>Converts a domain <see cref="PersonProfile"/> entity into a flat <see cref="PartyPersonModel"/>.</summary>
-    public static PartyPersonModel ToModel(this PersonProfile entity, SecureIdMapper ids)
+    /// <summary>Converts a domain <see cref="PersonProfile"/> entity into a flat <see cref="PersonProfileModel"/>.</summary>
+    public static PersonProfileModel ToModel(this PersonProfile entity, SecureIdMapper ids)
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
         var encryptedPartyId = ids.Encrypt(entity.ContactId);
 
-        return new PartyPersonModel
+        return new PersonProfileModel
         {
             Id = ids.Encrypt(entity.Id),
             ContactId = encryptedPartyId,

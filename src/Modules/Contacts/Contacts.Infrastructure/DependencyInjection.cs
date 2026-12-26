@@ -78,7 +78,7 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, ContactsFeatureProvider>();
 
         services.AddScoped<IContactRepository, ContactRepository>();
-        services.AddScoped<IPartyTenantUsageStore, PartyTenantUsageStore>();
+        services.AddScoped<IContactTenantUsageStore, PartyTenantUsageStore>();
         services.AddScoped<IPartyIdentityAuditReader, PartyIdentityAuditReader>();
         services.AddScoped<IContactLookupReader, ContactLookupReader>();
         services.AddScoped<IContactEntityLookupReader, ContactEntityLookupReader>();

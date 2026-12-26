@@ -29,7 +29,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task ProfileQuery_ReturnsSafeProjectionForOwningTenant()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = await SeedOrganizationAsync(database, tenantId);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -58,7 +58,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var ownerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = await SeedOrganizationAsync(database, ownerTenantId);
 
         await using var context = database.CreateContext(foreignTenantId);
@@ -84,7 +84,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
         var personId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -167,7 +167,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task Handle_WhenOrganizationInsertFails_RollsBackPartyInsert()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var context = database.CreateContext(
             tenantId,
             new FailOrganizationInsertInterceptor()
@@ -229,7 +229,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreateOrganization_SameKeyReplayReturnsOriginalEncryptedPartyAndCreatesNoSecondIdentity()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>():N}");
         var features = Substitute.For<IFeatureChecker>();
@@ -289,7 +289,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreateOrganization_ConcurrentSameKeyCommitsOneRootProfileReceiptAndQuotaSlot()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.ContactTenantUsages.Add(ContactTenantUsage.Initialize(tenantId, 0));
@@ -361,7 +361,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_WhenProfileInsertFails_RollsBackPartyAndIdempotencyReceipt()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var context = database.CreateContext(
             tenantId,
             new FailPersonInsertInterceptor()
@@ -409,7 +409,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -477,7 +477,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -545,7 +545,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -605,7 +605,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task PersonProfile_ReturnsCanonicalAndStructuredNamesWithoutExposingSensitiveFacts()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
         {
@@ -655,7 +655,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     {
         var ownerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = Guid.NewGuid();
         await using (var seed = database.CreateContext(ownerTenantId))
         {
@@ -702,7 +702,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var foreignTenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
         var personId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(ownerTenantId))
         {
             seed.Contacts.Add(
@@ -750,7 +750,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_RetryWithSameKeyAndPayloadReplaysOneEncryptedPartyId()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -802,7 +802,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_DifferentKeysAllowDistinctPeopleWithTheSameName()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
@@ -846,7 +846,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_ReusingKeyWithDifferentPayloadReturnsConflictWithoutSecondParty()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => $"encrypted:{call.Arg<Guid>()}");
         var features = Substitute.For<IFeatureChecker>();
@@ -890,7 +890,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task PartyQuota_ConcurrentLastSlotReservationsCannotBothCommit()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var firstContext = database.CreateContext(tenantId);
         await using var secondContext = database.CreateContext(tenantId);
         var firstUser = CreateCurrentUser(tenantId);
@@ -937,7 +937,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task PartyCreateUnitOfWork_DoesNotTranslateUnrelatedConcurrencyFailures()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var context = database.CreateContext(
             tenantId,
             new UnrelatedConcurrencyInterceptor()
@@ -960,7 +960,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_SameKeyRetryAtFullQuotaReturnsOriginalEncryptedId()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var context = database.CreateContext(tenantId);
         var currentUser = CreateCurrentUser(tenantId);
         var ids = Substitute.For<IIdEncryptionService>();
@@ -1010,7 +1010,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     )
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = Guid.NewGuid();
         var childId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
@@ -1101,7 +1101,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_ConcurrentSameKeyReplaysOneEncryptedPartyIdAndOneIdentity()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.ContactTenantUsages.Add(ContactTenantUsage.Initialize(tenantId, 0));
@@ -1177,7 +1177,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task PartyQuota_InitializesFromExistingActivePartyRows()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -1211,7 +1211,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task PartySoftDelete_ReleasesTenantQuotaInSameSave()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var contactId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
         {
@@ -1267,7 +1267,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
         var personId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using (var seed = database.CreateContext(tenantId))
         {
             seed.Contacts.Add(
@@ -1340,7 +1340,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task IdempotencyReceipt_UniqueTenantKeyRejectsSecondDurableParty()
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         var firstPartyId = Guid.NewGuid();
         var secondPartyId = Guid.NewGuid();
         await using (var seed = database.CreateContext(tenantId))
@@ -1405,7 +1405,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     public async Task CreatePerson_RoundTripsFullNameExactlyThroughRelationalStore(string fullName)
     {
         var tenantId = Guid.NewGuid();
-        await using var database = new PartyKernelSqliteTestDatabase();
+        await using var database = new ContactsSqliteTestDatabase();
         await using var context = database.CreateContext(tenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -1473,7 +1473,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
     }
 
     private static async Task<Guid> SeedOrganizationAsync(
-        PartyKernelSqliteTestDatabase database,
+        ContactsSqliteTestDatabase database,
         Guid tenantId
     )
     {
@@ -1644,12 +1644,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
-    private sealed class PartyKernelSqliteTestDatabase : IAsyncDisposable
+    private sealed class ContactsSqliteTestDatabase : IAsyncDisposable
     {
         private readonly SqliteConnection _keepAlive;
         private readonly string _connectionString;
 
-        public PartyKernelSqliteTestDatabase()
+        public ContactsSqliteTestDatabase()
         {
             _connectionString =
                 $"Data Source=file:party-atomic-{Guid.NewGuid():N}?mode=memory&cache=shared";
@@ -1662,10 +1662,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         public ContactsDbContext CreateContext(Guid tenantId, IInterceptor? interceptor = null)
         {
-            var optionsBuilder =
-                new DbContextOptionsBuilder<PartyKernelSqliteDbContext>().UseSqlite(
-                    _connectionString
-                );
+            var optionsBuilder = new DbContextOptionsBuilder<ContactsSqliteDbContext>().UseSqlite(
+                _connectionString
+            );
 
             if (interceptor is not null)
             {
@@ -1676,7 +1675,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             currentUser.TenantId.Returns(tenantId);
             currentUser.EffectiveTenantId.Returns(tenantId);
 
-            return new PartyKernelSqliteDbContext(
+            return new ContactsSqliteDbContext(
                 optionsBuilder.Options,
                 new DatabaseOptions { Provider = "PostgreSql" },
                 currentUser
@@ -1686,8 +1685,8 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         public ValueTask DisposeAsync() => _keepAlive.DisposeAsync();
     }
 
-    private sealed class PartyKernelSqliteDbContext(
-        DbContextOptions<PartyKernelSqliteDbContext> options,
+    private sealed class ContactsSqliteDbContext(
+        DbContextOptions<ContactsSqliteDbContext> options,
         DatabaseOptions databaseOptions,
         ICurrentUser currentUser
     ) : ContactsDbContext(options, databaseOptions, currentUser)

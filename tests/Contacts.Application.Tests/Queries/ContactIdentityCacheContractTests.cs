@@ -1,10 +1,10 @@
-using Core.Application.Caching;
 using Contacts.Application.Commands;
 using Contacts.Application.Queries;
+using Core.Application.Caching;
 
 namespace Contacts.Application.Tests.Queries;
 
-public sealed class PartyIdentityCacheContractTests
+public sealed class ContactIdentityCacheContractTests
 {
     [Fact]
     public void Profile_read_rechecks_authorization_and_field_restrictions_on_every_request()

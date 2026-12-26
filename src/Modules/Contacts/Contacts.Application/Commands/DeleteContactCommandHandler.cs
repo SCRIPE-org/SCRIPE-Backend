@@ -1,10 +1,10 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Abstractions;
+using Contacts.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using Contacts.Application.Abstractions;
-using Contacts.Domain.Interfaces;
 
 namespace Contacts.Application.Commands;
 
@@ -16,7 +16,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
     private readonly IContactRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
-    private readonly IPartyTenantUsageStore _partyUsage;
+    private readonly IContactTenantUsageStore _partyUsage;
     private readonly ICurrentUser _currentUser;
     private readonly IQuotaCounterService? _quotaCounterService;
 
@@ -24,7 +24,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
         IContactRepository repository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        IPartyTenantUsageStore partyUsage,
+        IContactTenantUsageStore partyUsage,
         ICurrentUser currentUser,
         IQuotaCounterService? quotaCounterService = null
     )

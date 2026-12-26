@@ -8,7 +8,7 @@ namespace Contacts.Application.Mapping;
 /// Flat OrganizationProfile projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Inherits directly from System.Object per AFM001 source generator invariants.
 /// </summary>
-public sealed class PartyOrganizationModel
+public sealed class OrganizationProfileModel
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
@@ -21,7 +21,7 @@ public sealed class PartyOrganizationModel
 /// <summary>
 /// Compile-time source-generated detail DTO projection for <see cref="OrganizationProfile"/> records.
 /// </summary>
-public sealed class PartyOrganizationDto
+public sealed class OrganizationProfileDto
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
@@ -29,14 +29,14 @@ public sealed class PartyOrganizationDto
     public string? TaxId { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyOrganizationMaps),
-        nameof(PartyOrganizationMaps.IdentityDateTime)
+        typeof(OrganizationProfileMaps),
+        nameof(OrganizationProfileMaps.IdentityDateTime)
     )]
     public DateTime CreatedAt { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyOrganizationMaps),
-        nameof(PartyOrganizationMaps.IdentityNullableDateTime)
+        typeof(OrganizationProfileMaps),
+        nameof(OrganizationProfileMaps.IdentityNullableDateTime)
     )]
     public DateTime? ModifiedAt { get; set; }
 }
@@ -44,7 +44,7 @@ public sealed class PartyOrganizationDto
 /// <summary>
 /// Compile-time source-generated list DTO projection for <see cref="OrganizationProfile"/> records.
 /// </summary>
-public sealed class PartyOrganizationListDto
+public sealed class OrganizationProfileListDto
 {
     public string Id { get; set; } = string.Empty;
     public string ContactId { get; set; } = string.Empty;
@@ -52,8 +52,8 @@ public sealed class PartyOrganizationListDto
     public string? TaxId { get; set; }
 
     [AstraValueConverter(
-        typeof(PartyOrganizationMaps),
-        nameof(PartyOrganizationMaps.IdentityDateTime)
+        typeof(OrganizationProfileMaps),
+        nameof(OrganizationProfileMaps.IdentityDateTime)
     )]
     public DateTime CreatedAt { get; set; }
 }
@@ -61,15 +61,15 @@ public sealed class PartyOrganizationListDto
 /// <summary>
 /// Compile-time source-generated mapper for <see cref="OrganizationProfile"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
-public static partial class PartyOrganizationMaps
+public static partial class OrganizationProfileMaps
 {
-    /// <summary>Maps a <see cref="PartyOrganizationModel"/> to a <see cref="PartyOrganizationDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="OrganizationProfileModel"/> to a <see cref="OrganizationProfileDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyOrganizationDto ToDto(this PartyOrganizationModel model);
+    public static partial OrganizationProfileDto ToDto(this OrganizationProfileModel model);
 
-    /// <summary>Maps a <see cref="PartyOrganizationModel"/> to a <see cref="PartyOrganizationListDto"/> at compile time.</summary>
+    /// <summary>Maps a <see cref="OrganizationProfileModel"/> to a <see cref="OrganizationProfileListDto"/> at compile time.</summary>
     [AstraGenerateMapping]
-    public static partial PartyOrganizationListDto ToListDto(this PartyOrganizationModel model);
+    public static partial OrganizationProfileListDto ToListDto(this OrganizationProfileModel model);
 
     /// <summary>Identity converter for <see cref="DateTime"/>.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -77,13 +77,16 @@ public static partial class PartyOrganizationMaps
     /// <summary>Identity converter for nullable <see cref="DateTime"/>.</summary>
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
-    /// <summary>Converts a domain <see cref="OrganizationProfile"/> entity into a flat <see cref="PartyOrganizationModel"/>.</summary>
-    public static PartyOrganizationModel ToModel(this OrganizationProfile entity, SecureIdMapper ids)
+    /// <summary>Converts a domain <see cref="OrganizationProfile"/> entity into a flat <see cref="OrganizationProfileModel"/>.</summary>
+    public static OrganizationProfileModel ToModel(
+        this OrganizationProfile entity,
+        SecureIdMapper ids
+    )
     {
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        return new PartyOrganizationModel
+        return new OrganizationProfileModel
         {
             Id = ids.Encrypt(entity.Id),
             ContactId = ids.Encrypt(entity.ContactId),

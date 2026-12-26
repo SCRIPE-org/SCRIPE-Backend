@@ -18,7 +18,8 @@ public sealed class CreateOrganizationCommandHandlerTests
         Substitute.For<IOrganizationProfileRepository>();
     private readonly IPartyOrganizationCreateReceiptRepository _receipts =
         Substitute.For<IPartyOrganizationCreateReceiptRepository>();
-    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly IContactTenantUsageStore _partyUsage =
+        Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();

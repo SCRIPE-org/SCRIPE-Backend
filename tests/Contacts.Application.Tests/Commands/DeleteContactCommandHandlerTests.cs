@@ -18,7 +18,8 @@ public sealed class DeleteContactCommandHandlerTests
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
+    private readonly IContactTenantUsageStore _partyUsage =
+        Substitute.For<IContactTenantUsageStore>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteContactCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();

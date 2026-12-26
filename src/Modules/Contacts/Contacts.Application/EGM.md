@@ -7,7 +7,7 @@ AstraFlow CQRS commands, queries, lookup/audit reader ports, FluentValidation va
 
 ## Interface
 - **DI Registration (`./DependencyInjection.cs`)**: `AddContactsApplication` — registers `IEntityTypeCatalog` (`ContactsEntityTypeCatalog`), `IEntityExistenceChecker` (`ContactsEntityExistenceChecker`), and `IEntityLookupProvider` (`PartyPersonLookupProvider`, `PartyOrganizationLookupProvider`).
-- **Abstractions (`./Abstractions/`)**: `IContactsUnitOfWork`, `IPartyTenantUsageStore`, `IContactLookupReader`, `IContactEntityLookupReader`, `IPartyIdentityAuditReader`.
+- **Abstractions (`./Abstractions/`)**: `IContactsUnitOfWork`, `IContactTenantUsageStore`, `IContactLookupReader`, `IContactEntityLookupReader`, `IPartyIdentityAuditReader`.
 - **Commands (`./Commands/`)**: Create/Update/Delete commands, handlers, and validators across `Contact`, `PersonProfile`, `OrganizationProfile`, `ContactRole`, `ContactPoint`, `ContactRelationship`, `ContactMergeCandidate`, composite `CreatePersonCommand` / `CreateOrganizationCommand`, `BackfillPartyLookupSearchTermsCommand`, and `[IdempotencyExempt]` wire-boundary `*WireCommand` delegates (`ContactWireCommands.cs` / `ContactRootWireCommandHandlers.cs` / `ContactChildWireCommandHandlers.cs` / `ContactMergeWireCommandHandlers.cs` with `EncryptedReferenceIdParser`) that resolve encrypted body-DTO IDs fail-closed (`ErrorCodes.InvalidId`) and encrypt created IDs while preserving `Result.IsReplay()`.
 - **Queries (`./Queries/`)**: List/GetById queries for all 7 contact entities plus `GetPartyProfileByIdQueryHandler`, `GetPartyContactLookupQuery`, and `GetPartyIdentityAuditQueryHandler`.
 - **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: Request/response DTOs and AstraFlow compile-time `*Maps.cs` rules.
@@ -20,7 +20,7 @@ AstraFlow CQRS commands, queries, lookup/audit reader ports, FluentValidation va
 - **Zero Peer Dependencies**: `Contacts.Application.csproj` references only `Contacts.Domain.csproj` and `Core.Application.csproj`.
 
 ## Side Effects
-- Persists contact master data, relationships, contact points, and search term backfills through `IContactsUnitOfWork` and updates quota usage via `IPartyTenantUsageStore` / `IQuotaCounterService` (`QuotaResourceTypes.Contact`).
+- Persists contact master data, relationships, contact points, and search term backfills through `IContactsUnitOfWork` and updates quota usage via `IContactTenantUsageStore` / `IQuotaCounterService` (`QuotaResourceTypes.Contact`).
 
 ## Verification
 - Run: `scripe build backend`
