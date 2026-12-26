@@ -258,12 +258,23 @@ public sealed class SignalRAndNotificationIsolationTests
     }
 
     [Fact]
-    public async Task NotificationHub_RejectsApiKeyAndMalformedOrMissingUserFamilyClaims()
+    public async Task NotificationHub_RejectsNonSessionCredentialsAndInvalidUserClaims()
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var rejectedClaimSets = new[]
         {
+            // A personal access token has a real user's claims, but does not represent a session.
+            new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim(ClaimTypes.Name, "fixture"),
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                new Claim("admin", "true"),
+                new Claim("auth_method", "pat"),
+                new Claim("pat_id", Guid.NewGuid().ToString()),
+                new Claim("tenantId", tenantId.ToString()),
+            },
             // API keys pass the general AdminOnly policy but must not get personal stream access.
             new[]
             {
