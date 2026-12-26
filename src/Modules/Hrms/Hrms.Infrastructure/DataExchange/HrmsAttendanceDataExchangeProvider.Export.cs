@@ -345,6 +345,6 @@ public sealed partial class HrmsAttendanceDataExchangeProvider
         if (selected is not null && !selected.Contains(key))
             return;
 
-        row[key] = value;
+        row[key] = value is null ? null : CsvFormulaGuard.Neutralize(value);
     }
 }
