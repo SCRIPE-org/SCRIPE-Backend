@@ -1,5 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +18,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaResetJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyQuotaResetJob> logger
+    ILogger<ApiKeyQuotaResetJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-reset";
@@ -23,6 +27,16 @@ public class ApiKeyQuotaResetJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "ApiKeyQuotaResetJob cross-tenant API key quota reset"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "ApiKeyQuotaResetJob cross-tenant API key quota reset",
+                logger
+            );
         var today = DateTime.UtcNow.Day;
 
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
