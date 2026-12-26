@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Contacts.Infrastructure.Persistence.Repositories;
 
 public sealed class PersonProfileCreateReceiptRepository(ContactsDbContext context)
-    : IPartyPersonCreateReceiptRepository
+    : IPersonProfileCreateReceiptRepository
 {
     public Task<PersonProfileCreateReceipt?> FindAsync(
         Guid tenantId,

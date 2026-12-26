@@ -15,7 +15,7 @@ Canonical contact master-data domain entities, create-receipt primitives, ordina
 - **Enums (`./Enums/`)**:
   - `ContactType` (`Person = 0`, `Organization = 1`)
   - `ContactRoleType` (`Customer = 0` .. `AcademyOrganization = 5`), `ContactRelationshipType` (`Guardian = 0` .. `Partner = 8`), `ContactPointType` (`Email = 0` .. `Other = 3`), `MergeCandidateStatus` (`Pending = 0` .. `Merged = 3`)
-- **Interfaces (`./Interfaces/`)**: `IContactRepository`, `IPersonProfileRepository`, `IOrganizationProfileRepository`, `IContactRoleRepository`, `IContactPointRepository`, `IContactRelationshipRepository`, `IMergeCandidateRepository`, `IPartyPersonCreateReceiptRepository`, `IPartyOrganizationCreateReceiptRepository`, `IContactPointCreateReceiptRepository`
+- **Interfaces (`./Interfaces/`)**: `IContactRepository`, `IPersonProfileRepository`, `IOrganizationProfileRepository`, `IContactRoleRepository`, `IContactPointRepository`, `IContactRelationshipRepository`, `IMergeCandidateRepository`, `IPersonProfileCreateReceiptRepository`, `IOrganizationProfileCreateReceiptRepository`, `IContactPointCreateReceiptRepository`
 - **Specifications (`./Specifications/`)**: `ContactSearchSpec`, `PersonProfileSearchSpec`, `OrganizationProfileSearchSpec`, `ContactRoleSearchSpec`, `ContactPointSearchSpec`, `ContactRelationshipSearchSpec`, `MergeCandidateSearchSpec`
 
 ## Invariants

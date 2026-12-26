@@ -18,7 +18,7 @@ public sealed class CreateOrganizationCommandHandler
 {
     private readonly IContactRepository _parties;
     private readonly IOrganizationProfileRepository _organizations;
-    private readonly IPartyOrganizationCreateReceiptRepository _receipts;
+    private readonly IOrganizationProfileCreateReceiptRepository _receipts;
     private readonly IContactTenantUsageStore _partyUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
@@ -31,7 +31,7 @@ public sealed class CreateOrganizationCommandHandler
     public CreateOrganizationCommandHandler(
         IContactRepository parties,
         IOrganizationProfileRepository organizations,
-        IPartyOrganizationCreateReceiptRepository receipts,
+        IOrganizationProfileCreateReceiptRepository receipts,
         IContactTenantUsageStore partyUsage,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,

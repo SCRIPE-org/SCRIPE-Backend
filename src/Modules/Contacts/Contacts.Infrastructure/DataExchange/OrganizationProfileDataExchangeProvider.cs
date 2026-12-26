@@ -12,7 +12,7 @@ namespace Contacts.Infrastructure.DataExchange;
 /// SCRIPE Data Exchange provider for Organizations (<c>party.organization</c>).
 /// Enforces FLS masking on sensitive fields such as <c>TaxId</c>.
 /// </summary>
-public sealed class PartyOrganizationDataExchangeProvider(ContactsDbContext db)
+public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db)
     : IEntityDataExchangeProvider
 {
     public string EntityKey => "contacts.organization";

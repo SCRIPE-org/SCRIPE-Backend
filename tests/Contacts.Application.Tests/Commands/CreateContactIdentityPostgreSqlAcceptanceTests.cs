@@ -198,9 +198,9 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
         var unitOfWork = new ContactsUnitOfWork(context);
         return new CreatePersonCommandHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
+            new PersonProfileRepository(context),
             new PersonProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, unitOfWork),
+            new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
             UnlimitedPartyFeature(tenantId),
@@ -219,7 +219,7 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
             new ContactRepository(context),
             new OrganizationProfileRepository(context),
             new OrganizationProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, unitOfWork),
+            new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
             UnlimitedPartyFeature(tenantId)

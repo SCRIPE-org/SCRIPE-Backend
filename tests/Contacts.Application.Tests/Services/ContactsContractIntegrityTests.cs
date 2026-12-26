@@ -17,8 +17,8 @@ public class ContactsContractIntegrityTests
         Substitute.For<IContactRelationshipRepository>();
     private readonly IContactPointRepository _contactPoints =
         Substitute.For<IContactPointRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts =
-        Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IPersonProfileCreateReceiptRepository _receipts =
+        Substitute.For<IPersonProfileCreateReceiptRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
 
     private readonly ContactsContract _sut;

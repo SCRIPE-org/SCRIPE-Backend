@@ -78,7 +78,7 @@ public static class DependencyInjection
         services.AddSingleton<IModuleFeatureProvider, ContactsFeatureProvider>();
 
         services.AddScoped<IContactRepository, ContactRepository>();
-        services.AddScoped<IContactTenantUsageStore, PartyTenantUsageStore>();
+        services.AddScoped<IContactTenantUsageStore, ContactTenantUsageStore>();
         services.AddScoped<IContactIdentityAuditReader, ContactIdentityAuditReader>();
         services.AddScoped<IContactLookupReader, ContactLookupReader>();
         services.AddScoped<IContactEntityLookupReader, ContactEntityLookupReader>();
@@ -89,13 +89,13 @@ public static class DependencyInjection
             ServiceDescriptor.Scoped<IPersonnelDirectorySource, ContactsPersonnelDirectoryReader>()
         );
         services.AddScoped<IContactsContract, ContactsContract>();
-        services.AddScoped<IPersonProfileRepository, PartyPersonRepository>();
+        services.AddScoped<IPersonProfileRepository, PersonProfileRepository>();
         services.AddScoped<
-            IPartyPersonCreateReceiptRepository,
+            IPersonProfileCreateReceiptRepository,
             PersonProfileCreateReceiptRepository
         >();
         services.AddScoped<
-            IPartyOrganizationCreateReceiptRepository,
+            IOrganizationProfileCreateReceiptRepository,
             OrganizationProfileCreateReceiptRepository
         >();
         services.AddScoped<
@@ -121,15 +121,15 @@ public static class DependencyInjection
         // SCRIPE Data Exchange Studio providers
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyPersonDataExchangeProvider
+            DataExchange.PersonProfileDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyOrganizationDataExchangeProvider
+            DataExchange.OrganizationProfileDataExchangeProvider
         >();
         services.AddScoped<
             Core.Application.DataExchange.IEntityDataExchangeProvider,
-            DataExchange.PartyContactPointDataExchangeProvider
+            DataExchange.ContactPointDataExchangeProvider
         >();
 
         return services;

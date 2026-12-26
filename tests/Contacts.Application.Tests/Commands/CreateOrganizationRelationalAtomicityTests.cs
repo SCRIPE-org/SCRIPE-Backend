@@ -113,7 +113,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var currentUser = CreateCurrentUser(tenantId);
             var handler = new UpdatePersonCommandHandler(
                 new ContactRepository(updateContext),
-                new PartyPersonRepository(updateContext),
+                new PersonProfileRepository(updateContext),
                 new ContactsUnitOfWork(updateContext),
                 currentUser,
                 Substitute.For<ILocalizer>()
@@ -189,7 +189,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             new ContactRepository(context),
             new OrganizationProfileRepository(context),
             new OrganizationProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
+            new ContactTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
             new ContactsUnitOfWork(context),
             currentUser,
             featureChecker
@@ -246,7 +246,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new ContactRepository(context),
                 new OrganizationProfileRepository(context),
                 new OrganizationProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
                 currentUser,
                 features
@@ -317,7 +317,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new ContactRepository(context),
                 new OrganizationProfileRepository(context),
                 new OrganizationProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
                 currentUser,
                 features
@@ -375,9 +375,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             .Returns(-1);
         var handler = new CreatePersonCommandHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
+            new PersonProfileRepository(context),
             new PersonProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
+            new ContactTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
             new ContactsUnitOfWork(context),
             currentUser,
             featureChecker,
@@ -438,7 +438,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using (var context = database.CreateContext(tenantId))
         {
             var handler = new CreatePersonProfileCommandHandler(
-                new PartyPersonRepository(context),
+                new PersonProfileRepository(context),
                 new ContactRepository(context),
                 new ContactsUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
@@ -465,7 +465,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var foreignTenantId = Guid.NewGuid();
         await using var foreignContext = database.CreateContext(foreignTenantId);
         Assert.False(
-            await new PartyPersonRepository(foreignContext).ContactIdExistsAsync(
+            await new PersonProfileRepository(foreignContext).ContactIdExistsAsync(
                 contactId,
                 foreignTenantId
             )
@@ -732,7 +732,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new GetPersonProfileByIdQueryHandler(
-            new PartyPersonRepository(foreignContext),
+            new PersonProfileRepository(foreignContext),
             new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()),
             localizer
         );
@@ -765,9 +765,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             currentUser.TenantId.Returns(tenantId);
             var handler = new CreatePersonCommandHandler(
                 new ContactRepository(context),
-                new PartyPersonRepository(context),
+                new PersonProfileRepository(context),
                 new PersonProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
+                new ContactTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
                 new ContactsUnitOfWork(context),
                 currentUser,
                 featureChecker,
@@ -817,9 +817,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var unitOfWork = new ContactsUnitOfWork(context);
             var handler = new CreatePersonCommandHandler(
                 new ContactRepository(context),
-                new PartyPersonRepository(context),
+                new PersonProfileRepository(context),
                 new PersonProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
                 currentUser,
                 features,
@@ -861,9 +861,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             var unitOfWork = new ContactsUnitOfWork(context);
             var handler = new CreatePersonCommandHandler(
                 new ContactRepository(context),
-                new PartyPersonRepository(context),
+                new PersonProfileRepository(context),
                 new PersonProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
                 currentUser,
                 features,
@@ -895,12 +895,12 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         await using var secondContext = database.CreateContext(tenantId);
         var firstUser = CreateCurrentUser(tenantId);
         var secondUser = CreateCurrentUser(tenantId);
-        var firstStore = new PartyTenantUsageStore(
+        var firstStore = new ContactTenantUsageStore(
             firstContext,
             firstUser,
             new ContactsUnitOfWork(firstContext)
         );
-        var secondStore = new PartyTenantUsageStore(
+        var secondStore = new ContactTenantUsageStore(
             secondContext,
             secondUser,
             new ContactsUnitOfWork(secondContext)
@@ -972,9 +972,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         var unitOfWork = new ContactsUnitOfWork(context);
         var handler = new CreatePersonCommandHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
+            new PersonProfileRepository(context),
             new PersonProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, unitOfWork),
+            new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
             features,
@@ -1057,7 +1057,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         {
             if (type == ContactType.Person)
             {
-                var repository = new PartyPersonRepository(context);
+                var repository = new PersonProfileRepository(context);
                 Assert.Null(await repository.GetByIdAsync(childId));
                 Assert.Null(await repository.GetByContactIdAsync(contactId));
                 Assert.Empty((await repository.GetPagedAsync(1, 20)).Items);
@@ -1090,7 +1090,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(
             1,
             type == ContactType.Person
-                ? (await new PartyPersonRepository(afterRestore).GetPagedAsync(1, 20)).Items.Count
+                ? (await new PersonProfileRepository(afterRestore).GetPagedAsync(1, 20)).Items.Count
                 : (await new OrganizationProfileRepository(afterRestore).GetPagedAsync(1, 20))
                     .Items
                     .Count
@@ -1127,9 +1127,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
             );
             var handler = new CreatePersonCommandHandler(
                 new ContactRepository(context),
-                new PartyPersonRepository(context),
+                new PersonProfileRepository(context),
                 new PersonProfileCreateReceiptRepository(context),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 unitOfWork,
                 currentUser,
                 features,
@@ -1193,7 +1193,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         }
 
         await using var context = database.CreateContext(tenantId);
-        var store = new PartyTenantUsageStore(
+        var store = new ContactTenantUsageStore(
             context,
             CreateCurrentUser(tenantId),
             new ContactsUnitOfWork(context)
@@ -1236,7 +1236,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new ContactRepository(context),
                 new ContactsUnitOfWork(context),
                 Substitute.For<ILocalizer>(),
-                new PartyTenantUsageStore(
+                new ContactTenantUsageStore(
                     context,
                     CreateCurrentUser(tenantId),
                     new ContactsUnitOfWork(context)
@@ -1303,7 +1303,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
                 new ContactRepository(context),
                 unitOfWork,
                 Substitute.For<ILocalizer>(),
-                new PartyTenantUsageStore(context, currentUser, unitOfWork),
+                new ContactTenantUsageStore(context, currentUser, unitOfWork),
                 currentUser
             );
             return await handler.Handle(
@@ -1319,7 +1319,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         Assert.Equal(ErrorCodes.NotFound, repeatedDelete.Error.Code);
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.Null(await new PartyPersonRepository(verification).GetByIdAsync(personId));
+        Assert.Null(await new PersonProfileRepository(verification).GetByIdAsync(personId));
         Assert.True(
             await verification
                 .Contacts.IgnoreQueryFilters()
@@ -1417,9 +1417,9 @@ public sealed class CreateOrganizationRelationalAtomicityTests
         ids.Encrypt(Arg.Any<Guid>()).Returns("encrypted-party-id");
         var handler = new CreatePersonCommandHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
+            new PersonProfileRepository(context),
             new PersonProfileCreateReceiptRepository(context),
-            new PartyTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
+            new ContactTenantUsageStore(context, currentUser, new ContactsUnitOfWork(context)),
             new ContactsUnitOfWork(context),
             currentUser,
             featureChecker,
@@ -1463,7 +1463,7 @@ public sealed class CreateOrganizationRelationalAtomicityTests
 
         return new GetContactProfileByIdQueryHandler(
             new ContactRepository(context),
-            new PartyPersonRepository(context),
+            new PersonProfileRepository(context),
             new OrganizationProfileRepository(context),
             ids,
             currentUser,

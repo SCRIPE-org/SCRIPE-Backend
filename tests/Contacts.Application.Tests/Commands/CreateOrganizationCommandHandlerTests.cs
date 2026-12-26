@@ -16,8 +16,8 @@ public sealed class CreateOrganizationCommandHandlerTests
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
     private readonly IOrganizationProfileRepository _organizations =
         Substitute.For<IOrganizationProfileRepository>();
-    private readonly IPartyOrganizationCreateReceiptRepository _receipts =
-        Substitute.For<IPartyOrganizationCreateReceiptRepository>();
+    private readonly IOrganizationProfileCreateReceiptRepository _receipts =
+        Substitute.For<IOrganizationProfileCreateReceiptRepository>();
     private readonly IContactTenantUsageStore _partyUsage =
         Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();

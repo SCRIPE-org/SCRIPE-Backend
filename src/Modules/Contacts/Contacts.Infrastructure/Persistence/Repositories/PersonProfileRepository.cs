@@ -13,9 +13,9 @@ namespace Contacts.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// PersonProfile repository implementation
 /// </summary>
-public class PartyPersonRepository : Repository<PersonProfile, Guid>, IPersonProfileRepository
+public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonProfileRepository
 {
-    public PartyPersonRepository(ContactsDbContext context)
+    public PersonProfileRepository(ContactsDbContext context)
         : base(context) { }
 
     public Task<PersonProfile?> GetByContactIdAsync(

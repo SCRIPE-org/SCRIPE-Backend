@@ -14,8 +14,8 @@ public sealed class CreatePersonCommandHandlerTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
     private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts =
-        Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IPersonProfileCreateReceiptRepository _receipts =
+        Substitute.For<IPersonProfileCreateReceiptRepository>();
     private readonly IContactTenantUsageStore _partyUsage =
         Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();

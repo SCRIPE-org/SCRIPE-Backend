@@ -13,7 +13,7 @@ namespace Contacts.Infrastructure.DataExchange;
 /// SCRIPE Data Exchange provider for Individual Persons (<c>party.person</c>).
 /// Creates/updates <see cref="Contact"/> + <see cref="PersonProfile"/> plus optional primary Email/Phone <see cref="ContactPoint"/>s.
 /// </summary>
-public sealed class PartyPersonDataExchangeProvider(ContactsDbContext db)
+public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
     : IEntityDataExchangeProvider
 {
     public string EntityKey => "contacts.person";

@@ -621,8 +621,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -767,8 +767,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
         await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,

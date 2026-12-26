@@ -11,7 +11,7 @@ namespace Contacts.Infrastructure.DataExchange;
 /// SCRIPE Data Exchange provider for Contact Contact Points (<c>party.contact-point</c>).
 /// Resolves parent <see cref="Contact"/> records either directly or from resolved Person/Organization profile IDs.
 /// </summary>
-public sealed class PartyContactPointDataExchangeProvider(ContactsDbContext db)
+public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
     : IEntityDataExchangeProvider
 {
     public string EntityKey => "contacts.contact-point";

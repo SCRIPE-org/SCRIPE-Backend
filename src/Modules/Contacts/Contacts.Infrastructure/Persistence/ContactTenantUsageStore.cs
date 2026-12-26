@@ -10,7 +10,7 @@ namespace Contacts.Infrastructure.Persistence;
 /// row changes participate in the same SaveChanges transaction as the root mutation. Revision is an
 /// EF optimistic concurrency token, so competing writers cannot consume one slot twice.
 /// </summary>
-public sealed class PartyTenantUsageStore(
+public sealed class ContactTenantUsageStore(
     ContactsDbContext db,
     ICurrentUser currentUser,
     IContactsUnitOfWork unitOfWork
