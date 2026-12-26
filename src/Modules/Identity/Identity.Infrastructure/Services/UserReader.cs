@@ -49,6 +49,42 @@ public sealed class UserReader : IUserReader
         return new UserSummary(user.Id, tenantId, user.Username, user.Email);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> GetUnambiguousOperationalUserIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> candidateIds,
+        CancellationToken ct = default
+    )
+    {
+        var result = new HashSet<Guid>();
+        if (_context is null || tenantId == Guid.Empty || candidateIds.Count == 0)
+        {
+            return result;
+        }
+
+        // Keep each IN predicate bounded for all supported database providers.
+        foreach (var batch in candidateIds.Where(id => id != Guid.Empty).Distinct().Chunk(500))
+        {
+            var userIds = await _context
+                .Users.AsNoTracking()
+                .Where(user =>
+                    user.TenantId == tenantId
+                    && user.IsActive
+                    && !user.IsDeleted
+                    && batch.Contains(user.Id)
+                    && !_context.CustomerAccounts.Any(account =>
+                        account.TenantId == tenantId && account.Id == user.Id
+                    )
+                )
+                .Select(user => user.Id)
+                .ToListAsync(ct);
+
+            result.UnionWith(userIds);
+        }
+
+        return result;
+    }
+
     public async Task<IReadOnlyList<UserSummary>> GetUsersWithPermissionAsync(
         Guid tenantId,
         string permission,
