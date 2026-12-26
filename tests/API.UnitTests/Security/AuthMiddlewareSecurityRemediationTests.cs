@@ -795,8 +795,24 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var rawKey = "sc_live_rls_preauth_scope_test";
 
         var elevation = Substitute.For<IRlsElevationScope>();
-        var disp = Substitute.For<IDisposable>();
-        elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(disp);
+        var keyLookup = Substitute.For<IDisposable>();
+        var creatorLookup = Substitute.For<IDisposable>();
+        var permissionLookup = Substitute.For<IDisposable>();
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveApiKeyByHash")
+            .Returns(keyLookup);
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveCreatorSecurity")
+            .Returns(creatorLookup);
+        elevation
+            .Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
+            )
+            .Returns(permissionLookup);
+        elevation
+            .Begin(RlsElevationReason.BackgroundJob, Arg.Any<string>())
+            .Returns(_ => Substitute.For<IDisposable>());
 
         var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
@@ -846,7 +862,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     RlsElevationReason.PreAuthLookup,
                     "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
                 );
-            disp.Received(3).Dispose();
+            keyLookup.Received(1).Dispose();
+            creatorLookup.Received(1).Dispose();
+            permissionLookup.Received(1).Dispose();
         }
     }
 
