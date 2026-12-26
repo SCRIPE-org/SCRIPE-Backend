@@ -198,4 +198,32 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData("DataCategory")]
+    [InlineData("LegalBasis")]
+    [InlineData("Description")]
+    public async Task DirectHandlers_CheckRestrictedFieldsBeforeMutatingRows(string field)
+    {
+        _restrictions["compliance_data_inventory"] = [field];
+        var create = new CreateDataInventoryCommandHandler(_unitOfWork, _repository, _currentUser);
+        var command = new CreateDataInventoryCommand(
+            TenantId,
+            "Identity",
+            "User",
+            "Email",
+            "PII",
+            "changed",
+            false,
+            false,
+            "Consent"
+        );
+
+        (await create.Handle(command, default)).ShouldBeFailure(ErrorCodes.FieldRestricted);
+        (await _handler.Handle(Command("changed"), default)).ShouldBeFailure(
+            ErrorCodes.FieldRestricted
+        );
+        _item.Description.Should().Be(OriginalDescription);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

@@ -1,6 +1,7 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Services;
@@ -53,7 +54,7 @@ public sealed class UpdateDataInventoryCommandHandler(
         var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
         // Compare actual flag changes, including true to false, before mutating any field.
         if (
-            (request.Description is not null && fields.Contains(nameof(request.Description)))
+            FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields)
             || (
                 fields.Contains(nameof(request.IsErasable))
                 && item.IsAnonymizedOnErasure != request.IsErasable

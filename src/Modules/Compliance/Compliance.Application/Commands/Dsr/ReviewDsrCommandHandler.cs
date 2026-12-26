@@ -3,6 +3,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
@@ -37,10 +38,8 @@ public sealed class ReviewDsrCommandHandler(
 
         // The pipeline rejects restricted non-null values. Also guard direct calls before
         // changing the tracked request, its erasure schedule or its audit history.
-        var hideResolution = RestrictedFieldsResolver
-            .Resolve(currentUser, request.RestrictableResource)
-            .Contains(nameof(request.Resolution));
-        if (hideResolution && request.Resolution is not null)
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields))
             return Result.Failure(
                 Error.Forbidden(
                     ErrorCodes.FieldRestricted,
@@ -64,7 +63,7 @@ public sealed class ReviewDsrCommandHandler(
 
         dsr.Status = newStatus;
         // Null clears the value only for a reviewer who can edit it.
-        if (!hideResolution)
+        if (!fields.Contains(nameof(request.Resolution)))
             dsr.Resolution = request.Resolution;
         dsr.AssignedToUserId = request.ReviewingUserId;
 
