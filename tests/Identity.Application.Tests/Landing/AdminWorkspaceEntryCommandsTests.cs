@@ -237,7 +237,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setResult = await setHandler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -298,7 +298,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         foreach (var (wsKey, target) in invalidTargets)
         {
             var res = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(wsKey, new SetAdminWorkspaceEntryRequest(target)),
+                new SetAdminWorkspaceEntryCommand(wsKey, new SetUserWorkspaceEntryRequest(target)),
                 CancellationToken.None
             );
             res.IsFailure.Should().BeTrue($"target {wsKey}/{target} should be rejected");
@@ -319,7 +319,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var dynRes = await handler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "analytics",
-                new SetAdminWorkspaceEntryRequest("menu:analytics-detail")
+                new SetUserWorkspaceEntryRequest("menu:analytics-detail")
             ),
             CancellationToken.None
         );
@@ -383,7 +383,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var setBlocked = await setNonSuper.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -430,7 +430,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var allowed = await setTenantSuper.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -632,7 +632,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var created = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                    new SetUserWorkspaceEntryRequest("menu:crm-leads")
                 ),
                 CancellationToken.None
             );
@@ -662,7 +662,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var tenantCreated = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-deals")
+                    new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
                 CancellationToken.None
             );
@@ -673,7 +673,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var conflict = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-leads", [9, 9, 9])
+                    new SetUserWorkspaceEntryRequest("menu:crm-leads", [9, 9, 9])
                 ),
                 CancellationToken.None
             );
@@ -742,7 +742,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var reactivated = await handler.Handle(
                 new SetAdminWorkspaceEntryCommand(
                     "crm",
-                    new SetAdminWorkspaceEntryRequest("menu:crm-deals")
+                    new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
                 CancellationToken.None
             );

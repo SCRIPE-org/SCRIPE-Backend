@@ -5,4 +5,4 @@ namespace Identity.Application.DTOs.Account;
 /// </summary>
 /// <param name="Target">Structured menu leaf target token in <c>menu:&lt;slug&gt;</c> format.</param>
 /// <param name="RowVersion">Optional optimistic concurrency token for idempotent updates.</param>
-public sealed record SetAdminWorkspaceEntryRequest(string Target, byte[]? RowVersion = null);
+public sealed record SetUserWorkspaceEntryRequest(string Target, byte[]? RowVersion = null);

@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Account;
 /// <param name="Payload">Personal start-page request payload.</param>
 public sealed record SetAdminWorkspaceEntryCommand(
     string WorkspaceKey,
-    SetAdminWorkspaceEntryRequest Payload
+    SetUserWorkspaceEntryRequest Payload
 )
     : ICommand<UserWorkspaceEntryPreferenceDto>,
         IIdempotentCommand,

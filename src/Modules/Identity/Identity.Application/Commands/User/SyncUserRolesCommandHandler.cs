@@ -222,7 +222,7 @@ public sealed partial class SyncUserRolesCommandHandler
 
         // Post-commit: Audit Log
         await _auditService.LogAdminRolesSyncAsync(
-            new AdminRolesSyncAuditEvent(
+            new UserRolesSyncAuditEvent(
                 AdminId: adminId.Value,
                 AddedRoleIds: addedRoleIds,
                 RemovedRoleIds: removedRoleIds,

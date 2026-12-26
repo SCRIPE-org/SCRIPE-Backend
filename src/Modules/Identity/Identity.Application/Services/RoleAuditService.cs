@@ -80,7 +80,7 @@ public class RoleAuditService : IRoleAuditService
     }
 
     /// <summary>Logs a scoped synchronization of all role assignments for an administrator.</summary>
-    public Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default)
+    public Task LogAdminRolesSyncAsync(UserRolesSyncAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
             "[AUDIT] Admin {AdminId} roles synced by {PerformedBy}. Added: {AddedCount}, Removed: {RemovedCount}",

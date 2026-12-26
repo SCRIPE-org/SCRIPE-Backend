@@ -67,7 +67,7 @@ public sealed class WorkspaceEntryControllersTests
 
         var result = await controller.SetWorkspaceEntryPreference(
             "crm",
-            new SetAdminWorkspaceEntryRequest("menu:crm-leads"),
+            new SetUserWorkspaceEntryRequest("menu:crm-leads"),
             CancellationToken.None
         );
 
@@ -119,7 +119,7 @@ public sealed class WorkspaceEntryControllersTests
 
         var putResult = await controller.SetWorkspaceEntryPreference(
             "crm",
-            new SetAdminWorkspaceEntryRequest("menu:crm-leads", rv),
+            new SetUserWorkspaceEntryRequest("menu:crm-leads", rv),
             CancellationToken.None
         );
 

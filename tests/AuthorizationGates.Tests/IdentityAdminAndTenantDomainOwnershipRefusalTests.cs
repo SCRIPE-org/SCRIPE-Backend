@@ -4,8 +4,8 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.User;
 using Identity.Application.Commands.TenantDomain;
+using Identity.Application.Commands.User;
 using Identity.Application.Queries.TenantDomain;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
@@ -166,7 +166,7 @@ public sealed class IdentityAdminAndTenantDomainOwnershipRefusalTests
         var auditService = Substitute.For<IRoleAuditService>();
         auditService
             .LogAdminRolesSyncAsync(
-                Arg.Any<Identity.Domain.Events.AdminRolesSyncAuditEvent>(),
+                Arg.Any<Identity.Domain.Events.UserRolesSyncAuditEvent>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.CompletedTask);

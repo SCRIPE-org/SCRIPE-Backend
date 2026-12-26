@@ -673,7 +673,7 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             .Returns([existingPat]);
         _sovereignRepo
             .GetIdentityProvidersWithLinksAsync(ownerId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AdminIdentityProviderLinkReadModel>());
+            .Returns(Array.Empty<UserIdentityProviderLinkReadModel>());
 
         // 1. Integrations query returns empty SSO providers (NO Entra/Okta/Google fabrication) & honest null rates.
         var intQueryHandler = new GetAccountIntegrationsQueryHandler(

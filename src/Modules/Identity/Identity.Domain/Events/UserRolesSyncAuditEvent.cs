@@ -9,7 +9,7 @@ namespace Identity.Domain.Events;
 /// <param name="RemovedRoleIds">The role identifiers removed during synchronization.</param>
 /// <param name="PerformedBy">The optional identifier of the actor who performed the sync.</param>
 /// <param name="OccurredAt">The UTC timestamp when the synchronization occurred.</param>
-public sealed record AdminRolesSyncAuditEvent(
+public sealed record UserRolesSyncAuditEvent(
     Guid AdminId,
     IReadOnlyList<Guid> AddedRoleIds,
     IReadOnlyList<Guid> RemovedRoleIds,

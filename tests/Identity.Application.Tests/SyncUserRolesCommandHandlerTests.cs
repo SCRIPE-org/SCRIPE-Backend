@@ -146,7 +146,7 @@ public sealed class SyncUserRolesCommandHandlerTests
             .Returns(Task.CompletedTask);
         _auditService
             .LogAdminRolesSyncAsync(
-                Arg.Any<AdminRolesSyncAuditEvent>(),
+                Arg.Any<UserRolesSyncAuditEvent>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.CompletedTask);

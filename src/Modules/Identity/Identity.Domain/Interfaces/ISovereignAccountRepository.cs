@@ -94,7 +94,7 @@ public interface ISovereignAccountRepository
     );
 
     /// <summary>Projects enterprise identity providers annotated with the administrator's link status.</summary>
-    Task<IReadOnlyList<AdminIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(
+    Task<IReadOnlyList<UserIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default

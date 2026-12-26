@@ -137,7 +137,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var result = await handler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
@@ -174,7 +174,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         var result = await handler.Handle(
             new SetAdminWorkspaceEntryCommand(
                 "crm",
-                new SetAdminWorkspaceEntryRequest("menu:crm-leads")
+                new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
