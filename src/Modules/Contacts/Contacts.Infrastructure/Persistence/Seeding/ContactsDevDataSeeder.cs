@@ -44,7 +44,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Coach: Captain Tarek El-Sayed (Ahly + City FC)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.CoachTarekPartyId,
+            DevSeedConstants.CoachTarekContactId,
             DevSeedConstants.AhlyTenantId,
             "Captain Tarek El-Sayed / كابتن طارق السيد",
             "Tarek",
@@ -64,7 +64,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Physio: Dr. Sarah Jenkins (Falcon + Apex)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.PhysioSarahPartyId,
+            DevSeedConstants.PhysioSarahContactId,
             DevSeedConstants.FalconTenantId,
             "Dr. Sarah Jenkins / د. سارة جينكينز",
             "Sarah",
@@ -84,7 +84,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Parent: Farouk Abdel-Rahman (Ahly + Falcon)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.ParentFaroukPartyId,
+            DevSeedConstants.ParentFaroukContactId,
             DevSeedConstants.AhlyTenantId,
             "Farouk Abdel-Rahman / فاروق عبد الرحمن",
             "Farouk",
@@ -105,7 +105,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // Shared Youth Athlete: Omar Farouk (Ahly + Falcon)
         await SeedPartyPersonAsync(
             context,
-            DevSeedConstants.AthleteOmarPartyId,
+            DevSeedConstants.AthleteOmarContactId,
             DevSeedConstants.AhlyTenantId,
             "Omar Farouk / عمر فاروق",
             "Omar",
@@ -786,8 +786,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             // Farouk Abdel-Rahman -> Omar Farouk (Ahly)
             (
                 DevSeedConstants.AhlyTenantId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.AthleteOmarPartyId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.AthleteOmarContactId,
                 ContactRelationshipType.Guardian,
                 new DateTime(2008, 3, 10, 0, 0, 0, DateTimeKind.Utc)
             ),
@@ -1152,7 +1152,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                PrimaryContactId = DevSeedConstants.AthleteOmarPartyId,
+                PrimaryContactId = DevSeedConstants.AthleteOmarContactId,
                 DuplicateContactId = DevSeedConstants.DuplicateOmarPartyId,
                 DisplayName = "Omar F. Abdel-Rahman / عمر ف. عبد الرحمن",
                 GivenName = "Omar F.",

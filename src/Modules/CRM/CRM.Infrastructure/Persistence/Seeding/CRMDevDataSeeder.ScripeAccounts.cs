@@ -64,14 +64,14 @@ public partial class CRMDevDataSeeder
         {
             (
                 Id: clubAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                PartyId: DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 Tier: "Enterprise",
                 OwnerId: adminUserId,
                 Notes: "Flagship Cairo multi-sport club evaluating SCRIPE Venue, CRM, and Member Portal."
             ),
             (
                 Id: fedAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
+                PartyId: DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
                 Tier: "Ultra",
                 OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
                 Notes: "National padel & academy federation governing 18 regional partner venues in Egypt."

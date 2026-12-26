@@ -19,7 +19,7 @@ public partial class ContactsDevDataSeeder
     {
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoClubOrgContactId(scripeTenantId),
             scripeTenantId,
             "Nile Sporting Ventures SAE / شركة النيل للاستثمار الرياضي",
             "Nile Sporting Ventures SAE",
@@ -32,7 +32,7 @@ public partial class ContactsDevDataSeeder
 
         await SeedPartyOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeTenantId),
             scripeTenantId,
             "Egyptian Federation of Padel & Academies / الاتحاد المصري للبادل والأكاديميات",
             "Egyptian Federation of Padel and Academies",

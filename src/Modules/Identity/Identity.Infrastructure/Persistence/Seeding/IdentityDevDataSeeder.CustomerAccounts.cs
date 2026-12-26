@@ -33,7 +33,7 @@ public partial class IdentityDevDataSeeder
         {
             new
             {
-                Id = DevSeedConstants.AthleteOmarPartyId,
+                Id = DevSeedConstants.AthleteOmarContactId,
                 Username = "omar.athlete",
                 Email = "omar.farouk@ahly-dev.local",
                 FirstName = "Omar",
@@ -45,7 +45,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.ParentFaroukPartyId,
+                Id = DevSeedConstants.ParentFaroukContactId,
                 Username = "farouk.parent",
                 Email = "farouk.parent@dev.local",
                 FirstName = "Farouk",
@@ -57,7 +57,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.PhysioSarahPartyId,
+                Id = DevSeedConstants.PhysioSarahContactId,
                 Username = "sarah.physio",
                 Email = "sarah.physio@falcon-dev.local",
                 FirstName = "Sarah",
@@ -69,7 +69,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.CoachTarekPartyId,
+                Id = DevSeedConstants.CoachTarekContactId,
                 Username = "tarek.coach",
                 Email = "tarek.coach@ahly-dev.local",
                 FirstName = "Tarek",

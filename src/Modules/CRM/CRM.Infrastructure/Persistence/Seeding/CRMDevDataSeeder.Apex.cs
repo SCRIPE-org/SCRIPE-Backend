@@ -49,7 +49,7 @@ public partial class CRMDevDataSeeder
             {
                 Id = account1Id,
                 TenantId = tenantId,
-                PartyId = DevSeedConstants.PhysioSarahPartyId,
+                PartyId = DevSeedConstants.PhysioSarahContactId,
                 PartyTypeSnapshot = PartyTypeSnapshot.Person,
                 CommercialTierCode = "Standard",
                 PreferredCurrencyCode = "USD",

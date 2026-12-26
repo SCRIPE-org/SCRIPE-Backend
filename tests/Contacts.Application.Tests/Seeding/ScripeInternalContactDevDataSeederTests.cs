@@ -67,8 +67,8 @@ public sealed class ScripeInternalContactDevDataSeederTests
 
         Guid[] expectedIds =
         [
-            DevSeedConstants.GetScripeDemoClubOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoFederationOrgPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId),
             DevSeedConstants.GetScripeDemoAcademyOrgPartyId(scripeId),
             DevSeedConstants.GetScripeDemoResortOrgPartyId(scripeId),
             DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(scripeId),

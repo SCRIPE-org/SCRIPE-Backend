@@ -93,7 +93,7 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp5,
                 accounts.ClubAccountId,
-                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 accounts.HeritageClubAccountId,
                 DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(tenantId)
             );
@@ -165,14 +165,14 @@ public partial class CRMDevDataSeeder
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp6,
                 accounts.FederationAccountId,
-                DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
+                DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
                 accounts.DeltaGymAccountId,
                 DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId)
             );
             HealSeededOpportunityAccountIfNeeded(
                 existingOpp6,
                 accounts.ClubAccountId,
-                DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 accounts.DeltaGymAccountId,
                 DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId)
             );
@@ -208,7 +208,7 @@ public partial class CRMDevDataSeeder
                 TenantId = tenantId,
                 AccountId = accounts.ClubAccountId,
                 OpportunityId = oppIds.Opp1Id,
-                PartyId = DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId),
+                PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 ActivityKind = SalesActivityKind.Note,
                 Summary = "Executive platform scoping session with Khaled El-Masry",
                 BodyText =
@@ -257,7 +257,7 @@ public partial class CRMDevDataSeeder
                 TenantId = tenantId,
                 AccountId = accounts.FederationAccountId,
                 OpportunityId = oppIds.Opp2Id,
-                PartyId = DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId),
+                PartyId = DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = "Follow-up: Deliver federation multi-venue SLA addendum",
                 BodyText =
@@ -293,7 +293,7 @@ public partial class CRMDevDataSeeder
                     existing.AccountId = accounts.ResortAccountId;
                 }
 
-                if (existing.PartyId == DevSeedConstants.GetScripeDemoClubOrgPartyId(tenantId))
+                if (existing.PartyId == DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId))
                 {
                     existing.PartyId = DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId);
                 }
@@ -301,7 +301,8 @@ public partial class CRMDevDataSeeder
             else if (
                 existing.Id == activity4Id
                 && existing.AccountId is null
-                && existing.PartyId == DevSeedConstants.GetScripeDemoFederationOrgPartyId(tenantId)
+                && existing.PartyId
+                    == DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId)
             )
             {
                 existing.AccountId = accounts.FederationAccountId;

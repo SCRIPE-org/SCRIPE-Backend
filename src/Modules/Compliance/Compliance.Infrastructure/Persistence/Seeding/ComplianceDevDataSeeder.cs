@@ -52,7 +52,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = youthDataPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -62,7 +62,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = emergencyPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -72,7 +72,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = mediaCapturePurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -83,7 +83,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.CoachTarekPartyId,
+                SubjectId = DevSeedConstants.CoachTarekContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "staff_onboarding",
@@ -94,7 +94,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.FalconTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = youthDataPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "padel_academy_intake",
@@ -105,7 +105,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.FalconTenantId,
                 SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.PhysioSarahPartyId,
+                SubjectId = DevSeedConstants.PhysioSarahContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "medical_staff_contract",
@@ -225,7 +225,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 SubjectEmail = "farouk.parent@dev.local",
                 RequestType = DsrRequestType.Export,
                 RegulationProfileId = regId,
@@ -243,7 +243,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.AhlyTenantId,
                 SubjectType = SubjectType.CustomerAccount,
-                SubjectId = DevSeedConstants.AthleteOmarPartyId,
+                SubjectId = DevSeedConstants.AthleteOmarContactId,
                 SubjectEmail = "omar.farouk@ahly-dev.local",
                 RequestType = DsrRequestType.Rectification,
                 RegulationProfileId = regId,
