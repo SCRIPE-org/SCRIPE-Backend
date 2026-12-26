@@ -13,21 +13,21 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class UpdatePartyRelationshipCommandHandlerTests
+public sealed class UpdateContactRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly UpdatePartyRelationshipCommandHandler _handler;
+    private readonly UpdateContactRelationshipCommandHandler _handler;
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public UpdatePartyRelationshipCommandHandlerTests()
+    public UpdateContactRelationshipCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new UpdatePartyRelationshipCommandHandler(
+        _handler = new UpdateContactRelationshipCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,

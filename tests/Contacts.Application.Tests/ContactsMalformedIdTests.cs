@@ -329,8 +329,8 @@ public sealed class ContactsMalformedIdTests
     [Fact]
     public async Task GetPartyRelationshipById_ReturnsEmptyId_NotThrow()
     {
-        var handler = new GetPartyRelationshipByIdQueryHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new GetContactRelationshipByIdQueryHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             CurrentUserWithTenant(),
             new SecureIdMapper(new TestSecureIdCodec()),
             Localizer()
@@ -354,8 +354,8 @@ public sealed class ContactsMalformedIdTests
     public async Task UpdatePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new UpdatePartyRelationshipCommandHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new UpdateContactRelationshipCommandHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             Substitute.For<IContactRepository>(),
             unitOfWork,
             Localizer(),
@@ -382,8 +382,8 @@ public sealed class ContactsMalformedIdTests
     public async Task DeletePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
-        var handler = new DeletePartyRelationshipCommandHandler(
-            Substitute.For<IPartyRelationshipRepository>(),
+        var handler = new DeleteContactRelationshipCommandHandler(
+            Substitute.For<IContactRelationshipRepository>(),
             unitOfWork,
             Localizer(),
             CurrentUserWithTenant()

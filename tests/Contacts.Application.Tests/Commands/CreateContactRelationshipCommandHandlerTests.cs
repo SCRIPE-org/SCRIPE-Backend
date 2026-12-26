@@ -13,17 +13,17 @@ namespace Contacts.Application.Tests.Commands;
 
 using Entity = Contacts.Domain.Entities.ContactRelationship;
 
-public sealed class CreatePartyRelationshipCommandHandlerTests
+public sealed class CreateContactRelationshipCommandHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly CreatePartyRelationshipCommandHandler _handler;
+    private readonly CreateContactRelationshipCommandHandler _handler;
 
-    public CreatePartyRelationshipCommandHandlerTests()
+    public CreateContactRelationshipCommandHandlerTests()
     {
         // Default: an authenticated caller has a tenant context, so existing tests below that
         // don't stub TenantId explicitly still exercise the tenant-scoped path rather than the
@@ -39,7 +39,7 @@ public sealed class CreatePartyRelationshipCommandHandlerTests
                 Id = callInfo.Arg<Guid>(),
                 TenantId = _currentUser.TenantId,
             });
-        _handler = new CreatePartyRelationshipCommandHandler(
+        _handler = new CreateContactRelationshipCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,

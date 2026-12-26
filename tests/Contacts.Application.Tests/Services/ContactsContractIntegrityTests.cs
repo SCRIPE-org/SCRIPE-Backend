@@ -9,12 +9,12 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Services;
 
-public class PartyKernelContractIntegrityTests
+public class ContactsContractIntegrityTests
 {
     private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
     private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
-    private readonly IPartyRelationshipRepository _relationships =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _relationships =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactPointRepository _contactPoints =
         Substitute.For<IContactPointRepository>();
     private readonly IPartyPersonCreateReceiptRepository _receipts =
@@ -23,7 +23,7 @@ public class PartyKernelContractIntegrityTests
 
     private readonly ContactsContract _sut;
 
-    public PartyKernelContractIntegrityTests()
+    public ContactsContractIntegrityTests()
     {
         _sut = new ContactsContract(
             _parties,

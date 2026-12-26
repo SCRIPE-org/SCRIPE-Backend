@@ -15,8 +15,8 @@ Canonical contact master-data domain entities, create-receipt primitives, ordina
 - **Enums (`./Enums/`)**:
   - `ContactType` (`Person = 0`, `Organization = 1`)
   - `PartyRoleType` (`Customer = 0` .. `AcademyOrganization = 5`), `ContactRelationshipType` (`Guardian = 0` .. `Partner = 8`), `ContactPointType` (`Email = 0` .. `Other = 3`), `MergeCandidateStatus` (`Pending = 0` .. `Merged = 3`)
-- **Interfaces (`./Interfaces/`)**: `IContactRepository`, `IPersonProfileRepository`, `IOrganizationProfileRepository`, `IPartyRoleRepository`, `IContactPointRepository`, `IPartyRelationshipRepository`, `IMergeCandidateRepository`, `IPartyPersonCreateReceiptRepository`, `IPartyOrganizationCreateReceiptRepository`, `IContactPointCreateReceiptRepository`
-- **Specifications (`./Specifications/`)**: `ContactSearchSpec`, `PersonProfileSearchSpec`, `OrganizationProfileSearchSpec`, `PartyRoleSearchSpec`, `ContactPointSearchSpec`, `PartyRelationshipSearchSpec`, `MergeCandidateSearchSpec`
+- **Interfaces (`./Interfaces/`)**: `IContactRepository`, `IPersonProfileRepository`, `IOrganizationProfileRepository`, `IPartyRoleRepository`, `IContactPointRepository`, `IContactRelationshipRepository`, `IMergeCandidateRepository`, `IPartyPersonCreateReceiptRepository`, `IPartyOrganizationCreateReceiptRepository`, `IContactPointCreateReceiptRepository`
+- **Specifications (`./Specifications/`)**: `ContactSearchSpec`, `PersonProfileSearchSpec`, `OrganizationProfileSearchSpec`, `ContactRoleSearchSpec`, `ContactPointSearchSpec`, `ContactRelationshipSearchSpec`, `MergeCandidateSearchSpec`
 
 ## Invariants
 - **Typed Contact Specialization & Subtype ID Separation**: Every `Contact` declares a `ContactType` (`Person = 0` or `Organization = 1`) backed by its corresponding 1:0..1 typed profile (`PersonProfile` or `OrganizationProfile`) sharing the same `TenantId` via unique `ContactId`; subtype PKs (`PersonProfile.Id`, `OrganizationProfile.Id`) are never equated with canonical `Contact.Id`.

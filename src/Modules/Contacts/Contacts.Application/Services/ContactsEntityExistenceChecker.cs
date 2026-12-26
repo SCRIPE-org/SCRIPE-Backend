@@ -16,7 +16,7 @@ public sealed class ContactsEntityExistenceChecker(
     IPersonProfileRepository personProfiles,
     IOrganizationProfileRepository organizationProfiles,
     IPartyRoleRepository contactRoles,
-    IPartyRelationshipRepository contactRelationships,
+    IContactRelationshipRepository contactRelationships,
     IContactPointRepository contactPoints,
     IMergeCandidateRepository contactMergeCandidates
 ) : IEntityExistenceChecker

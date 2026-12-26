@@ -1,29 +1,29 @@
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Contacts.Application.DTOs;
 using Contacts.Application.Mapping;
 using Contacts.Domain.Interfaces;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Contacts.Application.Queries;
 
 /// <summary>
 /// Handler for GetPartyRelationshipsQuery
 /// </summary>
-public sealed class GetPartyRelationshipsQueryHandler
+public sealed class GetContactRelationshipsQueryHandler
     : IRequestHandler<
         GetPartyRelationshipsQuery,
         Result<PagedResult<PartyRelationshipListResponse>>
     >
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
-    public GetPartyRelationshipsQueryHandler(
-        IPartyRelationshipRepository repository,
+    public GetContactRelationshipsQueryHandler(
+        IContactRelationshipRepository repository,
         SecureIdMapper ids,
         ICurrentUser currentUser
     )

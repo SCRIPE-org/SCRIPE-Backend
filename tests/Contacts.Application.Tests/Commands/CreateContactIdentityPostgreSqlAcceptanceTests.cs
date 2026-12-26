@@ -14,7 +14,7 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
+public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
 {
     [PostgreSqlFact]
     public async Task Concurrent_person_and_organization_creates_persist_canonical_profiles_and_person_names_without_splitting()

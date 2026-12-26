@@ -1,18 +1,19 @@
 using AstraFlow.Mediator;
+using Contacts.Application.Commands;
+using Contacts.Domain.Enums;
 using Core.Application.Common;
 using Core.Application.Localization;
 using NSubstitute;
-using Contacts.Application.Commands;
-using Contacts.Domain.Enums;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class CreatePartyCommandHandlerTests
+public sealed class CreateContactCommandHandlerTests
 {
     private readonly ISender _sender = Substitute.For<ISender>();
     private readonly CreateContactCommandHandler _handler;
 
-    public CreatePartyCommandHandlerTests() => _handler = new CreateContactCommandHandler(_sender);
+    public CreateContactCommandHandlerTests() =>
+        _handler = new CreateContactCommandHandler(_sender);
 
     [Fact]
     public async Task LegacyPersonCreate_ForwardsToAtomicTypedCommand()

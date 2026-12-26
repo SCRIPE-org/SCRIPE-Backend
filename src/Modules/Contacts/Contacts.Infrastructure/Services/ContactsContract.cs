@@ -18,7 +18,7 @@ public sealed partial class ContactsContract : IContactsContract
 {
     private readonly IContactRepository _parties;
     private readonly IPersonProfileRepository _people;
-    private readonly IPartyRelationshipRepository _relationships;
+    private readonly IContactRelationshipRepository _relationships;
     private readonly IContactPointRepository _contactPoints;
     private readonly IPartyPersonCreateReceiptRepository _receipts;
     private readonly IContactsUnitOfWork _unitOfWork;
@@ -26,7 +26,7 @@ public sealed partial class ContactsContract : IContactsContract
     public ContactsContract(
         IContactRepository parties,
         IPersonProfileRepository people,
-        IPartyRelationshipRepository relationships,
+        IContactRelationshipRepository relationships,
         IContactPointRepository contactPoints,
         IPartyPersonCreateReceiptRepository receipts,
         IContactsUnitOfWork unitOfWork

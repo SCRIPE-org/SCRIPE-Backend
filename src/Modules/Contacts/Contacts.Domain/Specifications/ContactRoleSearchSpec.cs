@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Core.Domain.Abstractions;
 using Contacts.Domain.Entities;
 using Contacts.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Contacts.Domain.Specifications;
 
@@ -13,11 +13,11 @@ namespace Contacts.Domain.Specifications;
 /// translates to a provider-neutral <c>RoleType IN (...)</c> predicate.
 /// An unmatched term yields no results.
 /// </summary>
-public sealed class PartyRoleSearchSpec : Specification<ContactRole>
+public sealed class ContactRoleSearchSpec : Specification<ContactRole>
 {
     private readonly List<PartyRoleType> _matchedTypes;
 
-    public PartyRoleSearchSpec(string search)
+    public ContactRoleSearchSpec(string search)
     {
         var term = (search ?? string.Empty).Trim().ToLowerInvariant();
         _matchedTypes = Enum.GetValues<PartyRoleType>()

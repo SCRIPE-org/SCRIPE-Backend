@@ -169,14 +169,14 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
         }
 
         await using var queryContext = database.CreateContext(tenantId);
-        var roleRepository = new PartyRoleRepository(queryContext);
+        var roleRepository = new ContactRoleRepository(queryContext);
         var (roles, roleCount) = await roleRepository.GetPagedAsync(1, 20);
         Assert.Equal(1, roleCount);
         Assert.Equal(activeRoleId, Assert.Single(roles).Id);
         Assert.NotNull(await roleRepository.GetByIdAsync(activeRoleId));
         Assert.Null(await roleRepository.GetByIdAsync(deletedRoleId));
 
-        var relationshipRepository = new PartyRelationshipRepository(queryContext);
+        var relationshipRepository = new ContactRelationshipRepository(queryContext);
         var (relationships, relationshipCount) = await relationshipRepository.GetPagedAsync(
             tenantId,
             1,

@@ -13,11 +13,11 @@ namespace Contacts.Domain.Specifications;
 /// matching enum values, which EF Core translates to a provider-neutral
 /// <c>RelationshipType IN (...)</c> predicate. An unmatched term yields no results.
 /// </summary>
-public sealed class PartyRelationshipSearchSpec : Specification<ContactRelationship>
+public sealed class ContactRelationshipSearchSpec : Specification<ContactRelationship>
 {
     private readonly List<ContactRelationshipType> _matchedTypes;
 
-    public PartyRelationshipSearchSpec(string search)
+    public ContactRelationshipSearchSpec(string search)
     {
         var term = (search ?? string.Empty).Trim().ToLowerInvariant();
         _matchedTypes = Enum.GetValues<ContactRelationshipType>()

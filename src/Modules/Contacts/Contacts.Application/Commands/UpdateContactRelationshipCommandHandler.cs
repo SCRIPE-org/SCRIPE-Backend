@@ -11,17 +11,17 @@ namespace Contacts.Application.Commands;
 /// <summary>
 /// Handler for UpdatePartyRelationshipCommand
 /// </summary>
-public sealed class UpdatePartyRelationshipCommandHandler
+public sealed class UpdateContactRelationshipCommandHandler
     : IRequestHandler<UpdatePartyRelationshipCommand, Result>
 {
-    private readonly IPartyRelationshipRepository _repository;
+    private readonly IContactRelationshipRepository _repository;
     private readonly IContactRepository _partyRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
-    public UpdatePartyRelationshipCommandHandler(
-        IPartyRelationshipRepository repository,
+    public UpdateContactRelationshipCommandHandler(
+        IContactRelationshipRepository repository,
         IContactRepository partyRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,

@@ -22,16 +22,16 @@ using Entity = Contacts.Domain.Entities.ContactRelationship;
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>).
 ///
 /// Unlike a test that mocks <c>next</c> and never touches a real handler, every test here wires
-/// the real behavior in front of the real <see cref="UpdatePartyRelationshipCommandHandler.Handle"/>
+/// the real behavior in front of the real <see cref="UpdateContactRelationshipCommandHandler.Handle"/>
 /// as the pipeline's <c>next</c> delegate. Only <see cref="IRestrictedFieldsResolver"/> is mocked
 /// beyond the handler's own infra dependencies -- so a rejection here means the handler genuinely
 /// never ran and the entity's <c>RelationshipType</c> genuinely never changed, not merely that
 /// some layer returned an error.
 /// </summary>
-public sealed class UpdatePartyRelationshipFieldRestrictionTests
+public sealed class UpdateContactRelationshipFieldRestrictionTests
 {
-    private readonly IPartyRelationshipRepository _repository =
-        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactRelationshipRepository _repository =
+        Substitute.For<IContactRelationshipRepository>();
     private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -39,7 +39,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
-    private readonly UpdatePartyRelationshipCommandHandler _handler;
+    private readonly UpdateContactRelationshipCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<
         UpdatePartyRelationshipCommand,
         Result
@@ -51,7 +51,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
     private readonly Guid _targetPartyId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
-    public UpdatePartyRelationshipFieldRestrictionTests()
+    public UpdateContactRelationshipFieldRestrictionTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
         _l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -76,7 +76,7 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
             .GetByIdAsync(_targetPartyId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = _targetPartyId, TenantId = _tenantId });
 
-        _handler = new UpdatePartyRelationshipCommandHandler(
+        _handler = new UpdateContactRelationshipCommandHandler(
             _repository,
             _partyRepository,
             _unitOfWork,
