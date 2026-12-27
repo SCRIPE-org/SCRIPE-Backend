@@ -3,6 +3,7 @@ using System.Text.Json;
 using API.Middleware;
 using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Http;
+using TestCommon.Authorization;
 using Xunit;
 
 namespace API.UnitTests.Middleware;
@@ -60,9 +61,9 @@ public sealed class MustChangePasswordMiddlewareTests
     }
 
     [Theory]
-    [InlineData("POST", "/api/v1/auth/user/refresh")]
-    [InlineData("POST", "/api/auth/user/logout")]
-    [InlineData("GET", "/api/v1/auth/user/password-policy")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/refresh")]
+    [InlineData("POST", "/api/auth/" + RetiredIdentityContract.PrincipalType + "/logout")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/password-policy")]
     [InlineData("GET", "/api/v1/auth/customer-account/principal")]
     [InlineData("PUT", "/api/v1/customer-accounts/current")]
     [InlineData("DELETE", "/api/v1/customer-accounts/current")]

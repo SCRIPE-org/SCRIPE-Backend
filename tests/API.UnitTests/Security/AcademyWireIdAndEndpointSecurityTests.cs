@@ -1550,7 +1550,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             );
         }
 
-        // Authenticated non-user -> 403
+        // Authenticated customer account -> 403
         using (
             var nonUserReq = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
@@ -2590,7 +2590,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             {
                 (true, true) => "user",
                 (true, false) => "platform-user",
-                _ => "user",
+                _ => "customer_account",
             };
             req.Headers.TryAddWithoutValidation(TestHeaderAuthHandler.HeaderName, mode);
             return req;

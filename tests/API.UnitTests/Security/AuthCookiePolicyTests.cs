@@ -312,12 +312,16 @@ public sealed class AuthCookiePolicyTests
         );
         var deleteCookies = lockdownContext.Response.Headers.SetCookie.ToArray();
         var deleteRefresh = FindCookieHeader(deleteCookies, branding.Value.RefreshTokenCookie);
-        var deleteUserRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
+        var deleteUserRefresh = FindCookieHeader(deleteCookies, "scr.user.refresh");
+        var retiredRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
+        var retiredAccess = FindCookieHeader(deleteCookies, "scr.admin.access");
         var deleteSudo = FindCookieHeader(deleteCookies, SudoCookieName);
 
         AssertCookieSecurityAttributes(setSudo, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteRefresh, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteUserRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(retiredRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(retiredAccess, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteSudo, expectCrossSiteSecure);
     }
 
