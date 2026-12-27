@@ -13,20 +13,20 @@ using Microsoft.Extensions.Primitives;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// In-memory cache for admin permissions.
+/// In-memory cache for user permissions.
 /// Replaces storing permissions/roles/restricted_fields/permission_scopes in JWT claims.
 ///
 /// Cache lifecycle:
 /// - PRIMED on login, token refresh, impersonation (via <see cref="PrimeCache"/>)
-/// - INVALIDATED on role/permission changes (via <see cref="InvalidateAdmin"/> / <see cref="InvalidateByRole"/>)
+/// - INVALIDATED on role/permission changes (via <see cref="InvalidateUser"/> / <see cref="InvalidateByRole"/>)
 /// - AUTO-EXPIRES after 10 minutes (sliding) / 30 minutes (absolute)
 /// - CACHE MISS loads from DB via <see cref="IUserRepository"/> and <see cref="IUserSecurityService"/>
 /// </summary>
-public sealed partial class AdminPermissionCache : IAdminPermissionCache
+public sealed partial class UserPermissionCache : IUserPermissionCache
 {
     private readonly IMemoryCache _cache;
     private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<AdminPermissionCache> _logger;
+    private readonly ILogger<UserPermissionCache> _logger;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly IDistributedCache? _distributedCache;
 
@@ -39,41 +39,41 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
     private const string DefaultTenantKey = "catalog:default_active_tenant_id";
 
-    private static string PermissionsKey(Guid adminId) => $"admin:{adminId}:permissions";
+    private static string PermissionsKey(Guid userId) => $"user:{userId}:permissions";
 
-    private static string RolesKey(Guid adminId) => $"admin:{adminId}:roles";
+    private static string RolesKey(Guid userId) => $"user:{userId}:roles";
 
-    private static string RestrictedFieldsKey(Guid adminId) => $"admin:{adminId}:restricted_fields";
+    private static string RestrictedFieldsKey(Guid userId) => $"user:{userId}:restricted_fields";
 
-    private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
+    private static string PermissionScopesKey(Guid userId) => $"user:{userId}:permission_scopes";
 
-    private static string PermissionRecordScopesKey(Guid adminId) =>
-        $"admin:{adminId}:permission_record_scopes";
+    private static string PermissionRecordScopesKey(Guid userId) =>
+        $"user:{userId}:permission_record_scopes";
 
-    private static string BoundGrantsKey(Guid adminId) => $"admin:{adminId}:bound_grants";
+    private static string BoundGrantsKey(Guid userId) => $"user:{userId}:bound_grants";
 
-    private static string LocalAdminEpochKey(Guid adminId) => $"admin:{adminId}:epoch";
+    private static string LocalUserEpochKey(Guid userId) => $"user:{userId}:epoch";
 
     private const string DistributedGlobalEpochKey = "identity:perm:epoch:global";
 
-    private static string DistributedAdminEpochKey(Guid adminId) =>
-        $"identity:perm:epoch:admin:{adminId}";
+    private static string DistributedUserEpochKey(Guid userId) =>
+        $"identity:perm:epoch:user:{userId}";
 
-    private static string IsSystemProtectedKey(Guid adminId) =>
-        $"admin:{adminId}:is_system_protected";
+    private static string IsSystemProtectedKey(Guid userId) =>
+        $"user:{userId}:is_system_protected";
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminPermissionCache"/> class.
+    /// Initializes a new instance of the <see cref="UserPermissionCache"/> class.
     /// </summary>
     /// <param name="cache">In-memory cache store.</param>
     /// <param name="serviceProvider">Root service provider used to open scopes on cache misses.</param>
     /// <param name="logger">Structured diagnostic logger.</param>
     /// <param name="auditHubSubscriptions">Optional SignalR subscription revocation registry.</param>
     /// <param name="distributedCache">Optional distributed cache used to propagate invalidation epochs across API instances.</param>
-    public AdminPermissionCache(
+    public UserPermissionCache(
         IMemoryCache cache,
         IServiceProvider serviceProvider,
-        ILogger<AdminPermissionCache> logger,
+        ILogger<UserPermissionCache> logger,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         IDistributedCache? distributedCache = null
     )
@@ -87,22 +87,22 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     /// <inheritdoc />
     public async Task<HashSet<string>> GetPermissionsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         if (
-            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? cached)
+            _cache.TryGetValue(PermissionsKey(userId), out HashSet<string>? cached)
             && cached != null
         )
             return cached;
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
         return
-            _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? loaded)
+            _cache.TryGetValue(PermissionsKey(userId), out HashSet<string>? loaded)
             && loaded != null
             ? loaded
             : [];
@@ -110,22 +110,22 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetRolesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         if (
-            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? cached)
+            _cache.TryGetValue(RolesKey(userId), out IReadOnlyList<string>? cached)
             && cached != null
         )
             return cached;
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
         return
-            _cache.TryGetValue(RolesKey(adminId), out IReadOnlyList<string>? loaded)
+            _cache.TryGetValue(RolesKey(userId), out IReadOnlyList<string>? loaded)
             && loaded != null
             ? loaded
             : [];
@@ -133,27 +133,27 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         ct.ThrowIfCancellationRequested();
-        if (CachedRestrictedFields(adminId) is { } cached)
+        if (CachedRestrictedFields(userId) is { } cached)
             return cached;
 
-        await LoadAndCacheAsync(adminId, ct, requireRestrictedFields: true);
+        await LoadAndCacheAsync(userId, ct, requireRestrictedFields: true);
 
         // An empty map is an authoritative policy. Missing data after a refill is not.
-        return CachedRestrictedFields(adminId)
+        return CachedRestrictedFields(userId)
             ?? throw new ServiceUnavailableException("Field restriction policy is unavailable.");
     }
 
-    private IReadOnlyDictionary<string, List<string>>? CachedRestrictedFields(Guid adminId)
+    private IReadOnlyDictionary<string, List<string>>? CachedRestrictedFields(Guid userId)
     {
         _cache.TryGetValue(
-            RestrictedFieldsKey(adminId),
+            RestrictedFieldsKey(userId),
             out IReadOnlyDictionary<string, List<string>>? fields
         );
         return fields;
@@ -161,15 +161,15 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         if (
             _cache.TryGetValue(
-                PermissionScopesKey(adminId),
+                PermissionScopesKey(userId),
                 out IReadOnlyDictionary<string, string>? cached
             )
             && cached != null
@@ -178,11 +178,11 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
             return cached;
         }
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
         return
             _cache.TryGetValue(
-                PermissionScopesKey(adminId),
+                PermissionScopesKey(userId),
                 out IReadOnlyDictionary<string, string>? loaded
             )
             && loaded != null
@@ -191,19 +191,19 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     }
 
     /// <inheritdoc />
-    public async Task<bool> GetIsSystemProtectedAdminAsync(
-        Guid adminId,
+    public async Task<bool> GetIsSystemProtectedUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
-        if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool cached))
+        if (_cache.TryGetValue(IsSystemProtectedKey(userId), out bool cached))
             return cached;
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
-        return _cache.TryGetValue(IsSystemProtectedKey(adminId), out bool loaded) && loaded;
+        return _cache.TryGetValue(IsSystemProtectedKey(userId), out bool loaded) && loaded;
     }
 
     /// <inheritdoc />

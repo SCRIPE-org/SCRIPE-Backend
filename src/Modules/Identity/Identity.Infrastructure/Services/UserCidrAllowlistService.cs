@@ -11,7 +11,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Cached runtime evaluator for <see cref="Identity.Domain.Entities.AdminSecurityProfile.AllowedCidrsJson"/>.
+/// Cached runtime evaluator for <see cref="Identity.Domain.Entities.UserSecurityProfile.AllowedCidrsJson"/>.
 /// Used globally across all backend modules by <c>TrustedCidrEnforcementMiddleware</c>.
 /// </summary>
 public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
@@ -33,11 +33,11 @@ public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
         _rlsElevation = rlsElevation;
     }
 
-    private static string CacheKey(Guid adminId) => $"admin:{adminId}:trusted_cidrs";
+    private static string CacheKey(Guid userId) => $"user:{userId}:trusted_cidrs";
 
     /// <inheritdoc />
     public async Task<(bool Allowed, string? Reason)> EvaluateAsync(
-        Guid adminId,
+        Guid userId,
         string? clientIpAddress,
         CancellationToken ct = default
     )
@@ -48,7 +48,7 @@ public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
         if (IPAddress.IsLoopback(clientIp))
             return (true, null);
 
-        var cidrs = await GetCachedCidrsAsync(adminId, ct);
+        var cidrs = await GetCachedCidrsAsync(userId, ct);
         if (CidrAllowlistMatcher.IsUnrestricted(cidrs))
             return (true, null);
 
@@ -62,20 +62,20 @@ public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
     }
 
     /// <inheritdoc />
-    public void Invalidate(Guid adminId) => _cache.Remove(CacheKey(adminId));
+    public void Invalidate(Guid userId) => _cache.Remove(CacheKey(userId));
 
     private async Task<IReadOnlyList<string>> GetCachedCidrsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct
     )
     {
-        var key = CacheKey(adminId);
+        var key = CacheKey(userId);
         if (_cache.TryGetValue(key, out IReadOnlyList<string>? cached) && cached is not null)
             return cached;
 
         // TrustedCidrEnforcementMiddleware runs during request security validation (including
         // switched X-Tenant-Context drill-downs). Without IdentityResolution elevation, RLS could
-        // hide the admin's security profile and return null, which IsUnrestricted() would cache as
+        // hide the user's security profile and return null, which IsUnrestricted() would cache as
         // unrestricted for 5 minutes (fail-open).
         using var rlsScope =
             _rlsElevation?.Begin(
@@ -90,7 +90,7 @@ public sealed class UserCidrAllowlistService : IUserCidrAllowlistEvaluator
         var rawJson = await _db
             .UserSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && !p.IsDeleted)
             .Select(p => p.AllowedCidrsJson)
             .FirstOrDefaultAsync(ct);
 

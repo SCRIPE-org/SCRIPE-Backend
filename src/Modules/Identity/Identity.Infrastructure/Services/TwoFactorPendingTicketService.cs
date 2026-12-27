@@ -26,7 +26,7 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
 
     /// <inheritdoc />
     public async Task<string> IssueAsync(
-        Guid adminId,
+        Guid userId,
         string source,
         bool staySignedIn = false,
         CancellationToken ct = default
@@ -35,7 +35,7 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
         var token = OpaqueTokenHelper.NewToken();
         await _cache.SetAsync(
             KeyPrefix + OpaqueTokenHelper.Hash(token),
-            new TwoFactorPendingTicket(adminId, source, staySignedIn, 0),
+            new TwoFactorPendingTicket(userId, source, staySignedIn, 0),
             Ttl,
             ct
         );

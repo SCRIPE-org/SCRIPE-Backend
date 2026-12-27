@@ -6,16 +6,16 @@ using Microsoft.Extensions.Primitives;
 
 namespace Identity.Infrastructure.Services;
 
-public sealed partial class AdminPermissionCache
+public sealed partial class UserPermissionCache
 {
     private static readonly ConcurrentDictionary<Guid, DateTime> PendingDelegationBoundaries =
         new();
 
-    internal static void RecordDelegationBoundary(Guid adminId, DateTime? boundaryUtc)
+    internal static void RecordDelegationBoundary(Guid userId, DateTime? boundaryUtc)
     {
         if (boundaryUtc is DateTime b && b > DateTime.UtcNow)
         {
-            PendingDelegationBoundaries.AddOrUpdate(adminId, b, (_, existing) =>
+            PendingDelegationBoundaries.AddOrUpdate(userId, b, (_, existing) =>
                 b < existing ? b : existing
             );
         }
@@ -50,16 +50,16 @@ public sealed partial class AdminPermissionCache
         return options;
     }
 
-    private void EvictLocalAdminEntries(Guid adminId)
+    private void EvictLocalUserEntries(Guid userId)
     {
-        _cache.Remove(PermissionsKey(adminId));
-        _cache.Remove(RolesKey(adminId));
-        _cache.Remove(RestrictedFieldsKey(adminId));
-        _cache.Remove(PermissionScopesKey(adminId));
-        _cache.Remove(PermissionRecordScopesKey(adminId));
-        _cache.Remove(BoundGrantsKey(adminId));
-        _cache.Remove(IsSystemProtectedKey(adminId));
-        _cache.Remove(LocalAdminEpochKey(adminId));
+        _cache.Remove(PermissionsKey(userId));
+        _cache.Remove(RolesKey(userId));
+        _cache.Remove(RestrictedFieldsKey(userId));
+        _cache.Remove(PermissionScopesKey(userId));
+        _cache.Remove(PermissionRecordScopesKey(userId));
+        _cache.Remove(BoundGrantsKey(userId));
+        _cache.Remove(IsSystemProtectedKey(userId));
+        _cache.Remove(LocalUserEpochKey(userId));
     }
 
     private void EvictLocalAllEntries()
@@ -72,7 +72,7 @@ public sealed partial class AdminPermissionCache
         }
     }
 
-    private void PublishDistributedAdminEpoch(Guid adminId)
+    private void PublishDistributedUserEpoch(Guid userId)
     {
         if (_distributedCache is null)
             return;
@@ -81,18 +81,18 @@ public sealed partial class AdminPermissionCache
         {
             var epoch = Guid.NewGuid().ToString("N");
             _distributedCache.SetString(
-                DistributedAdminEpochKey(adminId),
+                DistributedUserEpochKey(userId),
                 epoch,
                 new DistributedCacheEntryOptions
                 {
                     AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(35),
                 }
             );
-            _cache.Set(LocalAdminEpochKey(adminId), epoch, CreateCacheOptions());
+            _cache.Set(LocalUserEpochKey(userId), epoch, CreateCacheOptions());
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Distributed admin epoch publish skipped for {AdminId}", adminId);
+            _logger.LogDebug(ex, "Distributed user epoch publish skipped for {UserId}", userId);
         }
     }
 
@@ -120,19 +120,19 @@ public sealed partial class AdminPermissionCache
         }
     }
 
-    private async Task EnsureDistributedEpochFreshAsync(Guid adminId, CancellationToken ct)
+    private async Task EnsureDistributedEpochFreshAsync(Guid userId, CancellationToken ct)
     {
         if (_distributedCache is null)
             return;
 
         var nowTicks = Environment.TickCount64;
-        var lastCheck = _lastEpochCheckTicks.GetOrAdd(adminId, 0);
+        var lastCheck = _lastEpochCheckTicks.GetOrAdd(userId, 0);
         if (nowTicks - lastCheck < 1000)
         {
             return;
         }
 
-        _lastEpochCheckTicks[adminId] = nowTicks;
+        _lastEpochCheckTicks[userId] = nowTicks;
 
         try
         {
@@ -149,23 +149,23 @@ public sealed partial class AdminPermissionCache
                 _localGlobalEpoch = remoteGlobalEpoch;
             }
 
-            var remoteAdminEpoch = await _distributedCache.GetStringAsync(
-                DistributedAdminEpochKey(adminId),
+            var remoteUserEpoch = await _distributedCache.GetStringAsync(
+                DistributedUserEpochKey(userId),
                 ct
             );
-            if (!string.IsNullOrEmpty(remoteAdminEpoch))
+            if (!string.IsNullOrEmpty(remoteUserEpoch))
             {
-                var localAdminEpoch = _cache.Get<string>(LocalAdminEpochKey(adminId));
-                if (!string.Equals(remoteAdminEpoch, localAdminEpoch, StringComparison.Ordinal))
+                var localUserEpoch = _cache.Get<string>(LocalUserEpochKey(userId));
+                if (!string.Equals(remoteUserEpoch, localUserEpoch, StringComparison.Ordinal))
                 {
-                    EvictLocalAdminEntries(adminId);
-                    _cache.Set(LocalAdminEpochKey(adminId), remoteAdminEpoch, CreateCacheOptions());
+                    EvictLocalUserEntries(userId);
+                    _cache.Set(LocalUserEpochKey(userId), remoteUserEpoch, CreateCacheOptions());
                 }
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Distributed epoch check skipped for admin {AdminId}", adminId);
+            _logger.LogDebug(ex, "Distributed epoch check skipped for user {UserId}", userId);
         }
     }
 }

@@ -4,21 +4,21 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Bound Grant and RecordScope cache read accessors for <see cref="AdminPermissionCache"/>.
+/// Bound Grant and RecordScope cache read accessors for <see cref="UserPermissionCache"/>.
 /// </summary>
-public partial class AdminPermissionCache
+public partial class UserPermissionCache
 {
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> GetPermissionRecordScopesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         if (
             _cache.TryGetValue(
-                PermissionRecordScopesKey(adminId),
+                PermissionRecordScopesKey(userId),
                 out IReadOnlyDictionary<string, string>? cached
             )
             && cached != null
@@ -27,11 +27,11 @@ public partial class AdminPermissionCache
             return cached;
         }
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
         return
             _cache.TryGetValue(
-                PermissionRecordScopesKey(adminId),
+                PermissionRecordScopesKey(userId),
                 out IReadOnlyDictionary<string, string>? loaded
             )
             && loaded != null
@@ -41,24 +41,24 @@ public partial class AdminPermissionCache
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<BoundGrant>> GetBoundGrantsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        await EnsureDistributedEpochFreshAsync(adminId, ct);
+        await EnsureDistributedEpochFreshAsync(userId, ct);
 
         if (
-            _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? cached)
+            _cache.TryGetValue(BoundGrantsKey(userId), out IReadOnlyList<BoundGrant>? cached)
             && cached != null
         )
         {
             return cached;
         }
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(userId, ct);
 
         return
-            _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? loaded)
+            _cache.TryGetValue(BoundGrantsKey(userId), out IReadOnlyList<BoundGrant>? loaded)
             && loaded != null
             ? loaded
             : Array.Empty<BoundGrant>();

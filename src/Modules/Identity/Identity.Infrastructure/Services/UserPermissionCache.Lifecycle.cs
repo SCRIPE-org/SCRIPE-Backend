@@ -13,22 +13,22 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Cache read probes, priming, invalidation, and background hydration for <see cref="AdminPermissionCache"/>.
+/// Cache read probes, priming, invalidation, and background hydration for <see cref="UserPermissionCache"/>.
 /// </summary>
-public sealed partial class AdminPermissionCache
+public sealed partial class UserPermissionCache
 {
     /// <inheritdoc />
-    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions) =>
-        _cache.TryGetValue(PermissionsKey(adminId), out permissions) && permissions != null;
+    public bool TryGetCachedPermissions(Guid userId, out HashSet<string>? permissions) =>
+        _cache.TryGetValue(PermissionsKey(userId), out permissions) && permissions != null;
 
     /// <inheritdoc />
-    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles) =>
-        _cache.TryGetValue(RolesKey(adminId), out roles) && roles != null;
+    public bool TryGetCachedRoles(Guid userId, out IReadOnlyList<string>? roles) =>
+        _cache.TryGetValue(RolesKey(userId), out roles) && roles != null;
 
     /// <inheritdoc />
-    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    public bool TryGetCachedIsSystemProtectedUser(Guid userId, out bool isSystemProtected)
     {
-        if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool? val) && val.HasValue)
+        if (_cache.TryGetValue(IsSystemProtectedKey(userId), out bool? val) && val.HasValue)
         {
             isSystemProtected = val.Value;
             return true;
@@ -44,83 +44,83 @@ public sealed partial class AdminPermissionCache
 
     /// <inheritdoc />
     public void PrimeCache(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     )
     {
-        PendingDelegationBoundaries.TryRemove(adminId, out var recordedBoundary);
+        PendingDelegationBoundaries.TryRemove(userId, out var recordedBoundary);
         PrimeCacheWithBoundary(
-            adminId,
+            userId,
             roles,
             permissions,
             restrictedFields,
             permissionScopes,
-            isSystemProtectedAdmin,
+            isSystemProtectedUser,
             recordedBoundary == default ? null : recordedBoundary
         );
     }
 
     /// <summary>
-    /// Primes the permission cache for an admin while clamping entry TTL to an upcoming
+    /// Primes the permission cache for a user while clamping entry TTL to an upcoming
     /// delegation or break-glass boundary timestamp.
     /// </summary>
     public void PrimeCacheWithBoundary(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
-        bool isSystemProtectedAdmin = false,
+        bool isSystemProtectedUser = false,
         DateTime? nearestDelegationBoundaryUtc = null
     )
     {
         var cacheOptions = CreateCacheOptions(nearestDelegationBoundaryUtc);
 
         _cache.Set(
-            PermissionsKey(adminId),
+            PermissionsKey(userId),
             new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase),
             cacheOptions
         );
-        _cache.Set(RolesKey(adminId), roles, cacheOptions);
+        _cache.Set(RolesKey(userId), roles, cacheOptions);
         _cache.Set(
-            RestrictedFieldsKey(adminId),
+            RestrictedFieldsKey(userId),
             restrictedFields ?? new Dictionary<string, List<string>>(),
             cacheOptions
         );
         _cache.Set(
-            PermissionScopesKey(adminId),
+            PermissionScopesKey(userId),
             permissionScopes ?? new Dictionary<string, string>(),
             cacheOptions
         );
-        _cache.Set(IsSystemProtectedKey(adminId), isSystemProtectedAdmin, cacheOptions);
+        _cache.Set(IsSystemProtectedKey(userId), isSystemProtectedUser, cacheOptions);
 
         // Always clear stale BoundGrants / PermissionRecordScopes when base cache is primed so
         // re-login, impersonation, or deactivation never inherits stale grants from an earlier snapshot.
         if (roles.Count == 0 && permissions.Count == 0)
         {
-            PrimeRecordScopesAndGrants(adminId, null, null, nearestDelegationBoundaryUtc);
+            PrimeRecordScopesAndGrants(userId, null, null, nearestDelegationBoundaryUtc);
         }
         else
         {
-            _cache.Remove(PermissionRecordScopesKey(adminId));
-            _cache.Remove(BoundGrantsKey(adminId));
+            _cache.Remove(PermissionRecordScopesKey(userId));
+            _cache.Remove(BoundGrantsKey(userId));
         }
 
         _logger.LogDebug(
-            "Primed permission cache for admin {AdminId} with {Count} permissions (SystemProtected={IsProtected})",
-            adminId,
+            "Primed permission cache for user {UserId} with {Count} permissions (SystemProtected={IsProtected})",
+            userId,
             permissions.Count,
-            isSystemProtectedAdmin
+            isSystemProtectedUser
         );
     }
 
     /// <inheritdoc />
     public void PrimeRecordScopesAndGrants(
-        Guid adminId,
+        Guid userId,
         IReadOnlyDictionary<string, string>? permissionRecordScopes,
         IReadOnlyList<BoundGrant>? boundGrants,
         DateTime? nearestDelegationBoundaryUtc = null
@@ -128,23 +128,23 @@ public sealed partial class AdminPermissionCache
     {
         var cacheOptions = CreateCacheOptions(nearestDelegationBoundaryUtc);
         _cache.Set(
-            PermissionRecordScopesKey(adminId),
+            PermissionRecordScopesKey(userId),
             permissionRecordScopes
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
             cacheOptions
         );
-        _cache.Set(BoundGrantsKey(adminId), boundGrants ?? Array.Empty<BoundGrant>(), cacheOptions);
+        _cache.Set(BoundGrantsKey(userId), boundGrants ?? Array.Empty<BoundGrant>(), cacheOptions);
     }
 
     /// <inheritdoc />
-    public void InvalidateAdmin(Guid adminId)
+    public void InvalidateUser(Guid userId)
     {
-        EvictLocalAdminEntries(adminId);
-        PublishDistributedAdminEpoch(adminId);
-        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
-        _auditHubSubscriptions?.RequestAdminRevocation(adminId);
+        EvictLocalUserEntries(userId);
+        PublishDistributedUserEpoch(userId);
+        PrincipalResponseCacheHelper.InvalidateUser(_cache, userId);
+        _auditHubSubscriptions?.RequestUserRevocation(userId);
 
-        _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
+        _logger.LogDebug("Invalidated permission cache for user {UserId}", userId);
     }
 
     /// <inheritdoc />
@@ -161,23 +161,23 @@ public sealed partial class AdminPermissionCache
         PublishDistributedGlobalEpoch();
         PrincipalResponseCacheHelper.InvalidateAll(_cache);
         _auditHubSubscriptions?.RequestAllRevocation();
-        _logger.LogInformation("Invalidated ALL admin permission cache entries");
+        _logger.LogInformation("Invalidated ALL user permission cache entries");
     }
 
     private async Task LoadAndCacheAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct,
         bool requireRestrictedFields = false
     )
     {
-        var singleflight = _loadLocks.GetOrAdd(adminId, _ => new SemaphoreSlim(1, 1));
+        var singleflight = _loadLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
         await singleflight.WaitAsync(ct);
         try
         {
             if (
-                _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? _)
-                && _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? _)
-                && (!requireRestrictedFields || CachedRestrictedFields(adminId) is not null)
+                _cache.TryGetValue(PermissionsKey(userId), out HashSet<string>? _)
+                && _cache.TryGetValue(BoundGrantsKey(userId), out IReadOnlyList<BoundGrant>? _)
+                && (!requireRestrictedFields || CachedRestrictedFields(userId) is not null)
             )
             {
                 return;
@@ -189,65 +189,65 @@ public sealed partial class AdminPermissionCache
                 .ServiceProvider.GetService<IRlsElevationScope>()
                 ?.Begin(
                     RlsElevationReason.IdentityResolution,
-                    "AdminPermissionCache.LoadAndCacheAsync"
+                    "UserPermissionCache.LoadAndCacheAsync"
                 )
                 ?? RlsElevationScope.BeginAmbient(
                     RlsElevationReason.IdentityResolution,
-                    "AdminPermissionCache.LoadAndCacheAsync"
+                    "UserPermissionCache.LoadAndCacheAsync"
                 );
-            var adminRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+            var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
             var securityService = scope.ServiceProvider.GetRequiredService<IUserSecurityService>();
 
-            var admin = await adminRepository.GetWithRolesAsync(adminId, ct);
-            if (admin == null)
+            var user = await userRepository.GetWithRolesAsync(userId, ct);
+            if (user == null)
             {
                 _logger.LogWarning(
-                    "Cache miss for admin {AdminId} — admin not found in DB",
-                    adminId
+                    "Cache miss for user {UserId} — user not found in DB",
+                    userId
                 );
-                PrimeCache(adminId, [], []);
+                PrimeCache(userId, [], []);
                 return;
             }
 
             var tenantInactive =
-                admin.TenantId.HasValue
+                user.TenantId.HasValue
                 && (
-                    admin.Tenant == null
-                    || !admin.Tenant.IsActive
-                    || admin.Tenant.IsSuspended
-                    || admin.Tenant.IsDeleted
+                    user.Tenant == null
+                    || !user.Tenant.IsActive
+                    || user.Tenant.IsSuspended
+                    || user.Tenant.IsDeleted
                 );
 
-            if (!admin.IsActive || admin.IsDeleted || tenantInactive)
+            if (!user.IsActive || user.IsDeleted || tenantInactive)
             {
                 _logger.LogWarning(
-                    "Cache miss for admin {AdminId} — admin or tenant is inactive/deleted, caching empty permissions",
-                    adminId
+                    "Cache miss for user {UserId} — user or tenant is inactive/deleted, caching empty permissions",
+                    userId
                 );
-                PrimeCache(adminId, [], []);
+                PrimeCache(userId, [], []);
                 return;
             }
 
-            var tokenData = securityService.ExtractTokenData(admin);
+            var tokenData = securityService.ExtractTokenData(user);
             PrimeCacheWithBoundary(
-                adminId,
+                userId,
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
                 tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin,
-                admin.NearestDelegationBoundaryUtc
+                tokenData.IsSystemProtectedUser,
+                user.NearestDelegationBoundaryUtc
             );
             PrimeRecordScopesAndGrants(
-                adminId,
+                userId,
                 tokenData.PermissionRecordScopes,
                 tokenData.BoundGrants,
-                admin.NearestDelegationBoundaryUtc
+                user.NearestDelegationBoundaryUtc
             );
 
             _logger.LogDebug(
-                "Cache miss resolved for admin {AdminId} — loaded {Count} permissions from DB",
-                adminId,
+                "Cache miss resolved for user {UserId} — loaded {Count} permissions from DB",
+                userId,
                 tokenData.Permissions.Count
             );
         }
@@ -257,7 +257,7 @@ public sealed partial class AdminPermissionCache
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to load permissions from DB for admin {AdminId}", adminId);
+            _logger.LogError(ex, "Failed to load permissions from DB for user {UserId}", userId);
         }
         finally
         {
