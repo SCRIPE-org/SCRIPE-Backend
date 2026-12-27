@@ -417,7 +417,7 @@ public class OrganizationBranchLookupProviderTests
     {
         // BusinessUnitId is a raw foreign key, not a label. CreatedBy and ModifiedBy are person ids
         // wearing a structure's clothes -- BranchResponse exposes the timestamps and deliberately not
-        // the actors -- so a picker over branches must not become a way to learn who useristers them.
+        // the actors -- so a picker over branches must not become a way to learn who manages them.
         var branch = MakeBranch("Main", "Africa/Cairo");
         branch.CreatedBy = Guid.NewGuid();
         branch.ModifiedBy = Guid.NewGuid();

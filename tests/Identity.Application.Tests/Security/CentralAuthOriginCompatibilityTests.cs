@@ -473,17 +473,16 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
 
-        // Consumers (Users) cannot authenticate or refresh from Workforce/Platform User origins
-        (
-            await evaluator.ValidateCustomerAccountLoginOriginAsync(
-                "https://admin.scripe.org",
-                TenantA,
-                "ahly"
-            )
-        )
-            .ErrorCodeOrNull()
-            .Should()
-            .Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        // Customer accounts cannot sign in or refresh sessions from operational portal origins.
+        var loginDenial = await evaluator.ValidateCustomerAccountLoginOriginAsync(
+            "https://admin.scripe.org",
+            TenantA,
+            "ahly"
+        );
+        loginDenial.ErrorCodeOrNull().Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        loginDenial!
+            .Message.Should()
+            .Be("Customer accounts cannot authenticate from the operational portal.");
         (
             await evaluator.ValidateCustomerAccountLoginOriginAsync(
                 "https://scripe.admin.scripe.org",
@@ -494,17 +493,16 @@ public sealed class CentralAuthOriginCompatibilityTests
             .ErrorCodeOrNull()
             .Should()
             .Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
-        (
-            await evaluator.ValidateRefreshOriginAsync(
-                "https://admin.scripe.org",
-                TenantA,
-                "ahly",
-                isOperationalUser: false
-            )
-        )
-            .ErrorCodeOrNull()
-            .Should()
-            .Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        var refreshDenial = await evaluator.ValidateRefreshOriginAsync(
+            "https://admin.scripe.org",
+            TenantA,
+            "ahly",
+            isOperationalUser: false
+        );
+        refreshDenial.ErrorCodeOrNull().Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        refreshDenial!
+            .Message.Should()
+            .Be("Customer accounts cannot authenticate from the operational portal.");
         (
             await evaluator.ValidateRefreshOriginAsync(
                 "https://auth.scripe.org",

@@ -374,7 +374,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         }
 
         // 2. Permitted? This is the whole point of routing a picker through here: the caller is held
-        //    to the TARGET's permission, not to the calling module's. Someone who may userister
+        //    to the TARGET's permission, not to the calling module's. Someone who may manage
         //    custom fields does not thereby get to enumerate staff -- nor to read one staff member's
         //    name through a reference they happen to hold.
         var permission = ScopePermissionFor(entityType);

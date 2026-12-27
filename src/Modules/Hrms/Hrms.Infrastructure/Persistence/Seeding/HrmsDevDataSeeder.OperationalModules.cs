@@ -85,7 +85,7 @@ public partial class HrmsDevDataSeeder
                 Idx: 4,
                 Code: "HR-SPEC",
                 Title: "HR & People Operations Lead",
-                Desc: "Useristers contracts, attendance governance, leaves, and payroll coordination."
+                Desc: "Manages contracts, attendance policies, leave, and payroll coordination."
             ),
             (
                 Idx: 5,

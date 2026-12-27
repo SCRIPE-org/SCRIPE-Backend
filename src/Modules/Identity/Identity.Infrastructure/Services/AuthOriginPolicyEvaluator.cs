@@ -253,7 +253,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
                     requestOrigin,
                     principalTenantId,
                     "CROSS_TENANT_ORIGIN_FORBIDDEN",
-                    "Consumer principals cannot authenticate from a useristrative portal origin.",
+                    "Customer accounts cannot authenticate from the operational portal.",
                     ct
                 );
             }
