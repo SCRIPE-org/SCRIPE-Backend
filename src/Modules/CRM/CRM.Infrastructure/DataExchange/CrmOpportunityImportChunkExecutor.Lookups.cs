@@ -226,7 +226,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         return map;
     }
 
-    private static async Task<Dictionary<Guid, CrmAccountPartyRef>> LoadAccountMapAsync(
+    private static async Task<Dictionary<Guid, CrmAccountContactRef>> LoadAccountMapAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
@@ -238,12 +238,12 @@ internal static partial class CrmOpportunityImportChunkExecutor
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToList();
-        var map = new Dictionary<Guid, CrmAccountPartyRef>();
+        var map = new Dictionary<Guid, CrmAccountContactRef>();
         foreach (var chunk in accIds.Chunk(200))
         {
             foreach (
                 var a in await db
-                    .AccountPartyRefs.AsNoTracking()
+                    .AccountContactRefs.AsNoTracking()
                     .Where(a =>
                         !a.IsDeleted && a.TenantId == context.TenantId && chunk.Contains(a.Id)
                     )

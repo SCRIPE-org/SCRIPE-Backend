@@ -10,13 +10,13 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Party-backed Account and Contact lookup search queries for <see cref="CrmEntityLookupSearchHandler"/>.
+/// Contact-backed Account and Contact lookup search queries for <see cref="CrmEntityLookupSearchHandler"/>.
 /// </summary>
 internal static partial class CrmEntityLookupSearchHandler
 {
     private static async Task<PagedResult<EntityLookupRow>> SearchAccountsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -38,7 +38,7 @@ internal static partial class CrmEntityLookupSearchHandler
         var canSearchTier = !fls.Contains("CommercialTierCode");
 
         var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-            db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            db.AccountContactRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
             scope,
             CrmGrantEntityType.Account,
             currentUser,
@@ -53,10 +53,10 @@ internal static partial class CrmEntityLookupSearchHandler
             if (!canSearchName && !canSearchEmail && !canSearchPhone && !canSearchTier)
                 return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
-            IReadOnlyList<Guid>? partyIds = null;
+            IReadOnlyList<Guid>? canonicalContactIds = null;
             if (canSearchName || canSearchEmail || canSearchPhone)
             {
-                partyIds = await partyReadService.SearchContactIdsAsync(
+                canonicalContactIds = await contactReadService.SearchContactIdsAsync(
                     search,
                     "Organization",
                     canSearchName,
@@ -65,20 +65,20 @@ internal static partial class CrmEntityLookupSearchHandler
                     2000,
                     ct
                 );
-                if (partyIds is null && canSearchName)
+                if (canonicalContactIds is null && canSearchName)
                 {
-                    var candidates = await partyReadService.FindCandidateContactsAsync(
+                    var candidates = await contactReadService.FindCandidateContactsAsync(
                         search,
                         CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail,
                         ct
                     );
-                    partyIds = candidates.Select(c => c.ContactId).ToList();
+                    canonicalContactIds = candidates.Select(c => c.ContactId).ToList();
                 }
             }
 
-            var idList = partyIds ?? Array.Empty<Guid>();
+            var idList = canonicalContactIds ?? Array.Empty<Guid>();
             q = q.Where(x =>
-                idList.Contains(x.PartyId)
+                idList.Contains(x.CanonicalContactId)
                 || (
                     canSearchTier
                     && x.CommercialTierCode != null
@@ -92,16 +92,16 @@ internal static partial class CrmEntityLookupSearchHandler
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-        var summaries = await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-            partyReadService,
-            raw.Select(a => a.PartyId),
+        var summaries = await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+            contactReadService,
+            raw.Select(a => a.CanonicalContactId),
             ct
         );
 
         var rows = new List<EntityLookupRow>(raw.Count);
         foreach (var acc in raw)
         {
-            summaries.TryGetValue(acc.PartyId, out var summary);
+            summaries.TryGetValue(acc.CanonicalContactId, out var summary);
             var label = canSearchName
                 ? (
                     summary?.LegalNameEn
@@ -126,7 +126,7 @@ internal static partial class CrmEntityLookupSearchHandler
 
     private static async Task<PagedResult<EntityLookupRow>> SearchContactsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -147,7 +147,7 @@ internal static partial class CrmEntityLookupSearchHandler
         var canSearchJobTitle = !fls.Contains("JobTitleSnapshot");
 
         var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-            db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            db.PersonContactRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
             scope,
             CrmGrantEntityType.Contact,
             currentUser,
@@ -162,10 +162,10 @@ internal static partial class CrmEntityLookupSearchHandler
             if (!canSearchName && !canSearchEmail && !canSearchPhone && !canSearchJobTitle)
                 return PagedResult<EntityLookupRow>.Empty(page, pageSize);
 
-            IReadOnlyList<Guid>? partyIds = null;
+            IReadOnlyList<Guid>? canonicalContactIds = null;
             if (canSearchName || canSearchEmail || canSearchPhone)
             {
-                partyIds = await partyReadService.SearchContactIdsAsync(
+                canonicalContactIds = await contactReadService.SearchContactIdsAsync(
                     search,
                     "Person",
                     canSearchName,
@@ -174,20 +174,20 @@ internal static partial class CrmEntityLookupSearchHandler
                     2000,
                     ct
                 );
-                if (partyIds is null && canSearchName)
+                if (canonicalContactIds is null && canSearchName)
                 {
-                    var candidates = await partyReadService.FindCandidateContactsAsync(
+                    var candidates = await contactReadService.FindCandidateContactsAsync(
                         search,
                         CrmContactDirectoryReadPurpose.ContactDirectoryAndDetail,
                         ct
                     );
-                    partyIds = candidates.Select(c => c.ContactId).ToList();
+                    canonicalContactIds = candidates.Select(c => c.ContactId).ToList();
                 }
             }
 
-            var idList = partyIds ?? Array.Empty<Guid>();
+            var idList = canonicalContactIds ?? Array.Empty<Guid>();
             q = q.Where(x =>
-                idList.Contains(x.PersonPartyId)
+                idList.Contains(x.PersonContactId)
                 || (
                     canSearchJobTitle
                     && x.JobTitleSnapshot != null
@@ -201,16 +201,16 @@ internal static partial class CrmEntityLookupSearchHandler
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-        var summaries = await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-            partyReadService,
-            raw.Select(c => c.PersonPartyId),
+        var summaries = await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+            contactReadService,
+            raw.Select(c => c.PersonContactId),
             ct
         );
 
         var rows = new List<EntityLookupRow>(raw.Count);
         foreach (var contact in raw)
         {
-            summaries.TryGetValue(contact.PersonPartyId, out var summary);
+            summaries.TryGetValue(contact.PersonContactId, out var summary);
             var label = canSearchName
                 ? (
                     summary?.LegalNameEn

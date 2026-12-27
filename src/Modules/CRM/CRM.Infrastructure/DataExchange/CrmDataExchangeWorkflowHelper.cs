@@ -22,7 +22,7 @@ public static class CrmDataExchangeWorkflowHelper
         CrmOpportunity existing,
         CrmPipeline oppPipeline,
         CrmPipelineStage targetStage,
-        Guid? effectivePartyId,
+        Guid? effectiveContactId,
         decimal? parsedAmount,
         DateTime? parsedCloseDate,
         ICurrentUser? currentUser
@@ -43,7 +43,7 @@ public static class CrmDataExchangeWorkflowHelper
         var hasOverride =
             currentUser is not null
             && (
-                currentUser.IsSystemProtectedAdmin
+                currentUser.IsSystemProtectedUser
                 || currentUser.HasPermission("crm.opportunities.stage.override")
             );
 
@@ -55,7 +55,7 @@ public static class CrmDataExchangeWorkflowHelper
             IsSystemOrApiTrigger: false,
             HasManagerApproval: hasOverride,
             AllActivitiesCompleted: true,
-            HasVerifiedParty: effectivePartyId.HasValue,
+            HasVerifiedContact: effectiveContactId.HasValue,
             HasActiveQuote: false,
             EstimatedAmount: parsedAmount ?? existing.EstimatedAmount,
             TargetCloseDate: parsedCloseDate ?? existing.TargetCloseDate,
@@ -127,13 +127,13 @@ public static class CrmDataExchangeWorkflowHelper
         var hasOverride =
             currentUser is not null
             && (
-                currentUser.IsSystemProtectedAdmin
+                currentUser.IsSystemProtectedUser
                 || currentUser.HasPermission("crm.opportunities.stage.override")
             );
-        var hasVerifiedParty =
-            existing.VerifiedPartyId.HasValue
-            || existing.OrganizationPartyId.HasValue
-            || existing.PersonPartyId.HasValue
+        var hasVerifiedContact =
+            existing.VerifiedContactId.HasValue
+            || existing.OrganizationContactId.HasValue
+            || existing.PersonContactId.HasValue
             || existing.AccountId.HasValue;
 
         var evalCtx = new WorkflowEvaluationContext(
@@ -144,7 +144,7 @@ public static class CrmDataExchangeWorkflowHelper
             IsSystemOrApiTrigger: false,
             HasManagerApproval: hasOverride,
             AllActivitiesCompleted: true,
-            HasVerifiedParty: hasVerifiedParty,
+            HasVerifiedContact: hasVerifiedContact,
             EstimatedAmount: parsedEstimatedValue ?? existing.EstimatedValue,
             ValidateInputProvided: true,
             UserPermissions: grantedPerms,
@@ -221,7 +221,7 @@ public static class CrmDataExchangeWorkflowHelper
 
         foreach (var perm in referencedPerms)
         {
-            if (currentUser.IsSystemProtectedAdmin || currentUser.HasPermission(perm))
+            if (currentUser.IsSystemProtectedUser || currentUser.HasPermission(perm))
             {
                 granted.Add(perm);
             }

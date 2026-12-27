@@ -23,7 +23,7 @@ internal static partial class CrmOpportunityImportUpsertHelper
         string effectiveTitle,
         Guid? accountId,
         Guid? leadId,
-        Guid? partyId,
+        Guid? canonicalContactId,
         DealKind? parsedDealKind,
         decimal? parsedAmount,
         string? currency,
@@ -112,14 +112,14 @@ internal static partial class CrmOpportunityImportUpsertHelper
             )
             ?.SortOrder;
 
-        if (stage.RequiresVerifiedParty(pipelineProposalSort) && !partyId.HasValue)
+        if (stage.RequiresVerifiedContact(pipelineProposalSort) && !canonicalContactId.HasValue)
             return new DataExchangeRowOutcome(
                 row.RowNumber,
                 false,
                 null,
                 false,
                 row.ExternalKey,
-                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                 "Account",
                 "A verified Account must be linked before Proposal or later pipeline stages (PD-1 gate)."
             );
@@ -133,7 +133,7 @@ internal static partial class CrmOpportunityImportUpsertHelper
             Title = effectiveTitle,
             LeadId = leadId,
             AccountId = accountId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             PipelineId = targetPipeline.Id,
             StageId = stage.Id,
             StageKey = stage.StageKey,

@@ -78,7 +78,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         {
             var title = CrmDataExchangeHelpers.GetValue(row.Values, "Title")?.Trim();
 
-            var (resolvedOk, accountId, leadId, partyId, lookupErr) =
+            var (resolvedOk, accountId, leadId, canonicalContactId, lookupErr) =
                 await TryResolveVisibleAccountAndLeadAsync(
                     row,
                     context,
@@ -244,7 +244,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
                     title!,
                     accountId,
                     leadId,
-                    partyId,
+                    canonicalContactId,
                     parsedDealKind,
                     parsedAmount,
                     currency,
@@ -268,7 +268,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
                     title,
                     accountId,
                     leadId,
-                    partyId,
+                    canonicalContactId,
                     parsedDealKind,
                     parsedAmount,
                     currency,
