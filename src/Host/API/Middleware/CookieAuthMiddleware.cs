@@ -54,12 +54,12 @@ public partial class CookieAuthMiddleware
     {
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
         var prefix = _options.AuthPathPrefix.ToLowerInvariant();
-        var isAdminChangePasswordRoute =
-            context.Request.Method == "POST" && IsAdminChangePasswordPath(path);
+        var isOperationalUserChangePasswordRoute =
+            context.Request.Method == "POST" && IsOperationalUserChangePasswordPath(path);
 
         if (
             context.Request.Method != "POST"
-            || (!path.StartsWith(prefix, StringComparison.Ordinal) && !isAdminChangePasswordRoute)
+            || (!path.StartsWith(prefix, StringComparison.Ordinal) && !isOperationalUserChangePasswordRoute)
         )
         {
             await _next(context);
@@ -79,8 +79,8 @@ public partial class CookieAuthMiddleware
             context.Items[RelayAuthenticatedContextKey] = true;
         }
 
-        var remainder = isAdminChangePasswordRoute ? "/change-password" : path[prefix.Length..];
-        var suffix = isAdminChangePasswordRoute ? "/change-password" : GetRouteSuffix(path, prefix);
+        var remainder = isOperationalUserChangePasswordRoute ? "/change-password" : path[prefix.Length..];
+        var suffix = isOperationalUserChangePasswordRoute ? "/change-password" : GetRouteSuffix(path, prefix);
 
         var shouldInjectCookie = MatchesRoute(remainder, suffix, _options.CookieReadSuffixes);
         var shouldInterceptResponse = MatchesRoute(
@@ -264,15 +264,15 @@ public partial class CookieAuthMiddleware
         }
     }
 
-    private static bool IsAdminChangePasswordPath(string path) =>
-        AdminChangePasswordPathRegex().IsMatch(path);
+    private static bool IsOperationalUserChangePasswordPath(string path) =>
+        UserChangePasswordPathRegex().IsMatch(path);
 
     [GeneratedRegex(
         @"^/api/(?:v\d+/)?users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
-    private static partial Regex AdminChangePasswordPathRegex();
+    private static partial Regex UserChangePasswordPathRegex();
 
     private static async Task<bool> ResponseContainsErrorCodeAsync(
         MemoryStream stream,

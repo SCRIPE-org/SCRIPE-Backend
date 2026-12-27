@@ -50,30 +50,30 @@ public class TenantContextMiddleware
         // (#72 #3, #78 #1, #208): [Authorize]-only endpoints without [PermissionRequired] rely
         // synchronously on CurrentUserService.HasPermission after restarts or InvalidateAll(), even
         // when X-Tenant-Context is absent. Skip machine X-API-Key callers (primed inline) and
-        // explicit end-user tokens (admin == "false").
+        // explicit end-user tokens (user == "false").
         var isApiKeyCaller = string.Equals(
             context.User.FindFirst("auth_method")?.Value,
             "api_key",
             StringComparison.Ordinal
         );
-        var isExplicitNonAdminUser = string.Equals(
-            context.User.FindFirst("admin")?.Value,
+        var isExplicitNonOperationalUser = string.Equals(
+            context.User.FindFirst("operational_user")?.Value,
             "false",
             StringComparison.OrdinalIgnoreCase
         );
         if (
             !isApiKeyCaller
-            && !isExplicitNonAdminUser
-            && currentUser.Id is { } callerAdminId
-            && callerAdminId != Guid.Empty
+            && !isExplicitNonOperationalUser
+            && currentUser.Id is { } callerUserId
+            && callerUserId != Guid.Empty
         )
         {
-            var permissionCache = context.RequestServices?.GetService<IAdminPermissionCache>();
+            var permissionCache = context.RequestServices?.GetService<IUserPermissionCache>();
             if (permissionCache is not null)
             {
-                await permissionCache.GetPermissionsAsync(callerAdminId, context.RequestAborted);
-                await permissionCache.GetIsSystemProtectedAdminAsync(
-                    callerAdminId,
+                await permissionCache.GetPermissionsAsync(callerUserId, context.RequestAborted);
+                await permissionCache.GetIsSystemProtectedUserAsync(
+                    callerUserId,
                     context.RequestAborted
                 );
             }
@@ -248,7 +248,7 @@ public class TenantContextMiddleware
             return false;
         }
 
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return await tenantContextGrantVerifier.HasActiveGrantAsync(
                 currentUser.Id.Value,
@@ -257,7 +257,7 @@ public class TenantContextMiddleware
             );
         }
 
-        // Tenantless non-protected admin: requires an explicit per-target OperationalScopeGrant(TenantContext).
+        // Tenantless non-protected user: requires an explicit per-target OperationalScopeGrant(TenantContext).
         // Wildcard ScopeGrant("tenants.drill_down", all_tenants) must never authorize arbitrary tenant drill-down.
         var grantRepo = services?.GetService<IOperationalScopeGrantRepository>();
         return grantRepo is not null

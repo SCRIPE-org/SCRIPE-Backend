@@ -14,7 +14,7 @@ public class CorsSettings
     /// <summary>
     /// Allowed origins for Production policy.
     /// Must be configured for non-development environments.
-    /// Example: ["https://myapp.com", "https://admin.myapp.com"]
+    /// Example: ["https://myapp.com", "https://user.myapp.com"]
     /// </summary>
     public string[]? AllowedOrigins { get; set; }
 

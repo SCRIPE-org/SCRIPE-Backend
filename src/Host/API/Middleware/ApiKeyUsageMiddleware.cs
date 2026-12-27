@@ -25,7 +25,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         HttpContext context,
         IntegrationsDbContext db,
         ICacheService cache,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         var apiKeyHeader = context.Request.Headers["X-API-Key"].FirstOrDefault();
@@ -313,8 +313,8 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var effectiveRoles = creatorSecurity
             .Roles.Where(r =>
                 !string.IsNullOrWhiteSpace(r)
-                && !string.Equals(r, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(r, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -323,7 +323,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, apiKey.Id.ToString()),
-            new Claim("admin", "true"),
+            new Claim("operational_user", "true"),
             new Claim("tenantId", apiKey.TenantId.ToString()),
             new Claim("apiKey", "true"),
             new Claim("auth_method", "api_key"),
@@ -338,7 +338,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             effectivePermissions,
             effectiveRestrictedFields,
             effectiveScopes,
-            isSystemProtectedAdmin: false
+            isSystemProtectedUser: false
         );
 
         // Record the request
@@ -694,7 +694,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
     )> ResolveCreatorSecurityAsync(
         HttpContext context,
         ApiKey apiKey,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)
@@ -733,11 +733,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
         }
 
-        var adminRepo = scopedProvider?.GetService<IUserRepository>();
+        var userRepo = scopedProvider?.GetService<IUserRepository>();
         var securityService = scopedProvider?.GetService<IUserSecurityService>();
-        if (adminRepo is not null && securityService is not null)
+        if (userRepo is not null && securityService is not null)
         {
-            var creator = await adminRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
+            var creator = await userRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
             if (creator is null || creator.IsDeleted || !creator.IsActive)
             {
                 return (
