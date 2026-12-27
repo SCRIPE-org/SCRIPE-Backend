@@ -43,7 +43,7 @@ public sealed partial class OperationalScopeAccessResolver
                     $"{{\"tenantId\":\"{tenantId}\",\"siteId\":\"{target.SiteId}\",\"facilityId\":\"{target.FacilityId}\",\"operation\":\"{operation}\"}}",
                 UserId = _currentUser.Id,
                 Username = _currentUser.Username,
-                IsAdmin = true,
+                IsOperationalUser = true,
                 Timestamp = utcNow,
             })
             .ToArray();
@@ -74,7 +74,7 @@ public sealed partial class OperationalScopeAccessResolver
                 Metadata = auditMetadata,
                 UserId = _currentUser.Id,
                 Username = _currentUser.Username,
-                IsAdmin = true,
+                IsOperationalUser = true,
                 Timestamp = DateTime.UtcNow,
             },
             ct
@@ -88,10 +88,10 @@ public sealed partial class OperationalScopeAccessResolver
         CancellationToken ct
     )
     {
-        if (tenantId == Guid.Empty || !_currentUser.Id.HasValue || !_currentUser.IsAdmin)
+        if (tenantId == Guid.Empty || !_currentUser.Id.HasValue || !_currentUser.IsOperationalUser)
             return ScopePolicyDecision.DenyAll;
 
-        if (_currentUser.IsSystemProtectedAdmin && !_currentUser.IsPersonalAccessToken)
+        if (_currentUser.IsSystemProtectedUser && !_currentUser.IsPersonalAccessToken)
             return ScopePolicyDecision.AllowAll;
 
         if (!_currentUser.CanAccessTenant(tenantId))
@@ -106,7 +106,7 @@ public sealed partial class OperationalScopeAccessResolver
 
         if (!_currentUser.IsMembershipContext && !_currentUser.IsPersonalAccessToken)
         {
-            var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
+            var owner = await _users.GetProtectedUserAsync(tenantId, ct);
             if (owner?.Id == _currentUser.Id.Value)
                 return ScopePolicyDecision.AllowAll;
         }

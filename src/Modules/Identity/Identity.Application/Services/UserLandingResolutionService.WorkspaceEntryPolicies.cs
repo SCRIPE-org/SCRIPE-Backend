@@ -29,7 +29,7 @@ public sealed partial class UserLandingResolutionService
         IReadOnlyDictionary<Guid, Role> roleById,
         IReadOnlyDictionary<Guid, EvaluatedMenuItem> itemByIdAll,
         bool enforcedOnly,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         bool includeCandidateTrace
     )
     {
@@ -46,7 +46,7 @@ public sealed partial class UserLandingResolutionService
             var rawSlug = ResolveTraceSlug(policy.MenuItemId, policy.MenuItem, itemByIdAll);
             var rawRoute = ResolveTraceRoute(policy.MenuItemId, policy.MenuItem, itemByIdAll);
 
-            if (isSuperAdminImmune)
+            if (isSuperUserImmune)
             {
                 traces?.Add(
                     BuildWorkspaceEntryTrace(
@@ -55,7 +55,7 @@ public sealed partial class UserLandingResolutionService
                         rawRoute,
                         policy.IsEnforced,
                         "SkippedImmune",
-                        "SuperAdminImmune"
+                        "SuperUserImmune"
                     )
                 );
                 continue;
@@ -167,7 +167,7 @@ public sealed partial class UserLandingResolutionService
         IReadOnlyDictionary<Guid, EvaluatedMenuItem> itemByIdAll,
         List<WorkspaceEntryCandidateTraceDto> priorTraces,
         string? supersededByRoleCode,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         string? overrideReason = null
     )
     {
@@ -180,10 +180,10 @@ public sealed partial class UserLandingResolutionService
             var role = roleById[policy.RoleId];
             var slug = ResolveTraceSlug(policy.MenuItemId, policy.MenuItem, itemByIdAll);
             var route = ResolveTraceRoute(policy.MenuItemId, policy.MenuItem, itemByIdAll);
-            var reason = isSuperAdminImmune
-                ? "SuperAdminImmune"
+            var reason = isSuperUserImmune
+                ? "SuperUserImmune"
                 : overrideReason ?? $"SupersededBy:{supersededByRoleCode}";
-            var outcome = isSuperAdminImmune ? "SkippedImmune" : "Superseded";
+            var outcome = isSuperUserImmune ? "SkippedImmune" : "Superseded";
             list.Add(BuildWorkspaceEntryTrace(role, slug, route, false, outcome, reason));
         }
 

@@ -55,12 +55,12 @@ public sealed class JwtService : IJwtService
     }
 
     /// <summary>
-    /// Generate a lean admin token with only identity + scoping claims.
+    /// Generate a lean operational user token with only identity + scoping claims.
     /// Authorization data (permissions, roles, FLS, scopes) lives in the server-side cache.
     /// Token size: ~300-400 bytes (vs ~4000+ bytes before).
     /// </summary>
-    public string GenerateAdminToken(
-        Guid adminId,
+    public string GenerateUserToken(
+        Guid userId,
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
@@ -74,10 +74,10 @@ public sealed class JwtService : IJwtService
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
             new(ClaimTypes.Name, username),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-            new("admin", "true"),
+            new("operational_user", "true"),
         };
 
         if (impersonatorUserId.HasValue && impersonatorUserId.Value != Guid.Empty)
@@ -109,7 +109,7 @@ public sealed class JwtService : IJwtService
 
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes
         // are NO LONGER in the JWT token. They are resolved from the
-        // IAdminPermissionCache on each request. This keeps the token lean
+        // IUserPermissionCache on each request. This keeps the token lean
         // and allows instant permission changes without re-login.
 
         return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
@@ -142,7 +142,7 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.NameIdentifier, customerAccountId.ToString()),
             new(ClaimTypes.Name, username),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.CustomerAccount),
-            new("admin", "false"),
+            new("operational_user", "false"),
         };
 
         if (tenantId.HasValue)
@@ -225,12 +225,12 @@ public sealed class JwtService : IJwtService
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 
             if (
-                AccountPrincipalClaims.TryRead(principal, out var isAdmin)
+                AccountPrincipalClaims.TryRead(principal, out var isOperationalUser)
                 && Guid.TryParse(userIdClaim, out var userId)
                 && userId != Guid.Empty
             )
             {
-                family = isAdmin
+                family = isOperationalUser
                     ? AccountPrincipalTypes.User
                     : AccountPrincipalTypes.CustomerAccount;
                 return (true, userId, username);

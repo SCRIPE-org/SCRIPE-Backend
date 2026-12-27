@@ -118,7 +118,7 @@ public sealed partial class UserLandingResolutionService
             RoleName: role.NameEn,
             Priority: role.Priority,
             IsTenantScoped: role.TenantId.HasValue,
-            IsTenantSuperAdmin: role.IsTenantSuperAdmin,
+            IsTenantSuperUser: role.IsTenantSuperUser,
             MenuSlug: menuSlug,
             Route: route,
             IsEnforced: isEnforced,

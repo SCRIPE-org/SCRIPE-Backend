@@ -10,7 +10,7 @@ namespace Identity.Application.Services;
 public sealed partial class UserLandingResolutionService
 {
     internal void RecordWorkspaceEntryTelemetry(
-        Guid? adminId,
+        Guid? userId,
         string contextKey,
         WorkspaceEntryResolutionResult resolved,
         bool isImpersonating
@@ -41,8 +41,8 @@ public sealed partial class UserLandingResolutionService
                 new KeyValuePair<string, object?>("workspace_key", resolved.WorkspaceKey)
             );
             _logger.LogWarning(
-                "Workspace entry fallback Admin={AdminId} Context={ContextKey} Workspace={WorkspaceKey} AttemptedTarget={AttemptedTarget} ResolvedRoute={ResolvedRoute} SourceTier={SourceTier} WinningRoleCode={WinningRoleCode} FallbackReason={FallbackReason} IsImpersonating={IsImpersonating}",
-                adminId,
+                "Workspace entry fallback User={UserId} Context={ContextKey} Workspace={WorkspaceKey} AttemptedTarget={AttemptedTarget} ResolvedRoute={ResolvedRoute} SourceTier={SourceTier} WinningRoleCode={WinningRoleCode} FallbackReason={FallbackReason} IsImpersonating={IsImpersonating}",
+                userId,
                 contextKey,
                 resolved.WorkspaceKey,
                 resolved.AttemptedTarget,
@@ -58,8 +58,8 @@ public sealed partial class UserLandingResolutionService
         if (sourceTier is "RoleEnforced" or "PersonalOverride" or "RoleDefault")
         {
             _logger.LogInformation(
-                "Workspace entry resolved Admin={AdminId} Context={ContextKey} Workspace={WorkspaceKey} AttemptedTarget={AttemptedTarget} ResolvedRoute={ResolvedRoute} SourceTier={SourceTier} WinningRoleCode={WinningRoleCode} FallbackReason={FallbackReason} IsImpersonating={IsImpersonating}",
-                adminId,
+                "Workspace entry resolved User={UserId} Context={ContextKey} Workspace={WorkspaceKey} AttemptedTarget={AttemptedTarget} ResolvedRoute={ResolvedRoute} SourceTier={SourceTier} WinningRoleCode={WinningRoleCode} FallbackReason={FallbackReason} IsImpersonating={IsImpersonating}",
+                userId,
                 contextKey,
                 resolved.WorkspaceKey,
                 resolved.AttemptedTarget,

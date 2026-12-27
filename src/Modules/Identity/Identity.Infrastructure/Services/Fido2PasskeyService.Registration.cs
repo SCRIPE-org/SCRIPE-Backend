@@ -15,14 +15,14 @@ public sealed partial class Fido2PasskeyService
 {
     /// <inheritdoc />
     public async Task<(RegistrationOptionsDto Options, byte[] Challenge)> BeginRegistrationAsync(
-        Guid adminId,
+        Guid userId,
         string userName,
         string displayName,
         IReadOnlyList<byte[]> existingCredentialIds
     )
     {
         var result = await BeginRegistrationWithModeAsync(
-            adminId,
+            userId,
             userName,
             displayName,
             existingCredentialIds
@@ -32,7 +32,7 @@ public sealed partial class Fido2PasskeyService
 
     /// <inheritdoc />
     public async Task<PasskeyRegistrationBeginResult> BeginRegistrationWithModeAsync(
-        Guid adminId,
+        Guid userId,
         string userName,
         string displayName,
         IReadOnlyList<byte[]> existingCredentialIds,
@@ -62,7 +62,7 @@ public sealed partial class Fido2PasskeyService
             {
                 User = new Fido2User
                 {
-                    Id = adminId.ToByteArray(),
+                    Id = userId.ToByteArray(),
                     Name = userName,
                     DisplayName = effectiveDisplayName,
                 },
@@ -141,8 +141,8 @@ public sealed partial class Fido2PasskeyService
                 User = new Fido2User
                 {
                     Id = [1],
-                    Name = "admin",
-                    DisplayName = "Admin",
+                    Name = "user",
+                    DisplayName = "User",
                 },
                 AttestationPreference = AttestationConveyancePreference.None,
             }
