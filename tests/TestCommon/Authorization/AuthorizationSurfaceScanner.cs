@@ -50,8 +50,8 @@ public static class AuthorizationSurfaceScanner
     /// Note what is <b>not</b> here. <c>TenantId</c>, <c>ClaimTenantId</c>, <c>Id</c> and
     /// <c>IsAuthenticated</c> are read by almost every handler in the codebase for stamping rows
     /// and scoping queries; treating them as authorization decisions would make the surface
-    /// "essentially every handler" and the gate meaningless. <c>IsSuperAdmin</c> and
-    /// <c>IsSystemProtectedAdmin</c> <i>are</i> here: reading either one is always a claim about
+    /// "essentially every handler" and the gate meaningless. <c>IsSuperUser</c> and
+    /// <c>IsSystemProtectedUser</c> <i>are</i> here: reading either one is always a claim about
     /// authority, whether it ends in a refusal or in a widened query scope.
     /// </para>
     /// </summary>
@@ -61,8 +61,8 @@ public static class AuthorizationSurfaceScanner
         nameof(ICurrentUser.HasPermissionForTenant),
         nameof(ICurrentUser.HasRole),
         nameof(ICurrentUser.CanAccessTenant),
-        $"get_{nameof(ICurrentUser.IsSuperAdmin)}",
-        $"get_{nameof(ICurrentUser.IsSystemProtectedAdmin)}",
+        $"get_{nameof(ICurrentUser.IsSuperUser)}",
+        $"get_{nameof(ICurrentUser.IsSystemProtectedUser)}",
     ];
 
     /// <summary>
@@ -96,7 +96,7 @@ public static class AuthorizationSurfaceScanner
     /// <summary>One type on the authorization surface.</summary>
     /// <param name="Type">The production type.</param>
     /// <param name="DecisionMembers">
-    /// Which authority questions it asks, e.g. <c>HasPermission</c>, <c>get_IsSuperAdmin</c>.
+    /// Which authority questions it asks, e.g. <c>HasPermission</c>, <c>get_IsSuperUser</c>.
     /// Sorted, for a stable failure message.
     /// </param>
     /// <param name="ProducesRefusal">
