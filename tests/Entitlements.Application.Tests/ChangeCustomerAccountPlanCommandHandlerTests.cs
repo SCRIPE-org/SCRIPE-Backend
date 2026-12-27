@@ -4,7 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.ChangeCustomerAccountPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using NSubstitute;
@@ -12,33 +12,33 @@ using NSubstitute;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// ChangeUserPlanCommandHandler previously created the new subscription on the
+/// ChangeCustomerAccountPlanCommandHandler previously created the new subscription on the
 /// destination plan with zero seat-limit check -- unlike its siblings
-/// (CreateUserSubscriptionCommandHandler, SelfServiceSubscribeCommandHandler),
+/// (CreateCustomerAccountSubscriptionCommandHandler, SelfServiceSubscribeCommandHandler),
 /// which at least count-then-insert against MaxUsers/MaxSubscribers. This made a
 /// plan change the one deterministic (not just racy) way to push a plan over its
 /// seat cap. Fixed by mirroring the identical check onto the destination plan.
 /// This handler had zero prior test coverage.
 /// </summary>
-public sealed class ChangeUserPlanCommandHandlerTests
+public sealed class ChangeCustomerAccountPlanCommandHandlerTests
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
-    private readonly ChangeUserPlanCommandHandler _handler;
+    private readonly ChangeCustomerAccountPlanCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
-    private static readonly Guid UserId = Guid.NewGuid();
+    private static readonly Guid CustomerAccountId = Guid.NewGuid();
     private static readonly Guid CurrentSubId = Guid.NewGuid();
     private static readonly Guid CurrentPlanId = Guid.NewGuid();
     private static readonly Guid NewPlanId = Guid.NewGuid();
 
-    public ChangeUserPlanCommandHandlerTests()
+    public ChangeCustomerAccountPlanCommandHandlerTests()
     {
-        _subs = Substitute.For<IUserSubscriptionRepository>();
+        _subs = Substitute.For<ICustomerAccountSubscriptionRepository>();
         _plans = Substitute.For<ITenantPlanRepository>();
         _enc = Substitute.For<IIdEncryptionService>();
         _uow = Substitute.For<IEntitlementsUnitOfWork>();
@@ -56,13 +56,13 @@ public sealed class ChangeUserPlanCommandHandlerTests
         _subs
             .GetByIdAsync(CurrentSubId, Arg.Any<CancellationToken>())
             .Returns(
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
                     Id = CurrentSubId,
                     TenantId = TenantId,
-                    UserId = UserId,
+                    CustomerAccountId = CustomerAccountId,
                     TenantPlanId = CurrentPlanId,
-                    Status = UserSubscriptionStatus.Active,
+                    Status = CustomerAccountSubscriptionStatus.Active,
                 }
             );
 
@@ -80,10 +80,10 @@ public sealed class ChangeUserPlanCommandHandlerTests
                 }
             );
 
-        _handler = new ChangeUserPlanCommandHandler(_subs, _plans, _enc, _uow, _l, _publisher);
+        _handler = new ChangeCustomerAccountPlanCommandHandler(_subs, _plans, _enc, _uow, _l, _publisher);
     }
 
-    private static ChangeUserPlanCommand BuildCommand() =>
+    private static ChangeCustomerAccountPlanCommand BuildCommand() =>
         new(
             CurrentSubscriptionId: "current-sub-id",
             TenantId: "tenant-id",
@@ -102,7 +102,7 @@ public sealed class ChangeUserPlanCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _subs
             .DidNotReceive()
-            .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<CustomerAccountSubscription>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -110,9 +110,9 @@ public sealed class ChangeUserPlanCommandHandlerTests
     {
         _subs.CountActiveByPlanAsync(NewPlanId, Arg.Any<CancellationToken>()).Returns(4);
 
-        UserSubscription? added = null;
+        CustomerAccountSubscription? added = null;
         await _subs.AddAsync(
-            Arg.Do<UserSubscription>(s => added = s),
+            Arg.Do<CustomerAccountSubscription>(s => added = s),
             Arg.Any<CancellationToken>()
         );
 

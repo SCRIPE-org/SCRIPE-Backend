@@ -4,7 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using NSubstitute;
@@ -12,31 +12,31 @@ using NSubstitute;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// F-28: CreateUserSubscriptionCommandHandler assigned UserId from a decrypted
+/// F-28: CreateCustomerAccountSubscriptionCommandHandler assigned CustomerAccountId from a decrypted
 /// client value with no existence/tenant-membership check -- a foreign tenant's
 /// real user (or a nonexistent id) could be linked into this tenant's
 /// subscription data. Fixed by validating via the existing ICustomerAccountReader
-/// cross-module adapter (same one CreatePartyCommandHandler already uses, F-18b).
+/// cross-module adapter (same one CreateContactCommandHandler already uses, F-18b).
 /// This handler had zero prior test coverage.
 /// </summary>
-public sealed class CreateUserSubscriptionCommandHandlerTests
+public sealed class CreateCustomerAccountSubscriptionCommandHandlerTests
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
-    private readonly CreateUserSubscriptionCommandHandler _handler;
+    private readonly CreateCustomerAccountSubscriptionCommandHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
-    private static readonly Guid UserId = Guid.NewGuid();
+    private static readonly Guid CustomerAccountId = Guid.NewGuid();
     private static readonly Guid PlanId = Guid.NewGuid();
 
-    public CreateUserSubscriptionCommandHandlerTests()
+    public CreateCustomerAccountSubscriptionCommandHandlerTests()
     {
-        _subs = Substitute.For<IUserSubscriptionRepository>();
+        _subs = Substitute.For<ICustomerAccountSubscriptionRepository>();
         _plans = Substitute.For<ITenantPlanRepository>();
         _customerAccountReader = Substitute.For<ICustomerAccountReader>();
         _enc = Substitute.For<IIdEncryptionService>();
@@ -48,7 +48,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
 
         _enc.TryDecrypt("tenant-id").Returns(TenantId);
-        _enc.TryDecrypt("user-id").Returns(UserId);
+        _enc.TryDecrypt("user-id").Returns(CustomerAccountId);
         _enc.TryDecrypt("plan-id").Returns(PlanId);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
 
@@ -67,10 +67,10 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
             );
         _subs.CountActiveByPlanAsync(PlanId, Arg.Any<CancellationToken>()).Returns(0);
         _subs
-            .GetActiveForCustomerAccountAsync(UserId, TenantId, Arg.Any<CancellationToken>())
-            .Returns((UserSubscription?)null);
+            .GetActiveForCustomerAccountAsync(CustomerAccountId, TenantId, Arg.Any<CancellationToken>())
+            .Returns((CustomerAccountSubscription?)null);
 
-        _handler = new CreateUserSubscriptionCommandHandler(
+        _handler = new CreateCustomerAccountSubscriptionCommandHandler(
             _subs,
             _plans,
             _customerAccountReader,
@@ -81,10 +81,10 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         );
     }
 
-    private static CreateUserSubscriptionCommand BuildCommand() =>
+    private static CreateCustomerAccountSubscriptionCommand BuildCommand() =>
         new(
             TenantId: "tenant-id",
-            UserId: "user-id",
+            CustomerAccountId: "user-id",
             TenantPlanId: "plan-id",
             BillingCycle: "Monthly",
             IsAutoRenew: true,
@@ -96,12 +96,12 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
     public async Task Handle_UserOwnedBySameTenant_SubscriptionCreated()
     {
         _customerAccountReader
-            .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
-            .Returns(new CustomerAccountSummary(UserId, TenantId, "user1", "user1@test.com"));
+            .GetByIdAsync(TenantId, CustomerAccountId, Arg.Any<CancellationToken>())
+            .Returns(new CustomerAccountSummary(CustomerAccountId, TenantId, "user1", "user1@test.com"));
 
-        UserSubscription? added = null;
+        CustomerAccountSubscription? added = null;
         await _subs.AddAsync(
-            Arg.Do<UserSubscription>(s => added = s),
+            Arg.Do<CustomerAccountSubscription>(s => added = s),
             Arg.Any<CancellationToken>()
         );
 
@@ -109,7 +109,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         added.Should().NotBeNull();
-        added!.UserId.Should().Be(UserId);
+        added!.CustomerAccountId.Should().Be(CustomerAccountId);
         added.TenantId.Should().Be(TenantId);
     }
 
@@ -120,7 +120,7 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         // nonexistent one both surface as the identical failure -- so a single
         // rejection case covers both scenarios from this handler's perspective.
         _customerAccountReader
-            .GetByIdAsync(TenantId, UserId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(TenantId, CustomerAccountId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -128,6 +128,6 @@ public sealed class CreateUserSubscriptionCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _subs
             .DidNotReceive()
-            .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<CustomerAccountSubscription>(), Arg.Any<CancellationToken>());
     }
 }
