@@ -88,7 +88,7 @@ public partial class IdentityDevDataSeeder
                 ? null
                 : await applicationManager.FindByClientIdAsync(app.ClientId, ct);
 
-            // The custom domain row and the OpenIddict application MUST share one id (the admin
+            // The custom domain row and the OpenIddict application MUST share one id (the user
             // CRUD handlers address OpenIddict by the domain id). A row without its OpenIddict
             // twin cannot authorize anything, so physically remove the orphaned row first (EF's
             // soft-delete interceptor would otherwise keep ClientId occupied under the unfiltered

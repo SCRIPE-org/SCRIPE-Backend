@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration for AdminDelegation records in the identity schema.
+/// Entity Framework configuration for UserDelegation records in the identity schema.
 /// </summary>
 public class UserDelegationConfiguration : IEntityTypeConfiguration<UserDelegation>
 {

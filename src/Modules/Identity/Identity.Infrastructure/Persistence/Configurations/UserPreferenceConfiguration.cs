@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration for AdminPreference records in the identity schema.
+/// Entity Framework configuration for UserPreference records in the identity schema.
 /// </summary>
 public class UserPreferenceConfiguration : IEntityTypeConfiguration<UserPreference>
 {
     /// <summary>
-    /// Configures the <see cref="AdminPreference"/> entity mapping.
+    /// Configures the <see cref="UserPreference"/> entity mapping.
     /// </summary>
     public void Configure(EntityTypeBuilder<UserPreference> builder)
     {

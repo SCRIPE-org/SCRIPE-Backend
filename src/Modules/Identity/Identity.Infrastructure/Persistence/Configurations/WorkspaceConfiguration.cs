@@ -25,7 +25,7 @@ public class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
             .Property(w => w.Type)
             .HasConversion<string>()
             .HasMaxLength(20)
-            .HasDefaultValue(WorkspaceType.Admin);
+            .HasDefaultValue(WorkspaceType.User);
         builder.Property(w => w.FeatureFlag).HasMaxLength(100);
         builder.Property(w => w.HomeRoute).HasMaxLength(500);
         builder.Property(w => w.PlatformHomeRoute).HasMaxLength(500);
