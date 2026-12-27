@@ -63,7 +63,7 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
             customerId,
             ReservationStatus.Held
         );
-        reservation.PayerPartyId = payerId;
+        reservation.PayerContactId = payerId;
         reservation.PriceSnapshotId = snapshotId;
         var hold = new BookingHold
         {
@@ -91,7 +91,7 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         _ids.TryDecrypt("reservation-1").Returns(reservationId);
         _ids.Encrypt(reservationId).Returns("reservation-1");
         _ids.Encrypt(resourceId).Returns("resource-1");
-        _ids.Encrypt(customerId).Returns("party-1");
+        _ids.Encrypt(customerId).Returns("contact-1");
         _ids.Encrypt(payerId).Returns("payer-1");
         _ids.Encrypt(snapshotId).Returns("snapshot-1");
         _ids.Encrypt(holdId).Returns("hold-1");
@@ -114,8 +114,8 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
         result.Value.ActiveHold.Should().NotBeNull();
         result.Value.ActiveHold!.Id.Should().Be("hold-1");
         result.Value.History.Select(item => item.TransitionCode).Should().Equal("T01", "T04");
-        result.Value.CustomerPartyId.Should().Be("party-1");
-        result.Value.PayerPartyId.Should().Be("payer-1");
+        result.Value.CustomerContactId.Should().Be("contact-1");
+        result.Value.PayerContactId.Should().Be("payer-1");
         result.Value.PriceSnapshotId.Should().Be("snapshot-1");
         result.Value.ResourceId.Should().Be("resource-1");
     }
@@ -191,9 +191,9 @@ public sealed class GetReservationOperationalDetailQueryHandlerTests
             RequestedStartUtc = Utc(2026, 9, 10, 10),
             RequestedEndUtc = Utc(2026, 9, 10, 11),
             Quantity = 2,
-            CustomerPartyId = customerId,
-            BookerPartyId = customerId,
-            PayerPartyId = customerId,
+            CustomerContactId = customerId,
+            BookerContactId = customerId,
+            PayerContactId = customerId,
         };
         if (status == ReservationStatus.Held)
             reservation.TransitionTo(ReservationStatus.Held);

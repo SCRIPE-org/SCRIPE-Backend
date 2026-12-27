@@ -474,7 +474,7 @@ public sealed class GuestAccessFeatureGateTests
         public Guid ProfileId { get; } = Guid.NewGuid();
         public Guid FacilityId { get; } = Guid.NewGuid();
         public Guid VenueProfileId { get; } = Guid.NewGuid();
-        public Guid PartyId { get; } = Guid.NewGuid();
+        public Guid ContactId { get; } = Guid.NewGuid();
         public GuestSessionData Session { get; }
 
         public IGuestReservationAccessRepository AccessRepository { get; } =
@@ -519,7 +519,7 @@ public sealed class GuestAccessFeatureGateTests
                 Id = ReservationId,
                 TenantId = TenantId,
                 ResourceId = ResourceId,
-                CustomerPartyId = PartyId,
+                CustomerContactId = ContactId,
                 ReservationNumber = "RES-GATE-001",
                 RequestedStartUtc = DateTime.UtcNow.AddDays(1),
                 RequestedEndUtc = DateTime.UtcNow.AddDays(1).AddHours(1),
@@ -583,8 +583,8 @@ public sealed class GuestAccessFeatureGateTests
                 );
 
             ContactReader
-                .GetByIdAsync(TenantId, PartyId, Arg.Any<CancellationToken>())
-                .Returns(Result.Success(new ContactSummary(PartyId, TenantId, "Guest User")));
+                .GetByIdAsync(TenantId, ContactId, Arg.Any<CancellationToken>())
+                .Returns(Result.Success(new ContactSummary(ContactId, TenantId, "Guest User")));
         }
 
         public GetGuestReservationViewQueryHandler CreateHandler(IFeatureChecker? featureChecker) =>
