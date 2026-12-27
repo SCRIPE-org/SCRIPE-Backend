@@ -40,7 +40,7 @@ public sealed class TenantContextMiddlewareTests
         var user = Substitute.For<ICurrentUser>();
         user.HasPermission("tenants.drill_down").Returns(true);
         user.ClaimTenantId.Returns(callerTenantId);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.Id.Returns(Guid.NewGuid());
         return user;
     }
@@ -209,7 +209,7 @@ public sealed class TenantContextMiddlewareTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.drill_down").Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null); // Tenantless
-        currentUser.IsSystemProtectedAdmin.Returns(false); // Non-protected
+        currentUser.IsSystemProtectedUser.Returns(false); // Non-protected
         currentUser.Id.Returns(Guid.NewGuid());
 
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
@@ -237,14 +237,14 @@ public sealed class TenantContextMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_TenantlessProtectedAdminWithoutActiveTargetGrant_Returns403()
+    public async Task InvokeAsync_TenantlessProtectedUserWithoutActiveTargetGrant_Returns403()
     {
         var targetTenantId = Guid.NewGuid();
         var validHeader = _realIdEncryption.Encrypt(targetTenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.drill_down").Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.Id.Returns(Guid.NewGuid());
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var next = Substitute.For<Func<HttpContext, Task>>();
@@ -278,21 +278,21 @@ public sealed class TenantContextMiddlewareTests
     }
 
     [Fact]
-    public async Task InvokeAsync_TenantlessProtectedAdminWithActiveTargetGrant_SetsValidatedTenantAndCallsNext()
+    public async Task InvokeAsync_TenantlessProtectedUserWithActiveTargetGrant_SetsValidatedTenantAndCallsNext()
     {
         var targetTenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var validHeader = _realIdEncryption.Encrypt(targetTenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.drill_down").Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
-        currentUser.Id.Returns(adminId);
+        currentUser.IsSystemProtectedUser.Returns(true);
+        currentUser.Id.Returns(userId);
         var tenantHierarchy = Substitute.For<ITenantHierarchyService>();
         var grantVerifier =
             Substitute.For<Identity.Application.Abstractions.ITenantContextGrantVerifier>();
         grantVerifier
-            .HasActiveGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(true);
         var next = Substitute.For<Func<HttpContext, Task>>();
         RequestDelegate nextDelegate = ctx => next(ctx);
