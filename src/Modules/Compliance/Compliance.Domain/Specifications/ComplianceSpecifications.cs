@@ -9,7 +9,7 @@ namespace Compliance.Domain.Specifications;
 
 /// <summary>
 /// Filters DSRs by optional tenant scope, status, request type, and subject email search.
-/// SuperAdmin queries pass null TenantId to see all tenants.
+/// SuperUser queries pass null TenantId to see all tenants.
 /// </summary>
 public sealed class DsrSearchSpec : Specification<DataSubjectRequest>
 {
@@ -138,7 +138,7 @@ public sealed class DataInventorySearchSpec : Specification<DataInventoryItem>
     private readonly string? _search;
 
     /// <param name="tenantId">
-    /// Tenant scope. Pass null for SuperAdmin (sees all items across all tenants).
+    /// Tenant scope. Pass null for SuperUser (sees all items across all tenants).
     /// Non-null returns tenant-specific items + platform-global items (TenantId = null).
     /// </param>
     public DataInventorySearchSpec(Guid? tenantId, string? search)
@@ -149,8 +149,8 @@ public sealed class DataInventorySearchSpec : Specification<DataInventoryItem>
 
     public override Expression<Func<DataInventoryItem, bool>> ToExpression() =>
         i =>
-            // SuperAdmin (tenantId = null) → see everything
-            // Tenant admin → see own items + platform-global (null TenantId) items
+            // SuperUser (tenantId = null) → see everything
+            // Tenant user → see own items + platform-global (null TenantId) items
             (_tenantId == null || i.TenantId == null || i.TenantId == _tenantId)
             && (
                 _search == null
