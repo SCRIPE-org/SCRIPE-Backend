@@ -143,7 +143,7 @@ Supports HTTP Range headers for resumable downloads:
 
 For sharing files with external users (e.g., export links):
 
-1. Authenticated admin creates a session: `POST /api/downloads/session`
+1. An authenticated caller creates a session with `POST /api/v1/downloads/session`
 2. Server generates a unique session ID with:
    - File path
    - Expiration time (configurable, default 24 hours)
@@ -178,8 +178,8 @@ app.UseStaticFiles(new StaticFileOptions
 ```typescript
 // Avatar upload
 const formData = new FormData();
-formData.append('file', selectedFile);
-await api.post('/api/auth/admin/me/avatar', formData, {
+formData.append('image', selectedFile);
+await api.post('/api/v1/account/dossier/avatar', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
 });
 
