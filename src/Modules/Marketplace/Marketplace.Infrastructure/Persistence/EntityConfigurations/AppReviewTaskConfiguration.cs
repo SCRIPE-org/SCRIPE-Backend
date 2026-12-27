@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Marketplace.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>
-/// EF Core configuration for <see cref="AppReviewTask"/> (admin review of app submissions).
+/// EF Core configuration for <see cref="AppReviewTask"/> (user review of app submissions).
 /// Maps to "AppReviewTasks" table with: Feedback(4000), Status as string conversion(50),
 /// and cascade delete one-to-one FK to AppSubmission.
 /// </summary>
