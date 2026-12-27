@@ -4,10 +4,10 @@ namespace Identity.Application.DTOs.Account;
 /// Time-bounded authority delegation record (feature-flagged in UI).
 /// </summary>
 /// <param name="Id">Unique identifier of the delegation record.</param>
-/// <param name="GrantorAdminId">Identifier of the delegating administrator.</param>
-/// <param name="GrantorName">Display name of the delegating administrator.</param>
-/// <param name="DelegateAdminId">Identifier of the receiving delegate administrator.</param>
-/// <param name="DelegateName">Display name of the receiving delegate administrator.</param>
+/// <param name="GrantorUserId">Identifier of the delegating operator.</param>
+/// <param name="GrantorName">Display name of the delegating operator.</param>
+/// <param name="DelegateUserId">Identifier of the receiving delegate operator.</param>
+/// <param name="DelegateName">Display name of the receiving delegate operator.</param>
 /// <param name="DelegatedPermissions">Permission codes temporarily delegated.</param>
 /// <param name="StartsAtUtc">UTC activation timestamp of the delegation.</param>
 /// <param name="EndsAtUtc">UTC expiration timestamp of the delegation.</param>
@@ -15,9 +15,9 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="Justification">Optional business justification note.</param>
 public sealed record AccountDelegationItemDto(
     string Id,
-    string GrantorAdminId,
+    string GrantorUserId,
     string GrantorName,
-    string DelegateAdminId,
+    string DelegateUserId,
     string DelegateName,
     IReadOnlyList<string> DelegatedPermissions,
     DateTime StartsAtUtc,
