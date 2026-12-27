@@ -61,7 +61,7 @@ public sealed class HrmsBranchAndPayrollRefusalTests
         typeof(GetPayrollPeriodsQueryHandler),
         "TENANT_ACCESS_DENIED refuses a null-tenant non-superadmin caller from listing payroll periods"
     )]
-    public async Task GetPayrollPeriods_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetPayrollPeriods_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated();
         var handler = new GetPayrollPeriodsQueryHandler(
@@ -81,7 +81,7 @@ public sealed class HrmsBranchAndPayrollRefusalTests
         typeof(GetPayrollRunsQueryHandler),
         "TENANT_ACCESS_DENIED refuses a null-tenant non-superadmin caller from listing payroll runs"
     )]
-    public async Task GetPayrollRuns_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetPayrollRuns_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated();
         var handler = new GetPayrollRunsQueryHandler(

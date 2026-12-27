@@ -14,11 +14,11 @@ using TestCommon.Authorization;
 namespace AuthorizationGates.Tests;
 
 /// <summary>
-/// Proves the four Super-Admin-only Custom Fields operations refuse a caller who is not a Super
-/// Admin. Each of these rewrites or republishes stored data across tenants, so each re-checks
+/// Proves the four Super-User-only Custom Fields operations refuse a caller who is not a Super
+/// User. Each of these rewrites or republishes stored data across tenants, so each re-checks
 /// authority in its handler rather than trusting the controller attribute alone -- and until now
 /// nothing tested that the re-check fires, because every integration-test caller in the codebase
-/// reported <c>IsSuperAdmin =&gt; true</c>.
+/// reported <c>IsSuperUser =&gt; true</c>.
 ///
 /// <para>
 /// <b>These are handler-level on purpose.</b> The gate is the first statement in each
@@ -32,11 +32,11 @@ namespace AuthorizationGates.Tests;
 /// <para>
 /// <b>Each test also pins the positive case.</b> A denial test that only ever asserts refusal
 /// cannot distinguish a working guard from a handler that refuses everything, so every scenario
-/// below is paired with a Super Admin reaching past the gate. That pairing is what makes the
+/// below is paired with a Super User reaching past the gate. That pairing is what makes the
 /// refusal evidence rather than coincidence.
 /// </para>
 /// </summary>
-public sealed class CustomFieldsSuperAdminGateTests
+public sealed class CustomFieldsSuperUserGateTests
 {
     private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
@@ -48,13 +48,13 @@ public sealed class CustomFieldsSuperAdminGateTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ChangeFieldTypeCommandHandler),
-        "only a Super Admin may rewrite a field's stored value type across every tenant"
+        "only a Super User may rewrite a field's stored value type across every tenant"
     )]
-    public async Task ChangeFieldType_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task ChangeFieldType_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         // Deliberately over-endowed short of the one thing that matters: this caller holds every
-        // custom-field permission there is. Only the Super Admin role is missing, so a refusal
-        // can only be the IsSuperAdmin gate and not some incidental lack of authority.
+        // custom-field permission there is. Only the Super User role is missing, so a refusal
+        // can only be the IsSuperUser gate and not some incidental lack of authority.
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantId)
@@ -71,9 +71,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    public async Task ChangeFieldType_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task ChangeFieldType_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantId);
 
         var result = await BuildChangeFieldTypeHandler(caller)
             .Handle(
@@ -82,7 +82,7 @@ public sealed class CustomFieldsSuperAdminGateTests
             );
 
         // It still fails -- no such field exists behind these substitutes -- but it fails on the
-        // NEXT check, which is the whole point: the Super Admin got past the gate.
+        // NEXT check, which is the whole point: the Super User got past the gate.
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
@@ -90,9 +90,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RollbackFieldTypeChangeCommandHandler),
-        "only a Super Admin may restore stored values from a pre-type-change snapshot"
+        "only a Super User may restore stored values from a pre-type-change snapshot"
     )]
-    public async Task RollbackFieldTypeChange_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task RollbackFieldTypeChange_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser
             .Authenticated()
@@ -107,9 +107,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    public async Task RollbackFieldTypeChange_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task RollbackFieldTypeChange_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantId);
 
         var result = await BuildRollbackHandler(caller)
             .Handle(new RollbackFieldTypeChangeCommand(Guid.NewGuid()), CancellationToken.None);
@@ -123,9 +123,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     [Fact]
     [AuthorizationRefusal(
         typeof(PublishFieldVersionCommandHandler),
-        "only a Super Admin may publish a field version to every tenant reading that field"
+        "only a Super User may publish a field version to every tenant reading that field"
     )]
-    public async Task PublishFieldVersion_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task PublishFieldVersion_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser
             .Authenticated()
@@ -143,9 +143,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    public async Task PublishFieldVersion_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task PublishFieldVersion_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantId);
 
         var result = await BuildPublishHandler(caller)
             .Handle(
@@ -160,9 +160,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CreateFieldVersionDraftCommandHandler),
-        "only a Super Admin may open a new draft version of a field definition"
+        "only a Super User may open a new draft version of a field definition"
     )]
-    public async Task CreateFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task CreateFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser
             .Authenticated()
@@ -180,9 +180,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    public async Task CreateFieldVersionDraft_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task CreateFieldVersionDraft_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantId);
 
         var result = await BuildDraftHandler(caller)
             .Handle(
@@ -197,9 +197,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     [Fact]
     [AuthorizationRefusal(
         typeof(DiscardFieldVersionDraftCommandHandler),
-        "only a Super Admin may abandon a draft carrying every tenant's visibility rules"
+        "only a Super User may abandon a draft carrying every tenant's visibility rules"
     )]
-    public async Task DiscardFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task DiscardFieldVersionDraft_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         // The same authority the other two verbs of this lifecycle require, and for the same reason:
         // a draft on a platform-owned field was cloned with rules belonging to tenants other than the
@@ -220,9 +220,9 @@ public sealed class CustomFieldsSuperAdminGateTests
     }
 
     [Fact]
-    public async Task DiscardFieldVersionDraft_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task DiscardFieldVersionDraft_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantId);
 
         var result = await BuildDiscardHandler(caller)
             .Handle(
@@ -234,14 +234,14 @@ public sealed class CustomFieldsSuperAdminGateTests
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
 
-    // ── The Super Admin role is not a permission ────────────────────────────────
+    // ── The Super User role is not a permission ────────────────────────────────
 
     [Fact]
     public async Task ChangeFieldType_ShouldStillRefuse_ForACallerHoldingEveryPermissionButNoRole()
     {
         // The distinction production actually draws: HasPermission is a lookup in the permission
-        // set and IsSuperAdmin is derived from roles, so no quantity of permissions adds up to a
-        // Super Admin. A fake that conflated the two would let this pass and hide the gate.
+        // set and IsSuperUser is derived from roles, so no quantity of permissions adds up to a
+        // Super User. A fake that conflated the two would let this pass and hide the gate.
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantId)
@@ -254,7 +254,7 @@ public sealed class CustomFieldsSuperAdminGateTests
                 "tenants.drill_down"
             );
 
-        caller.IsSuperAdmin.Should().BeFalse();
+        caller.IsSuperUser.Should().BeFalse();
 
         var result = await BuildChangeFieldTypeHandler(caller)
             .Handle(
@@ -268,7 +268,7 @@ public sealed class CustomFieldsSuperAdminGateTests
     // ── Handler construction ────────────────────────────────────────────────────
     //
     // Every collaborator is a substitute. The gate under test is the first statement in each
-    // Handle, so on the refusal path none of them is reached; on the Super Admin path they
+    // Handle, so on the refusal path none of them is reached; on the Super User path they
     // return their defaults and the handler fails at its next check instead, which is what the
     // paired positive assertions read.
 
