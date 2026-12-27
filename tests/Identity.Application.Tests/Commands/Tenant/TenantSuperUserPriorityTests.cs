@@ -19,10 +19,10 @@ namespace Identity.Application.Tests.Commands.Tenant;
 
 /// <summary>
 /// Verifies provisioned tenant roles follow the unified <c>Role.Priority</c> scale
-/// (<c>0</c> = highest privilege for <c>{CODE}_SUPER_ADMIN</c>, <c>999</c> for <c>{CODE}_DEFAULT</c>)
-/// across admin-created and self-service tenant provisioning flows.
+/// (<c>0</c> = highest privilege for <c>{CODE}_SUPER_USER</c>, <c>999</c> for <c>{CODE}_DEFAULT</c>)
+/// across user-created and self-service tenant provisioning flows.
 /// </summary>
-public sealed class TenantSuperAdminPriorityTests
+public sealed class TenantSuperUserPriorityTests
 {
     private const string SignupJwtSecret = "unit-test-signup-hmac-secret-at-least-32-chars";
 
@@ -38,7 +38,7 @@ public sealed class TenantSuperAdminPriorityTests
     }
 
     [Fact]
-    public async Task CreateTenantCommandHandler_ProvisionsSuperAdminRoleWithPriorityZeroAndDefaultRoleWith999()
+    public async Task CreateTenantCommandHandler_ProvisionsSuperUserRoleWithPriorityZeroAndDefaultRoleWith999()
     {
         var capturedRoles = new List<Role>();
         var roleRepo = Substitute.For<IRoleRepository>();
@@ -111,8 +111,8 @@ public sealed class TenantSuperAdminPriorityTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@zamalek.example.com",
-                AdminUsername: null,
+                UserEmail: "admin@zamalek.example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -125,10 +125,10 @@ public sealed class TenantSuperAdminPriorityTests
         result.IsSuccess.Should().BeTrue();
         var superRole = capturedRoles
             .Should()
-            .ContainSingle(r => r.Code == "ZAMALEK_SUPER_ADMIN")
+            .ContainSingle(r => r.Code == "ZAMALEK_SUPER_USER")
             .Subject;
         superRole.Priority.Should().Be(0);
-        superRole.IsTenantSuperAdmin.Should().BeTrue();
+        superRole.IsTenantSuperUser.Should().BeTrue();
 
         var defaultRole = capturedRoles
             .Should()
@@ -139,7 +139,7 @@ public sealed class TenantSuperAdminPriorityTests
     }
 
     [Fact]
-    public async Task RegisterTenantSelfServiceCommandHandler_ProvisionsSuperAdminRoleWithPriorityZeroAndDefaultRoleWith999()
+    public async Task RegisterTenantSelfServiceCommandHandler_ProvisionsSuperUserRoleWithPriorityZeroAndDefaultRoleWith999()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -233,7 +233,7 @@ public sealed class TenantSuperAdminPriorityTests
             Substitute.For<IPasswordMutationService>(),
             unitOfWork,
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             idEncryption,
             Substitute.For<IEmailSender>(),
             Substitute.For<IAuditService>(),
@@ -253,7 +253,7 @@ public sealed class TenantSuperAdminPriorityTests
                 EditionId: "enc-ed-1",
                 BillingCycle: "monthly",
                 Currency: "USD",
-                FullName: "Pyramids Admin",
+                FullName: "Pyramids User",
                 Email: email,
                 Password: "Password@1234",
                 AcceptTerms: true,
@@ -275,10 +275,10 @@ public sealed class TenantSuperAdminPriorityTests
         result.IsSuccess.Should().BeTrue();
         var superRole = capturedRoles
             .Should()
-            .ContainSingle(r => r.Code == "PYRAMIDS_SUPER_ADMIN")
+            .ContainSingle(r => r.Code == "PYRAMIDS_SUPER_USER")
             .Subject;
         superRole.Priority.Should().Be(0);
-        superRole.IsTenantSuperAdmin.Should().BeTrue();
+        superRole.IsTenantSuperUser.Should().BeTrue();
 
         var defaultRole = capturedRoles
             .Should()
