@@ -30,7 +30,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("reorder")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> Reorder()
@@ -43,12 +43,12 @@ public sealed partial class MenusController
     }
 
     /// <summary>
-    /// Sets role-level menu visibility for a specific menu item (admin only).
+    /// Sets role-level menu visibility for a specific menu item (user only).
     /// </summary>
     /// <param name="request">The role, menu item, and visibility state payload.</param>
     /// <returns>A success envelope when role menu visibility is updated.</returns>
     [HttpPut("role-visibility")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -92,7 +92,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>HTTP 410 Gone because runtime menu overrides are deferred.</returns>
     [HttpPost("overrides")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> SaveOverride()
@@ -110,7 +110,7 @@ public sealed partial class MenusController
     /// <param name="id">The encrypted menu override identifier.</param>
     /// <returns>HTTP 410 Gone because runtime menu overrides are deferred.</returns>
     [HttpDelete("overrides/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.customize")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> DeleteOverride([FromRoute] string id)

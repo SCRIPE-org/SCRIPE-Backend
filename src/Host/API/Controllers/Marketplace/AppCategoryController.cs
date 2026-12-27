@@ -53,7 +53,7 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Create a new marketplace category</summary>
     [HttpPost]
-    [Authorize(Policy = "PlatformAdminPolicy")]
+    [Authorize(Policy = "PlatformUserPolicy")]
     [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -81,7 +81,7 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Update an existing category</summary>
     [HttpPut("{id}")]
-    [Authorize(Policy = "PlatformAdminPolicy")]
+    [Authorize(Policy = "PlatformUserPolicy")]
     [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -115,7 +115,7 @@ public class AppCategoryController(ISender mediator, IIdEncryptionService idEncr
 
     /// <summary>Delete a category</summary>
     [HttpDelete("{id}")]
-    [Authorize(Policy = "PlatformAdminPolicy")]
+    [Authorize(Policy = "PlatformUserPolicy")]
     [PermissionRequired("marketplacesettings.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

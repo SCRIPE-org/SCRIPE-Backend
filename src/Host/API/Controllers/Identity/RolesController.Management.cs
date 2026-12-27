@@ -138,7 +138,7 @@ public sealed partial class RolesController
     }
 
     /// <summary>
-    /// Delete a role, optionally transferring assigned administrators to a fallback role.
+    /// Delete a role, optionally transferring assigned operators to a fallback role.
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("roles.delete")]
@@ -162,7 +162,7 @@ public sealed partial class RolesController
     }
 
     /// <summary>
-    /// Bulk soft-delete selected roles (fail-closed if any role ID is invalid, system-protected, or assigned to admins).
+    /// Bulk soft-delete selected roles (fail-closed if any role ID is invalid, system-protected, or assigned to users).
     /// </summary>
     [HttpPost("bulk/delete")]
     [PermissionRequired("roles.delete")]
