@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.Role;
 
 /// <summary>
 /// Handler for GetCurrentTenantRolesQuery - strict tenant filtering
-/// - If TenantId == null (super admin): returns roles where TenantId == null
+/// - If TenantId == null (super user): returns roles where TenantId == null
 /// - Else: returns roles where TenantId == currentUser.TenantId
 /// </summary>
 public sealed class GetCurrentTenantRolesQueryHandler
@@ -54,7 +54,7 @@ public sealed class GetCurrentTenantRolesQueryHandler
         if (!_currentUser.HasPermissionForTenant("roles.view", tenantId))
             return Error.NotFound(ErrorCodes.NotFound, "Roles not found");
 
-        // Strict filtering: only return roles for this exact tenant (or null for super admins)
+        // Strict filtering: only return roles for this exact tenant (or null for super users)
         // strictTenantFilter = true ensures TenantId == null matching works
         var (items, totalCount) =
             string.IsNullOrWhiteSpace(request.SortBy)
@@ -62,7 +62,7 @@ public sealed class GetCurrentTenantRolesQueryHandler
                 ? await _roleRepository.GetPagedAsync(
                     request.Page,
                     request.PageSize,
-                    tenantId, // Pass exact tenant ID (null for super admins)
+                    tenantId, // Pass exact tenant ID (null for super users)
                     request.Search,
                     null, // No accessibleTenantIds - strict match only
                     true,
@@ -71,7 +71,7 @@ public sealed class GetCurrentTenantRolesQueryHandler
                 : await _roleRepository.GetPagedAsync(
                     request.Page,
                     request.PageSize,
-                    tenantId, // Pass exact tenant ID (null for super admins)
+                    tenantId, // Pass exact tenant ID (null for super users)
                     request.Search,
                     null, // No accessibleTenantIds - strict match only
                     true,

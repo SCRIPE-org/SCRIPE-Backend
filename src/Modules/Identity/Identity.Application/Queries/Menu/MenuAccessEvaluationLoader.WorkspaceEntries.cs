@@ -6,19 +6,19 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Partial loader helpers fetching context-scoped <see cref="RoleWorkspaceEntryPolicy"/>
-/// and <see cref="AdminWorkspaceEntryPreference"/> rules for 6-tier per-workspace entry resolution.
+/// and <see cref="UserWorkspaceEntryPreference"/> rules for 6-tier per-workspace entry resolution.
 /// </summary>
 internal static partial class MenuAccessEvaluationLoader
 {
     private static async Task<(
         IReadOnlyList<RoleWorkspaceEntryPolicy> RolePolicies,
-        IReadOnlyList<UserWorkspaceEntryPreference> AdminPreferences
+        IReadOnlyList<UserWorkspaceEntryPreference> UserPreferences
     )> LoadWorkspaceEntryRulesAsync(
-        Guid? adminId,
+        Guid? userId,
         Guid? effectiveTenantId,
         IReadOnlyList<RoleEntity> scopedRoles,
         IRoleWorkspaceEntryPolicyRepository? rolePolicyRepository,
-        IUserWorkspaceEntryPreferenceRepository? adminPreferenceRepository,
+        IUserWorkspaceEntryPreferenceRepository? userPreferenceRepository,
         CancellationToken ct
     )
     {
@@ -30,18 +30,18 @@ internal static partial class MenuAccessEvaluationLoader
                 ?? [];
         }
 
-        IReadOnlyList<UserWorkspaceEntryPreference> adminPreferences = [];
-        if (adminId.HasValue && adminPreferenceRepository is not null)
+        IReadOnlyList<UserWorkspaceEntryPreference> userPreferences = [];
+        if (userId.HasValue && userPreferenceRepository is not null)
         {
             var contextKey = UserWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
-            adminPreferences =
-                await adminPreferenceRepository.GetByAdminAndContextAsync(
-                    adminId.Value,
+            userPreferences =
+                await userPreferenceRepository.GetByUserAndContextAsync(
+                    userId.Value,
                     contextKey,
                     ct
                 ) ?? [];
         }
 
-        return (rolePolicies, adminPreferences);
+        return (rolePolicies, userPreferences);
     }
 }

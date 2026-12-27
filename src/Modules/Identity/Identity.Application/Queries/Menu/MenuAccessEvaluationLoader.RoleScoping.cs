@@ -8,28 +8,28 @@ namespace Identity.Application.Queries.Menu;
 
 internal static partial class MenuAccessEvaluationLoader
 {
-    private static readonly HashSet<string> ExcludedPlatformSuperAdminCodes = new(
+    private static readonly HashSet<string> ExcludedPlatformSuperUserCodes = new(
         StringComparer.OrdinalIgnoreCase
     )
     {
-        "SUPER_ADMIN",
-        "SYSTEM_SUPER_ADMIN",
-        "PLATFORM_SUPER_ADMIN",
+        "SUPER_USER",
+        "SYSTEM_SUPER_USER",
+        "PLATFORM_SUPER_USER",
     };
 
     private static async Task<(
-        DomainUser? LoadedAdmin,
+        DomainUser? LoadedUser,
         IReadOnlyList<RoleEntity> ScopedRoles,
         HashSet<Guid> ExplicitlyHiddenByRole
     )> LoadScopedRolesAndHiddenAsync(
-        Guid? adminId,
+        Guid? userId,
         Guid? effectiveTenantId,
         Guid? claimTenantId,
-        bool isSuperAdmin,
-        bool isSystemProtectedAdmin,
+        bool isSuperUser,
+        bool isSystemProtectedUser,
         bool isMembershipContext,
         bool includeScopedRoles,
-        IUserRepository? adminRepository,
+        IUserRepository? userRepository,
         IRoleMenuItemRepository? roleMenuItemRepository,
         ITenantMembershipRepository? membershipRepository,
         IRoleRepository? roleRepository,
@@ -38,22 +38,22 @@ internal static partial class MenuAccessEvaluationLoader
     )
     {
         var explicitlyHiddenByRole = new HashSet<Guid>();
-        if (!adminId.HasValue)
+        if (!userId.HasValue)
             return (null, [], explicitlyHiddenByRole);
 
         var now = DateTime.UtcNow;
-        var isPlatformSuperAdmin =
+        var isPlatformSuperUser =
             !isMembershipContext
-            && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
+            && (isSystemProtectedUser || (isSuperUser && !claimTenantId.HasValue));
 
-        DomainUser? loadedAdmin = null;
+        DomainUser? loadedUser = null;
         var scopedRoles = new List<RoleEntity>();
         var roleIdsForMenuVisibility = new HashSet<Guid>();
 
         if (isMembershipContext && effectiveTenantId.HasValue)
         {
             var memberships = membershipRepository is not null
-                ? await membershipRepository.GetActiveForAdminAsync(adminId.Value, ct)
+                ? await membershipRepository.GetActiveForUserAsync(userId.Value, ct)
                 : [];
             var membership = memberships?.FirstOrDefault(m =>
                 m.MemberTenantId == effectiveTenantId.Value
@@ -63,7 +63,7 @@ internal static partial class MenuAccessEvaluationLoader
             {
                 var roleCode = membership.EffectiveRoleCode.Trim();
                 if (
-                    !ExcludedPlatformSuperAdminCodes.Contains(roleCode)
+                    !ExcludedPlatformSuperUserCodes.Contains(roleCode)
                     && roleRepository is not null
                 )
                 {
@@ -81,21 +81,21 @@ internal static partial class MenuAccessEvaluationLoader
             }
             else if (
                 (membership is not null || membershipRepository is null)
-                && adminRepository is not null
+                && userRepository is not null
             )
             {
-                loadedAdmin = await LoadAdminRoleSummariesAsync(adminRepository, adminId.Value, ct);
-                if (loadedAdmin is not null)
+                loadedUser = await LoadUserRoleSummariesAsync(userRepository, userId.Value, ct);
+                if (loadedUser is not null)
                 {
-                    var matchingAdminRoles = await FilterActiveAdminRolesAsync(
-                        loadedAdmin,
+                    var matchingUserRoles = await FilterActiveUserRolesAsync(
+                        loadedUser,
                         effectiveTenantId,
                         now,
                         isInheritedMembership: true,
                         tenantHierarchyService,
                         ct
                     );
-                    foreach (var ar in matchingAdminRoles)
+                    foreach (var ar in matchingUserRoles)
                     {
                         roleIdsForMenuVisibility.Add(ar.RoleId);
                         if (ar.Role is not null && scopedRoles.All(r => r.Id != ar.Role.Id))
@@ -106,20 +106,20 @@ internal static partial class MenuAccessEvaluationLoader
                 }
             }
         }
-        else if ((includeScopedRoles || !isPlatformSuperAdmin) && adminRepository is not null)
+        else if ((includeScopedRoles || !isPlatformSuperUser) && userRepository is not null)
         {
-            loadedAdmin = await LoadAdminRoleSummariesAsync(adminRepository, adminId.Value, ct);
-            if (loadedAdmin is not null)
+            loadedUser = await LoadUserRoleSummariesAsync(userRepository, userId.Value, ct);
+            if (loadedUser is not null)
             {
-                var matchingAdminRoles = await FilterActiveAdminRolesAsync(
-                    loadedAdmin,
+                var matchingUserRoles = await FilterActiveUserRolesAsync(
+                    loadedUser,
                     effectiveTenantId,
                     now,
                     isInheritedMembership: false,
                     tenantHierarchyService,
                     ct
                 );
-                foreach (var ar in matchingAdminRoles)
+                foreach (var ar in matchingUserRoles)
                 {
                     roleIdsForMenuVisibility.Add(ar.RoleId);
                     if (ar.Role is not null && scopedRoles.All(r => r.Id != ar.Role.Id))
@@ -131,8 +131,8 @@ internal static partial class MenuAccessEvaluationLoader
         }
 
         if (
-            !isSuperAdmin
-            && !isSystemProtectedAdmin
+            !isSuperUser
+            && !isSystemProtectedUser
             && roleMenuItemRepository is not null
             && roleIdsForMenuVisibility.Count > 0
         )
@@ -153,11 +153,11 @@ internal static partial class MenuAccessEvaluationLoader
             }
         }
 
-        return (loadedAdmin, scopedRoles, explicitlyHiddenByRole);
+        return (loadedUser, scopedRoles, explicitlyHiddenByRole);
     }
 
-    private static async Task<IReadOnlyList<UserRole>> FilterActiveAdminRolesAsync(
-        DomainUser admin,
+    private static async Task<IReadOnlyList<UserRole>> FilterActiveUserRolesAsync(
+        DomainUser user,
         Guid? effectiveTenantId,
         DateTime now,
         bool isInheritedMembership,
@@ -168,7 +168,7 @@ internal static partial class MenuAccessEvaluationLoader
         var matching = new List<UserRole>();
         var ancestorCache = new Dictionary<Guid, bool>();
 
-        foreach (var ar in admin.UserRoles)
+        foreach (var ar in user.UserRoles)
         {
             if (
                 !ar.IsActive
@@ -182,7 +182,7 @@ internal static partial class MenuAccessEvaluationLoader
 
             if (isInheritedMembership)
             {
-                if (ar.Role is null || !ExcludedPlatformSuperAdminCodes.Contains(ar.Role.Code))
+                if (ar.Role is null || !ExcludedPlatformSuperUserCodes.Contains(ar.Role.Code))
                 {
                     matching.Add(ar);
                 }
@@ -251,13 +251,13 @@ internal static partial class MenuAccessEvaluationLoader
         return isAncestor;
     }
 
-    private static async Task<DomainUser?> LoadAdminRoleSummariesAsync(
-        IUserRepository adminRepository,
-        Guid adminId,
+    private static async Task<DomainUser?> LoadUserRoleSummariesAsync(
+        IUserRepository userRepository,
+        Guid userId,
         CancellationToken ct
     )
     {
-        var lookup = await adminRepository.GetActiveRoleSummariesAsync(adminId, ct);
-        return lookup.Handled ? lookup.Admin : await adminRepository.GetWithRolesAsync(adminId, ct);
+        var lookup = await userRepository.GetActiveRoleSummariesAsync(userId, ct);
+        return lookup.Handled ? lookup.User : await userRepository.GetWithRolesAsync(userId, ct);
     }
 }
