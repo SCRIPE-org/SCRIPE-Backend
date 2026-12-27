@@ -47,18 +47,18 @@ public sealed class ResetBrandingToDefaultCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Draft branding cannot be reset while impersonating another administrator."
+                "Draft branding cannot be reset while impersonating another operator."
             );
         }
 
         var tenantId = _currentUser.TenantId;
 
-        // ── System Admin ──
+        // ── System User ──
         if (!tenantId.HasValue)
         {
             if (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
             )
             {
@@ -68,7 +68,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
             return await HandleSystemReset(request.Type, ct);
         }
 
-        // ── Tenant Admin ──
+        // ── Tenant User ──
         return await HandleTenantReset(tenantId.Value, request.Type, ct);
     }
 
@@ -97,7 +97,7 @@ public sealed class ResetBrandingToDefaultCommandHandler
                 break;
 
             case ResetType.GlobalDefault:
-                // System admin doesn't have a "global default" above them — treat as Published
+                // System user doesn't have a "global default" above them — treat as Published
                 sys.DraftBrandingJson = sys.LoginBrandingJson;
                 break;
 
@@ -109,14 +109,14 @@ public sealed class ResetBrandingToDefaultCommandHandler
         }
 
         await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
-        if (_currentUser.Id is { } adminId && adminId != Guid.Empty)
+        if (_currentUser.Id is { } userId && userId != Guid.Empty)
         {
             await _customizationRepo.AddAuditLogAsync(
                 new Identity.Domain.Entities.SettingsAuditLog
                 {
                     Id = Guid.NewGuid(),
                     TenantId = null,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = $"system_reset-{type.ToString().ToLowerInvariant()}",
                     PreviousValueJson = previousSystemDrafts,
                     NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(

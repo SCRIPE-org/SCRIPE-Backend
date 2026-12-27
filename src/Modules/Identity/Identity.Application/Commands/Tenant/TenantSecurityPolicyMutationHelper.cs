@@ -172,18 +172,18 @@ internal static partial class TenantSecurityPolicyMutationHelper
                 );
             }
 
-            var adminProviders = await identityProviderRepository.GetEnabledForAdminsAsync(
+            var userProviders = await identityProviderRepository.GetEnabledForOperationalUsersAsync(
                 tenantId,
                 resultingIdpMode,
                 ct
             );
-            var userProviders = await identityProviderRepository.GetEnabledForCustomerAccountsAsync(
+            var customerAccountProviders = await identityProviderRepository.GetEnabledForCustomerAccountsAsync(
                 tenantId,
                 resultingIdpMode,
                 ct
             );
 
-            if (adminProviders.Count == 0 && userProviders.Count == 0)
+            if (userProviders.Count == 0 && customerAccountProviders.Count == 0)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,

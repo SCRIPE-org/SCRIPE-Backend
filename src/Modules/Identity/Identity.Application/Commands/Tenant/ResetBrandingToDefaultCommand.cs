@@ -7,8 +7,8 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Reset draft branding to one of three baselines:
 /// Published — copy live branding to draft (undo all draft changes),
-/// GlobalDefault — copy system defaults to draft (tenant admin only),
-/// FactoryDefault — copy scripe-default theme to draft (system admin only).
+/// GlobalDefault — copy system defaults to draft (tenant user only),
+/// FactoryDefault — copy scripe-default theme to draft (system user only).
 /// </summary>
 public sealed record ResetBrandingToDefaultCommand(ResetType Type)
     : ICommand,

@@ -7,7 +7,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Tenant, role, and initial super-admin persistence helpers for <see cref="CreateTenantCommandHandler"/>.
+/// Tenant, role, and initial super-user persistence helpers for <see cref="CreateTenantCommandHandler"/>.
 /// </summary>
 public sealed partial class CreateTenantCommandHandler
 {
@@ -15,13 +15,13 @@ public sealed partial class CreateTenantCommandHandler
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Guid? resolvedParentId,
-        string adminUsername,
+        string operationalUsername,
         string tokenHash,
         DateTime tokenExpiry,
         CancellationToken ct
     )
     {
-        Identity.Domain.Entities.User superAdminUser = null!;
+        Identity.Domain.Entities.User superUser = null!;
         Error? quotaError = null;
 
         try
@@ -45,24 +45,24 @@ public sealed partial class CreateTenantCommandHandler
                     await _tenantRepository.AddAsync(tenant, cancellationToken);
                     AddInitialTenantSettingsAndDomain(request, tenant);
 
-                    var superAdminRole = BuildSuperAdminRole(tenant);
-                    await _roleRepository.AddAsync(superAdminRole, cancellationToken);
+                    var superUserRole = BuildSuperUserRole(tenant);
+                    await _roleRepository.AddAsync(superUserRole, cancellationToken);
                     await _roleRepository.AddAsync(BuildDefaultRole(tenant), cancellationToken);
 
-                    superAdminUser = BuildLockedSuperAdmin(
+                    superUser = BuildLockedSuperUser(
                         request,
                         tenant,
-                        superAdminRole,
-                        adminUsername,
+                        superUserRole,
+                        operationalUsername,
                         tokenHash,
                         tokenExpiry
                     );
-                    await _adminRepository.AddAsync(superAdminUser, cancellationToken);
+                    await _userRepository.AddAsync(superUser, cancellationToken);
 
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                     // Lock permissions after creation so subsequent updates respect Guardian checks.
-                    superAdminRole.IsPermissionLocked = true;
+                    superUserRole.IsPermissionLocked = true;
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
                 },
                 ct
@@ -78,15 +78,15 @@ public sealed partial class CreateTenantCommandHandler
             return quotaError;
         }
 
-        if (superAdminUser is null)
+        if (superUser is null)
         {
             return Error.Problem(
                 "tenant.createFailed",
-                "Tenant transaction completed but admin user was not created."
+                "Tenant transaction completed but operational user was not created."
             );
         }
 
-        return superAdminUser;
+        return superUser;
     }
 
     private void AddInitialTenantSettingsAndDomain(
@@ -122,21 +122,21 @@ public sealed partial class CreateTenantCommandHandler
         tenant.Settings = tenantSettings;
     }
 
-    private static Identity.Domain.Entities.Role BuildSuperAdminRole(
+    private static Identity.Domain.Entities.Role BuildSuperUserRole(
         Identity.Domain.Entities.Tenant tenant
     ) =>
         new()
         {
             Id = Guid.NewGuid(),
-            Code = $"{tenant.Code}_SUPER_ADMIN",
-            NameEn = $"{tenant.Name} Super Admin",
+            Code = $"{tenant.Code}_SUPER_USER",
+            NameEn = $"{tenant.Name} Super User",
             NameAr = $"مدير {tenant.Name} الأعلى",
             TenantId = tenant.Id,
             Priority = 0,
             IsSystem = true,
             IsDeletable = false,
             IsActive = true,
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsPermissionLocked = false,
         };
 
@@ -157,68 +157,68 @@ public sealed partial class CreateTenantCommandHandler
             IsDefaultRole = true,
         };
 
-    private Identity.Domain.Entities.User BuildLockedSuperAdmin(
+    private Identity.Domain.Entities.User BuildLockedSuperUser(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
-        Identity.Domain.Entities.Role superAdminRole,
-        string adminUsername,
+        Identity.Domain.Entities.Role superUserRole,
+        string operationalUsername,
         string tokenHash,
         DateTime tokenExpiry
     )
     {
         var randomPasswordHash = _passwordHasher.Hash(GenerateSecureToken());
-        var firstName = !string.IsNullOrWhiteSpace(request.AdminFirstName)
-            ? request.AdminFirstName.Trim()
+        var firstName = !string.IsNullOrWhiteSpace(request.UserFirstName)
+            ? request.UserFirstName.Trim()
             : "Super";
-        var lastName = !string.IsNullOrWhiteSpace(request.AdminLastName)
-            ? request.AdminLastName.Trim()
-            : (!string.IsNullOrWhiteSpace(request.AdminFirstName) ? "" : "Admin");
-        var phoneNumber = !string.IsNullOrWhiteSpace(request.AdminPhoneNumber)
-            ? request.AdminPhoneNumber.Trim()
+        var lastName = !string.IsNullOrWhiteSpace(request.UserLastName)
+            ? request.UserLastName.Trim()
+            : (!string.IsNullOrWhiteSpace(request.UserFirstName) ? "" : "User");
+        var phoneNumber = !string.IsNullOrWhiteSpace(request.UserPhoneNumber)
+            ? request.UserPhoneNumber.Trim()
             : null;
 
-        var superAdminUser = new Identity.Domain.Entities.User
+        var superUser = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = adminUsername,
+            Username = operationalUsername,
             PasswordHash = randomPasswordHash,
-            Email = request.AdminEmail.Trim().ToLowerInvariant(),
+            Email = request.UserEmail.Trim().ToLowerInvariant(),
             FirstName = firstName,
             LastName = lastName,
             PhoneNumber = phoneNumber,
             TenantId = tenant.Id,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsActive = true,
             IsProtected = true,
-            IsLastSuperAdminInTenant = true,
+            IsLastSuperUserInTenant = true,
             IsAccountActivated = false,
             AccountSetupTokenHash = tokenHash,
             AccountSetupTokenExpiry = tokenExpiry,
         };
 
-        superAdminUser.UserRoles.Add(
+        superUser.UserRoles.Add(
             new Identity.Domain.Entities.UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = superAdminUser.Id,
-                RoleId = superAdminRole.Id,
+                UserId = superUser.Id,
+                RoleId = superUserRole.Id,
                 TenantId = tenant.Id,
                 InheritToChildren = true,
                 AssignedBy = _currentUser.Id,
             }
         );
 
-        return superAdminUser;
+        return superUser;
     }
 
-    private static string ResolveAdminUsername(
+    private static string ResolveOperationalUsername(
         CreateTenantCommand request,
         string normalizedSubdomain
     )
     {
-        return string.IsNullOrWhiteSpace(request.AdminUsername)
+        return string.IsNullOrWhiteSpace(request.OperationalUsername)
             ? $"{normalizedSubdomain}_admin"
-            : $"{normalizedSubdomain}_{request.AdminUsername}";
+            : $"{normalizedSubdomain}_{request.OperationalUsername}";
     }
 
     private static bool IsUniqueConstraintViolation(Exception exception)
