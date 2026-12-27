@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
@@ -893,6 +893,14 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                tenantId,
+                authorized.Id,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var provider = new OrganizationBranchLookupProvider(
             new BranchRepository(context),
             new RestrictedFieldsResolver(currentUser),
@@ -1071,6 +1079,22 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         Assert.Equal(missingTeamResolve.Error.Code, restrictedTeamResolve.Error.Code);
         Assert.Equal(missingTeamResolve.Error.Message, restrictedTeamResolve.Error.Message);
 
+        currentUser.WithHierarchyPath($"/{tenantId}/").IncludingChildTenants();
+        scopeResolver
+            .HasTenantWideScopeAsync(
+                childTenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                childTenantId,
+                childTenantBranch.Id,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         dataScope
             .GetEffectiveScopeAsync("branches.view", Arg.Any<CancellationToken>())
             .Returns(DataScope.Hierarchy);
@@ -1159,6 +1183,7 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         );
         Assert.True(childTeamResolve.IsSuccess);
 
+        currentUser.WithHierarchyPath(null);
         dataScope
             .GetEffectiveScopeAsync("branches.view", Arg.Any<CancellationToken>())
             .Returns(DataScope.OwnTenant);
