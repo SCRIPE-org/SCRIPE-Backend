@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Account;
 /// Command for <c>DELETE /api/v1/account/preferences/workspace-entries/{workspaceKey}</c>.
 /// </summary>
 /// <param name="WorkspaceKey">Target workspace key whose personal override should be cleared.</param>
-public sealed record ResetAdminWorkspaceEntryCommand(string WorkspaceKey)
+public sealed record ResetUserWorkspaceEntryCommand(string WorkspaceKey)
     : ICommand,
         IIdempotentCommand,
         IInvalidatesCache,

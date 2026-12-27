@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Account;
 
 /// <summary>
 /// Command handler for <see cref="DeleteAccountIntegrationItemCommand"/>.
-/// Revokes a Personal Access Token (PAT) owned by the current administrator.
+/// Revokes a Personal Access Token (PAT) owned by the current operator.
 /// </summary>
 public sealed class DeleteAccountIntegrationItemCommandHandler
     : IRequestHandler<DeleteAccountIntegrationItemCommand, Result>
@@ -46,14 +46,14 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
     }
 
     /// <summary>
-    /// Revokes an integration item owned by the current administrator.
+    /// Revokes an integration item owned by the current operator.
     /// </summary>
     public async Task<Result> Handle(
         DeleteAccountIntegrationItemCommand request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (!string.Equals(request.ItemType, "PAT", StringComparison.OrdinalIgnoreCase))
@@ -70,12 +70,12 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
         var existing = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(id, ct);
         if (
             existing is null
-            || existing.UserId != adminId
+            || existing.UserId != userId
             || existing.TenantId != _currentUser.TenantId
         )
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
-        var removed = await _sovereignRepository.RevokePersonalAccessTokenAsync(adminId, id, ct);
+        var removed = await _sovereignRepository.RevokePersonalAccessTokenAsync(userId, id, ct);
         if (!removed)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
@@ -88,7 +88,7 @@ public sealed class DeleteAccountIntegrationItemCommandHandler
 
         await _auditService.LogSecurityEventAsync(
             "Account.PersonalAccessTokenRevoked",
-            JsonSerializer.Serialize(new { AdminId = adminId, PatId = id }),
+            JsonSerializer.Serialize(new { UserId = userId, PatId = id }),
             ct
         );
 

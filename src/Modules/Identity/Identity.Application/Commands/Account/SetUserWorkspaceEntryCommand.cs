@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Account;
 /// </summary>
 /// <param name="WorkspaceKey">Target workspace key.</param>
 /// <param name="Payload">Personal start-page request payload.</param>
-public sealed record SetAdminWorkspaceEntryCommand(
+public sealed record SetUserWorkspaceEntryCommand(
     string WorkspaceKey,
     SetUserWorkspaceEntryRequest Payload
 )

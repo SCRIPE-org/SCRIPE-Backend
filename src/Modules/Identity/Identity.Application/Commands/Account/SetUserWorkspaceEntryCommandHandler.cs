@@ -3,18 +3,20 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
+using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Account;
 
 /// <summary>
-/// Clears the current administrator's personal start page override for a single workspace
+/// Saves or updates the current operator's personal start page override for a single workspace
 /// in the server-resolved operating context.
 /// </summary>
-public sealed class ResetAdminWorkspaceEntryCommandHandler
-    : IRequestHandler<ResetAdminWorkspaceEntryCommand, Result>
+public sealed class SetUserWorkspaceEntryCommandHandler
+    : IRequestHandler<SetUserWorkspaceEntryCommand, Result<UserWorkspaceEntryPreferenceDto>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IMenuAccessEvaluationService _menuEvaluationService;
@@ -25,9 +27,9 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
     private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="ResetAdminWorkspaceEntryCommandHandler"/>.
+    /// Initializes a new instance of <see cref="SetUserWorkspaceEntryCommandHandler"/>.
     /// </summary>
-    public ResetAdminWorkspaceEntryCommandHandler(
+    public SetUserWorkspaceEntryCommandHandler(
         ICurrentUser currentUser,
         IMenuAccessEvaluationService menuEvaluationService,
         IUserWorkspaceEntryPreferenceRepository preferenceRepository,
@@ -47,12 +49,15 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
     }
 
     /// <summary>
-    /// Validates impersonation, live workspace access, and role enforcement before idempotently
-    /// removing the caller's personal workspace entry preference and bumping only their nav stamp.
+    /// Validates live workspace &amp; menu authorization, rejects role-enforced overrides for non-SuperUsers,
+    /// persists or reactivates the preference, and bumps only the caller's personal navigation cache stamp.
     /// </summary>
-    public async Task<Result> Handle(ResetAdminWorkspaceEntryCommand request, CancellationToken ct)
+    public async Task<Result<UserWorkspaceEntryPreferenceDto>> Handle(
+        SetUserWorkspaceEntryCommand request,
+        CancellationToken ct
+    )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -62,7 +67,7 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
                 WorkspaceEntryPolicySecurityHelper.ResolveText(
                     _l,
                     "auth.impersonationWriteForbidden",
-                    "Account preferences cannot be modified while impersonating another admin."
+                    "Account preferences cannot be modified while impersonating another user."
                 )
             );
         }
@@ -76,29 +81,13 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
                 StringComparison.OrdinalIgnoreCase
             )
         );
-        if (
-            targetWorkspace is null
-            || !targetWorkspace.IsIncludedInRail
-            || targetWorkspace.IsLocked
-            || targetWorkspace.AccessibleVisibleItemCount <= 0
-        )
-        {
-            return Error.Validation(
-                ErrorCodes.InvalidLandingTarget,
-                WorkspaceEntryPolicySecurityHelper.ResolveText(
-                    _l,
-                    "account.invalidWorkspaceEntryTarget",
-                    "The selected workspace start page is invalid or unavailable in your current context."
-                )
-            );
-        }
 
         var effectiveTenantId = WorkspaceEntryPolicySecurityHelper.ResolveEffectiveTenantId(
             _currentUser
         );
-        var isSuperAdminImmune = WorkspaceEntryPolicySecurityHelper.IsSuperAdminImmuneInContext(
-            _currentUser.IsSystemProtectedAdmin,
-            _currentUser.IsSuperAdmin,
+        var isSuperUserImmune = WorkspaceEntryPolicySecurityHelper.IsSuperUserImmuneInContext(
+            _currentUser.IsSystemProtectedUser,
+            _currentUser.IsSuperUser,
             _currentUser.ClaimTenantId,
             _currentUser.IsMembershipContext,
             effectiveTenantId,
@@ -106,10 +95,13 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
         );
 
         if (
-            await WorkspaceEntryPolicySecurityHelper.IsWorkspaceEntryEnforcedForAdminAsync(
+            targetWorkspace is not null
+            && targetWorkspace.IsIncludedInRail
+            && !targetWorkspace.IsLocked
+            && await WorkspaceEntryPolicySecurityHelper.IsWorkspaceEntryEnforcedForUserAsync(
                 targetWorkspace.Workspace.Id,
                 evaluation,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 _rolePolicyRepository,
                 ct
             )
@@ -125,18 +117,56 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
             );
         }
 
+        var validation = LandingTargetValidator.ValidateWorkspaceEntryForUser(
+            request.WorkspaceKey,
+            request.Payload.Target,
+            evaluation,
+            _l
+        );
+        if (validation.IsFailure)
+            return validation.Error;
+
+        var (validatedWorkspace, validatedItem, normalizedTarget) = validation.Value;
         var contextKey = WorkspaceEntryPolicySecurityHelper.ResolveContextKey(_currentUser);
-        var existing = await _preferenceRepository.GetAsync(
-            adminId,
+        var expectedRowVersion = request.Payload.RowVersion ?? request.RowVersion;
+
+        var existing = await _preferenceRepository.GetIncludingDeletedAsync(
+            userId,
             contextKey,
-            targetWorkspace.Workspace.Id,
+            validatedWorkspace.Workspace.Id,
             ct
         );
 
-        if (existing is null)
-            return Result.Success();
+        if (
+            existing is { IsDeleted: false }
+            && expectedRowVersion is { Length: > 0 }
+            && !AccountConcurrencyHelper.MatchesVersion(existing.RowVersion, expectedRowVersion)
+        )
+        {
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "CONFLICT: Your workspace start-page preference was modified by another session. Please refresh and retry."
+            );
+        }
 
-        _preferenceRepository.Remove(existing);
+        if (existing is null)
+        {
+            existing = UserWorkspaceEntryPreference.Create(
+                userId,
+                contextKey,
+                validatedWorkspace.Workspace.Id,
+                validatedItem.Item.Id
+            );
+            await _preferenceRepository.AddAsync(existing, ct);
+        }
+        else if (existing.IsDeleted)
+        {
+            existing.Reactivate(validatedItem.Item.Id);
+        }
+        else if (existing.MenuItemId != validatedItem.Item.Id)
+        {
+            existing.UpdateMenuItem(validatedItem.Item.Id);
+        }
 
         var commitError = await AccountConcurrencyHelper.SaveChangesOrConflictAsync(
             _unitOfWork,
@@ -148,10 +178,23 @@ public sealed class ResetAdminWorkspaceEntryCommandHandler
 
         await WorkspaceEntryPolicySecurityHelper.BumpPersonalNavigationCacheAsync(
             _navCacheStampService,
-            adminId,
+            userId,
             ct
         );
 
-        return Result.Success();
+        var updatedAt = existing.ModifiedAt ?? existing.CreatedAt;
+        if (updatedAt == default)
+            updatedAt = DateTime.UtcNow;
+
+        return new UserWorkspaceEntryPreferenceDto(
+            WorkspaceKey: validatedWorkspace.Workspace.Key,
+            ContextKey: existing.ContextKey,
+            Target: normalizedTarget,
+            MenuItemSlug: validatedItem.Item.Slug,
+            MenuItemNameEn: validatedItem.Item.NameEn,
+            MenuItemNameAr: validatedItem.Item.NameAr,
+            Route: validatedItem.NormalizedRoute ?? validatedItem.Item.Href ?? string.Empty,
+            UpdatedAt: updatedAt
+        );
     }
 }

@@ -4,15 +4,15 @@ using Identity.Application.Services;
 namespace Identity.Application.Commands.Account;
 
 /// <summary>
-/// FluentValidation rules for <see cref="SetAdminWorkspaceEntryCommand"/>.
+/// FluentValidation rules for <see cref="SetUserWorkspaceEntryCommand"/>.
 /// </summary>
-public sealed class SetAdminWorkspaceEntryCommandValidator
-    : AbstractValidator<SetAdminWorkspaceEntryCommand>
+public sealed class SetUserWorkspaceEntryCommandValidator
+    : AbstractValidator<SetUserWorkspaceEntryCommand>
 {
     /// <summary>
-    /// Initializes validation rules for <see cref="SetAdminWorkspaceEntryCommand"/>.
+    /// Initializes validation rules for <see cref="SetUserWorkspaceEntryCommand"/>.
     /// </summary>
-    public SetAdminWorkspaceEntryCommandValidator()
+    public SetUserWorkspaceEntryCommandValidator()
     {
         RuleFor(x => x.WorkspaceKey).NotEmpty().MaximumLength(50);
         RuleFor(x => x.Payload).NotNull();
