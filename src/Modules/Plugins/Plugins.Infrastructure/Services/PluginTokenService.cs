@@ -25,7 +25,7 @@ namespace Plugins.Infrastructure.Services;
 ///   <item><c>tenant_id</c> / <c>tenantId</c> — owning tenant (dual claim for compatibility)</item>
 ///   <item><c>scope</c> — "plugin-api" (restricts to plugin endpoints)</item>
 ///   <item><c>plugin_id</c> — plugin definition ID for audit</item>
-///   <item><c>admin</c> — "false" (plugin tokens are non-admin)</item>
+///   <item><c>user</c> — "false" (plugin tokens are non-user)</item>
 ///   <item><c>plugin_token</c> — "true" (identifies this as a plugin-scoped token)</item>
 ///   <item><c>plugin_permission</c> — per-permission claims (optional)</item>
 /// </list>
@@ -75,7 +75,7 @@ public sealed class PluginTokenService : IPluginTokenService
     ///   <item><c>tenant_id</c> — snake_case alias for plugin SDK compatibility</item>
     ///   <item><c>scope</c> — "plugin-api"</item>
     ///   <item><c>plugin_id</c> — definition ID for audit trail</item>
-    ///   <item><c>admin</c> — "false" (plugin tokens never have admin privileges)</item>
+    ///   <item><c>user</c> — "false" (plugin tokens never have user privileges)</item>
     ///   <item><c>plugin_token</c> — "true" (allows middleware to identify plugin tokens)</item>
     ///   <item><c>plugin_permission</c> — one claim per granted permission</item>
     /// </list>
@@ -106,8 +106,8 @@ public sealed class PluginTokenService : IPluginTokenService
             ),
             // Standard JWT subject — identifies the plugin installation
             new(ClaimTypes.NameIdentifier, installationId.ToString()),
-            // Non-admin marker — prevents plugin tokens from passing [AdminOnly] checks
-            new("admin", "false"),
+            // Non-user marker — prevents plugin tokens from passing [OperationalUserOnly] checks
+            new("operational_user", "false"),
             // Plugin token marker — allows middleware/policies to distinguish plugin tokens
             new("plugin_token", "true"),
             // Tenant claims — dual format for ICurrentUser compatibility + SDK convenience
