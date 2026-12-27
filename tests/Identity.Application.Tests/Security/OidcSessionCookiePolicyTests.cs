@@ -77,7 +77,7 @@ public sealed class OidcSessionCookiePolicyTests
                 refererHeader
             );
             var principal = new ClaimsPrincipal(
-                new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "admin-1")], "OidcSession")
+                new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-1")], "OidcSession")
             );
             await authService.SignInAsync(signInContext, "OidcSession", principal, null);
             setCookie = signInContext.Response.Headers.SetCookie.ToString();

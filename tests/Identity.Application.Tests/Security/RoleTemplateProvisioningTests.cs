@@ -200,7 +200,7 @@ public sealed class RoleTemplateProvisioningTests
         // Non-system-protected caller who holds CRM permissions but is capped at "team" for crm.opportunities.read
         var caller = Substitute.For<ICurrentUser>();
         caller.IsAuthenticated.Returns(true);
-        caller.IsSystemProtectedAdmin.Returns(false);
+        caller.IsSystemProtectedUser.Returns(false);
         caller.TenantId.Returns(tenantId);
         caller.EffectiveTenantId.Returns(tenantId);
         caller.Permissions.Returns(catalog.Select(p => $"{p.Resource}.{p.Action}").ToList());

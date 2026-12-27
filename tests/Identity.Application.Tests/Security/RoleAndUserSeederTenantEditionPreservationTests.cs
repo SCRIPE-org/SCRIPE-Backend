@@ -15,11 +15,11 @@ using RoleEntity = Identity.Domain.Entities.Role;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Verifies that <see cref="RoleAndAdminSeeder.SyncAsync"/> preserves Edition-scoped
+/// Verifies that <see cref="RoleAndUserSeeder.SyncAsync"/> preserves Edition-scoped
 /// <see cref="TenantPermission"/> pools for commercial tenants across restarts rather than
 /// clobbering them with all non-platform catalog permissions.
 /// </summary>
-public sealed class RoleAndAdminSeederTenantEditionPreservationTests
+public sealed class RoleAndUserSeederTenantEditionPreservationTests
 {
     [Fact]
     public async Task SyncAsync_CommercialTenantWithEditionPool_DoesNotClobberTenantPermissions()
@@ -78,31 +78,31 @@ public sealed class RoleAndAdminSeederTenantEditionPreservationTests
             }
         );
 
-        var tenantSuperAdmin = new RoleEntity
+        var tenantSuperUser = new RoleEntity
         {
             Id = Guid.NewGuid(),
             TenantId = tenant.Id,
-            Code = "STARTER_CLUB_SUPER_ADMIN",
-            NameEn = "Tenant Super Admin",
+            Code = "STARTER_CLUB_SUPER_USER",
+            NameEn = "Tenant Super User",
             NameAr = "مشرف",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsActive = true,
         };
-        db.Roles.Add(tenantSuperAdmin);
+        db.Roles.Add(tenantSuperUser);
         await db.SaveChangesAsync();
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "TestBootstrap!2026",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "TestBootstrap!2026",
                 }
             )
             .Build();
         var hostEnv = Substitute.For<IHostEnvironment>();
         hostEnv.EnvironmentName.Returns(Environments.Development);
 
-        await RoleAndAdminSeeder.SyncAsync(
+        await RoleAndUserSeeder.SyncAsync(
             db,
             hasher,
             [starterPerm, enterprisePerm],
@@ -122,7 +122,7 @@ public sealed class RoleAndAdminSeederTenantEditionPreservationTests
 
         var rolePermIds = await db
             .RolePermissions.IgnoreQueryFilters()
-            .Where(rp => rp.RoleId == tenantSuperAdmin.Id && !rp.IsDeleted)
+            .Where(rp => rp.RoleId == tenantSuperUser.Id && !rp.IsDeleted)
             .Select(rp => rp.PermissionId)
             .ToListAsync();
 

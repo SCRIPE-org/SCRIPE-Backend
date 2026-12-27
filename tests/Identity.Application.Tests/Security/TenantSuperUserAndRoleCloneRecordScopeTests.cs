@@ -18,17 +18,17 @@ using NSubstitute;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Regression tests ensuring Tenant Super Admin roles receive explicit <c>tenant_all</c>
+/// Regression tests ensuring Tenant Super User roles receive explicit <c>tenant_all</c>
 /// record scope across edition syncs and multi-tenant membership switching, and that
 /// <see cref="CloneRoleCommandHandler"/> preserves and ceiling-clamps <c>RecordScope</c>.
 /// </summary>
-public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
+public sealed class TenantSuperUserAndRoleCloneRecordScopeTests
 {
     [Fact]
-    public async Task TenantMembershipContextResolver_ExplicitTenantSuperAdminWithNullRecordScope_DefaultsToTenantAllBoundGrant()
+    public async Task TenantMembershipContextResolver_ExplicitTenantSuperUserWithNullRecordScope_DefaultsToTenantAllBoundGrant()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var crmLeadsReadId = Guid.NewGuid();
         var superRoleId = Guid.NewGuid();
@@ -45,7 +45,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 Username = "club.founder",
                 Email = "founder@club.test",
                 PasswordHash = "hash",
@@ -69,7 +69,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = crmLeadsReadId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -78,11 +78,11 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
             new Role
             {
                 Id = superRoleId,
-                NameEn = "Super Admin",
+                NameEn = "Super User",
                 NameAr = "المدير العام",
                 Code = "T_CLUB_SUPER",
                 TenantId = targetTenantId,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             }
         );
@@ -102,17 +102,17 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "T_CLUB_SUPER",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.Permissions.Should().Contain("crm.leads.read");
@@ -130,7 +130,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
     }
 
     [Fact]
-    public async Task SubscriptionChangedEventHandler_SyncSuperAdminRole_SetsExplicitTenantAllRecordScope()
+    public async Task SubscriptionChangedEventHandler_SyncSuperUserRole_SetsExplicitTenantAllRecordScope()
     {
         var tenantId = Guid.NewGuid();
         var superRoleId = Guid.NewGuid();
@@ -142,7 +142,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var uow = Substitute.For<IUnitOfWork>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
 
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
@@ -163,14 +163,14 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         {
             Id = superRoleId,
             TenantId = tenantId,
-            Code = "TENANT_SUPER_ADMIN",
-            NameEn = "Super Admin",
-            IsTenantSuperAdmin = true,
+            Code = "TENANT_SUPER_USER",
+            NameEn = "Super User",
+            IsTenantSuperUser = true,
             IsPermissionLocked = true,
             IsActive = true,
         };
         roleRepo
-            .GetTenantSuperAdminRoleAsync(tenantId, Arg.Any<CancellationToken>())
+            .GetTenantSuperUserRoleAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(superRole);
         roleRepo
             .GetByIdIgnoringFiltersAsync(superRoleId, Arg.Any<CancellationToken>())
@@ -201,7 +201,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
             EndDate: DateTime.UtcNow.AddYears(1),
             EffectiveFeatures: new Dictionary<string, string> { ["CRM.Enabled"] = "true" },
             SubscriptionStatus: "Active",
-            AssignedByAdminId: Guid.NewGuid()
+            AssignedByUserId: Guid.NewGuid()
         );
 
         await handler.Handle(
@@ -214,7 +214,7 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
     }
 
     [Fact]
-    public async Task CloneRoleCommandHandler_PreservesRecordScope_AndClampsAgainstNonSuperAdminCeiling()
+    public async Task CloneRoleCommandHandler_PreservesRecordScope_AndClampsAgainstNonSuperUserCeiling()
     {
         var tenantId = Guid.NewGuid();
         var sourceRoleId = Guid.NewGuid();
@@ -287,8 +287,8 @@ public sealed class TenantSuperAdminAndRoleCloneRecordScopeTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
         currentUser.Permissions.Returns(
             new[] { "roles.create", "crm.opportunities.read", "crm.leads.read" }
         );

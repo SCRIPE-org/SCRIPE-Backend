@@ -12,7 +12,7 @@ using NSubstitute;
 
 namespace Identity.Application.Tests.Security;
 
-public sealed class AdminPermissionFieldPolicyTests : IDisposable
+public sealed class UserPermissionFieldPolicyTests : IDisposable
 {
     private const string Inventory = "compliance_data_inventory";
     private const string View = Inventory + ".view";
@@ -21,18 +21,18 @@ public sealed class AdminPermissionFieldPolicyTests : IDisposable
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IUserSecurityService _security = Substitute.For<IUserSecurityService>();
     private readonly ServiceProvider _provider;
-    private readonly AdminPermissionCache _cache;
+    private readonly UserPermissionCache _cache;
 
-    public AdminPermissionFieldPolicyTests()
+    public UserPermissionFieldPolicyTests()
     {
         _provider = new ServiceCollection()
             .AddScoped(_ => _users)
             .AddScoped(_ => _security)
             .BuildServiceProvider();
-        _cache = new AdminPermissionCache(
+        _cache = new UserPermissionCache(
             _memory,
             _provider,
-            NullLogger<AdminPermissionCache>.Instance
+            NullLogger<UserPermissionCache>.Instance
         );
         _security
             .ExtractTokenData(_user)
@@ -51,7 +51,7 @@ public sealed class AdminPermissionFieldPolicyTests : IDisposable
         _cache.PrimeRecordScopesAndGrants(_user.Id, null, null);
     }
 
-    private void EvictPolicy() => _memory.Remove($"admin:{_user.Id}:restricted_fields");
+    private void EvictPolicy() => _memory.Remove($"user:{_user.Id}:restricted_fields");
 
     [Fact]
     public async Task EmptyPolicyIsAuthoritative()
