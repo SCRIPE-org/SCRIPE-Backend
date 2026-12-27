@@ -199,6 +199,10 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     [Fact]
     public async Task AssignmentWebhook_UsesOnlyTheCustomerAccountKey_AndDispatchesOnce()
     {
+        var operatorId = Guid.NewGuid();
+        _actor.Id.Returns(operatorId);
+        _actor.GetClaim("principal_type").Returns("user");
+        _actor.TenantId.Returns(_tenant);
         var service = Substitute.For<IWebhookService>();
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IWebhookService)).Returns(service);
@@ -225,14 +229,6 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
         Result<string> success = "subscription";
         using var cancellation = new CancellationTokenSource();
         await behavior.Handle(command, () => Task.FromResult(success), cancellation.Token);
-        await behavior.Handle(
-            command,
-            () => Task.FromResult(success.WithIdempotentReplay()),
-            cancellation.Token
-        );
-        Result<string> rejected = Error.NotFound("account", "Account not found");
-        await behavior.Handle(command, () => Task.FromResult(rejected), cancellation.Token);
-
         var call = Assert.Single(service.ReceivedCalls());
         Assert.Equal(nameof(IWebhookService.DispatchAsync), call.GetMethodInfo().Name);
         var args = call.GetArguments();
@@ -245,5 +241,17 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
         Assert.Equal(_tenant.ToString(), payload["tenantId"]);
         Assert.Equal(_tenant, args[2]);
         Assert.Equal(cancellation.Token, args[3]);
+        Assert.Equal(operatorId.ToString(), payload["actorId"]);
+        Assert.Equal(_tenant.ToString(), payload["actorTenantId"]);
+
+        service.ClearReceivedCalls();
+        await behavior.Handle(
+            command,
+            () => Task.FromResult(success.WithIdempotentReplay()),
+            cancellation.Token
+        );
+        Result<string> rejected = Error.NotFound("account", "Account not found");
+        await behavior.Handle(command, () => Task.FromResult(rejected), cancellation.Token);
+        Assert.Empty(service.ReceivedCalls());
     }
 }
