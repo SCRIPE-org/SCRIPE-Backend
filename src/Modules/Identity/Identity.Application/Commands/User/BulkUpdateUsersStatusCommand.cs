@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk updating administrator active status.
+/// Command payload record used to execute state changes for bulk updating operator active status.
 /// </summary>
 public sealed record BulkUpdateUsersStatusCommand(
     IEnumerable<Guid>? Ids,
@@ -19,9 +19,9 @@ public sealed record BulkUpdateUsersStatusCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated by bulk administrator status updates.</summary>
+    /// <summary>Gets the cache key prefixes invalidated by bulk operator status updates.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "AccountDossier:", "AuthorizedNavigation:"];
+        ["User:", "AccountDossier:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.BulkOperations.Enabled";

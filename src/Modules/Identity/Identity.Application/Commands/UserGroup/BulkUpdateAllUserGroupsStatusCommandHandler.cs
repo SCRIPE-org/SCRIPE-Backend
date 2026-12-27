@@ -20,8 +20,8 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     IDataScopeService dataScopeService,
-    IUserRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IRoleRepository? roleRepository = null,
     IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, Result<int>>
@@ -65,7 +65,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
 
         if (
             request.CascadeUsers
-            && !currentUser.IsSystemProtectedAdmin
+            && !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermissionForTenant("users.update", tenantId ?? currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
@@ -123,11 +123,11 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
                 return selfEvasionCheck.Error;
         }
 
-        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 roleRepository,
                 cancellationToken,
                 failClosedWhenCallerMissing: true
@@ -148,7 +148,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                     grp.UserGroupMemberships,
                     callerMinPriority,
-                    adminRepository,
+                    userRepository,
                     localizer,
                     checkedCascadeUsers,
                     cancellationToken

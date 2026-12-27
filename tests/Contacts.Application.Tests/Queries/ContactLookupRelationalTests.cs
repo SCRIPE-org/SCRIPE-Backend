@@ -19,7 +19,7 @@ public sealed class ContactLookupRelationalTests
     [Theory]
     [InlineData(ContactType.Person)]
     [InlineData(ContactType.Organization)]
-    public async Task Reader_returns_only_active_type_coherent_same_tenant_party_profiles(
+    public async Task Reader_returns_only_active_type_coherent_same_tenant_contact_profiles(
         ContactType type
     )
     {
@@ -124,9 +124,9 @@ public sealed class ContactLookupRelationalTests
         {
             foreach (var name in new[] { "مَرْيَم", "Élodie", "Prince" })
             {
-                var party = Contact(tenant, ContactType.Person, name);
-                seed.Contacts.Add(party);
-                seed.PersonProfiles.Add(Person(tenant, party.Id, name));
+                var contact = Contact(tenant, ContactType.Person, name);
+                seed.Contacts.Add(contact);
+                seed.PersonProfiles.Add(Person(tenant, contact.Id, name));
             }
 
             await seed.SaveChangesAsync();
@@ -143,15 +143,15 @@ public sealed class ContactLookupRelationalTests
             }
         )
         {
-            var expectedPartyId = await context
-                .Contacts.Where(party => party.TenantId == tenant && party.DisplayName == name)
-                .Select(party => party.Id)
+            var expectedContactId = await context
+                .Contacts.Where(contact => contact.TenantId == tenant && contact.DisplayName == name)
+                .Select(contact => contact.Id)
                 .SingleAsync();
             var page = await reader.SearchAsync(tenant, ContactType.Person, 1, 1, query);
             Assert.Equal(1, page.TotalCount);
             var selected = Assert.Single(page.Items);
             Assert.Equal(name, selected.FullName);
-            Assert.Equal(expectedPartyId, selected.ContactId);
+            Assert.Equal(expectedContactId, selected.ContactId);
         }
 
         var typoMatch = await reader.SearchAsync(tenant, ContactType.Person, 1, 20, "Prnce");
@@ -165,7 +165,7 @@ public sealed class ContactLookupRelationalTests
     }
 
     [Fact]
-    public async Task Handler_requires_tenant_and_encrypts_canonical_party_id()
+    public async Task Handler_requires_tenant_and_encrypts_canonical_contact_id()
     {
         var tenant = Guid.NewGuid();
         var contactId = Guid.NewGuid();
@@ -184,7 +184,7 @@ public sealed class ContactLookupRelationalTests
                     mayHaveMoreResults: true
                 )
             );
-        encryptor.Encrypt(contactId).Returns("opaque-party-id");
+        encryptor.Encrypt(contactId).Returns("opaque-contact-id");
 
         var handler = new GetContactLookupQueryHandler(
             reader,
@@ -195,7 +195,7 @@ public sealed class ContactLookupRelationalTests
         var result = await handler.Handle(new(ContactType.Person), default);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("opaque-party-id", Assert.Single(result.Value.Items).Id);
+        Assert.Equal("opaque-contact-id", Assert.Single(result.Value.Items).Id);
         Assert.True(result.Value.MayHaveMoreResults);
         await reader
             .Received(1)
@@ -343,7 +343,7 @@ public sealed class ContactLookupRelationalTests
         public SqliteTestDatabase()
         {
             _connectionString =
-                $"Data Source=file:party-contact-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
+                $"Data Source=file:contact-contact-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _connection = new SqliteConnection(_connectionString);
             _connection.Open();
             using var context = CreateContext(Guid.Empty);

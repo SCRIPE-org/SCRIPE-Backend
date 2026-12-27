@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration for <see cref="AdminWorkspaceEntryPreference"/>.
+/// Entity Framework configuration for <see cref="UserWorkspaceEntryPreference"/>.
 /// Omits explicit schema in <see cref="RelationalEntityTypeBuilderExtensions.ToTable{TEntity}(EntityTypeBuilder{TEntity}, string)"/>
 /// so <c>BaseDbContext</c> assigns <c>identity</c> (SQL Server / PostgreSQL) or <c>IDENTITY</c> (Oracle) uniformly.
 /// </summary>
@@ -14,7 +14,7 @@ public class UserWorkspaceEntryPreferenceConfiguration
 {
     /// <summary>
     /// Configures table mapping, non-nullable ASCII <c>ContextKey</c>, foreign keys, concurrency,
-    /// and multi-DB indexes for <see cref="AdminWorkspaceEntryPreference"/>.
+    /// and multi-DB indexes for <see cref="UserWorkspaceEntryPreference"/>.
     /// </summary>
     public void Configure(EntityTypeBuilder<UserWorkspaceEntryPreference> builder)
     {

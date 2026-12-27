@@ -144,7 +144,7 @@ public sealed class SsoBrowserBindingAndOriginTests
             ClientId = "cid",
             ClientSecretEncrypted = "sec",
             IsActive = true,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(idp.Id, Arg.Any<CancellationToken>()).Returns(idp);
@@ -223,7 +223,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         var oidcClient = Substitute.For<IOidcClientService>();
         var idpId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new User
+        var user = new User
         {
             Id = Guid.NewGuid(),
             Email = "a@club.com",
@@ -238,9 +238,9 @@ public sealed class SsoBrowserBindingAndOriginTests
                 IsActive = true,
             },
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         var extRepo = Substitute.For<IExternalLoginRepository>();
         var sessions = Substitute.For<IExternalUserSessionService>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
@@ -251,7 +251,7 @@ public sealed class SsoBrowserBindingAndOriginTests
             Domain = "portal.club.com",
             IsVerified = true,
             IsActive = true,
-            Tenant = admin.Tenant,
+            Tenant = user.Tenant,
         };
         domainRepo
             .GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
@@ -260,8 +260,8 @@ public sealed class SsoBrowserBindingAndOriginTests
             .GetActiveVerifiedByDomainAsync("portal.club.com", Arg.Any<CancellationToken>())
             .Returns(clubDomain);
         extRepo
-            .GetByAdminAndIdentityProviderAsync(
-                admin.Id,
+            .GetByUserAndIdentityProviderAsync(
+                user.Id,
                 idpId,
                 "google",
                 Arg.Any<CancellationToken>()
@@ -270,7 +270,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     IdentityProviderId = idpId,
                     ProviderName = "google",
                     ProviderKey = "sub-ws",
@@ -280,7 +280,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         var cbHandler = new ProcessOidcCallbackCommandHandler(
             oidcClient,
             extRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -316,7 +316,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         // Workspace selection stores BrowserBindingHash in SsoTempLoginData and forwards it into handoff ticket.
         var bindingNonce = ExternalAuthTokenHash.NewToken();
         var bindingHash = ExternalAuthTokenHash.HashBase64Url(bindingNonce);
-        var otherAdmin = new User
+        var otherUser = new User
         {
             Id = Guid.NewGuid(),
             Email = "a@club.com",
@@ -327,19 +327,19 @@ public sealed class SsoBrowserBindingAndOriginTests
         extRepo
             .ListByIdentityProviderAndKeyAsync(idpId, "sub-ws", Arg.Any<CancellationToken>())
             .Returns([
-                new ExternalLogin { Id = Guid.NewGuid(), UserId = admin.Id },
-                new ExternalLogin { Id = Guid.NewGuid(), UserId = otherAdmin.Id },
+                new ExternalLogin { Id = Guid.NewGuid(), UserId = user.Id },
+                new ExternalLogin { Id = Guid.NewGuid(), UserId = otherUser.Id },
             ]);
-        adminRepo
+        userRepo
             .GetByIdsWithTenantAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns([admin, otherAdmin]);
-        adminRepo.GetByIdAsync(otherAdmin.Id, Arg.Any<CancellationToken>()).Returns(otherAdmin);
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(otherAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(otherAdmin);
+            .Returns([user, otherUser]);
+        userRepo.GetByIdAsync(otherUser.Id, Arg.Any<CancellationToken>()).Returns(otherUser);
+        userRepo
+            .GetByIdIgnoreFiltersAsync(otherUser.Id, Arg.Any<CancellationToken>())
+            .Returns(otherUser);
         oidcClient
             .HandleCentralCallbackAsync("c-ws", "s-ws", "tx-ok", Arg.Any<CancellationToken>())
             .Returns(
@@ -350,7 +350,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                     Subject = "sub-ws",
                     Email = "a@club.com",
                     EmailVerified = true,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     ReturnOrigin = "https://portal.club.com",
                     ReturnPath = "/dash",
                     BrowserBindingHash = bindingHash,
@@ -380,7 +380,7 @@ public sealed class SsoBrowserBindingAndOriginTests
 
         sessions
             .CompleteLoginAsync(
-                admin.Id,
+                user.Id,
                 "oidc",
                 false,
                 false,
@@ -409,7 +409,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         var wsComplete = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             idEnc,
-            adminRepo,
+            userRepo,
             extRepo,
             sessions,
             CreateLocalizer(),
@@ -466,7 +466,7 @@ public sealed class SsoBrowserBindingAndOriginTests
                 ProviderName = "google",
                 ProviderKey = "sub-ws",
                 Email = "a@club.com",
-                AdminIds = [admin.Id],
+                UserIds = [user.Id],
                 Protocol = "oidc",
                 ReturnOrigin = null,
                 BrowserBindingHash = bindingHash,
@@ -577,11 +577,11 @@ public sealed class SsoBrowserBindingAndOriginTests
                     Subject = "sub-none",
                     Email = "u@club.org",
                     EmailVerified = true,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                 }
             );
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .FindByEmailAcrossTenantsAsync("u@club.org", Arg.Any<CancellationToken>())
             .Returns([
                 new User
@@ -610,7 +610,7 @@ public sealed class SsoBrowserBindingAndOriginTests
         var cbNoDomains = new ProcessOidcCallbackCommandHandler(
             oidcClient,
             extRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),

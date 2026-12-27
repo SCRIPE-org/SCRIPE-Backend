@@ -61,8 +61,8 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
             TenantId = tenantId,
             InvoiceNumber = await FinanceHandlerSupport.GenerateInvoiceNumberAsync(_invoices, ct),
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = customerId,
-            PayerPartyId = payerId,
+            CustomerContactId = customerId,
+            PayerContactId = payerId,
             ReservationId = refs.ReservationId,
             PriceSnapshotId = refs.PriceSnapshotId,
             SchedulableResourceId = refs.SchedulableResourceId,
@@ -182,8 +182,8 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     private async Task<bool> ReplayIntentMatchesAsync(
         Guid tenantId,
         CustomerInvoice existing,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         string currencyCode,
         decimal total,
         FinanceHandlerSupport.FinanceReferences refs,
@@ -195,8 +195,8 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         if (
             !InvoiceIntentMatches(
                 existing,
-                customerPartyId,
-                payerPartyId,
+                customerContactId,
+                payerContactId,
                 currencyCode,
                 total,
                 refs,
@@ -269,15 +269,15 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
 
     private static bool InvoiceIntentMatches(
         CustomerInvoice existing,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         string currencyCode,
         decimal total,
         FinanceHandlerSupport.FinanceReferences refs,
         FinanceHandlerSupport.ResolvedScopeMetadata scope
     ) =>
-        existing.CustomerPartyId == customerPartyId
-        && existing.PayerPartyId == payerPartyId
+        existing.CustomerContactId == customerContactId
+        && existing.PayerContactId == payerContactId
         && existing.ScopeLevel == scope.ScopeLevel
         && string.Equals(existing.CurrencyCode, currencyCode, StringComparison.OrdinalIgnoreCase)
         && existing.TotalAmount == total

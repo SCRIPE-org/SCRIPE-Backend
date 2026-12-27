@@ -17,13 +17,13 @@ public sealed partial class GrantOperationalScopeCommandHandler
     : IRequestHandler<GrantOperationalScopeCommand, Result<string>>
 {
     private readonly IOperationalScopeGrantRepository _grants;
-    private readonly IUserRepository _admins;
+    private readonly IUserRepository _users;
     private readonly ITenantMembershipRepository _memberships;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _adminPermissions;
+    private readonly IUserPermissionCache? _userPermissions;
     private readonly IReadOnlyList<IOperationalScopeTargetOwnershipVerifier> _targetVerifiers;
     private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
@@ -33,33 +33,33 @@ public sealed partial class GrantOperationalScopeCommandHandler
     /// </summary>
     public GrantOperationalScopeCommandHandler(
         IOperationalScopeGrantRepository grants,
-        IUserRepository admins,
+        IUserRepository users,
         ITenantMembershipRepository memberships,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
         ILocalizer localizer,
-        IAdminPermissionCache? adminPermissions = null,
+        IUserPermissionCache? userPermissions = null,
         IEnumerable<IOperationalScopeTargetOwnershipVerifier>? targetVerifiers = null,
         IOperationalScopeAccessResolver? scopeAccessResolver = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _grants = grants;
-        _admins = admins;
+        _users = users;
         _memberships = memberships;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _ids = ids;
         _l = localizer;
-        _adminPermissions = adminPermissions;
+        _userPermissions = userPermissions;
         _targetVerifiers = targetVerifiers?.ToList() ?? [];
         _scopeAccessResolver = scopeAccessResolver;
         _scopeCacheStamp = scopeCacheStamp;
     }
 
     /// <summary>
-    /// Grants a tenant-bound operational or tenant-context scope to the target administrator.
+    /// Grants a tenant-bound operational or tenant-context scope to the target operator.
     /// </summary>
     public async Task<Result<string>> Handle(
         GrantOperationalScopeCommand request,
@@ -72,11 +72,11 @@ public sealed partial class GrantOperationalScopeCommandHandler
         if (!_currentUser.HasPermission("identity_context.scopes_manage"))
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        var adminId = _ids.TryDecrypt(request.AdminId);
+        var userId = _ids.TryDecrypt(request.UserId);
         var targetId = _ids.TryDecrypt(request.TargetId);
         if (
-            !adminId.HasValue
-            || adminId.Value == Guid.Empty
+            !userId.HasValue
+            || userId.Value == Guid.Empty
             || !targetId.HasValue
             || targetId.Value == Guid.Empty
         )
@@ -99,7 +99,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
 
         // Operational-resource grants require a standing membership in this exact tenant.
         // Tenant-context grants are a separate, stricter case: they target only the protected
-        // tenantless platform administrator and must be bound to this tenant explicitly.
+        // tenantless platform operator and must be bound to this tenant explicitly.
         var isTenantContextGrant = request.TargetKind == OperationalScopeTargetKind.TenantContext;
         if (isTenantContextGrant)
         {
@@ -115,48 +115,48 @@ public sealed partial class GrantOperationalScopeCommandHandler
 
             if (
                 targetId.Value != tenantId.Value
-                || adminId.Value == _currentUser.Id.Value
+                || userId.Value == _currentUser.Id.Value
                 || string.IsNullOrWhiteSpace(request.Reason)
                 || !request.ExpiresAt.HasValue
             )
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "Tenant-context grants require the target tenant, a different authorized platform admin, a reason, and an expiry."
+                    "Tenant-context grants require the target tenant, a different authorized platform user, a reason, and an expiry."
                 );
             }
 
-            var platformAdmin = await _admins.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
+            var platformUser = await _users.GetByIdIgnoreFiltersAsync(userId.Value, ct);
             if (
-                platformAdmin is null
-                || platformAdmin.IsDeleted
-                || !platformAdmin.IsActive
-                || platformAdmin.TenantId.HasValue
-                || !(await IsEligibleForTenantContextGrantAsync(platformAdmin, ct))
+                platformUser is null
+                || platformUser.IsDeleted
+                || !platformUser.IsActive
+                || platformUser.TenantId.HasValue
+                || !(await IsEligibleForTenantContextGrantAsync(platformUser, ct))
             )
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
         else
         {
             if (
-                adminId.Value == _currentUser.Id.Value
+                userId.Value == _currentUser.Id.Value
                 && !OperationalScopeAuthorizationHelper.IsRootScopeAuthority(_currentUser)
             )
             {
                 return Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Administrators cannot grant operational scopes to themselves."
+                    "Operators cannot grant operational scopes to themselves."
                 );
             }
 
-            var targetAdmin = await _admins.GetByIdAsync(adminId.Value, ct);
+            var targetUser = await _users.GetByIdAsync(userId.Value, ct);
             var hasStandingMembership =
-                targetAdmin?.TenantId == tenantId.Value
-                || await _memberships.ExistsActiveAsync(adminId.Value, tenantId.Value, ct);
+                targetUser?.TenantId == tenantId.Value
+                || await _memberships.ExistsActiveAsync(userId.Value, tenantId.Value, ct);
             if (!hasStandingMembership)
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
             var targetVerificationError = await VerifyOperationalTargetAndCallerCeilingAsync(
                 tenantId.Value,
@@ -171,7 +171,7 @@ public sealed partial class GrantOperationalScopeCommandHandler
         var grant = new OperationalScopeGrant
         {
             Id = Guid.NewGuid(),
-            UserId = adminId.Value,
+            UserId = userId.Value,
             TenantId = tenantId.Value,
             TargetKind = request.TargetKind,
             TargetId = targetId.Value,
@@ -184,37 +184,37 @@ public sealed partial class GrantOperationalScopeCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         if (_scopeCacheStamp is not null)
         {
-            await _scopeCacheStamp.BumpAsync(adminId.Value, tenantId.Value, ct);
+            await _scopeCacheStamp.BumpAsync(userId.Value, tenantId.Value, ct);
         }
         return _ids.Encrypt(grant.Id);
     }
 
     private async Task<bool> IsEligibleForTenantContextGrantAsync(
-        DomainUser targetAdmin,
+        DomainUser targetUser,
         CancellationToken ct
     )
     {
-        if (targetAdmin.IsProtected && targetAdmin.IsSuperAdmin)
+        if (targetUser.IsProtected && targetUser.IsSuperUser)
         {
             return true;
         }
 
-        if (_adminPermissions is not null)
+        if (_userPermissions is not null)
         {
-            var perms = await _adminPermissions.GetPermissionsAsync(targetAdmin.Id, ct);
+            var perms = await _userPermissions.GetPermissionsAsync(targetUser.Id, ct);
             if (perms.Contains("tenants.drill_down"))
             {
                 return true;
             }
         }
 
-        var adminWithRoles = await _admins.GetWithRolesAsync(targetAdmin.Id, ct);
-        if (adminWithRoles is null)
+        var userWithRoles = await _users.GetWithRolesAsync(targetUser.Id, ct);
+        if (userWithRoles is null)
         {
             return false;
         }
 
-        return adminWithRoles.UserRoles.Any(ar =>
+        return userWithRoles.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && ar.Role.RolePermissions.Any(rp =>

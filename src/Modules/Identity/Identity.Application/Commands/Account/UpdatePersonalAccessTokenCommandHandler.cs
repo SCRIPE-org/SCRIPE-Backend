@@ -24,7 +24,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
@@ -39,7 +39,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IFeatureChecker? featureChecker = null
@@ -51,7 +51,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         _idEncryption = idEncryption;
         _auditService = auditService;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
@@ -65,7 +65,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (
@@ -91,15 +91,15 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
             return cidrError!;
         }
 
-        var admin = _adminRepository is not null
-            ? await _adminRepository.GetWithRolesAsync(adminId, ct)
+        var user = _userRepository is not null
+            ? await _userRepository.GetWithRolesAsync(userId, ct)
             : null;
-        if (_adminRepository is not null && admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        if (_userRepository is not null && user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var tenantId = admin?.TenantId ?? _currentUser.TenantId;
+        var tenantId = user?.TenantId ?? _currentUser.TenantId;
         var pat = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(patId, ct);
-        if (pat is null || pat.UserId != adminId || pat.TenantId != tenantId)
+        if (pat is null || pat.UserId != userId || pat.TenantId != tenantId)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
@@ -140,7 +140,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         }
 
         var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             _currentUser,
             _permissionRepository,
             _tenantPermissionRepository,
@@ -185,7 +185,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     PatId = pat.Id,
                     pat.Name,
                     Scopes = validatedScopes,

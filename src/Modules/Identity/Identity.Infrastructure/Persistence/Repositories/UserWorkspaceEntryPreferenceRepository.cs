@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository implementation for <see cref="AdminWorkspaceEntryPreference"/>.
+/// EF Core repository implementation for <see cref="UserWorkspaceEntryPreference"/>.
 /// </summary>
 public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPreferenceRepository
 {
@@ -20,8 +20,8 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByAdminAndContextAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByUserAndContextAsync(
+        Guid userId,
         string contextKey,
         CancellationToken ct = default
     )
@@ -31,14 +31,14 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
             .UserWorkspaceEntryPreferences.AsNoTracking()
             .Include(p => p.Workspace)
             .Include(p => p.MenuItem)
-            .Where(p => p.UserId == adminId && p.ContextKey == normalized && !p.IsDeleted)
+            .Where(p => p.UserId == userId && p.ContextKey == normalized && !p.IsDeleted)
             .OrderBy(p => p.WorkspaceId)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByAdminIdAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<UserWorkspaceEntryPreference>> GetByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -46,7 +46,7 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
             .UserWorkspaceEntryPreferences.AsNoTracking()
             .Include(p => p.Workspace)
             .Include(p => p.MenuItem)
-            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && !p.IsDeleted)
             .OrderBy(p => p.ContextKey)
             .ThenBy(p => p.WorkspaceId)
             .ToListAsync(ct);
@@ -54,7 +54,7 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
 
     /// <inheritdoc />
     public async Task<UserWorkspaceEntryPreference?> GetAsync(
-        Guid adminId,
+        Guid userId,
         string contextKey,
         Guid workspaceId,
         CancellationToken ct = default
@@ -63,7 +63,7 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
         var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context.UserWorkspaceEntryPreferences.FirstOrDefaultAsync(
             p =>
-                p.UserId == adminId
+                p.UserId == userId
                 && p.ContextKey == normalized
                 && p.WorkspaceId == workspaceId
                 && !p.IsDeleted,
@@ -73,7 +73,7 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
 
     /// <inheritdoc />
     public async Task<UserWorkspaceEntryPreference?> GetIncludingDeletedAsync(
-        Guid adminId,
+        Guid userId,
         string contextKey,
         Guid workspaceId,
         CancellationToken ct = default
@@ -81,7 +81,7 @@ public class UserWorkspaceEntryPreferenceRepository : IUserWorkspaceEntryPrefere
     {
         var normalized = UserWorkspaceEntryPreference.NormalizeContextKey(contextKey);
         return await _context.UserWorkspaceEntryPreferences.FirstOrDefaultAsync(
-            p => p.UserId == adminId && p.ContextKey == normalized && p.WorkspaceId == workspaceId,
+            p => p.UserId == userId && p.ContextKey == normalized && p.WorkspaceId == workspaceId,
             ct
         );
     }

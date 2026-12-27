@@ -23,7 +23,7 @@ namespace CustomFields.Application.Tests.Services;
 ///     and the shipped middleware compares with OrdinalIgnoreCase. A case-sensitive
 ///     resolver would hide a field in the table and show it in the form depending on
 ///     capitalisation.
-///  3. The system-protected admin is exempt -- the same exemption the middleware makes, not
+///  3. The system-protected user is exempt -- the same exemption the middleware makes, not
 ///     a new one.
 ///  4. An unrecognised resource fails OPEN, deliberately, and that decision is asserted so
 ///     it cannot be "tightened" later without someone reading why. Failing closed would
@@ -116,10 +116,10 @@ public sealed class CustomFieldRestrictionResolverTests
 
     private CustomFieldRestrictionResolver Build(
         Dictionary<string, List<string>>? restrictedFields = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     )
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        _currentUser.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         _currentUser.RestrictedFields.Returns(
             restrictedFields ?? new Dictionary<string, List<string>>()
         );
@@ -153,7 +153,7 @@ public sealed class CustomFieldRestrictionResolverTests
             }
         );
 
-        // A restriction on `admins` must not hide `salary` on person-profiles. The shipped
+        // A restriction on `users` must not hide `salary` on person-profiles. The shipped
         // response middleware nulls any property with a matching name ANYWHERE in the
         // response tree, so it cannot make this distinction; a typed, resource-scoped
         // lookup is precise by construction, and this case is what pins that difference.
@@ -165,7 +165,7 @@ public sealed class CustomFieldRestrictionResolverTests
     }
 
     [Fact]
-    public void GetRestrictedKeys_ShouldIgnoreCase_BecauseTheNamesAreHandTypedByAnAdmin()
+    public void GetRestrictedKeys_ShouldIgnoreCase_BecauseTheNamesAreHandTypedByAnUser()
     {
         var resolver = Build(
             new Dictionary<string, List<string>> { [HostResource] = new() { "Salary" } }
@@ -179,11 +179,11 @@ public sealed class CustomFieldRestrictionResolverTests
     }
 
     [Fact]
-    public void GetRestrictedKeys_ShouldBeEmpty_ForTheSystemProtectedAdmin()
+    public void GetRestrictedKeys_ShouldBeEmpty_ForTheSystemProtectedUser()
     {
         var resolver = Build(
             new Dictionary<string, List<string>> { [HostResource] = new() { "salary" } },
-            isSystemProtectedAdmin: true
+            isSystemProtectedUser: true
         );
 
         resolver.GetRestrictedKeys(HostResource).Should().BeEmpty();
@@ -237,7 +237,7 @@ public sealed class CustomFieldRestrictionResolverTests
         // state is observable rather than silent. Whether the PRODUCT should fail closed on
         // a cache outage is an availability decision above this class's pay grade, recorded
         // in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
         var resolver = new CustomFieldRestrictionResolver(
             _currentUser,

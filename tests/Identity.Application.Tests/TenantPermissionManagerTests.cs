@@ -29,7 +29,7 @@ public sealed class TenantPermissionManagerTests
     >();
     private readonly TenantPermissionManager _manager;
     private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _platformOnlyPermId = Guid.NewGuid();
     private readonly Guid _tenantSelfServicePermId = Guid.NewGuid();
 
@@ -86,7 +86,7 @@ public sealed class TenantPermissionManagerTests
             _tenantId,
             ["Entitlements"],
             effectiveFeatures,
-            _adminId,
+            _userId,
             CancellationToken.None
         );
 
@@ -112,7 +112,7 @@ public sealed class TenantPermissionManagerTests
             _tenantId,
             ["Entitlements"],
             effectiveFeatures,
-            _adminId,
+            _userId,
             CancellationToken.None
         );
 
@@ -157,7 +157,7 @@ public sealed class TenantPermissionManagerTests
             _tenantId,
             new HashSet<string> { "billing.manage", "tenant_plans.view" },
             new HashSet<string>(),
-            _adminId,
+            _userId,
             CancellationToken.None
         );
 
@@ -181,7 +181,7 @@ public sealed class TenantPermissionManagerTests
             _tenantId,
             ["Entitlements"],
             effectiveFeatures,
-            _adminId,
+            _userId,
             CancellationToken.None
         );
 
@@ -215,7 +215,7 @@ public sealed class TenantPermissionManagerTests
             _tenantId,
             new HashSet<string>(),
             new HashSet<string> { "tenants.self_service" },
-            _adminId,
+            _userId,
             CancellationToken.None
         );
 

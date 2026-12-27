@@ -23,7 +23,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
         Substitute.For<IRecordedPaymentRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IContactReader _parties = Substitute.For<IContactReader>();
+    private readonly IContactReader _contacts = Substitute.For<IContactReader>();
     private readonly IFacilityResourceProfileReader _profiles =
         Substitute.For<IFacilityResourceProfileReader>();
     private readonly IOperationalScopeAccessResolver _scopeResolver =
@@ -76,7 +76,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _localizer
         );
 
@@ -141,7 +141,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[invZ, invA2, invA1, invB], 4));
 
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -161,7 +161,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _localizer
         );
 
@@ -207,7 +207,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _localizer
         );
 
@@ -235,7 +235,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             )
             .Returns(((IReadOnlyList<RecordedPayment>)[payZ, payA], 2));
 
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -257,22 +257,22 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             .ContainInOrder("PAY-002", "PAY-001");
     }
 
-    private CustomerInvoice CreateInvoice(Guid payerPartyId, string invoiceNumber, Guid id) =>
+    private CustomerInvoice CreateInvoice(Guid payerContactId, string invoiceNumber, Guid id) =>
         new()
         {
             Id = id,
             TenantId = _tenantId,
             InvoiceNumber = invoiceNumber,
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = payerPartyId,
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = payerContactId,
             CurrencyCode = "EGP",
             SubtotalAmount = 500m,
             TotalAmount = 500m,
             IssuedAtUtc = DateTime.UtcNow,
         };
 
-    private RecordedPayment CreatePayment(Guid payerPartyId, string paymentNumber) =>
+    private RecordedPayment CreatePayment(Guid payerContactId, string paymentNumber) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -283,7 +283,7 @@ public sealed class FinanceReceivablesAndPaymentsSortingTests
             CurrencyCode = "EGP",
             Amount = 500m,
             AllocatedAmount = 0m,
-            PayerPartyId = payerPartyId,
+            PayerContactId = payerContactId,
             RecordedAtUtc = DateTime.UtcNow,
             RecordedByActorId = Guid.NewGuid(),
             IdempotencyKey = Guid.NewGuid().ToString("N"),

@@ -8,7 +8,7 @@ namespace API.UnitTests.Controllers;
 
 /// <summary>
 /// Verifies brute-force rate limiting (<c>[EnableRateLimiting("Login")]</c>) is enforced on all
-/// administrator 2FA setup, confirmation, disable, verify, and backup-code endpoints (<c>MFA-03</c>).
+/// operator 2FA setup, confirmation, disable, verify, and backup-code endpoints (<c>MFA-03</c>).
 /// </summary>
 public sealed class UserTwoFactorRateLimitingTests
 {

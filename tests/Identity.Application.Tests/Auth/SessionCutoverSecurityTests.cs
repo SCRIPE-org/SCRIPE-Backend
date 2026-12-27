@@ -32,6 +32,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using TestCommon.Authorization;
 
 namespace Identity.Application.Tests.Auth;
 
@@ -54,7 +55,7 @@ public sealed class SessionCutoverSecurityTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    [InlineData("admin")]
+    [InlineData(RetiredIdentityContract.PrincipalType)]
     [InlineData("customer_account")]
     public async Task RefreshToken_OperationalToken_FailsClosedOnMissingLegacyOrWrongPrincipalType(
         string? expectedPrincipalType
@@ -81,7 +82,7 @@ public sealed class SessionCutoverSecurityTests
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             CreateLocalizer(),
@@ -105,8 +106,8 @@ public sealed class SessionCutoverSecurityTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("admin")]
-    [InlineData("Admin")]
+    [InlineData(RetiredIdentityContract.PrincipalType)]
+    [InlineData("User")]
     public async Task RedeemHandoff_RejectsNullEmptyLegacyOrUnknownPrincipalType(
         string? principalType
     )
@@ -201,7 +202,7 @@ public sealed class SessionCutoverSecurityTests
                 new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
             ),
             CreateLocalizer(),
-            adminRepository: Substitute.For<IUserRepository>(),
+            userRepository: Substitute.For<IUserRepository>(),
             customerAccountRepository: Substitute.For<ICustomerAccountRepository>(),
             clock: clock
         );
@@ -218,7 +219,7 @@ public sealed class SessionCutoverSecurityTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("admin")]
+    [InlineData(RetiredIdentityContract.PrincipalType)]
     public async Task HandoffStore_CreateAsync_RejectsInvalidPrincipalType(string? principalType)
     {
         var clock = Substitute.For<IDateTimeProvider>();
@@ -246,12 +247,12 @@ public sealed class SessionCutoverSecurityTests
     }
 
     [Fact]
-    public void CurrentUserService_SameGuidAsCachedAdmin_BlocksCustomerAccountPrivilegeBleed()
+    public void CurrentUserService_SameGuidAsCachedUser_BlocksCustomerAccountPrivilegeBleed()
     {
         var sharedId = Guid.NewGuid();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .TryGetCachedIsSystemProtectedAdmin(sharedId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(sharedId, out Arg.Any<bool>())
             .Returns(ci =>
             {
                 ci[1] = true;
@@ -261,14 +262,14 @@ public sealed class SessionCutoverSecurityTests
             .TryGetCachedRoles(sharedId, out Arg.Any<IReadOnlyList<string>?>())
             .Returns(ci =>
             {
-                ci[1] = new List<string> { "SUPER_ADMIN" };
+                ci[1] = new List<string> { "SUPER_USER" };
                 return true;
             });
         permCache
             .TryGetCachedPermissions(sharedId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
-                ci[1] = new HashSet<string> { "users.delete", "admins.break_glass" };
+                ci[1] = new HashSet<string> { "users.delete", "users.break_glass" };
                 return true;
             });
 
@@ -280,7 +281,7 @@ public sealed class SessionCutoverSecurityTests
                         AccountPrincipalTypes.ClaimName,
                         AccountPrincipalTypes.CustomerAccount
                     ),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                     new Claim("tenantId", Guid.NewGuid().ToString("D")),
                 ],
                 "Bearer"
@@ -296,12 +297,12 @@ public sealed class SessionCutoverSecurityTests
             permCache
         );
 
-        currentUser.IsAdmin.Should().BeFalse();
-        currentUser.IsSuperAdmin.Should().BeFalse();
-        currentUser.IsSystemProtectedAdmin.Should().BeFalse();
+        currentUser.IsOperationalUser.Should().BeFalse();
+        currentUser.IsSuperUser.Should().BeFalse();
+        currentUser.IsSystemProtectedUser.Should().BeFalse();
         currentUser.Roles.Should().BeEmpty();
         currentUser.Permissions.Should().BeEmpty();
-        currentUser.HasPermission("admins.break_glass").Should().BeFalse();
+        currentUser.HasPermission("users.break_glass").Should().BeFalse();
         currentUser.RestrictedFields.Should().BeEmpty();
         currentUser.PermissionScopes.Should().BeEmpty();
         currentUser.PermissionRecordScopes.Should().BeEmpty();
@@ -310,21 +311,21 @@ public sealed class SessionCutoverSecurityTests
     }
 
     [Theory]
-    [InlineData("admin", "true", null, false)]
+    [InlineData(RetiredIdentityContract.PrincipalType, "true", null, false)]
     [InlineData(AccountPrincipalTypes.CustomerAccount, "true", null, false)]
     [InlineData(AccountPrincipalTypes.User, "true", null, true)]
     [InlineData(null, "true", "api_key", true)]
-    public void CurrentUserService_IsAdmin_EnforcesCanonicalPrincipalAndApiKeyContract(
+    public void CurrentUserService_IsOperationalUser_EnforcesCanonicalPrincipalAndApiKeyContract(
         string? principalType,
-        string adminFlag,
+        string userFlag,
         string? authMethod,
-        bool expectedIsAdmin
+        bool expectedIsOperationalUser
     )
     {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
-            new("admin", adminFlag),
+            new("operational_user", userFlag),
         };
         if (principalType is not null)
             claims.Add(new Claim(AccountPrincipalTypes.ClaimName, principalType));
@@ -343,14 +344,14 @@ public sealed class SessionCutoverSecurityTests
             accessor,
             NullLogger<CurrentUserService>.Instance,
             Substitute.For<IIdEncryptionService>(),
-            Substitute.For<IAdminPermissionCache>()
+            Substitute.For<IUserPermissionCache>()
         );
 
-        currentUser.IsAdmin.Should().Be(expectedIsAdmin);
+        currentUser.IsOperationalUser.Should().Be(expectedIsOperationalUser);
     }
 
     [Fact]
-    public void CurrentUserService_NonAdminInMembershipMode_ShortCircuitsAllFourEffectiveCollections()
+    public void CurrentUserService_NonUserInMembershipMode_ShortCircuitsAllFourEffectiveCollections()
     {
         var ctx = new DefaultHttpContext
         {
@@ -362,7 +363,7 @@ public sealed class SessionCutoverSecurityTests
                             AccountPrincipalTypes.ClaimName,
                             AccountPrincipalTypes.CustomerAccount
                         ),
-                        new Claim("admin", "false"),
+                        new Claim("operational_user", "false"),
                     ],
                     "Bearer"
                 )
@@ -402,10 +403,10 @@ public sealed class SessionCutoverSecurityTests
             accessor,
             NullLogger<CurrentUserService>.Instance,
             Substitute.For<IIdEncryptionService>(),
-            Substitute.For<IAdminPermissionCache>()
+            Substitute.For<IUserPermissionCache>()
         );
 
-        currentUser.IsAdmin.Should().BeFalse();
+        currentUser.IsOperationalUser.Should().BeFalse();
         currentUser.RestrictedFields.Should().BeEmpty();
         currentUser.PermissionScopes.Should().BeEmpty();
         currentUser.PermissionRecordScopes.Should().BeEmpty();
@@ -469,7 +470,7 @@ public sealed class SessionCutoverSecurityTests
         {
             new(ClaimTypes.NameIdentifier, userId.ToString("D")),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-            new("admin", "true"),
+            new("operational_user", "true"),
         };
         switch (scenario)
         {
@@ -555,7 +556,7 @@ public sealed class SessionCutoverSecurityTests
         {
             new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-            new("admin", "true"),
+            new("operational_user", "true"),
         };
         if (includeIat)
         {
@@ -625,7 +626,7 @@ public sealed class SessionCutoverSecurityTests
         {
             new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-            new("admin", "true"),
+            new("operational_user", "true"),
             new(JwtRegisteredClaimNames.Iat, now.ToUnixTimeSeconds().ToString()),
             new(JwtRegisteredClaimNames.Jti, "jti-unique"),
         };
@@ -723,7 +724,7 @@ public sealed class SessionCutoverSecurityTests
                     [
                         new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
                         new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                        new Claim("admin", "true"),
+                        new Claim("operational_user", "true"),
                         new Claim(JwtRegisteredClaimNames.Iat, now.ToUnixTimeSeconds().ToString()),
                         new Claim("scripe_iat_ms", now.ToUnixTimeMilliseconds().ToString()),
                         new Claim(JwtRegisteredClaimNames.Jti, "jti-valid"),
@@ -738,7 +739,7 @@ public sealed class SessionCutoverSecurityTests
     }
 
     [Fact]
-    public async Task AdminOnlyAndPlatformAdminPolicy_RejectLegacyAdminPrincipalTypeAndCustomerAccount()
+    public async Task OperationalUserOnlyAndPlatformUserPolicy_RejectLegacyUserPrincipalTypeAndCustomerAccount()
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -746,14 +747,14 @@ public sealed class SessionCutoverSecurityTests
         using var provider = services.BuildServiceProvider();
         var policyProvider = new DynamicPermissionPolicyProvider(provider);
         var authService = provider.GetRequiredService<IAuthorizationService>();
-        var adminPolicy = (await policyProvider.GetPolicyAsync("AdminOnly"))!;
+        var userPolicy = (await policyProvider.GetPolicyAsync("OperationalUserOnly"))!;
 
         var legacyPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
-                    new Claim(AccountPrincipalTypes.ClaimName, "admin"),
-                    new Claim("admin", "true"),
+                    new Claim(AccountPrincipalTypes.ClaimName, RetiredIdentityContract.PrincipalType),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -766,7 +767,7 @@ public sealed class SessionCutoverSecurityTests
                         AccountPrincipalTypes.ClaimName,
                         AccountPrincipalTypes.CustomerAccount
                     ),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                 ],
                 "Bearer"
             )
@@ -776,19 +777,19 @@ public sealed class SessionCutoverSecurityTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D")),
                     new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
         );
 
-        (await authService.AuthorizeAsync(legacyPrincipal, null, adminPolicy))
+        (await authService.AuthorizeAsync(legacyPrincipal, null, userPolicy))
             .Succeeded.Should()
             .BeFalse();
-        (await authService.AuthorizeAsync(customerPrincipal, null, adminPolicy))
+        (await authService.AuthorizeAsync(customerPrincipal, null, userPolicy))
             .Succeeded.Should()
             .BeFalse();
-        (await authService.AuthorizeAsync(validUserPrincipal, null, adminPolicy))
+        (await authService.AuthorizeAsync(validUserPrincipal, null, userPolicy))
             .Succeeded.Should()
             .BeTrue();
     }
@@ -813,7 +814,7 @@ public sealed class SessionCutoverSecurityTests
             Permissions: [],
             TenantId: null,
             TenantName: null,
-            IsSuperAdmin: false,
+            IsSuperUser: false,
             IsProtected: false,
             IsAccountActivated: true,
             MustChangePassword: false

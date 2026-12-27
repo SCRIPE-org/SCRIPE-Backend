@@ -64,12 +64,12 @@ public sealed class UpdateOptionSetCommandHandler : IRequestHandler<UpdateOption
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }
 
-        // IsSystemManaged: no caller edits a platform-maintained set through this API, Super Admin
+        // IsSystemManaged: no caller edits a platform-maintained set through this API, Super User
         // included. Placed AFTER the ownership guard so a tenant probing another tenant's set still
         // gets NotFound rather than a Forbidden that would confirm it exists.
         if (set.IsSystemManaged)

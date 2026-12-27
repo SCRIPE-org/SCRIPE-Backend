@@ -21,7 +21,7 @@ namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Refusal coverage for the Identity surfaces where an authority mistake is most expensive:
-/// destroying a tenant hierarchy and revoking another admin's device.
+/// destroying a tenant hierarchy and revoking another user's device.
 ///
 /// <para>
 /// <b>Why these two and not others.</b> Each one is irreversible or privilege-shaped, and each
@@ -31,7 +31,7 @@ namespace AuthorizationGates.Tests;
 /// <list type="bullet">
 ///   <item><description>
 ///     <c>DeleteTenantCommandHandler</c> cascade-deletes an entire tenant subtree along with its
-///     admins, roles and users. Its second gate (<c>tenants.cascade_delete</c>) is what separates
+///     users, roles and users. Its second gate (<c>tenants.cascade_delete</c>) is what separates
 ///     "delete this tenant" from "delete this tenant and everything under it".
 ///   </description></item>
 ///   <item><description>
@@ -57,7 +57,7 @@ public sealed class IdentityAuthorizationRefusalTests
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid CallerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid OtherAdminId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid OtherUserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private readonly PassthroughLocalizer _l = new();
     private readonly FakeIdEncryptionService _enc = new();
@@ -143,21 +143,21 @@ public sealed class IdentityAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RevokeDeviceCommandHandler),
-        "a device may only be revoked by its owner, or by the system protected admin"
+        "a device may only be revoked by its owner, or by the system protected user"
     )]
-    public async Task RevokeDevice_ShouldRefuse_WhenTheDeviceBelongsToAnotherAdmin()
+    public async Task RevokeDevice_ShouldRefuse_WhenTheDeviceBelongsToAnotherUser()
     {
         var deviceId = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
         devices
             .GetByIdAsync(deviceId, Arg.Any<CancellationToken>())
-            .Returns(new DeviceRegistration { Id = deviceId, UserId = OtherAdminId });
+            .Returns(new DeviceRegistration { Id = deviceId, UserId = OtherUserId });
 
         // Deliberately over-endowed except in the one dimension that matters: this caller holds
-        // every identity-context permission there is and is a Super Admin. Neither buys access to
-        // a device it does not own, because the gate is ownership plus the system protected admin.
+        // every identity-context permission there is and is a Super User. Neither buys access to
+        // a device it does not own, because the gate is ownership plus the system protected user.
         var caller = FakeCurrentUser
-            .SuperAdmin()
+            .SuperUser()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("identity-context.view", "identity-context.revoke_device");
@@ -181,7 +181,7 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task RevokeDevice_ShouldSucceed_ForTheDevicesOwnAdmin()
+    public async Task RevokeDevice_ShouldSucceed_ForTheDevicesOwnUser()
     {
         // Positive control: identical call, only the owner differs.
         var deviceId = Guid.NewGuid();
@@ -200,18 +200,18 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task RevokeDevice_ShouldSucceed_ForTheSystemProtectedAdminOnAnothersDevice()
+    public async Task RevokeDevice_ShouldSucceed_ForTheSystemProtectedUserOnAnothersDevice()
     {
         // The second half of the gate's disjunction. Without this, a gate rewritten to check only
         // ownership would still pass every other test in this section.
         var deviceId = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
-        var device = new DeviceRegistration { Id = deviceId, UserId = OtherAdminId };
+        var device = new DeviceRegistration { Id = deviceId, UserId = OtherUserId };
         devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>()).Returns(device);
 
-        var systemAdmin = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+        var systemUser = FakeCurrentUser.SystemProtectedUser().WithId(CallerId);
 
-        var result = await BuildRevokeDeviceHandler(systemAdmin, devices)
+        var result = await BuildRevokeDeviceHandler(systemUser, devices)
             .Handle(new RevokeDeviceCommand(deviceId.ToString()), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -274,7 +274,7 @@ public sealed class IdentityAuthorizationRefusalTests
             dataScope,
             Substitute.For<IAuditService>(),
             caller,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             features,
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
@@ -301,7 +301,7 @@ public sealed class IdentityAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetAllWorkspacesQueryHandler),
-        "menus.view (or SuperAdmin) gates GetAllWorkspacesQueryHandler against unprivileged callers"
+        "menus.view (or SuperUser) gates GetAllWorkspacesQueryHandler against unprivileged callers"
     )]
     public async Task GetAllWorkspaces_ShouldRefuse_WhenCallerLacksMenusViewPermission()
     {
@@ -323,7 +323,7 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task GetAllWorkspaces_ShouldExcludeDisabledWorkspaces_WhenRegularAdminWithMenusViewPassesIncludeDisabled()
+    public async Task GetAllWorkspaces_ShouldExcludeDisabledWorkspaces_WhenRegularUserWithMenusViewPassesIncludeDisabled()
     {
         var caller = FakeCurrentUser
             .Authenticated()
@@ -387,9 +387,9 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task GetSwitchableTenants_ShouldReturnEmptyPage_WhenProtectedAdminHasNoActiveGrants()
+    public async Task GetSwitchableTenants_ShouldReturnEmptyPage_WhenProtectedUserHasNoActiveGrants()
     {
-        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+        var caller = FakeCurrentUser.SystemProtectedUser().WithId(CallerId);
 
         var tenants = Substitute.For<ITenantRepository>();
         var hierarchy = Substitute.For<ITenantHierarchyService>();
@@ -434,7 +434,7 @@ public sealed class IdentityAuthorizationRefusalTests
             Settings = new TenantSettings
             {
                 TenantId = TenantA,
-                MaxAdmins = 5,
+                MaxUsers = 5,
                 AuditEnabled = true,
                 AuditRetentionDays = 90,
             },
@@ -483,7 +483,7 @@ public sealed class IdentityAuthorizationRefusalTests
         );
 
         var result = await handler.Handle(
-            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxUsers: 999),
             CancellationToken.None
         );
 
@@ -493,7 +493,7 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task UpdateTenantSettings_ShouldSucceed_WhenPlatformAdminChangesQuotas()
+    public async Task UpdateTenantSettings_ShouldSucceed_WhenPlatformUserChangesQuotas()
     {
         var tenant = new Tenant
         {
@@ -504,7 +504,7 @@ public sealed class IdentityAuthorizationRefusalTests
             Settings = new TenantSettings
             {
                 TenantId = TenantA,
-                MaxAdmins = 5,
+                MaxUsers = 5,
                 AuditEnabled = true,
                 AuditRetentionDays = 90,
             },
@@ -517,7 +517,7 @@ public sealed class IdentityAuthorizationRefusalTests
             .Returns((IReadOnlyList<Guid>?)null);
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var platformCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions("tenants.update");
 
@@ -532,12 +532,12 @@ public sealed class IdentityAuthorizationRefusalTests
         );
 
         var result = await handler.Handle(
-            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxUsers: 999),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
-        tenant.Settings.MaxAdmins.Should().Be(999);
+        tenant.Settings.MaxUsers.Should().Be(999);
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -568,7 +568,7 @@ public sealed class IdentityAuthorizationRefusalTests
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
 
         // 1. Missing tenants.update permission refuses before loading tenant.
         var noPermCaller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
@@ -611,7 +611,7 @@ public sealed class IdentityAuthorizationRefusalTests
 
         // 3. Even a system protected caller with tenants.update cannot deactivate an internal tenant.
         var protectedCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions("tenants.update");
         var internalDeactivateResult = await new UpdateTenantCommandHandler(
@@ -661,7 +661,7 @@ public sealed class IdentityAuthorizationRefusalTests
             _enc,
             uow,
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             caller,
             _l
         ).Handle(
@@ -701,7 +701,7 @@ public sealed class IdentityAuthorizationRefusalTests
             uow,
             caller,
             _enc,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IPublisher>(),
             _l
         );
@@ -724,7 +724,7 @@ public sealed class IdentityAuthorizationRefusalTests
 
         var allTenantsResult = await handler.Handle(
             new GrantScopedAccessCommand(
-                _enc.Encrypt(OtherAdminId),
+                _enc.Encrypt(OtherUserId),
                 "leads",
                 "view",
                 "all_tenants",
@@ -850,7 +850,7 @@ public sealed class IdentityAuthorizationRefusalTests
             )
             .Returns([TenantA]);
         var scopedCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions("tenant_security_policy.update");
         var scopeDeniedResult = await new UpdateTenantSecurityPolicyCommandHandler(
@@ -891,20 +891,20 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task UpdateCurrentAdminSettings_ShouldRefuse_WhenImpersonatingOrOverrideLocked()
+    public async Task UpdateCurrentUserSettings_ShouldRefuse_WhenImpersonatingOrOverrideLocked()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = CallerId,
             TenantId = TenantA,
             Email = "admin@tenant-a.test",
-            Username = "admin_a",
+            Username = "user_a",
             PasswordHash = "hash",
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByIdTrackedIgnoreFiltersAsync(CallerId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdWithSettingsReadOnlyAsync(TenantA, Arg.Any<CancellationToken>())
@@ -917,7 +917,7 @@ public sealed class IdentityAuthorizationRefusalTests
                     Settings = new TenantSettings
                     {
                         TenantId = TenantA,
-                        AllowAdminThemeOverride = true,
+                        AllowUserThemeOverride = true,
                     },
                 }
             );
@@ -927,14 +927,14 @@ public sealed class IdentityAuthorizationRefusalTests
         impersonating.IsImpersonating.Returns(true);
         impersonating.Id.Returns(CallerId);
         impersonating.EffectiveTenantId.Returns(TenantA);
-        var impRes = await new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var impRes = await new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             impersonating,
             _l,
             tenantRepo
         ).Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            new UpdateCurrentUserSettingsCommand("""{"colorTheme":"emerald"}"""),
             CancellationToken.None
         );
         impRes.IsSuccess.Should().BeFalse();
@@ -952,19 +952,19 @@ public sealed class IdentityAuthorizationRefusalTests
                     Settings = new TenantSettings
                     {
                         TenantId = TenantA,
-                        AllowAdminThemeOverride = false,
+                        AllowUserThemeOverride = false,
                     },
                 }
             );
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
-        var lockedRes = await new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var lockedRes = await new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             caller,
             _l,
             tenantRepo
         ).Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            new UpdateCurrentUserSettingsCommand("""{"colorTheme":"emerald"}"""),
             CancellationToken.None
         );
         lockedRes.IsSuccess.Should().BeFalse();

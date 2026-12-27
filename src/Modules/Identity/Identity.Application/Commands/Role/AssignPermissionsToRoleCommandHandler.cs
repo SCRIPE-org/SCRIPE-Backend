@@ -28,11 +28,11 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IRoleAuditService _roleAuditService;
     private readonly ITenantGuardianService _guardianService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ICacheService _cacheService;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly LandingTargetValidator? _landingTargetValidator;
     private readonly ILogger<AssignPermissionsToRoleCommandHandler>? _logger;
     private readonly IAuditService? _auditService;
@@ -52,11 +52,11 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         ICurrentUser currentUser,
         IRoleAuditService roleAuditService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ICacheService cacheService,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         LandingTargetValidator? landingTargetValidator = null,
         ILogger<AssignPermissionsToRoleCommandHandler>? logger = null,
         IAuditService? auditService = null,
@@ -77,7 +77,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         _cacheService = cacheService;
         _l = localizer;
         _requiredFields = requiredFields;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _landingTargetValidator = landingTargetValidator;
         _logger = logger;
         _auditService = auditService;
@@ -100,7 +100,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
-        // 1. Get Role (Validation only) - tries scoped lookup first, falls back to ignoring filters for cross-tenant platform admin operations
+        // 1. Get Role (Validation only) - tries scoped lookup first, falls back to ignoring filters for cross-tenant platform user operations
         var role = await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
         if (role == null)
@@ -118,11 +118,11 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             return Result.Failure<bool>(guardianResult.Error);
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             );
@@ -270,7 +270,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             }
         }
 
-        // Invalidate permission cache for all admins with this role
+        // Invalidate permission cache for all users with this role
         // They'll get fresh permissions on their next request
         _permissionCache.InvalidateByRole(roleId.Value);
 
@@ -284,7 +284,7 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
         await _cacheService.RemoveByPrefixAsync(permissionsPrefix, ct);
         if (role.TenantId.HasValue)
         {
-            // Platform-scoped admins (EffectiveTenantId == null) cache tenant role reads under unprefixed keys
+            // Platform-scoped users (EffectiveTenantId == null) cache tenant role reads under unprefixed keys
             await _cacheService.RemoveByPrefixAsync("Roles:", ct);
             await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
         }

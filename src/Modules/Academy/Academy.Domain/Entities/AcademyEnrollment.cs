@@ -19,9 +19,9 @@ public sealed partial class AcademyEnrollment : AggregateRoot<Guid>, ITenantAwar
     public Guid OfferingId { get; set; }
 
     /// <summary>
-    /// Explicit payer Party in PartyKernel (may differ from Guardian or Athlete).
+    /// Explicit payer Contact in Contacts (may differ from Guardian or Athlete).
     /// </summary>
-    public Guid? PayerPartyId { get; set; }
+    public Guid? PayerContactId { get; set; }
 
     /// <summary>
     /// Optional linked tryout/trial that qualified this enrollment.
@@ -32,7 +32,7 @@ public sealed partial class AcademyEnrollment : AggregateRoot<Guid>, ITenantAwar
 
     /// <summary>
     /// Enrollment state machine. Does not transition to Active immediately upon creation;
-    /// requires commercial clearance or explicit admin authorization.
+    /// requires commercial clearance or explicit user authorization.
     /// </summary>
     public EnrollmentStatus Status { get; set; } = EnrollmentStatus.PendingFinance;
 

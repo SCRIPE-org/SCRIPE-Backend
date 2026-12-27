@@ -20,7 +20,7 @@ public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEn
     /// <summary>
     /// Governs Site/Facility/Resource access after normal tenant membership, entitlement and
     /// permission checks. Defaults to TenantWide to preserve legacy installations until an
-    /// administrator explicitly adopts restricted operational scopes.
+    /// operator explicitly adopts restricted operational scopes.
     /// </summary>
     public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; } =
         VenueOperatorScopeMode.TenantWide;
@@ -28,9 +28,9 @@ public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEn
     // ===== QUOTA SETTINGS =====
 
     /// <summary>
-    /// Maximum admins allowed (-1 = unlimited)
+    /// Maximum users allowed (-1 = unlimited)
     /// </summary>
-    public int MaxAdmins { get; set; } = -1;
+    public int MaxUsers { get; set; } = -1;
 
     /// <summary>
     /// Maximum roles allowed (-1 = unlimited)
@@ -95,7 +95,7 @@ public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEn
     public int LoginLockoutMinutes { get; set; } = 15;
 
     /// <summary>
-    /// Require 2FA for all admins
+    /// Require 2FA for all users
     /// </summary>
     public bool Require2FA { get; set; }
 
@@ -213,17 +213,17 @@ public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEn
     public string? AllowedLayoutsJson { get; set; }
 
     /// <summary>
-    /// Whether admins in this tenant can override the dashboard theme for themselves.
-    /// Controlled by tenant admin. Overrides are validated against AllowedAdminSettingsJson.
+    /// Whether users in this tenant can override the dashboard theme for themselves.
+    /// Controlled by tenant user. Overrides are validated against AllowedUserSettingsJson.
     /// </summary>
-    public bool AllowAdminThemeOverride { get; set; }
+    public bool AllowUserThemeOverride { get; set; }
 
     /// <summary>
-    /// Path-based whitelist for admin theme overrides.
-    /// JSON with allowedPaths array. Only listed paths can be overridden by individual admins.
+    /// Path-based whitelist for user theme overrides.
+    /// JSON with allowedPaths array. Only listed paths can be overridden by individual users.
     /// </summary>
     [MaxLength(5000)]
-    public string? AllowedAdminSettingsJson { get; set; }
+    public string? AllowedUserSettingsJson { get; set; }
 
     /// <summary>
     /// Unpublished draft of login branding changes.

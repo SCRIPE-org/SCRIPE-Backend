@@ -100,7 +100,7 @@ public sealed class EntitlementsAnalyticsReportDatasetProvider : IReportDatasetP
             return Result.Failure<ReportDocumentModel>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }

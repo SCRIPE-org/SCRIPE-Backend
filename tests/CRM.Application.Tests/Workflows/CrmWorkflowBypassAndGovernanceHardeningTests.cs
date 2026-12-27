@@ -45,8 +45,8 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
         user.ContextTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.Username.Returns(username);
-        user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
+        user.IsSuperUser.Returns(false);
         user.Roles.Returns(roles ?? Array.Empty<string>());
         user.HasPermission(Arg.Any<string>())
             .Returns(ci =>
@@ -307,7 +307,7 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
             StageKey = negStage.StageKey,
             StageLabelEnSnapshot = "Negotiation",
             LastActiveStageKey = negStage.StageKey,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = userId,
             Title = "Enterprise SaaS",
             Status = OpportunityStatus.Open,
@@ -479,7 +479,7 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
             StageKey = stg1.StageKey,
             StageLabelEnSnapshot = "Qualification",
             OwnerUserId = ownerId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             Title = "Club Annual License",
             Status = OpportunityStatus.Open,
             EstimatedAmount = 50000m,
@@ -496,7 +496,7 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
         quoteReader
             .HasActiveQuoteAsync(
                 tenantId,
-                opp.PartyId,
+                opp.CanonicalContactId,
                 opp.Id,
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>()
@@ -562,7 +562,7 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
         quoteReader
             .HasActiveQuoteAsync(
                 tenantId,
-                opp.PartyId,
+                opp.CanonicalContactId,
                 opp.Id,
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>()
@@ -1046,9 +1046,9 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
             leadRepo,
             Substitute.For<ICrmOpportunityRepository>(),
             pipeRepo,
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             uow,
             idemp,
             genericApprover,
@@ -1162,7 +1162,7 @@ public sealed class CrmWorkflowBypassAndGovernanceHardeningTests
             opp,
             oppPipe,
             oppPipe.Stages.Last(),
-            effectivePartyId: Guid.NewGuid(),
+            effectiveContactId: Guid.NewGuid(),
             parsedAmount: null,
             parsedCloseDate: null,
             caller

@@ -7,12 +7,12 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the admin-manageable Intelligence Engine recommendation rules on application startup.
+/// Seeds the user-manageable Intelligence Engine recommendation rules on application startup.
 /// Safe to run multiple times (idempotent).
 ///
 /// As of the signup redesign (task B5) the primary recommendation path is the data-driven
 /// <c>OnboardingRecommendationScorer</c> (score = scaleFit + priorityCoverage, reading the
-/// seeded option SignalWeights + edition features). These rules remain as an admin-editable
+/// seeded option SignalWeights + edition features). These rules remain as a user-editable
 /// catalog and are realigned here to the NEW question keys so nothing references the retired
 /// <c>team_size</c> / <c>priorities</c> keys:
 ///   • scale_{vertical}      values: general(solo,2_10,11_50,51_200,200_plus),

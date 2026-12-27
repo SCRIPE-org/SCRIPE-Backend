@@ -46,7 +46,7 @@ public sealed class NotificationServiceDurabilityTests
             emailQueue,
             idEncryption
         );
-        await SeedAdminAsync(provider, tenantId, userId, "user1@example.test");
+        await SeedUserAsync(provider, tenantId, userId, "user1@example.test");
 
         using (var sendScope = provider.CreateScope())
         {
@@ -148,7 +148,7 @@ public sealed class NotificationServiceDurabilityTests
             emailQueue,
             idEncryption
         );
-        await SeedAdminAsync(provider, tenantId, userId, "emailonly@example.test");
+        await SeedUserAsync(provider, tenantId, userId, "emailonly@example.test");
 
         using (var prefScope = provider.CreateScope())
         {
@@ -249,7 +249,7 @@ public sealed class NotificationServiceDurabilityTests
             emailQueue,
             idEncryption
         );
-        await SeedAdminAsync(provider, tenantId, userId, "retry@example.test");
+        await SeedUserAsync(provider, tenantId, userId, "retry@example.test");
 
         using (var firstScope = provider.CreateScope())
         {
@@ -390,7 +390,7 @@ public sealed class NotificationServiceDurabilityTests
         return services.BuildServiceProvider();
     }
 
-    private static async Task SeedAdminAsync(
+    private static async Task SeedUserAsync(
         ServiceProvider provider,
         Guid tenantId,
         Guid userId,
@@ -412,7 +412,7 @@ public sealed class NotificationServiceDurabilityTests
             {
                 Id = userId,
                 TenantId = tenantId,
-                Username = $"admin-{userId:N}"[..16],
+                Username = $"user-{userId:N}"[..16],
                 Email = email,
                 PasswordHash = "hash",
                 IsActive = true,

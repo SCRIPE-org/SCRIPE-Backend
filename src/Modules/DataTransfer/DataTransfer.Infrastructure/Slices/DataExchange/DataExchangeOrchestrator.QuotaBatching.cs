@@ -29,7 +29,7 @@ public sealed partial class DataExchangeOrchestrator
             return;
         }
 
-        if (tenantId == Guid.Empty && _currentUser.IsSystemProtectedAdmin)
+        if (tenantId == Guid.Empty && _currentUser.IsSystemProtectedUser)
         {
             foreach (var key in missing)
             {

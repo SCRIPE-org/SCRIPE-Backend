@@ -39,7 +39,7 @@ public sealed record UpdateTenantSecurityPolicyRequest
     /// <summary>Account lockout duration in minutes (1 to 1440).</summary>
     public int? LoginLockoutMinutes { get; init; }
 
-    /// <summary>Whether two-factor authentication is mandatory for tenant administrators.</summary>
+    /// <summary>Whether two-factor authentication is mandatory for tenant operators.</summary>
     public bool? Require2FA { get; init; }
 
     /// <summary>Identity provider mode ("inherit" or "custom").</summary>

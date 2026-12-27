@@ -19,12 +19,12 @@ namespace Identity.Application.Tests;
 /// No test file existed for this handler before. The bypass it closes was reachable
 /// with one API call: impersonation minted a token for the target and checked only
 /// that the target existed, sat in the caller's tenant, and was active — never that
-/// the target was no more privileged than the caller. So a tenant admin restricted
+/// the target was no more privileged than the caller. So a tenant user restricted
 /// from `salary` could impersonate an unrestricted colleague and read it, defeating
 /// role-level, group-level and custom-field restrictions at once.
 ///
 /// The two axes are INDEPENDENT and are tested independently, because that is the
-/// part a single combined check would get wrong: two admins can hold an identical
+/// part a single combined check would get wrong: two users can hold an identical
 /// permission set while one is restricted from a field and the other is not. A
 /// permissions-only ceiling passes that case, and it is precisely the scenario the
 /// finding describes.
@@ -35,7 +35,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class ImpersonateUserCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
@@ -43,8 +43,8 @@ public sealed class ImpersonateUserCommandHandlerTests
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IUserSecurityService _securityService = Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ISubscriptionStatusProvider _subscriptions =
         Substitute.For<ISubscriptionStatusProvider>();
@@ -55,19 +55,19 @@ public sealed class ImpersonateUserCommandHandlerTests
 
     // The handler's own null-tenant ownership guard (immediately above the target-privilege
     // ceiling this file exists to test) now refuses a caller with no tenant claim unless
-    // IsSystemProtectedAdmin is true. This file used to arrange a null caller TenantId
+    // IsSystemProtectedUser is true. This file used to arrange a null caller TenantId
     // deliberately, on the reasoning that the same-tenant IDOR gate "is not the thing under
     // test here" -- true under the OLD buggy guard, where null == null trivially matched, but
     // now a null-tenant, non-system-protected caller is refused before the ceiling is ever
     // reached. Giving the caller and the target the SAME real TenantId achieves the original
     // intent correctly: it takes the ownership guard's TenantId.HasValue branch with no
-    // mismatch, so the null-tenant/IsSystemProtectedAdmin branch is never consulted at all,
+    // mismatch, so the null-tenant/IsSystemProtectedUser branch is never consulted at all,
     // and the ceiling comparisons below remain the only thing each test is actually proving.
     private static readonly Guid TenantA = Guid.NewGuid();
 
     private ImpersonateUserCommandHandler CreateHandler() =>
         new(
-            _adminRepository,
+            _userRepository,
             _refreshTokens,
             _jwtService,
             _idEncryption,
@@ -89,8 +89,8 @@ public sealed class ImpersonateUserCommandHandlerTests
         string[] targetPermissions,
         Dictionary<string, List<string>>? callerRestrictions = null,
         Dictionary<string, List<string>>? targetRestrictions = null,
-        bool targetIsSuperAdmin = false,
-        bool callerIsSuperAdmin = false,
+        bool targetIsSuperUser = false,
+        bool callerIsSuperUser = false,
         bool callerIsSystemProtected = false
     )
     {
@@ -101,12 +101,12 @@ public sealed class ImpersonateUserCommandHandlerTests
             Email = "target@example.com",
             IsActive = true,
             IsAccountActivated = true,
-            IsSuperAdmin = targetIsSuperAdmin,
+            IsSuperUser = targetIsSuperUser,
             TenantId = TenantA,
         };
 
         _idEncryption.TryDecrypt(EncryptedTargetId).Returns(TargetId);
-        _adminRepository.GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>()).Returns(target);
+        _userRepository.GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>()).Returns(target);
         // Same real tenant on both sides, so the ownership guard's TenantId.HasValue branch
         // takes the no-mismatch path and the same-tenant IDOR gate is not the thing under test
         // here -- see the class-level comment on TenantA.
@@ -114,8 +114,8 @@ public sealed class ImpersonateUserCommandHandlerTests
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.Username.Returns("impersonator");
         _currentUser.Permissions.Returns(callerPermissions);
-        _currentUser.IsSuperAdmin.Returns(callerIsSuperAdmin);
-        _currentUser.IsSystemProtectedAdmin.Returns(callerIsSystemProtected);
+        _currentUser.IsSuperUser.Returns(callerIsSuperUser);
+        _currentUser.IsSystemProtectedUser.Returns(callerIsSystemProtected);
         _currentUser.RestrictedFields.Returns(
             callerRestrictions ?? new Dictionary<string, List<string>>()
         );
@@ -130,12 +130,12 @@ public sealed class ImpersonateUserCommandHandlerTests
                     HierarchyPath: null,
                     RestrictedFields: targetRestrictions ?? new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
         _jwtService
-            .GenerateAdminToken(
+            .GenerateUserToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -190,16 +190,16 @@ public sealed class ImpersonateUserCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRefuse_WhenANonSuperAdminTargetsASuperAdmin()
+    public async Task Handle_ShouldRefuse_WhenANonSuperUserTargetsASuperUser()
     {
-        // Checked independently of the permission comparison: if a super admin's role
+        // Checked independently of the permission comparison: if a super user's role
         // grants were ever incomplete, the set comparison could pass while this
         // obviously must not.
         Arrange(
             callerPermissions: ["users.impersonate"],
             targetPermissions: [],
-            targetIsSuperAdmin: true,
-            callerIsSuperAdmin: false
+            targetIsSuperUser: true,
+            callerIsSuperUser: false
         );
 
         var result = await Act();
@@ -279,7 +279,7 @@ public sealed class ImpersonateUserCommandHandlerTests
     {
         // These names are typed by hand, and every other comparison of them in the
         // product is OrdinalIgnoreCase. A case-sensitive ceiling would refuse a
-        // legitimate impersonation between two equally-restricted admins.
+        // legitimate impersonation between two equally-restricted users.
         Arrange(
             callerPermissions: ["employees.view", "users.impersonate"],
             targetPermissions: ["employees.view"],
@@ -293,7 +293,7 @@ public sealed class ImpersonateUserCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllow_TheSystemProtectedAdminToImpersonateAnyone()
+    public async Task Handle_ShouldAllow_TheSystemProtectedUserToImpersonateAnyone()
     {
         // Break-glass. The exemption matters most in the degraded case this arranges:
         // the caller's own permission list is EMPTY, which without the exemption would
@@ -303,7 +303,7 @@ public sealed class ImpersonateUserCommandHandlerTests
             targetPermissions: ["users.delete", "system.impersonate"],
             callerRestrictions: new() { ["employees"] = ["salary"] },
             targetRestrictions: new(),
-            targetIsSuperAdmin: true,
+            targetIsSuperUser: true,
             callerIsSystemProtected: true
         );
 
@@ -325,14 +325,14 @@ public sealed class ImpersonateUserCommandHandlerTests
             IsActive = false,
             TenantId = TenantA,
         };
-        _adminRepository
+        _userRepository
             .GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>())
             .Returns(inactive);
 
         var result = await Act();
 
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be(ErrorCodes.AdminCannotImpersonate);
+        result.Error.Code.Should().Be(ErrorCodes.UserCannotImpersonate);
     }
 
     [Fact]
@@ -341,7 +341,7 @@ public sealed class ImpersonateUserCommandHandlerTests
         Arrange(
             callerPermissions: ["users.impersonate"],
             targetPermissions: [],
-            callerIsSuperAdmin: true,
+            callerIsSuperUser: true,
             callerIsSystemProtected: true
         );
         _currentUser.IsPersonalAccessToken.Returns(true);
@@ -350,10 +350,10 @@ public sealed class ImpersonateUserCommandHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        await _userRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
         _jwtService
             .DidNotReceiveWithAnyArgs()
-            .GenerateAdminToken(default, default!, default, default, default, default);
+            .GenerateUserToken(default, default!, default, default, default, default);
         await _refreshTokens.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 }

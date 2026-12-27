@@ -79,7 +79,7 @@ public sealed class CreateTrainingGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<TrainingGroupDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -89,7 +89,7 @@ public sealed class CreateTrainingGroupCommandHandler
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -346,7 +346,7 @@ public sealed class UpdateTrainingGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<TrainingGroupDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -360,7 +360,7 @@ public sealed class UpdateTrainingGroupCommandHandler
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -612,7 +612,7 @@ public sealed class ArchiveTrainingGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -626,7 +626,7 @@ public sealed class ArchiveTrainingGroupCommandHandler
             return Result.Failure(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -723,7 +723,7 @@ public sealed class AssignAthleteToGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<GroupMembershipDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -739,7 +739,7 @@ public sealed class AssignAthleteToGroupCommandHandler
             );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -982,7 +982,7 @@ public sealed class RemoveAthleteFromGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -996,7 +996,7 @@ public sealed class RemoveAthleteFromGroupCommandHandler
             return Result.Failure(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -1102,7 +1102,7 @@ public sealed class TransferAthleteGroupCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<GroupMembershipDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -1145,7 +1145,7 @@ public sealed class TransferAthleteGroupCommandHandler
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Source offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 currentOffering.BranchId,
@@ -1181,7 +1181,7 @@ public sealed class TransferAthleteGroupCommandHandler
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Target offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 targetOffering.BranchId,
@@ -1430,7 +1430,7 @@ public sealed class AssignGroupCoachCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<GroupCoachDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -1444,7 +1444,7 @@ public sealed class AssignGroupCoachCommandHandler
             return Result.Failure<GroupCoachDto>(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -1605,7 +1605,7 @@ public sealed class RemoveGroupCoachCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -1619,7 +1619,7 @@ public sealed class RemoveGroupCoachCommandHandler
             return Result.Failure(Error.NotFound("Program offering not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,

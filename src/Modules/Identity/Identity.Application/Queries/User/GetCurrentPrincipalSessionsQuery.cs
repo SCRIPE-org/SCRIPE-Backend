@@ -7,5 +7,5 @@ namespace Identity.Application.Queries.User;
 /// <summary>
 /// Query to get all active sessions for the current principal
 /// </summary>
-public sealed record GetCurrentPrincipalSessionsQuery(Guid AdminId, string? CurrentToken)
+public sealed record GetCurrentPrincipalSessionsQuery(Guid UserId, string? CurrentToken)
     : IQuery<Result<IReadOnlyList<ActiveSessionResponse>>>;

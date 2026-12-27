@@ -191,9 +191,9 @@ public sealed class ReservationRepositoryTestHarness : IAsyncDisposable
             RequestedStartUtc = startUtc,
             RequestedEndUtc = endUtc,
             Quantity = quantity,
-            CustomerPartyId = Guid.NewGuid(),
-            BookerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            BookerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
 
         foreach (var step in PathTo(status))

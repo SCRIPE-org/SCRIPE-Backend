@@ -83,8 +83,8 @@ public sealed class GetTeamByIdQueryHandler
             }
         }
         else if (
-            !_currentUser.IsSystemProtectedAdmin
-            || !OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(_currentUser)
+            !_currentUser.IsSystemProtectedUser
+            || !OrganizationBranchScopeHelper.IsInteractiveSystemUser(_currentUser)
         )
         {
             return Error.Forbidden(

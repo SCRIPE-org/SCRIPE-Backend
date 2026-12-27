@@ -20,8 +20,8 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     IDataScopeService dataScopeService,
-    IUserRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IRoleRepository? roleRepository = null,
     IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllUserGroupsCommand, Result<int>>
@@ -65,7 +65,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
 
         if (
             request.CascadeUsers
-            && !currentUser.IsSystemProtectedAdmin
+            && !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermissionForTenant("users.delete", tenantId ?? currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
@@ -119,11 +119,11 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
         if (selfEvasionCheck.IsFailure)
             return selfEvasionCheck.Error;
 
-        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 roleRepository,
                 cancellationToken,
                 failClosedWhenCallerMissing: true
@@ -141,7 +141,7 @@ public sealed class BulkDeleteAllUserGroupsCommandHandler(
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                     grp.UserGroupMemberships,
                     callerMinPriority,
-                    adminRepository,
+                    userRepository,
                     localizer,
                     checkedCascadeUsers,
                     cancellationToken

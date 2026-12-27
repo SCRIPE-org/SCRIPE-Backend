@@ -232,7 +232,7 @@ public sealed class MessageTemplateOwnershipTests
             _idEncryption.TryDecrypt("enc-id").Returns(templateId);
             _repo.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
-            _currentUser.IsSuperAdmin.Returns(true);
+            _currentUser.IsSuperUser.Returns(true);
 
             var result = await CreateHandler().Handle(Command(), CancellationToken.None);
 
@@ -281,7 +281,7 @@ public sealed class MessageTemplateOwnershipTests
             _idEncryption.TryDecrypt("enc-id").Returns(templateId);
             _repo.GetByIdAsync(templateId, Arg.Any<CancellationToken>()).Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
-            _currentUser.IsSuperAdmin.Returns(true);
+            _currentUser.IsSuperUser.Returns(true);
 
             var result = await CreateHandler()
                 .Handle(new DeleteMessageTemplateCommand("enc-id"), CancellationToken.None);

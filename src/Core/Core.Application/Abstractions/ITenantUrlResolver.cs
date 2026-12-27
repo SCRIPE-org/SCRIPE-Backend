@@ -48,7 +48,7 @@ public interface ITenantUrlResolver
 
     /// <summary>
     /// Builds a complete URL using the platform base domain (no tenant context).
-    /// Used for system admin account setup emails where there is no tenant.
+    /// Used for system user account setup emails where there is no tenant.
     /// Returns: "{FrontendBaseUrl}/{path}"
     /// </summary>
     string GetPlatformUrl(string path);

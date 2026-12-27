@@ -21,7 +21,7 @@ public class CrmDealContactRoleConfiguration : IEntityTypeConfiguration<CrmDealC
             {
                 e.TenantId,
                 e.OpportunityId,
-                e.ContactPartyId,
+                e.CanonicalContactId,
             })
             .IsUnique();
         builder.HasIndex(e => new
@@ -32,7 +32,7 @@ public class CrmDealContactRoleConfiguration : IEntityTypeConfiguration<CrmDealC
         });
 
         builder.Property(e => e.OpportunityId).IsRequired();
-        builder.Property(e => e.ContactPartyId).IsRequired();
+        builder.Property(e => e.CanonicalContactId).IsRequired();
         builder
             .Property(e => e.StakeholderRole)
             .IsRequired()

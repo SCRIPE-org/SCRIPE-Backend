@@ -40,18 +40,23 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name)
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
             )
             .Options;
 
         await using var context = new PostgreSqlHrmsDbContext(options, databaseOptions);
         await context.Database.MigrateAsync();
 
-        var appliedMigrations = await context.Database.GetAppliedMigrationsAsync();
-        Assert.Contains(appliedMigrations, migration =>
-            migration.EndsWith("_Initial", StringComparison.Ordinal)
-        );
+        var migrations = context.Database.GetMigrations().ToArray();
+        Assert.NotEmpty(migrations);
+        Assert.EndsWith("_Init", migrations[0], StringComparison.Ordinal);
+        Assert.Equal(migrations, await context.Database.GetAppliedMigrationsAsync());
+        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
         Assert.Equal(0, await context.OutboxMessages.AsNoTracking().CountAsync());
         Assert.Equal(0, await context.InboxMessages.AsNoTracking().CountAsync());
 
@@ -81,8 +86,12 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name)
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
             )
             .Options;
 
@@ -153,8 +162,12 @@ public sealed class HrmsPostgreSqlMigrationAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name)
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
             )
             .Options;
 

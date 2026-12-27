@@ -58,7 +58,7 @@ public sealed class DynamicFeatureToggleLifecycleTests
     public async Task DynamicFeatureToggle_MR08_DeniesImmediatelyOnFalse_AndPreservesRolePermissionMetadataOnReEnable()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var profilePermId = Guid.NewGuid();
         var crmPermId = Guid.NewGuid();
@@ -158,12 +158,12 @@ public sealed class DynamicFeatureToggleLifecycleTests
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(_ => crmEnabled);
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(false);
         permCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(["profile.view", "crm.opportunities.read"]);
         permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
 
@@ -178,13 +178,13 @@ public sealed class DynamicFeatureToggleLifecycleTests
         );
 
         // 1. Initial enabled state -> authorized
-        var ctxBefore = CreateAuthContext("crm.opportunities.read", adminId, tenantId);
+        var ctxBefore = CreateAuthContext("crm.opportunities.read", userId, tenantId);
         await ((IAuthorizationHandler)authHandler).HandleAsync(ctxBefore);
         ctxBefore.HasSucceeded.Should().BeTrue();
 
         // 2. Toggle CRM.Enabled = false (JWT & permCache still hold crm.opportunities.read) -> immediate 403
         crmEnabled = false;
-        var ctxDisabled = CreateAuthContext("crm.opportunities.read", adminId, tenantId);
+        var ctxDisabled = CreateAuthContext("crm.opportunities.read", userId, tenantId);
         await ((IAuthorizationHandler)authHandler).HandleAsync(ctxDisabled);
         ctxDisabled.HasSucceeded.Should().BeFalse();
 
@@ -196,7 +196,7 @@ public sealed class DynamicFeatureToggleLifecycleTests
             {
                 ["CRM.Enabled"] = "false",
             },
-            adminId
+            userId
         );
         tenantPool.Should().NotContain(crmPermId);
         var persistedWhileDisabled = await db
@@ -217,25 +217,25 @@ public sealed class DynamicFeatureToggleLifecycleTests
             {
                 ["CRM.Enabled"] = "true",
             },
-            adminId
+            userId
         );
         tenantPool.Should().Contain(crmPermId);
-        var ctxRestored = CreateAuthContext("crm.opportunities.read", adminId, tenantId);
+        var ctxRestored = CreateAuthContext("crm.opportunities.read", userId, tenantId);
         await ((IAuthorizationHandler)authHandler).HandleAsync(ctxRestored);
         ctxRestored.HasSucceeded.Should().BeTrue();
     }
 
     private static AuthorizationHandlerContext CreateAuthContext(
         string permission,
-        Guid adminId,
+        Guid userId,
         Guid tenantId
     )
     {
         var claims = new List<Claim>
         {
             new("principal_type", "user"),
-            new("admin", "true"),
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new("operational_user", "true"),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
             new("tenantId", tenantId.ToString()),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));

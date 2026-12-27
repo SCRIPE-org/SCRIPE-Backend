@@ -14,11 +14,11 @@ namespace API.Controllers;
 
 /// <summary>
 /// Reads and writes a specific record's custom-field values. Unlike
-/// CustomFieldsController (definitions, admin-only permission), these endpoints
+/// CustomFieldsController (definitions, user-only permission), these endpoints
 /// authorize against the OWNER entity type's own permission resource -- resolved
 /// per-request from IEntityTypeRegistry, since the permission string depends on
 /// the entityTypeKey route parameter and can't be a static [PermissionRequired]
-/// attribute. [AdminOnly] is the coarse gate (matches every sibling CRUD
+/// attribute. [OperationalUserOnly] is the coarse gate (matches every sibling CRUD
 /// controller); the handler enforces the specific resource permission.
 /// </summary>
 [ApiController]
@@ -26,7 +26,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/custom-fields/values")]
 [BelongsToModule("CustomFields")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class CustomFieldValuesController : ControllerBase
 {

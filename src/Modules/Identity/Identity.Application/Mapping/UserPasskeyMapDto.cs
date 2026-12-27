@@ -3,7 +3,7 @@ using AstraFlow.Mapper;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated DTO projection for <see cref="Identity.Domain.Entities.AdminPasskey"/>.
+/// Compile-time source-generated DTO projection for <see cref="Identity.Domain.Entities.UserPasskey"/>.
 /// </summary>
 public sealed class UserPasskeyMapDto
 {

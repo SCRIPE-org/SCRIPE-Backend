@@ -31,7 +31,7 @@ public class IdentityUserDataProvider(
 
         if (subjectType == SubjectType.User)
         {
-            var admin = await context
+            var operationalUser = await context
                 .Users.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(a =>
@@ -48,9 +48,9 @@ public class IdentityUserDataProvider(
                 })
                 .FirstOrDefaultAsync(ct);
 
-            if (admin is not null)
+            if (operationalUser is not null)
             {
-                data["profile"] = admin;
+                data["profile"] = operationalUser;
 
                 var refreshTokens = await context
                     .RefreshTokens.AsNoTracking()

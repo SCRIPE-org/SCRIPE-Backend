@@ -24,9 +24,9 @@ public sealed partial class UserLandingResolutionService
         bool allowHubAndDefault,
         out ResolvedTargetInfo resolved,
         out string? failureReason,
-        bool isSuperAdminImmune = false,
+        bool isSuperUserImmune = false,
         Guid? effectiveTenantId = null,
-        Guid? adminId = null,
+        Guid? userId = null,
         bool isImpersonating = false,
         UserLandingResolutionService? telemetryService = null
     )
@@ -71,7 +71,7 @@ public sealed partial class UserLandingResolutionService
 
                 var overviewWsKey = evaluation
                     .Workspaces.FirstOrDefault(w =>
-                        w.Workspace.Type == WorkspaceType.Admin && w.IsIncludedInRail && !w.IsLocked
+                        w.Workspace.Type == WorkspaceType.User && w.IsIncludedInRail && !w.IsLocked
                     )
                     ?.Workspace.Key;
                 resolved = new ResolvedTargetInfo("overview", "/overview", overviewWsKey);
@@ -84,9 +84,9 @@ public sealed partial class UserLandingResolutionService
                     isTenantContext,
                     out resolved,
                     out failureReason,
-                    isSuperAdminImmune,
+                    isSuperUserImmune,
                     effectiveTenantId,
-                    adminId,
+                    userId,
                     isImpersonating,
                     telemetryService
                 );
@@ -111,9 +111,9 @@ public sealed partial class UserLandingResolutionService
         bool isTenantContext,
         out ResolvedTargetInfo resolved,
         out string? failureReason,
-        bool isSuperAdminImmune = false,
+        bool isSuperUserImmune = false,
         Guid? effectiveTenantId = null,
-        Guid? adminId = null,
+        Guid? userId = null,
         bool isImpersonating = false,
         UserLandingResolutionService? telemetryService = null
     )
@@ -158,9 +158,9 @@ public sealed partial class UserLandingResolutionService
                 wsEval,
                 evaluation,
                 isTenantContext,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace: false,
-                adminId: adminId,
+                userId: userId,
                 effectiveTenantId: effectiveTenantId,
                 isImpersonating: isImpersonating,
                 recordTelemetry: true
@@ -169,7 +169,7 @@ public sealed partial class UserLandingResolutionService
                 wsEval,
                 evaluation,
                 isTenantContext,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace: false,
                 effectiveTenantId: effectiveTenantId
             );

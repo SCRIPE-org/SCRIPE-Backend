@@ -4,7 +4,7 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Enforces tenant scope for operations that mutate an administrator's shared account.
+/// Enforces tenant scope for operations that mutate an operator's shared account.
 /// </summary>
 public static class UserMutationScopeGuard
 {
@@ -20,7 +20,7 @@ public static class UserMutationScopeGuard
     {
         ArgumentNullException.ThrowIfNull(currentUser);
 
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return true;
         }
@@ -41,40 +41,40 @@ public static class UserMutationScopeGuard
     /// an empty scope grants access to no account.
     /// </summary>
     public static bool CanMutateAccount(
-        DomainUser admin,
+        DomainUser user,
         IReadOnlyCollection<Guid>? accessibleTenantIds
     )
     {
-        ArgumentNullException.ThrowIfNull(admin);
+        ArgumentNullException.ThrowIfNull(user);
 
         if (accessibleTenantIds is null)
         {
             return true;
         }
 
-        if (accessibleTenantIds.Count == 0 || !admin.TenantId.HasValue)
+        if (accessibleTenantIds.Count == 0 || !user.TenantId.HasValue)
         {
             return false;
         }
 
         // Role-free tenant accounts still belong to their home tenant.
-        if (admin.UserRoles.Count == 0)
+        if (user.UserRoles.Count == 0)
         {
-            return accessibleTenantIds.Contains(admin.TenantId.Value);
+            return accessibleTenantIds.Contains(user.TenantId.Value);
         }
 
         // A global or foreign tenant role makes the account shared beyond this scope.
-        if (admin.UserRoles.Any(role => !role.TenantId.HasValue))
+        if (user.UserRoles.Any(role => !role.TenantId.HasValue))
         {
             return false;
         }
 
-        var accountTenantIds = admin
+        var accountTenantIds = user
             .UserRoles.Where(role => role.TenantId.HasValue)
             .Select(role => role.TenantId!.Value)
             .ToHashSet();
 
-        accountTenantIds.Add(admin.TenantId.Value);
+        accountTenantIds.Add(user.TenantId.Value);
 
         return accountTenantIds.Count > 0 && accountTenantIds.All(accessibleTenantIds.Contains);
     }

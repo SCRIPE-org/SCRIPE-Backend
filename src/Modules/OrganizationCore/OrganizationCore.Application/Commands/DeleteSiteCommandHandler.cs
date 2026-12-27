@@ -69,7 +69,7 @@ public sealed class DeleteSiteCommandHandler : IRequestHandler<DeleteSiteCommand
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,

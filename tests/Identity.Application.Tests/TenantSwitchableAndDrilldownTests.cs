@@ -29,12 +29,12 @@ public sealed class TenantSwitchableAndDrilldownTests
     }
 
     [Fact]
-    public async Task GrantOperationalScope_AllowsNonProtectedPlatformAdminWithDrillDown_RejectsWithoutPermission()
+    public async Task GrantOperationalScope_AllowsNonProtectedPlatformUserWithDrillDown_RejectsWithoutPermission()
     {
         var issuerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var eligibleAdminId = Guid.NewGuid();
-        var ineligibleAdminId = Guid.NewGuid();
+        var eligibleUserId = Guid.NewGuid();
+        var ineligibleUserId = Guid.NewGuid();
         var drillDownPerm = new Permission
         {
             Id = Guid.NewGuid(),
@@ -43,7 +43,7 @@ public sealed class TenantSwitchableAndDrilldownTests
         };
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
@@ -51,27 +51,27 @@ public sealed class TenantSwitchableAndDrilldownTests
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
         _ids.TryDecrypt("tenant").Returns(tenantId);
-        _ids.TryDecrypt("eligible").Returns(eligibleAdminId);
-        _ids.TryDecrypt("ineligible").Returns(ineligibleAdminId);
+        _ids.TryDecrypt("eligible").Returns(eligibleUserId);
+        _ids.TryDecrypt("ineligible").Returns(ineligibleUserId);
 
-        admins
-            .GetByIdIgnoreFiltersAsync(eligibleAdminId, Arg.Any<CancellationToken>())
+        users
+            .GetByIdIgnoreFiltersAsync(eligibleUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = eligibleAdminId,
+                    Id = eligibleUserId,
                     IsActive = true,
                     IsProtected = false,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     TenantId = null,
                 }
             );
-        admins
-            .GetWithRolesAsync(eligibleAdminId, Arg.Any<CancellationToken>())
+        users
+            .GetWithRolesAsync(eligibleUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = eligibleAdminId,
+                    Id = eligibleUserId,
                     UserRoles =
                     [
                         new UserRole
@@ -89,21 +89,21 @@ public sealed class TenantSwitchableAndDrilldownTests
                 }
             );
 
-        admins
-            .GetByIdIgnoreFiltersAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
+        users
+            .GetByIdIgnoreFiltersAsync(ineligibleUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = ineligibleAdminId,
+                    Id = ineligibleUserId,
                     IsActive = true,
                     IsProtected = false,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     TenantId = null,
                 }
             );
-        admins
-            .GetWithRolesAsync(ineligibleAdminId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.User { Id = ineligibleAdminId, UserRoles = [] });
+        users
+            .GetWithRolesAsync(ineligibleUserId, Arg.Any<CancellationToken>())
+            .Returns(new global::Identity.Domain.Entities.User { Id = ineligibleUserId, UserRoles = [] });
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
@@ -112,7 +112,7 @@ public sealed class TenantSwitchableAndDrilldownTests
 
         var handler = new GrantOperationalScopeCommandHandler(
             grants,
-            admins,
+            users,
             memberships,
             uow,
             _currentUser,
@@ -148,9 +148,9 @@ public sealed class TenantSwitchableAndDrilldownTests
     }
 
     [Fact]
-    public async Task GetTenants_RestrictsTenantlessNonProtectedAdminToGrantedOrMemberTenantsOnly()
+    public async Task GetTenants_RestrictsTenantlessNonProtectedUserToGrantedOrMemberTenantsOnly()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var grantedTenantId = Guid.NewGuid();
         var memberTenantId = Guid.NewGuid();
 
@@ -162,11 +162,11 @@ public sealed class TenantSwitchableAndDrilldownTests
         var pricing = Substitute.For<ISubscriptionPricingSummary>();
 
         grantRepo
-            .GetActiveTenantContextTargetIdsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveTenantContextTargetIdsAsync(userId, Arg.Any<CancellationToken>())
             .Returns([grantedTenantId]);
         membershipRepo
-            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new TenantMembership { UserId = adminId, MemberTenantId = memberTenantId }]);
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
+            .Returns([new TenantMembership { UserId = userId, MemberTenantId = memberTenantId }]);
 
         tenantRepo
             .GetPagedAsync(
@@ -197,8 +197,8 @@ public sealed class TenantSwitchableAndDrilldownTests
             .GetForTenantsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, TenantPricingSummaryDto>());
 
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.HasPermission("tenants.view").Returns(true);
 
@@ -240,7 +240,7 @@ public sealed class TenantSwitchableAndDrilldownTests
     [Fact]
     public async Task GetSwitchableTenants_MatchesHierarchyGrantsAndScopeGrantSymmetry()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
 
@@ -286,7 +286,7 @@ public sealed class TenantSwitchableAndDrilldownTests
                 )
             );
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.HasPermission("tenants.drill_down").Returns(true);
 
@@ -312,9 +312,9 @@ public sealed class TenantSwitchableAndDrilldownTests
 
         // Tenantless non-protected caller with ScopeGrant(all_tenants) receives unrestricted active query
         _currentUser.ClaimTenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         scopeResolver
-            .GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
+            .GetActiveGrantAsync(userId, "tenants.drill_down", Arg.Any<CancellationToken>())
             .Returns(new ActiveScopeGrant(DataScope.AllTenants, DateTime.UtcNow.AddHours(1)));
         tenantRepo
             .GetSwitchablePagedAsync(1, 50, "ahly", null, Arg.Any<CancellationToken>())
@@ -345,7 +345,7 @@ public sealed class TenantSwitchableAndDrilldownTests
     public async Task MembershipContextResolver_EnforcesActiveTenantAndTargetEntitlementIntersection()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var activeTenantId = Guid.NewGuid();
         var suspendedTenantId = Guid.NewGuid();
 
@@ -390,14 +390,14 @@ public sealed class TenantSwitchableAndDrilldownTests
             ],
         };
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "sup",
             Email = "sup@scripe.test",
             PasswordHash = "hash",
             IsActive = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
         };
 
         var activeTenant = new Tenant
@@ -419,7 +419,7 @@ public sealed class TenantSwitchableAndDrilldownTests
 
         db.Permissions.AddRange(venuesView, billingManage, platformOnlyPerm);
         db.Tenants.AddRange(activeTenant, suspendedTenant);
-        db.Users.Add(admin);
+        db.Users.Add(user);
         db.Roles.Add(supportRole);
         // Active tenant is only entitled to venues.view (NOT billing.manage, and platformOnlyPerm is excluded)
         db.TenantPermissions.Add(
@@ -428,7 +428,7 @@ public sealed class TenantSwitchableAndDrilldownTests
                 Id = Guid.NewGuid(),
                 TenantId = activeTenantId,
                 PermissionId = venuesView.Id,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -439,7 +439,7 @@ public sealed class TenantSwitchableAndDrilldownTests
                 Id = Guid.NewGuid(),
                 TenantId = activeTenantId,
                 PermissionId = platformOnlyPerm.Id,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -448,32 +448,32 @@ public sealed class TenantSwitchableAndDrilldownTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = activeTenantId,
                 EffectiveRoleCode = "TENANT_SUPPORT",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         db.TenantMemberships.Add(
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = suspendedTenantId,
                 EffectiveRoleCode = "TENANT_SUPPORT",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
 
-        var suspendedResolved = await resolver.ResolveAsync(adminId, suspendedTenantId);
+        var suspendedResolved = await resolver.ResolveAsync(userId, suspendedTenantId);
         suspendedResolved.Should().BeNull();
 
-        var resolved = await resolver.ResolveAsync(adminId, activeTenantId);
+        var resolved = await resolver.ResolveAsync(userId, activeTenantId);
         resolved.Should().NotBeNull();
         resolved!.Roles.Should().Equal(["TENANT_SUPPORT"]);
         resolved.Permissions.Should().BeEquivalentTo(["venues.view"]);

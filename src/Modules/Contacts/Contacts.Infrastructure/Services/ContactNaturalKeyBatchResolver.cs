@@ -79,7 +79,7 @@ internal static partial class ContactNaturalKeyBatchResolver
         var unresolved = cleanNames.Where(n => !byName.ContainsKey(n)).ToList();
         if (unresolved.Count > 0)
         {
-            var candidatePartyIds =
+            var candidateContactIds =
                 await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                     dbContext,
                     tenantId,
@@ -87,7 +87,7 @@ internal static partial class ContactNaturalKeyBatchResolver
                     unresolved,
                     cancellationToken
                 );
-            foreach (var chunk in candidatePartyIds.Chunk(200))
+            foreach (var chunk in candidateContactIds.Chunk(200))
             {
                 var chunkIds = chunk.ToList();
                 await HydrateMatchedNamesByIdsAsync(
@@ -174,7 +174,7 @@ internal static partial class ContactNaturalKeyBatchResolver
                     byName.TryAdd(f.LegalName.Trim(), f.ContactId);
             }
 
-            var parties = await dbContext
+            var contacts = await dbContext
                 .Contacts.AsNoTracking()
                 .Where(p =>
                     p.TenantId == tenantId
@@ -188,7 +188,7 @@ internal static partial class ContactNaturalKeyBatchResolver
                 )
                 .Select(p => new { p.DisplayName, p.Id })
                 .ToListAsync(cancellationToken);
-            foreach (var p in parties)
+            foreach (var p in contacts)
                 byName.TryAdd(p.DisplayName.Trim(), p.Id);
         }
     }
@@ -231,7 +231,7 @@ internal static partial class ContactNaturalKeyBatchResolver
                 byName.TryAdd(f.LegalName.Trim(), f.ContactId);
         }
 
-        var parties = await dbContext
+        var contacts = await dbContext
             .Contacts.AsNoTracking()
             .Where(p =>
                 p.TenantId == tenantId
@@ -241,7 +241,7 @@ internal static partial class ContactNaturalKeyBatchResolver
             )
             .Select(p => new { p.DisplayName, p.Id })
             .ToListAsync(cancellationToken);
-        foreach (var p in parties)
+        foreach (var p in contacts)
             byName.TryAdd(p.DisplayName.Trim(), p.Id);
     }
 }

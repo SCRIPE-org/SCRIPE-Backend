@@ -132,8 +132,8 @@ public sealed partial class SamlServerController : ControllerBase
             return Unauthorized();
 
         if (
-            !AccountPrincipalTypes.TryReadSessionPrincipal(principal, out var isAdmin)
-            || !await IsOidcSessionActiveAsync(userId, isAdmin, ct)
+            !AccountPrincipalTypes.TryReadSessionPrincipal(principal, out var isOperationalUser)
+            || !await IsOidcSessionActiveAsync(userId, isOperationalUser, ct)
         )
         {
             await HttpContext.SignOutAsync(OidcSessionScheme);
@@ -173,7 +173,7 @@ public sealed partial class SamlServerController : ControllerBase
 
         // 5. Resolve the asserted attributes (the session cookie carries only id / username / tenant).
         var profileResult = await _mediator.Send(
-            new GetOidcProfileClaimsQuery(userId, isAdmin, ["openid", "profile", "email"]),
+            new GetOidcProfileClaimsQuery(userId, isOperationalUser, ["openid", "profile", "email"]),
             ct
         );
         if (!profileResult.IsSuccess || string.IsNullOrWhiteSpace(profileResult.Value.Email))

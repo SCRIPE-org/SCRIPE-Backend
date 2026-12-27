@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [API.Filters.Resource("compliance_dashboard")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceDashboardController(ISender mediator, ICurrentUser currentUser)
     : ControllerBase
@@ -39,7 +39,7 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
         var tenantId = isPlatformCaller
             ? (Guid?)null
             : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;

@@ -211,6 +211,6 @@ public sealed class EndpointAuthorizationFallbackTests
         endpoints["/health/deep"].Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();
         var deepAuth = endpoints["/health/deep"].Metadata.GetMetadata<IAuthorizeData>();
         deepAuth.Should().NotBeNull();
-        deepAuth!.Policy.Should().Be("PlatformAdminPolicy");
+        deepAuth!.Policy.Should().Be("PlatformUserPolicy");
     }
 }

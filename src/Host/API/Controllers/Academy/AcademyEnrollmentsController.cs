@@ -20,7 +20,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-enrollments")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyEnrollmentsController : ControllerBase
 {
@@ -110,9 +110,9 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             )
             || !AcademyWireMapping.TryDecryptOptional(
                 _idEncryption,
-                request.PayerPartyId,
-                nameof(request.PayerPartyId),
-                out var payerPartyId,
+                request.PayerContactId,
+                nameof(request.PayerContactId),
+                out var payerContactId,
                 out err
             )
             || !AcademyWireMapping.TryDecryptOptional(
@@ -133,7 +133,7 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             catalogPriceId,
             request.PriceAmount,
             request.PriceCurrency ?? string.Empty,
-            payerPartyId,
+            payerContactId,
             trialId,
             request.Notes,
             request.AgeOverrideJustification,
@@ -163,9 +163,9 @@ public sealed class AcademyEnrollmentsController : ControllerBase
         if (
             !AcademyWireMapping.TryDecryptOptional(
                 _idEncryption,
-                request?.PayerPartyId,
-                nameof(request.PayerPartyId),
-                out var payerPartyId,
+                request?.PayerContactId,
+                nameof(request.PayerContactId),
+                out var payerContactId,
                 out var err
             )
         )
@@ -173,7 +173,7 @@ public sealed class AcademyEnrollmentsController : ControllerBase
             return this.ErrorResult(err!);
         }
 
-        var command = new HandoffEnrollmentToFinanceCommand(id, request?.Notes, payerPartyId);
+        var command = new HandoffEnrollmentToFinanceCommand(id, request?.Notes, payerContactId);
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -257,7 +257,7 @@ public sealed record CreateEnrollmentRequest(
     string? CatalogPriceId = null,
     decimal? PriceAmount = null,
     string? PriceCurrency = null,
-    string? PayerPartyId = null,
+    string? PayerContactId = null,
     string? TrialId = null,
     string? Notes = null,
     string? AgeOverrideJustification = null,
@@ -265,7 +265,7 @@ public sealed record CreateEnrollmentRequest(
     string? ExternalSettlementReference = null
 );
 
-public sealed record FinanceHandoffRequest(string? PayerPartyId = null, string? Notes = null);
+public sealed record FinanceHandoffRequest(string? PayerContactId = null, string? Notes = null);
 
 public sealed record ConfirmEnrollmentExternalSettlementRequest(
     string ExternalSettlementReference,

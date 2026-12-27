@@ -16,14 +16,14 @@ public sealed class MenuUnifiedAuthorizationTests
 {
     private readonly IMenuItemRepository _menus = Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenus = Substitute.For<IRoleMenuItemRepository>();
-    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaces = Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IUserWorkspacePinRepository _pins =
         Substitute.For<IUserWorkspacePinRepository>();
-    private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permCache = Substitute.For<IUserPermissionCache>();
 
     public MenuUnifiedAuthorizationTests()
     {
@@ -31,7 +31,7 @@ public sealed class MenuUnifiedAuthorizationTests
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<RoleMenuItem>());
         _pins
-            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<UserWorkspacePin>());
         _permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
@@ -58,16 +58,16 @@ public sealed class MenuUnifiedAuthorizationTests
     [Fact]
     public async Task RouteDescriptors_EmitAllFourAccessStatesAccurately()
     {
-        var adminId = Guid.NewGuid();
-        var adminWs = CreateWorkspace(
-            "admin",
-            WorkspaceType.Admin,
+        var userId = Guid.NewGuid();
+        var userWs = CreateWorkspace(
+            "user",
+            WorkspaceType.User,
             WorkspaceContextScope.Both,
             platformHome: "/overview"
         );
         var crmWs = CreateWorkspace("crm", WorkspaceType.Module, WorkspaceContextScope.TenantOnly);
 
-        var okItem = CreateItem(adminWs.Id, "overview", "/overview");
+        var okItem = CreateItem(userWs.Id, "overview", "/overview");
         var tenantReqItem = CreateItem(
             crmWs.Id,
             "crm-leads",
@@ -76,28 +76,28 @@ public sealed class MenuUnifiedAuthorizationTests
             requiresTenant: true
         );
         var platformReqItem = CreateItem(
-            adminWs.Id,
+            userWs.Id,
             "tenants",
             "/tenants",
             resource: "tenants.view",
             requiresPlatform: true
         );
         var featDisabledItem = CreateItem(
-            adminWs.Id,
+            userWs.Id,
             "ai-beta",
             "/ai/beta",
             featureFlag: "AI.Beta"
         );
 
-        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([adminWs, crmWs]);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([userWs, crmWs]);
         _menus
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([okItem, tenantReqItem, platformReqItem, featDisabledItem]);
 
-        // Scenario A: Tenantless non-protected platform admin with permissions -> authorized, tenant_context_required, feature_disabled
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        // Scenario A: Tenantless non-protected platform user with permissions -> authorized, tenant_context_required, feature_disabled
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.Permissions.Returns(["crm.leads.view", "tenants.view"]);
@@ -130,7 +130,7 @@ public sealed class MenuUnifiedAuthorizationTests
                 && d.RequiredFeature == "AI.Beta"
             );
 
-        // Scenario B: Platform admin drilled into TenantA with platform-required item -> platform_context_required
+        // Scenario B: Platform user drilled into TenantA with platform-required item -> platform_context_required
         var tenantA = Guid.NewGuid();
         _currentUser.ContextTenantId.Returns(tenantA);
         _features
@@ -158,7 +158,7 @@ public sealed class MenuUnifiedAuthorizationTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var ws = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both);
+        var ws = CreateWorkspace("user", WorkspaceType.User, WorkspaceContextScope.Both);
         var parentFeature = CreateItem(
             ws.Id,
             "parent-group",
@@ -213,24 +213,24 @@ public sealed class MenuUnifiedAuthorizationTests
     [Fact]
     public async Task RoleMenuItem_IsVisibleTrueNeverEscalates_AndIsVisibleFalseHidesMenuAndRoute()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var ws = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both);
+        var ws = CreateWorkspace("user", WorkspaceType.User, WorkspaceContextScope.Both);
         var gatedItem = CreateItem(ws.Id, "billing", "/billing", resource: "billing.view");
         var hiddenByRoleItem = CreateItem(ws.Id, "audit", "/audit", resource: "audit.view");
 
-        _admins
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+        _users
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     UserRoles =
                     [
                         new UserRole
                         {
-                            UserId = adminId,
+                            UserId = userId,
                             RoleId = roleId,
                             IsActive = true,
                         },
@@ -259,7 +259,7 @@ public sealed class MenuUnifiedAuthorizationTests
         _menus
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([gatedItem, hiddenByRoleItem]);
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.Permissions.Returns(["audit.view"]); // lacks billing.view, holds audit.view
 
@@ -273,7 +273,7 @@ public sealed class MenuUnifiedAuthorizationTests
     }
 
     [Fact]
-    public async Task NonProtectedSuperAdminDrillDown_MatchesFeatureCheckBehaviorAcrossNavRoutesWorkspaces()
+    public async Task NonProtectedSuperUserDrillDown_MatchesFeatureCheckBehaviorAcrossNavRoutesWorkspaces()
     {
         var tenantId = Guid.NewGuid();
         var modWs = CreateWorkspace(
@@ -292,8 +292,8 @@ public sealed class MenuUnifiedAuthorizationTests
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([modWs]);
         _menus.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([academyItem]);
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ContextTenantId.Returns(tenantId);
         _features
             .IsEnabledAsync(tenantId, "Academy.Access", Arg.Any<CancellationToken>())
@@ -333,11 +333,11 @@ public sealed class MenuUnifiedAuthorizationTests
     [Fact]
     public async Task RetiredMenuOverrides_AndPlatformHomeRouteSuppressionWorkConsistently()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminWs = CreateWorkspace(
-            "admin",
-            WorkspaceType.Admin,
+        var userWs = CreateWorkspace(
+            "user",
+            WorkspaceType.User,
             WorkspaceContextScope.Both,
             homeRoute: "/overview",
             platformHome: "/platform-overview"
@@ -349,17 +349,17 @@ public sealed class MenuUnifiedAuthorizationTests
             homeRoute: "/crm"
         );
 
-        var visibleItem = CreateItem(adminWs.Id, "overview", "/overview");
-        var reportsItem = CreateItem(adminWs.Id, "reports", "/reports");
+        var visibleItem = CreateItem(userWs.Id, "overview", "/overview");
+        var reportsItem = CreateItem(userWs.Id, "reports", "/reports");
         var orphanNoWorkspaceItem = CreateItem(null, "standalone", "/standalone");
 
-        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([adminWs, crmWs]);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([userWs, crmWs]);
         _menus
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([visibleItem, reportsItem, orphanNoWorkspaceItem]);
 
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.ContextTenantId.Returns(tenantId);
 
         var navResult = await CreateNavHandler()
@@ -378,7 +378,7 @@ public sealed class MenuUnifiedAuthorizationTests
         wsResult
             .Value.Should()
             .ContainSingle(w =>
-                w.WorkspaceKey == "admin"
+                w.WorkspaceKey == "user"
                 && w.AccessibleItemCount == 2
                 && w.PlatformHomeRoute == null
             );
@@ -419,7 +419,7 @@ public sealed class MenuUnifiedAuthorizationTests
         new(
             _menus,
             _roleMenus,
-            _admins,
+            _users,
             _workspaces,
             _currentUser,
             _features,
@@ -429,7 +429,7 @@ public sealed class MenuUnifiedAuthorizationTests
         );
 
     private GetAuthorizedRoutesQueryHandler CreateRoutesHandler() =>
-        new(_menus, _roleMenus, _admins, _workspaces, _currentUser, _features, _permCache);
+        new(_menus, _roleMenus, _users, _workspaces, _currentUser, _features, _permCache);
 
     private GetAuthorizedWorkspacesQueryHandler CreateWorkspacesHandler() =>
         new(
@@ -440,7 +440,7 @@ public sealed class MenuUnifiedAuthorizationTests
             _ids,
             _pins,
             _roleMenus,
-            _admins,
+            _users,
             _permCache
         );
 
@@ -514,7 +514,7 @@ public sealed class MenuUnifiedAuthorizationTests
             homeRoute: "/work-items",
             featureFlag: "WorkManagement.Access"
         );
-        var partyWs = CreateWorkspace(
+        var contactWs = CreateWorkspace(
             "contacts",
             WorkspaceType.Module,
             WorkspaceContextScope.TenantOnly,
@@ -524,8 +524,8 @@ public sealed class MenuUnifiedAuthorizationTests
 
         var hrmsItem = CreateItem(hrmsWs.Id, "hrms-overview", "/hrms", resource: "hrms-overview");
         var wmItem = CreateItem(wmWs.Id, "work-items", "/work-items", resource: "work-items");
-        var partyItem = CreateItem(
-            partyWs.Id,
+        var contactItem = CreateItem(
+            contactWs.Id,
             "contacts-overview",
             "/contacts",
             resource: "contacts"
@@ -533,14 +533,14 @@ public sealed class MenuUnifiedAuthorizationTests
 
         _workspaces
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns([hrmsWs, wmWs, partyWs]);
+            .Returns([hrmsWs, wmWs, contactWs]);
         _menus
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
-            .Returns([hrmsItem, wmItem, partyItem]);
+            .Returns([hrmsItem, wmItem, contactItem]);
 
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.ContextTenantId.Returns(tenantId);
         _currentUser.Permissions.Returns([
@@ -549,7 +549,7 @@ public sealed class MenuUnifiedAuthorizationTests
             "contacts.view",
         ]);
 
-        // Enable WorkManagement.Access & PartyKernel.Access while keeping Hrms.Access disabled
+        // Enable WorkManagement.Access & Contacts.Access while keeping Hrms.Access disabled
         _features
             .GetEnabledFlagsAsync(
                 tenantId,
@@ -594,7 +594,7 @@ public sealed class MenuUnifiedAuthorizationTests
                 && d.RequiredFeature == "Hrms.Access"
             );
 
-        // Tenantless context must mark both WorkManagement and PartyKernel items TenantContextRequired
+        // Tenantless context must mark both WorkManagement and Contacts items TenantContextRequired
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         var platformRes = await routesHandler.Handle(
@@ -654,8 +654,8 @@ public sealed class MenuUnifiedAuthorizationTests
             .Returns([wmItem, hrmsGroup, hrmsItem]);
 
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.ContextTenantId.Returns(tenantId);
         _currentUser.Permissions.Returns(["work-items.view", "hrms-overview.view"]);

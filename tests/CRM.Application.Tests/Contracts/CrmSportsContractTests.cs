@@ -38,7 +38,7 @@ public sealed class CrmSportsContractTests
     public async Task IsSportValidAsync_AndProfileAndParticipations_ShouldDelegateCleanly()
     {
         var tenantId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var sportId = Guid.NewGuid();
         var profileId = Guid.NewGuid();
 
@@ -47,10 +47,10 @@ public sealed class CrmSportsContractTests
             .IsSportValidAsync(sportId, Arg.Any<CancellationToken>())
             .Returns(Result<bool>.Success(true));
         sportsCore
-            .GetOrCreateAthleteProfileAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+            .GetOrCreateAthleteProfileAsync(tenantId, canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
                 Result<AthleteProfileDto>.Success(
-                    new AthleteProfileDto(profileId, partyId, tenantId, true, [])
+                    new AthleteProfileDto(profileId, canonicalContactId, tenantId, true, [])
                 )
             );
         sportsCore
@@ -78,7 +78,7 @@ public sealed class CrmSportsContractTests
         var validRes = await sut.IsSportValidAsync(sportId, CancellationToken.None);
         var profileRes = await sut.GetOrCreateAthleteProfileAsync(
             tenantId,
-            partyId,
+            canonicalContactId,
             CancellationToken.None
         );
         var partRes = await sut.GetAthleteParticipationsAsync(

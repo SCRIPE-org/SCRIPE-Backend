@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Streams admin list items matching the filter criteria.
+/// Streams user list items matching the filter criteria.
 /// Uses AstraFlow.Mediator <see cref="IStreamRequestHandler{TRequest,TResponse}"/>.
 ///
 /// <para>
@@ -20,32 +20,32 @@ namespace Identity.Application.Queries.User;
 public sealed class StreamUsersQueryHandler
     : IStreamRequestHandler<StreamUsersQuery, UserListResponse>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService? _dataScopeService;
 
-    /// <summary>Initializes a new instance of <see cref="StreamAdminsQueryHandler"/>.</summary>
+    /// <summary>Initializes a new instance of <see cref="StreamUsersQueryHandler"/>.</summary>
     public StreamUsersQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IDataScopeService? dataScopeService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
     }
 
-    /// <summary>Streams admin list responses matching the filter query without full list buffering.</summary>
+    /// <summary>Streams user list responses matching the filter query without full list buffering.</summary>
     public async IAsyncEnumerable<UserListResponse> Handle(
         StreamUsersQuery request,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        var isSystemProtected = _currentUser.IsSystemProtectedAdmin;
+        var isSystemProtected = _currentUser.IsSystemProtectedUser;
         var effectiveScope =
             _dataScopeService != null
                 ? await _dataScopeService.GetEffectiveScopeAsync("users.view", cancellationToken)
@@ -107,11 +107,11 @@ public sealed class StreamUsersQueryHandler
 
         // Stream filtered records from repository without exposing EF Core to Application layer
         await foreach (
-            var admin in _adminRepository
+            var user in _userRepository
                 .StreamFilteredAsync(
                     effectiveTenantId,
                     request.IsActive,
-                    request.IsSuperAdmin,
+                    request.IsSuperUser,
                     request.Search,
                     cancellationToken
                 )
@@ -120,47 +120,47 @@ public sealed class StreamUsersQueryHandler
         {
             if (
                 accessibleTenantIds != null
-                && (!admin.TenantId.HasValue || !accessibleTenantIds.Contains(admin.TenantId.Value))
+                && (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
             )
             {
                 continue;
             }
 
-            if (selfOnly && (!_currentUser.Id.HasValue || admin.Id != _currentUser.Id.Value))
+            if (selfOnly && (!_currentUser.Id.HasValue || user.Id != _currentUser.Id.Value))
             {
                 continue;
             }
 
             if (
                 !isSystemProtected
-                && admin.IsProtected
-                && admin.IsSuperAdmin
-                && !admin.TenantId.HasValue
+                && user.IsProtected
+                && user.IsSuperUser
+                && !user.TenantId.HasValue
             )
             {
                 continue;
             }
 
             yield return new UserListResponse(
-                Id: _idEncryption.Encrypt(admin.Id),
-                Username: admin.Username ?? string.Empty,
-                FirstName: admin.FirstName,
-                LastName: admin.LastName,
-                PhoneNumber: admin.PhoneNumber,
-                Email: admin.Email,
-                ProfileImageUrl: admin.ProfileImageUrl,
-                IsActive: admin.IsActive,
-                LastLoginAt: admin.LastLoginAt,
-                CreatedAt: admin.CreatedAt,
-                TenantId: admin.TenantId.HasValue
-                    ? _idEncryption.Encrypt(admin.TenantId.Value)
+                Id: _idEncryption.Encrypt(user.Id),
+                Username: user.Username ?? string.Empty,
+                FirstName: user.FirstName,
+                LastName: user.LastName,
+                PhoneNumber: user.PhoneNumber,
+                Email: user.Email,
+                ProfileImageUrl: user.ProfileImageUrl,
+                IsActive: user.IsActive,
+                LastLoginAt: user.LastLoginAt,
+                CreatedAt: user.CreatedAt,
+                TenantId: user.TenantId.HasValue
+                    ? _idEncryption.Encrypt(user.TenantId.Value)
                     : null,
-                TenantName: admin.Tenant?.Name,
-                IsSuperAdmin: admin.IsSuperAdmin,
-                RoleNamesEn: admin
+                TenantName: user.Tenant?.Name,
+                IsSuperUser: user.IsSuperUser,
+                RoleNamesEn: user
                     .UserRoles.Select(ar => ar.Role?.NameEn ?? string.Empty)
                     .ToList(),
-                RoleNamesAr: admin
+                RoleNamesAr: user
                     .UserRoles.Select(ar => ar.Role?.NameAr ?? string.Empty)
                     .ToList(),
                 GroupNamesEn: [],

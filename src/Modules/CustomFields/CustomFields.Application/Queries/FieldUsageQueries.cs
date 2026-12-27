@@ -11,7 +11,7 @@ namespace CustomFields.Application.Queries;
 ///
 /// <para>
 /// Not <c>ICacheable</c>: the counts change on every value save, and a stale count is exactly the
-/// input an admin must not be given before confirming a destructive delete.
+/// input a user must not be given before confirming a destructive delete.
 /// </para>
 /// </summary>
 /// <param name="Id">The custom field's encrypted id.</param>

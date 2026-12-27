@@ -316,8 +316,8 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminInfo = Substitute.For<IUserInfoResolver>();
-        adminInfo.IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         var revCache = Substitute.For<IAccountRevocationCache>();
         revCache
             .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
@@ -326,7 +326,7 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
         tenantInfo
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci => new TenantBasicInfo(ci.ArgAt<Guid>(0), "Test", "TST", IsActive: true));
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(user.Permissions, StringComparer.OrdinalIgnoreCase));
@@ -356,8 +356,8 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
             Substitute.For<IEntityLookupRegistry>(),
             Substitute.For<IAuditService>(),
             NullLogger<DataExchangeOrchestrator>.Instance,
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             tenantInfoResolver: tenantInfo,
             accountRevocationCache: revCache,
             options: Options.Create(options)
@@ -483,16 +483,16 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "gov-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => $"/{tenantId}/";
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _perms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -509,7 +509,7 @@ public sealed class DataTransferFairExecutionAndGovernanceTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

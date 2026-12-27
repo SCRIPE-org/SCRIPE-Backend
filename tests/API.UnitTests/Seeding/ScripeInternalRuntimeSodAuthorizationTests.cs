@@ -59,7 +59,7 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -143,25 +143,25 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
         async Task<bool> EvaluateRolePermissionAsync(string roleCode, string permissionCode)
         {
             var role = roles.Single(r => r.Code == roleCode);
-            var adminId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
             var grantSet = role
                 .RolePermissions.Where(rp => !rp.IsDeleted && rp.IsActive)
                 .Select(rp => rp.Permission.PermissionCode)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var permCache = Substitute.For<IAdminPermissionCache>();
+            var permCache = Substitute.For<IUserPermissionCache>();
             permCache
-                .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+                .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
                 .Returns(false);
-            permCache.GetPermissionsAsync(adminId, Arg.Any<CancellationToken>()).Returns(grantSet);
+            permCache.GetPermissionsAsync(userId, Arg.Any<CancellationToken>()).Returns(grantSet);
             permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
 
             var principal = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
                         new("principal_type", "user"),
-                        new("admin", "true"),
-                        new(ClaimTypes.NameIdentifier, adminId.ToString()),
+                        new("operational_user", "true"),
+                        new(ClaimTypes.NameIdentifier, userId.ToString()),
                         new("tenantId", scripeTenant.Id.ToString()),
                     ],
                     "Bearer"

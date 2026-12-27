@@ -17,7 +17,7 @@ namespace API.Controllers;
 /// <summary>
 /// Field group management endpoints (Wave 5 row 5.2) -- ordered UI groupings of field
 /// definitions for one entity type. Same authorization shape as CustomFieldsController:
-/// [Authorize] and [AdminOnly] gate the controller, and each action additionally carries
+/// [Authorize] and [OperationalUserOnly] gate the controller, and each action additionally carries
 /// its own PermissionRequired attribute (resource "custom-field-groups", one action per
 /// endpoint), checked by ASP.NET Core's authorization pipeline against the caller's
 /// granted permissions.
@@ -28,7 +28,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-field-groups")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class FieldGroupsController : ControllerBase
 {

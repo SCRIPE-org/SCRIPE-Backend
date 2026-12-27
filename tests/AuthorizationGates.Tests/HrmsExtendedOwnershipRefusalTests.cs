@@ -159,9 +159,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpsertStaffPersonalRecordCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller upserting a personal record unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller upserting a personal record unless SuperUser"
     )]
-    public async Task UpsertStaffPersonalRecord_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UpsertStaffPersonalRecord_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new UpsertStaffPersonalRecordCommandHandler(
@@ -206,9 +206,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetStaffPersonalRecordQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a personal record unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a personal record unless SuperUser"
     )]
-    public async Task GetStaffPersonalRecord_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetStaffPersonalRecord_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetStaffPersonalRecordQueryHandler(
@@ -230,9 +230,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetStaffDocumentsByStaffMemberQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing staff documents unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing staff documents unless SuperUser"
     )]
-    public async Task GetStaffDocumentsByStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetStaffDocumentsByStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetStaffDocumentsByStaffMemberQueryHandler(
@@ -254,9 +254,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetEmploymentContractByIdQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading an employment contract unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading an employment contract unless SuperUser"
     )]
-    public async Task GetEmploymentContractById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetEmploymentContractById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var contract = new EmploymentContract
         {
@@ -285,9 +285,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetEmploymentContractsByStaffMemberQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing employee contracts unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing employee contracts unless SuperUser"
     )]
-    public async Task GetEmploymentContractsByStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetEmploymentContractsByStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetEmploymentContractsByStaffMemberQueryHandler(
@@ -311,9 +311,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RegisterCompensationRateCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller registering compensation unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller registering compensation unless SuperUser"
     )]
-    public async Task RegisterCompensationRate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task RegisterCompensationRate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new RegisterCompensationRateCommandHandler(
@@ -343,9 +343,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdateCompensationRateCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating compensation rate unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating compensation rate unless SuperUser"
     )]
-    public async Task UpdateCompensationRate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UpdateCompensationRate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var record = new CompensationRecord
         {
@@ -380,9 +380,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CreateCompensationComponentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller creating a compensation component unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller creating a compensation component unless SuperUser"
     )]
-    public async Task CreateCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task CreateCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new CreateCompensationComponentCommandHandler(
@@ -413,9 +413,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdateCompensationComponentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a compensation component unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a compensation component unless SuperUser"
     )]
-    public async Task UpdateCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UpdateCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var comp = new CompensationComponent
         {
@@ -456,9 +456,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ReviseCompensationComponentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller revising a compensation component unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller revising a compensation component unless SuperUser"
     )]
-    public async Task ReviseCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task ReviseCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var comp = new CompensationComponent
         {
@@ -490,9 +490,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CancelCompensationComponentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller cancelling a compensation component unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller cancelling a compensation component unless SuperUser"
     )]
-    public async Task CancelCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task CancelCompensationComponent_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var comp = new CompensationComponent
         {
@@ -525,9 +525,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetStaffCompensationQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading employee compensation unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading employee compensation unless SuperUser"
     )]
-    public async Task GetStaffCompensation_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetStaffCompensation_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetStaffCompensationQueryHandler(
@@ -550,9 +550,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetCompensationHistoryQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading compensation history unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading compensation history unless SuperUser"
     )]
-    public async Task GetCompensationHistory_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetCompensationHistory_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetCompensationHistoryQueryHandler(
@@ -574,9 +574,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetStaffCompensationComponentsQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing compensation components unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller listing compensation components unless SuperUser"
     )]
-    public async Task GetStaffCompensationComponents_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetStaffCompensationComponents_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetStaffCompensationComponentsQueryHandler(
@@ -598,9 +598,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetCompensationComponentsSummaryQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading compensation component summary unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading compensation component summary unless SuperUser"
     )]
-    public async Task GetCompensationComponentsSummary_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetCompensationComponentsSummary_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staff = NewStaff();
         var handler = new GetCompensationComponentsSummaryQueryHandler(
@@ -624,9 +624,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(FinalizePayrollRunCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller finalizing a payroll run unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller finalizing a payroll run unless SuperUser"
     )]
-    public async Task FinalizePayrollRun_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task FinalizePayrollRun_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var run = new PayrollRun
         {
@@ -654,9 +654,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RecordPayrollPaymentReferenceCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller recording payroll payment reference unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller recording payroll payment reference unless SuperUser"
     )]
-    public async Task RecordPayrollPaymentReference_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task RecordPayrollPaymentReference_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var run = new PayrollRun
         {
@@ -687,9 +687,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetPayrollRunByIdQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a payroll run unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a payroll run unless SuperUser"
     )]
-    public async Task GetPayrollRunById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetPayrollRunById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var run = new PayrollRun { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
         var repo = Substitute.For<IPayrollRunRepository>();
@@ -711,9 +711,9 @@ public sealed class HrmsExtendedOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetEmployeePayrollBreakdownQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading an employee payroll breakdown unless SuperAdmin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading an employee payroll breakdown unless SuperUser"
     )]
-    public async Task GetEmployeePayrollBreakdown_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetEmployeePayrollBreakdown_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var empResult = new PayrollEmployeeResult
         {

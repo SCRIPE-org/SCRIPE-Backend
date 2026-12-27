@@ -58,7 +58,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Slug = "google",
                     Protocol = "oidc",
                     TenantId = null,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     IsActive = true,
                     DisplayOrder = 1,
                 },
@@ -69,7 +69,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Slug = "okta",
                     Protocol = "oidc",
                     TenantId = null,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     IsActive = true,
                     DisplayOrder = 2,
                 },
@@ -80,7 +80,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Slug = "google",
                     Protocol = "oidc",
                     TenantId = tenantA,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     IsActive = true,
                     DisplayOrder = 0,
                 },
@@ -91,7 +91,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Slug = "disabled-idp",
                     Protocol = "saml",
                     TenantId = tenantA,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     IsActive = false,
                     DisplayOrder = 3,
                 },
@@ -102,7 +102,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Slug = "b-idp",
                     Protocol = "oidc",
                     TenantId = tenantB,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     IsActive = true,
                     DisplayOrder = 1,
                 }
@@ -114,18 +114,18 @@ public sealed class IdentityProviderCrudAndScopeTests
         await using var anonDb = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var repo = new IdentityProviderRepository(anonDb);
 
-        var platformAdmins = await repo.GetEnabledForAdminsAsync(null, "inherit");
-        platformAdmins.Select(p => p.Slug).Should().BeEquivalentTo(["google", "okta"]);
-        platformAdmins.Should().OnlyContain(p => p.TenantId == null);
+        var platformUsers = await repo.GetEnabledForOperationalUsersAsync(null, "inherit");
+        platformUsers.Select(p => p.Slug).Should().BeEquivalentTo(["google", "okta"]);
+        platformUsers.Should().OnlyContain(p => p.TenantId == null);
 
         // Inherit mode for tenant A: shadows global 'google', keeps global 'okta', excludes inactive & tenant B
-        var inheritA = await repo.GetEnabledForAdminsAsync(tenantA, "inherit");
+        var inheritA = await repo.GetEnabledForOperationalUsersAsync(tenantA, "inherit");
         inheritA.Should().HaveCount(2);
         inheritA.First(p => p.Slug == "google").Name.Should().Be("Tenant A Custom Google");
         inheritA.Should().Contain(p => p.Slug == "okta" && p.TenantId == null);
 
         // Custom mode for tenant A: tenant A active only
-        var customA = await repo.GetEnabledForAdminsAsync(tenantA, "custom");
+        var customA = await repo.GetEnabledForOperationalUsersAsync(tenantA, "custom");
         customA.Should().ContainSingle().Which.Name.Should().Be("Tenant A Custom Google");
     }
 
@@ -199,9 +199,9 @@ public sealed class IdentityProviderCrudAndScopeTests
             .Returns(Result.Success());
         tenantRepo.IsActiveTenantAsync(tenantA, Arg.Any<CancellationToken>()).Returns(true);
 
-        // Tenant A admin creates IdP with blank ClientSecret, TrustIdpMfa=true, IsActive=false
+        // Tenant A user creates IdP with blank ClientSecret, TrustIdpMfa=true, IsActive=false
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.TenantId.Returns(tenantA);
         user.ClaimTenantId.Returns(tenantA);
 
@@ -300,7 +300,7 @@ public sealed class IdentityProviderCrudAndScopeTests
         crossUpd.IsFailure.Should().BeTrue();
         crossUpd.Error.Code.Should().Be("NotFound");
 
-        // Tenant admin trying to supply TargetTenantId -> Forbidden
+        // Tenant user trying to supply TargetTenantId -> Forbidden
         var tenantEscalation = await updateHandler.Handle(
             new UpdateIdentityProviderCommand(
                 "enc-idp",
@@ -344,7 +344,7 @@ public sealed class IdentityProviderCrudAndScopeTests
         var loc = Substitute.For<ILocalizer>();
         var probe = Substitute.For<IIdpConnectionProbe>();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
 
         enc.TryDecrypt("enc-idp").Returns(idpId);
         loc[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -533,32 +533,32 @@ public sealed class IdentityProviderCrudAndScopeTests
             tenantRepo
         );
         var idpRes = await idpQueryHandler.Handle(
-            new GetEnabledIdentityProvidersQuery(inactiveTenant.Id, IsAdminFlow: true),
+            new GetEnabledIdentityProvidersQuery(inactiveTenant.Id, IsOperationalUserFlow: true),
             CancellationToken.None
         );
         idpRes.IsFailure.Should().BeTrue();
         await idpRepo
             .DidNotReceiveWithAnyArgs()
-            .GetEnabledForAdminsAsync(default, default!, default);
+            .GetEnabledForOperationalUsersAsync(default, default!, default);
     }
 
     [Fact]
     public async Task AccountSecurity_AndFederatedLink_ShouldListLiveDbProviders_AndPreventLockoutOnUnlink()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     Username = "plat",
                     Email = "p@scripe.org",
                     PasswordHash = "",
@@ -566,16 +566,16 @@ public sealed class IdentityProviderCrudAndScopeTests
                 }
             );
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
-        passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
+        passkeyRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(0);
 
         var sovRepo = Substitute.For<ISovereignAccountRepository>();
         var secEval = Substitute.For<ISovereignAccountSecurityEvaluator>();
         secEval
-            .EvaluateIpAllowlistAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(userId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns((true, null));
         var sudo = Substitute.For<ISudoService>();
-        sudo.GetStatusAsync(adminId, Arg.Any<CancellationToken>())
+        sudo.GetStatusAsync(userId, Arg.Any<CancellationToken>())
             .Returns(new SudoStatusDto(false, null, null, ["totp"], "AnyFactor", null));
         var enc = Substitute.For<IIdEncryptionService>();
         var idpId = Guid.NewGuid();
@@ -592,20 +592,20 @@ public sealed class IdentityProviderCrudAndScopeTests
             Slug = "okta",
             Protocol = "oidc",
             Authority = "https://okta.example.com",
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
             IsActive = true,
             DisplayOrder = 1,
         };
         idpRepo
-            .GetEnabledForAdminsAsync(null, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(null, "inherit", Arg.Any<CancellationToken>())
             .Returns([okta]);
 
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        extRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        extRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
 
         var secHandler = new GetAccountSecurityQueryHandler(
             currentUser,
-            adminRepo,
+            userRepo,
             passkeyRepo,
             sovRepo,
             secEval,
@@ -633,7 +633,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                 idpId,
                 "https://app.example.com/sso/callback",
                 ExternalAuthPurposes.Link,
-                adminId,
+                userId,
                 null,
                 Arg.Any<CancellationToken>()
             )
@@ -676,21 +676,21 @@ public sealed class IdentityProviderCrudAndScopeTests
                 new ExternalLogin
                 {
                     Id = loginId,
-                    UserId = adminId,
+                    UserId = userId,
                     ProviderName = "okta",
                     ProviderKey = "sub-1",
                 }
             );
-        extRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
+        extRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
 
         var unlinkHandler = new UnlinkUserExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
-            adminRepo,
+            userRepo,
             passkeyRepo
         );
         var unlinkRes = await unlinkHandler.Handle(
-            new UnlinkUserExternalAccountCommand(adminId, loginId),
+            new UnlinkUserExternalAccountCommand(userId, loginId),
             CancellationToken.None
         );
         unlinkRes.IsFailure.Should().BeTrue();
@@ -772,7 +772,7 @@ public sealed class IdentityProviderCrudAndScopeTests
                     Settings = new TenantSettings
                     {
                         TenantId = tenantId,
-                        MaxAdmins = 5,
+                        MaxUsers = 5,
                         AuditEnabled = true,
                         AuditRetentionDays = 90,
                     },
@@ -792,7 +792,7 @@ public sealed class IdentityProviderCrudAndScopeTests
         );
 
         var selfRaise = await currentHandler.Handle(
-            new UpdateCurrentTenantSettingsCommand(MaxAdmins: 999),
+            new UpdateCurrentTenantSettingsCommand(MaxUsers: 999),
             CancellationToken.None
         );
         selfRaise.IsFailure.Should().BeTrue();
@@ -802,12 +802,12 @@ public sealed class IdentityProviderCrudAndScopeTests
     [Fact]
     public async Task Sec06_BeginPasskeyRegistration_ShouldRejectMissingOrInvalidSudoToken()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
-        user.Id.Returns(adminId);
+        user.Id.Returns(userId);
         var sudo = Substitute.For<ISudoService>();
         sudo.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -841,13 +841,13 @@ public sealed class IdentityProviderCrudAndScopeTests
     }
 
     [Fact]
-    public async Task Sec10_RoleAndAdminSeeder_ShouldFailClosedInStaging_AndSetMustChangePasswordInDevFallback()
+    public async Task Sec10_RoleAndUserSeeder_ShouldFailClosedInStaging_AndSetMustChangePasswordInDevFallback()
     {
         var hasher = new StubPasswordHasher();
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             await using var stagingDb = IdentityTestDbContextFactory.Create(
                 null,
@@ -857,7 +857,7 @@ public sealed class IdentityProviderCrudAndScopeTests
             stagingHost.EnvironmentName.Returns("Staging");
 
             var act = () =>
-                RoleAndAdminSeeder.SyncAsync(
+                RoleAndUserSeeder.SyncAsync(
                     stagingDb,
                     hasher,
                     [],
@@ -874,7 +874,7 @@ public sealed class IdentityProviderCrudAndScopeTests
             var devHost = Substitute.For<IHostEnvironment>();
             devHost.EnvironmentName.Returns(Environments.Development);
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 devDb,
                 hasher,
                 [],
@@ -889,7 +889,7 @@ public sealed class IdentityProviderCrudAndScopeTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 }

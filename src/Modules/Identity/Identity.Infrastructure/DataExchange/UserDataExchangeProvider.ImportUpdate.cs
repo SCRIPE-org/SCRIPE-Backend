@@ -4,11 +4,11 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Existing administrator field, role, and user-group update mutation routine for <see cref="UserDataExchangeProvider"/>.
+/// Existing operator field, role, and user-group update mutation routine for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
 public sealed partial class UserDataExchangeProvider
 {
-    private DataExchangeRowOutcome UpdateAdminFromRow(
+    private DataExchangeRowOutcome UpdateUserFromRow(
         global::Identity.Domain.Entities.User existing,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,

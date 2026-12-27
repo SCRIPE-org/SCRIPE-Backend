@@ -3,25 +3,25 @@ namespace Core.Application.Abstractions;
 /// <summary>
 /// Cross-module synchronous read contract for the B2B Enterprise Account context.
 /// Allows other SCRIPE modules (Venue, CRM, HRMS, Academy, Communication) to query
-/// an Administrator's preferences, active branch, and operational availability without
+/// an Operator's preferences, active branch, and operational availability without
 /// taking a physical dependency on the Identity module schema.
 /// </summary>
 public interface IUserSovereignContextContract
 {
     /// <summary>
-    /// Retrieves the administrator's B2B operational context, timezone, and preferences.
+    /// Retrieves the operator's B2B operational context, timezone, and preferences.
     /// </summary>
     Task<UserSovereignContextDto?> GetUserContextAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 }
 
 /// <summary>
-/// Read-only projection of an Administrator's B2B enterprise context exposed across modules.
+/// Read-only projection of an Operator's B2B enterprise context exposed across modules.
 /// </summary>
 public sealed record UserSovereignContextDto(
-    Guid AdminId,
+    Guid UserId,
     Guid? TenantId,
     string FullName,
     string Email,

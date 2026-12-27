@@ -222,7 +222,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task Handle_ShouldReturnNotFound_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity
@@ -235,7 +235,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
@@ -248,7 +248,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllowSuperAdmin_ToReadSystemLevelTask()
+    public async Task Handle_ShouldAllowSuperUser_ToReadSystemLevelTask()
     {
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity
@@ -261,7 +261,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         var result = await _handler.Handle(
             new GetWorkItemByIdQuery("encrypted-id"),
@@ -413,7 +413,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldExemptSuperAdmin_FromOwnScopeOnGetById()
+    public async Task Handle_ShouldExemptSuperUser_FromOwnScopeOnGetById()
     {
         var decryptedGuid = Guid.NewGuid();
         var otherActorTask = new Entity
@@ -429,7 +429,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(otherActorTask);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -509,7 +509,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperAdminTargetsTenantOwnedTask()
+    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperUserTargetsTenantOwnedTask()
     {
         var decryptedGuid = Guid.NewGuid();
         var tenantTask = new Entity
@@ -522,7 +522,7 @@ public sealed class GetWorkItemByIdQueryHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(tenantTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(

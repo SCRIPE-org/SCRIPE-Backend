@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries.Commissions.GetCurrentTenantTransacti
 
 /// <summary>
 /// Returns the current tenant's own transactions with a financial summary.
-/// JWT-scoped — no admin escalation needed.
+/// JWT-scoped — no user escalation needed.
 /// Industry-standard merchant dashboard data:
 ///   - Financial summary (gross, fees, net, refunds)
 ///   - Paginated transaction list with type/status tagging

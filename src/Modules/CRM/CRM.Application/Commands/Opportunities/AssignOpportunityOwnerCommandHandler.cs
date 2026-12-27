@@ -85,7 +85,7 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.records.assign")
         )
         {
@@ -268,7 +268,7 @@ public sealed partial class AssignOpportunityOwnerCommandHandler
             opportunity.Id,
             opportunity.LeadId,
             opportunity.AccountId,
-            opportunity.PartyId,
+            opportunity.CanonicalContactId,
             previousOwnerId,
             decryptedOwner.Value,
             previousTeamId,

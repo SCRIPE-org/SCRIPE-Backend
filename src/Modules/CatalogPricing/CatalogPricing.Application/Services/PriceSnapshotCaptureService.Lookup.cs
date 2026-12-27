@@ -29,7 +29,7 @@ public sealed partial class PriceSnapshotCaptureService
             tenantId,
             snapshot.ReservationId,
             snapshot.ResourceId,
-            snapshot.PayerPartyId,
+            snapshot.PayerContactId,
             snapshot.CurrencyCode,
             snapshot.GrandTotal,
             IsBound: true,
@@ -121,7 +121,7 @@ public sealed partial class PriceSnapshotCaptureService
             || request.PriceQuoteId == Guid.Empty
             || request.ReservationId == Guid.Empty
             || (request.ResourceId == Guid.Empty && normalizedSourceTypeKey is null)
-            || request.PayerPartyId == Guid.Empty
+            || request.PayerContactId == Guid.Empty
             || request.Quantity < 1
             || request.RequestedEndUtc <= request.RequestedStartUtc
             || string.IsNullOrWhiteSpace(request.IdempotencyKey)
@@ -170,7 +170,7 @@ public sealed partial class PriceSnapshotCaptureService
             OfferingId = quote.OfferingId,
             ReservationId = request.ReservationId,
             ResourceId = request.ResourceId,
-            PayerPartyId = request.PayerPartyId,
+            PayerContactId = request.PayerContactId,
             Quantity = request.Quantity,
             RequestedStartUtc = request.RequestedStartUtc,
             RequestedEndUtc = request.RequestedEndUtc,
@@ -217,7 +217,7 @@ public sealed partial class PriceSnapshotCaptureService
         && snapshot.PriceQuoteId == request.PriceQuoteId
         && snapshot.ReservationId == request.ReservationId
         && snapshot.ResourceId == request.ResourceId
-        && snapshot.PayerPartyId == request.PayerPartyId
+        && snapshot.PayerContactId == request.PayerContactId
         && snapshot.Quantity == request.Quantity
         && snapshot.RequestedStartUtc == request.RequestedStartUtc
         && snapshot.RequestedEndUtc == request.RequestedEndUtc

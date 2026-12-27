@@ -12,7 +12,7 @@ namespace Contacts.Infrastructure.Services;
 /// </summary>
 internal static class ContactBatchDeduplicationMatcher
 {
-    public static async Task<(ContactTenantUsage? Usage, int MaxParties)> PreparePartyUsageAsync(
+    public static async Task<(ContactTenantUsage? Usage, int MaxContacts)> PrepareContactUsageAsync(
         ContactsDbContext dbContext,
         IFeatureChecker? featureChecker,
         Guid tenantId,
@@ -22,13 +22,13 @@ internal static class ContactBatchDeduplicationMatcher
         if (featureChecker is null)
             return (null, -1);
 
-        var maxParties = await featureChecker.GetLimitAsync(
+        var maxContacts = await featureChecker.GetLimitAsync(
             tenantId,
             "Contacts.Contacts.MaxPerTenant",
             cancellationToken
         );
-        if (maxParties < 0)
-            return (null, maxParties);
+        if (maxContacts < 0)
+            return (null, maxContacts);
 
         var usage = await dbContext.ContactTenantUsages.FirstOrDefaultAsync(
             x => x.TenantId == tenantId,
@@ -44,7 +44,7 @@ internal static class ContactBatchDeduplicationMatcher
             dbContext.ContactTenantUsages.Add(usage);
         }
 
-        return (usage, maxParties);
+        return (usage, maxContacts);
     }
 
     public static async Task<Guid?> FindExistingContactByNameAsync(
@@ -55,7 +55,7 @@ internal static class ContactBatchDeduplicationMatcher
         CancellationToken cancellationToken
     )
     {
-        var map = await FindPartiesByNamesBatchAsync(
+        var map = await FindContactsByNamesBatchAsync(
             dbContext,
             tenantId,
             contactType,
@@ -65,7 +65,7 @@ internal static class ContactBatchDeduplicationMatcher
         return map.TryGetValue(cleanName, out var contactId) ? contactId : null;
     }
 
-    public static async Task<Dictionary<string, Guid>> FindPartiesByNamesBatchAsync(
+    public static async Task<Dictionary<string, Guid>> FindContactsByNamesBatchAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
         ContactType contactType,
@@ -91,21 +91,21 @@ internal static class ContactBatchDeduplicationMatcher
         if (unresolved.Count == 0)
             return result;
 
-        var candidatePartyIds = await QueryCandidatePartyIdsBySearchTermsAsync(
+        var candidateContactIds = await QueryCandidateContactIdsBySearchTermsAsync(
             dbContext,
             tenantId,
             contactType,
             unresolved,
             cancellationToken
         );
-        if (candidatePartyIds.Count == 0)
+        if (candidateContactIds.Count == 0)
             return result;
 
         await HydrateNamesByCandidateIdsAsync(
             dbContext,
             tenantId,
             contactType,
-            candidatePartyIds,
+            candidateContactIds,
             result,
             cancellationToken
         );
@@ -161,7 +161,7 @@ internal static class ContactBatchDeduplicationMatcher
 
         foreach (var chunk in variants.Chunk(200))
         {
-            var foundParties = await dbContext
+            var foundContacts = await dbContext
                 .Contacts.AsNoTracking()
                 .Where(p =>
                     p.TenantId == tenantId
@@ -171,12 +171,12 @@ internal static class ContactBatchDeduplicationMatcher
                 )
                 .Select(p => new { p.DisplayName, p.Id })
                 .ToListAsync(cancellationToken);
-            foreach (var p in foundParties)
+            foreach (var p in foundContacts)
                 result.TryAdd(p.DisplayName, p.Id);
         }
     }
 
-    private static async Task<HashSet<Guid>> QueryCandidatePartyIdsBySearchTermsAsync(
+    private static async Task<HashSet<Guid>> QueryCandidateContactIdsBySearchTermsAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
         ContactType contactType,
@@ -201,9 +201,9 @@ internal static class ContactBatchDeduplicationMatcher
             }
         }
 
-        var candidatePartyIds = new HashSet<Guid>();
+        var candidateContactIds = new HashSet<Guid>();
         if (searchTerms.Count == 0)
-            return candidatePartyIds;
+            return candidateContactIds;
 
         foreach (var termChunk in searchTerms.Chunk(200))
         {
@@ -218,22 +218,22 @@ internal static class ContactBatchDeduplicationMatcher
                 .Distinct()
                 .ToListAsync(cancellationToken);
             foreach (var id in ids)
-                candidatePartyIds.Add(id);
+                candidateContactIds.Add(id);
         }
 
-        return candidatePartyIds;
+        return candidateContactIds;
     }
 
     private static async Task HydrateNamesByCandidateIdsAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
         ContactType contactType,
-        HashSet<Guid> candidatePartyIds,
+        HashSet<Guid> candidateContactIds,
         Dictionary<string, Guid> result,
         CancellationToken cancellationToken
     )
     {
-        foreach (var idChunk in candidatePartyIds.Chunk(200))
+        foreach (var idChunk in candidateContactIds.Chunk(200))
         {
             if (contactType == ContactType.Person)
             {
@@ -263,7 +263,7 @@ internal static class ContactBatchDeduplicationMatcher
                     result.TryAdd(f.LegalName, f.ContactId);
             }
 
-            var parties = await dbContext
+            var contacts = await dbContext
                 .Contacts.AsNoTracking()
                 .Where(p =>
                     p.TenantId == tenantId
@@ -273,7 +273,7 @@ internal static class ContactBatchDeduplicationMatcher
                 )
                 .Select(p => new { p.DisplayName, p.Id })
                 .ToListAsync(cancellationToken);
-            foreach (var p in parties)
+            foreach (var p in contacts)
                 result.TryAdd(p.DisplayName, p.Id);
         }
     }

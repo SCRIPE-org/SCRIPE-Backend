@@ -27,11 +27,11 @@ public interface IPasswordMutationService
     );
 
     /// <summary>
-    /// Validates, hashes, records history, updates <paramref name="admin"/>, revokes prior
+    /// Validates, hashes, records history, updates <paramref name="user"/>, revokes prior
     /// sessions as configured, marks the revocation cache, audits, and notifies on password change.
     /// </summary>
-    Task<Result<PasswordMutationOutcome>> MutateAdminPasswordAsync(
-        global::Identity.Domain.Entities.User admin,
+    Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
+        global::Identity.Domain.Entities.User user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default

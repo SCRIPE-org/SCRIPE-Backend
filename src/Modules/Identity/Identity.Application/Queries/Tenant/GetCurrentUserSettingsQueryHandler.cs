@@ -10,7 +10,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 // ═══════════════════════════════════════════════════════════
-// ADMIN PREFERENCES (GET / UPDATE) — per-admin settings
+// USER PREFERENCES (GET / UPDATE) — per-user settings
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
@@ -20,23 +20,23 @@ namespace Identity.Application.Queries.Tenant;
 public sealed class GetCurrentUserSettingsQueryHandler
     : IRequestHandler<GetCurrentUserSettingsQuery, Result<UserSettingsResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentUserSettingsQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetCurrentUserSettingsQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _l = localizer;
     }
@@ -52,14 +52,14 @@ public sealed class GetCurrentUserSettingsQueryHandler
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
-        if (admin == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdIgnoreFiltersAsync(_currentUser.Id!.Value, ct);
+        if (user == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         return new UserSettingsResponse
         {
-            AdminSettingsJson = admin.AdminSettingsJson,
-            RowVersion = admin.RowVersion,
+            UserSettingsJson = user.UserSettingsJson,
+            RowVersion = user.RowVersion,
         };
     }
 }

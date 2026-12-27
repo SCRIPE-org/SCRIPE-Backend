@@ -112,7 +112,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 12, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 13, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
         };
         reservation.TransitionTo(ReservationStatus.Held);
         reservation.TransitionTo(ReservationStatus.Confirmed);
@@ -209,7 +209,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
         };
         activeRes.TransitionTo(ReservationStatus.Held);
         activeRes.TransitionTo(ReservationStatus.Confirmed);
@@ -242,18 +242,18 @@ public sealed class GetVenueOverviewQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenPartyReaderConfigured_EnrichesResourceActivityWithCustomerName()
+    public async Task Handle_WhenContactReaderConfigured_EnrichesResourceActivityWithCustomerName()
     {
-        var partyReader = Substitute.For<IContactReader>();
+        var contactReader = Substitute.For<IContactReader>();
         var customerId = Guid.NewGuid();
-        partyReader
+        contactReader
             .GetByIdAsync(Arg.Any<Guid>(), customerId, Arg.Any<CancellationToken>())
             .Returns(
                 Result<ContactSummary>.Success(
                     new ContactSummary(customerId, Guid.NewGuid(), "Mohamed Salah")
                 )
             );
-        partyReader
+        contactReader
             .GetDisplayNamesByIdsAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -261,7 +261,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             )
             .Returns(new Dictionary<Guid, string> { [customerId] = "Mohamed Salah" });
 
-        var handlerWithParty = new GetVenueOverviewQueryHandler(
+        var handlerWithContact = new GetVenueOverviewQueryHandler(
             _facilities,
             _profiles,
             _resources,
@@ -271,7 +271,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             _clock,
             _localizer,
             FacilityOperationalScopeGuardTestDouble.Allow(),
-            partyReader
+            contactReader
         );
 
         var activeRes = new Reservation
@@ -281,7 +281,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             ResourceId = _resourceId,
             RequestedStartUtc = new DateTime(2026, 9, 12, 9, 30, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 9, 12, 11, 0, 0, DateTimeKind.Utc),
-            CustomerPartyId = customerId,
+            CustomerContactId = customerId,
         };
         activeRes.TransitionTo(ReservationStatus.Held);
         activeRes.TransitionTo(ReservationStatus.Confirmed);
@@ -298,7 +298,7 @@ public sealed class GetVenueOverviewQueryHandlerTests
             )
             .Returns(new OperationsCalendarAllocationPage([allocation], false));
 
-        var result = await handlerWithParty.Handle(
+        var result = await handlerWithContact.Handle(
             new GetVenueOverviewQuery(_facilityId.ToString(), "2026-09-12"),
             CancellationToken.None
         );

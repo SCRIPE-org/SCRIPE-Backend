@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Request DTO for bulk updating admin status
+/// Request DTO for bulk updating user status
 /// </summary>
 public sealed record BulkUpdateUsersStatusRequest(
     [Required] bool IsActive,

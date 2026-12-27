@@ -15,7 +15,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         bool Success,
         Guid? AccountId,
         Guid? LeadId,
-        Guid? PartyId,
+        Guid? CanonicalContactId,
         DataExchangeRowOutcome? ErrorOutcome
     )> TryResolveVisibleAccountAndLeadAsync(
         DataExchangeRowPayload row,
@@ -24,7 +24,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
         Guid callerUserId,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
         Dictionary<CrmGrantEntityType, CrmActiveGrants> grantCache,
-        Dictionary<Guid, CrmAccountPartyRef> accountMap,
+        Dictionary<Guid, CrmAccountContactRef> accountMap,
         Dictionary<Guid, CrmLead> leadMap
     )
     {
@@ -55,7 +55,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
             );
         }
 
-        Guid? partyId = null;
+        Guid? canonicalContactId = null;
         if (accountId.HasValue)
         {
             if (!accountMap.TryGetValue(accountId.Value, out var accountRef))
@@ -104,7 +104,7 @@ internal static partial class CrmOpportunityImportChunkExecutor
                 );
             }
 
-            partyId = accountRef.PartyId;
+            canonicalContactId = accountRef.CanonicalContactId;
         }
 
         Guid? leadId =
@@ -178,6 +178,6 @@ internal static partial class CrmOpportunityImportChunkExecutor
             }
         }
 
-        return (true, accountId, leadId, partyId, null);
+        return (true, accountId, leadId, canonicalContactId, null);
     }
 }

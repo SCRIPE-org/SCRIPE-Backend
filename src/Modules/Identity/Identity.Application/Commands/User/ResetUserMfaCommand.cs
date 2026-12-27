@@ -6,11 +6,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command to reset another administrator's MFA factors (TOTP + backup codes, and optionally
+/// Command to reset another operator's MFA factors (TOTP + backup codes, and optionally
 /// passkeys), force MFA re-enrollment on next login, and revoke all active sessions.
 /// </summary>
 public sealed record ResetUserMfaCommand(
-    string AdminId,
+    string UserId,
     string? Reason = null,
     bool RevokePasskeys = false
 ) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
@@ -25,5 +25,5 @@ public sealed record ResetUserMfaCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <inheritdoc />
-    public string[] CachePrefixesToInvalidate => ["Admin:", "Admins:", "Auth:", "Sudo:"];
+    public string[] CachePrefixesToInvalidate => ["User:", "Users:", "Auth:", "Sudo:"];
 }

@@ -10,30 +10,30 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for RemoveAdminAvatarCommand.
+/// Handler for RemoveUserAvatarCommand.
 /// Deletes the image file and clears the entity field.
 /// </summary>
 public sealed class RemoveUserAvatarCommandHandler
     : IRequestHandler<RemoveUserAvatarCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IImageService _imageService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RemoveAdminAvatarCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="RemoveUserAvatarCommandHandler"/> class.
     /// </summary>
     public RemoveUserAvatarCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IImageService imageService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _imageService = imageService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
@@ -41,30 +41,30 @@ public sealed class RemoveUserAvatarCommandHandler
     }
 
     /// <summary>
-    /// Handles the remove admin avatar operation.
+    /// Handles the remove user avatar operation.
     /// </summary>
     public async Task<Result> Handle(RemoveUserAvatarCommand request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        var user = await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        if (string.IsNullOrEmpty(admin.ProfileImageUrl))
+        if (string.IsNullOrEmpty(user.ProfileImageUrl))
         {
             return Result.Success(); // No avatar to remove
         }
 
-        await _imageService.DeleteAsync(admin.ProfileImageUrl, "profile-image", ct);
+        await _imageService.DeleteAsync(user.ProfileImageUrl, "profile-image", ct);
 
-        admin.ProfileImageUrl = null;
+        user.ProfileImageUrl = null;
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,
             System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = request.AdminId, Action = "AvatarRemoved" }
+                new { UserId = request.UserId, Action = "AvatarRemoved" }
             ),
             ct
         );

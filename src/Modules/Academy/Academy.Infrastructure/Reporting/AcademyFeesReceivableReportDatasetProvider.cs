@@ -78,7 +78,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         var branchId = ResolveGuidFilter(context.Filters, "branchId");
         var programId = ResolveGuidFilter(context.Filters, "programId");
         var offeringId = ResolveGuidFilter(context.Filters, "offeringId");
-        var payerPartyId = ResolveGuidFilter(context.Filters, "payerPartyId");
+        var payerContactId = ResolveGuidFilter(context.Filters, "payerContactId");
         var billingStatus = TryGetFilter(context.Filters, "billingStatus");
         bool? overdueOnly =
             TryGetFilter(context.Filters, "overdueOnly") is { } ov
@@ -91,7 +91,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             branchId,
             programId,
             offeringId,
-            payerPartyId,
+            payerContactId,
             billingStatus,
             overdueOnly,
             currencyCode,
@@ -113,7 +113,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         Guid? branchId,
         Guid? programId,
         Guid? offeringId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         string? billingStatus,
         bool? overdueOnly,
         string? currencyCode,
@@ -125,7 +125,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             branchId,
             programId,
             offeringId,
-            payerPartyId,
+            payerContactId,
             billingStatus,
             overdueOnly,
             currencyCode,
@@ -145,7 +145,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         Guid? branchId,
         Guid? programId,
         Guid? offeringId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         string? billingStatus,
         bool? overdueOnly,
         string? currencyCode,
@@ -178,7 +178,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                     BranchId: branchId,
                     ProgramId: programId,
                     OfferingId: offeringId,
-                    PayerPartyId: payerPartyId,
+                    PayerContactId: payerContactId,
                     BillingStatus: billingStatus,
                     OverdueOnly: overdueOnly,
                     CurrencyCode: currencyCode,
@@ -584,7 +584,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             return !string.IsNullOrWhiteSpace(scopeAr)
                 ? scopeAr
                 : (
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                         ? "كافة فروع المستأجر"
                         : "نطاق الأكاديمية المحدد"
                 );
@@ -592,7 +592,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         return !string.IsNullOrWhiteSpace(scopeEn)
             ? scopeEn
             : (
-                _currentUser.IsSystemProtectedAdmin
+                _currentUser.IsSystemProtectedUser
                     ? "All Tenant Branches"
                     : "Scoped Academy Access"
             );

@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Completes a forced first-login password change for an authenticated administrator
+/// Completes a forced first-login password change for an authenticated operator
 /// whose account has <c>MustChangePassword = true</c> (<c>mcp=true</c>), clearing the flag
 /// and rotating session tokens in-place without terminating the active session.
 /// </summary>
@@ -27,7 +27,7 @@ public sealed record ForceChangePasswordCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator completes forced password rotation.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator completes forced password rotation.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Auth:", "Admin:", "AccountDossier:", "AuthorizedNavigation:"];
+        ["Auth:", "User:", "AccountDossier:", "AuthorizedNavigation:"];
 }

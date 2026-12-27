@@ -3,7 +3,7 @@
 // ARCH-EXEMPT: Owned collection value object without independent identity (NOT AuditableEntity)
 /// <summary>
 /// One declared usage type for a <see cref="FacilityResourceProfile"/> (e.g. "football-5aside",
-/// "birthday-party", "training-session"). Owned collection — no independent identity or
+/// "birthday-contact", "training-session"). Owned collection — no independent identity or
 /// lifecycle outside its parent profile.
 /// </summary>
 public class FacilityResourceUsageType

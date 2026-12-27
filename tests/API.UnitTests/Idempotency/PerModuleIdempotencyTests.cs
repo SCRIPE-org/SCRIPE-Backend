@@ -96,15 +96,15 @@ public sealed class PerModuleIdempotencyTests
         public Guid? Id { get; init; } = Guid.Parse("11111111-1111-1111-1111-111111111111");
         public string? Username => "tester@scripe.io";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId { get; init; } = Guid.Parse("22222222-2222-2222-2222-222222222222");
         public Guid? ClaimTenantId => TenantId;
         public string? TenantHierarchyPath => $"/{TenantId}/";
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => [];
         public IReadOnlyDictionary<string, List<string>> RestrictedFields =>
             new Dictionary<string, List<string>>();

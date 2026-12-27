@@ -204,8 +204,8 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             DashboardThemeJson = """{"theme":"dark","language":"ar","sidebarCollapsed":true}""",
-            AllowAdminThemeOverride = true,
-            AllowedAdminSettingsJson = """["appearance.theme"]""",
+            AllowUserThemeOverride = true,
+            AllowedUserSettingsJson = """["appearance.theme"]""",
         };
         var initialRv = settings.RowVersion!.ToArray();
         var tenant = new Tenant
@@ -231,7 +231,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         var customRepo = Substitute.For<ICustomizationRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var localizer = CreateLocalizer();
-        var admin = FakeCurrentUser
+        var user = FakeCurrentUser
             .Authenticated()
             .WithId(Guid.NewGuid())
             .ForTenant(tenantId)
@@ -240,7 +240,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         var updateHandler = new UpdateCurrentTenantSettingsCommandHandler(
             tenantRepo,
             customRepo,
-            admin,
+            user,
             uow,
             localizer
         );
@@ -276,19 +276,19 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         settings.DefaultLanguage.Should().Be("en");
         settings.DefaultSidebarCollapsed.Should().Be(false);
         settings.AllowUserPreferenceOverride.Should().Be(false);
-        settings.AllowAdminThemeOverride.Should().BeFalse();
+        settings.AllowUserThemeOverride.Should().BeFalse();
         settings
             .AllowedUserPreferencePathsJson.Should()
             .Be("""["appearance.language","layout.density"]""");
         settings
-            .AllowedAdminSettingsJson.Should()
+            .AllowedUserSettingsJson.Should()
             .Be("""["appearance.language","layout.density"]""");
 
         var readRes = await new GetCurrentTenantSettingsQueryHandler(
             tenantRepo,
             customRepo,
             secPolicy,
-            admin,
+            user,
             localizer
         ).Handle(new GetCurrentTenantSettingsQuery(), CancellationToken.None);
 
@@ -297,12 +297,12 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         readRes.Value.DefaultLanguage.Should().Be("en");
         readRes.Value.DefaultSidebarCollapsed.Should().BeFalse();
         readRes.Value.AllowUserPreferenceOverride.Should().BeFalse();
-        readRes.Value.AllowAdminThemeOverride.Should().BeFalse();
+        readRes.Value.AllowUserThemeOverride.Should().BeFalse();
         readRes
             .Value.AllowedUserPreferencePathsJson.Should()
             .Be("""["appearance.language","layout.density"]""");
         readRes
-            .Value.AllowedAdminSettingsJson.Should()
+            .Value.AllowedUserSettingsJson.Should()
             .Be("""["appearance.language","layout.density"]""");
     }
 
@@ -316,9 +316,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             AllowUserPreferenceOverride = true,
-            AllowAdminThemeOverride = false,
+            AllowUserThemeOverride = false,
             AllowedUserPreferencePathsJson = """["appearance.theme"]""",
-            AllowedAdminSettingsJson = null,
+            AllowedUserSettingsJson = null,
         };
         var tenant = new Tenant
         {
@@ -348,8 +348,8 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(CreateDefaultEffectiveSecurityPolicy());
 
-        var platformAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var platformUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.view", "tenants.update", "tenant_settings.view");
 
@@ -359,7 +359,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             secPolicy,
             enc,
             dataScope,
-            platformAdmin,
+            platformUser,
             CreateLocalizer()
         );
         var initialRead = await getDrilldown.Handle(
@@ -368,9 +368,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         );
         initialRead.IsSuccess.Should().BeTrue();
         initialRead.Value!.AllowUserPreferenceOverride.Should().BeTrue();
-        initialRead.Value.AllowAdminThemeOverride.Should().BeTrue();
+        initialRead.Value.AllowUserThemeOverride.Should().BeTrue();
         initialRead.Value.AllowedUserPreferencePathsJson.Should().Be("""["appearance.theme"]""");
-        initialRead.Value.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
+        initialRead.Value.AllowedUserSettingsJson.Should().Be("""["appearance.theme"]""");
 
         var currentRead = await new GetCurrentTenantSettingsQueryHandler(
             tenantRepo,
@@ -384,7 +384,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             CreateLocalizer()
         ).Handle(new GetCurrentTenantSettingsQuery(), CancellationToken.None);
         currentRead.IsSuccess.Should().BeTrue();
-        currentRead.Value!.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
+        currentRead.Value!.AllowedUserSettingsJson.Should().Be("""["appearance.theme"]""");
 
         // 2. Drilldown UpdateTenantSettingsCommand writes typed defaults cleanly
         var updateDrilldown = new UpdateTenantSettingsCommandHandler(
@@ -393,7 +393,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             dataScope,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IPublisher>(),
-            platformAdmin,
+            platformUser,
             CreateLocalizer()
         );
         var upd = await updateDrilldown.Handle(
@@ -420,7 +420,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
     }
 
     [Fact]
-    public async Task SystemAdmin_TypedDisplayDefaults_PersistIntoRetainedSystemDashboardThemeJson_AndRejectInvalidValues()
+    public async Task SystemUser_TypedDisplayDefaults_PersistIntoRetainedSystemDashboardThemeJson_AndRejectInvalidValues()
     {
         var sysSettings = new SystemSettings
         {
@@ -441,7 +441,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var localizer = CreateLocalizer();
         var sysAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("system_settings.update", "system_settings.view");
 
@@ -593,8 +593,8 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             AllowUserPreferenceOverride = null,
             AllowedUserPreferencePathsJson = null,
             DashboardThemeJson = """{"theme":"light","language":"ar","sidebarCollapsed":true}""",
-            AllowAdminThemeOverride = true,
-            AllowedAdminSettingsJson = """["appearance.theme"]""",
+            AllowUserThemeOverride = true,
+            AllowedUserSettingsJson = """["appearance.theme"]""",
         };
         var tenant = new Tenant
         {
@@ -633,9 +633,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         currentRead.Value.DefaultLanguage.Should().Be("ar");
         currentRead.Value.DefaultSidebarCollapsed.Should().BeTrue();
         currentRead.Value.AllowUserPreferenceOverride.Should().BeTrue();
-        currentRead.Value.AllowAdminThemeOverride.Should().BeTrue();
+        currentRead.Value.AllowUserThemeOverride.Should().BeTrue();
         currentRead.Value.AllowedUserPreferencePathsJson.Should().Be("""["appearance.theme"]""");
-        currentRead.Value.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
+        currentRead.Value.AllowedUserSettingsJson.Should().Be("""["appearance.theme"]""");
 
         // UserSettingsOverridePolicyHelper honors legacy allowlist symmetrically (nested + flat)
         // and forbids non-allowlisted paths in either vocabulary.
@@ -743,9 +743,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
                 DefaultLanguage = "ar",
                 DefaultSidebarCollapsed = true,
                 AllowUserPreferenceOverride = false,
-                AllowAdminThemeOverride = false,
+                AllowUserThemeOverride = false,
                 AllowedUserPreferencePathsJson = """["appearance.theme"]""",
-                AllowedAdminSettingsJson = """["appearance.theme"]""",
+                AllowedUserSettingsJson = """["appearance.theme"]""",
                 DashboardThemeJson =
                     """{"theme":"dark","language":"en","sidebarCollapsed":false}""",
                 LoginBrandingJson = """{"themeMode":"dark"}""",
@@ -807,9 +807,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         pubRes.Value.GovernedThemeMode.Should().Be("light");
         pubRes.Value.DraftBrandingJson.Should().BeNull();
         pubRes.Value.AllowedUserPreferencePathsJson.Should().BeNull();
-        pubRes.Value.AllowedAdminSettingsJson.Should().BeNull();
+        pubRes.Value.AllowedUserSettingsJson.Should().BeNull();
         pubRes.Value.AllowUserPreferenceOverride.Should().BeTrue();
-        pubRes.Value.AllowAdminThemeOverride.Should().BeTrue();
+        pubRes.Value.AllowUserThemeOverride.Should().BeTrue();
 
         // 2. Authenticated (/customization/branding): exposes enforced override policy & allowlist, zero draft leak
         var authRes = await authBrandingHandler.Handle(
@@ -818,9 +818,9 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
         );
         authRes.IsSuccess.Should().BeTrue();
         authRes.Value!.AllowUserPreferenceOverride.Should().BeFalse();
-        authRes.Value.AllowAdminThemeOverride.Should().BeFalse();
+        authRes.Value.AllowUserThemeOverride.Should().BeFalse();
         authRes.Value.AllowedUserPreferencePathsJson.Should().Be("""["appearance.theme"]""");
-        authRes.Value.AllowedAdminSettingsJson.Should().Be("""["appearance.theme"]""");
+        authRes.Value.AllowedUserSettingsJson.Should().Be("""["appearance.theme"]""");
         authRes.Value.DraftBrandingJson.Should().BeNull();
 
         // 3. SafeMode on pre-auth clears tenant display defaults & custom features fail-closed
@@ -871,13 +871,13 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
     [Fact]
     public void HardSecurityAuditAndMigrationLocks_PreserveBlockedColumnsHistoricalAuditAndZeroDropColumn()
     {
-        // S-2: AdminSettingsJson remains blocked in IdentityDataExchangeHelpers
+        // S-2: UserSettingsJson remains blocked in IdentityDataExchangeHelpers
         IdentityDataExchangeHelpers
-            .BlockedSensitiveColumnNames.Contains("AdminSettingsJson")
+            .BlockedSensitiveColumnNames.Contains("UserSettingsJson")
             .Should()
             .BeTrue();
         IdentityDataExchangeHelpers
-            .BlockedSensitiveColumnNames.Contains("adminsettingsjson")
+            .BlockedSensitiveColumnNames.Contains("usersettingsjson")
             .Should()
             .BeTrue();
 
@@ -930,8 +930,8 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             "DashboardThemeJson",
             "SlotConfigJson",
             "CustomFeaturesJson",
-            "AllowAdminThemeOverride",
-            "AllowedAdminSettingsJson",
+            "AllowUserThemeOverride",
+            "AllowedUserSettingsJson",
             "AllowedLayoutsJson",
             "AuthPagesBrandingJson",
             "DraftDashboardThemeJson",
@@ -942,7 +942,7 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
             typeof(TenantSettings).GetProperty(col).Should().NotBeNull();
         }
 
-        typeof(User).GetProperty("AdminSettingsJson").Should().NotBeNull();
+        typeof(User).GetProperty("UserSettingsJson").Should().NotBeNull();
 
         string[] systemSettingsCols =
         [
@@ -971,7 +971,56 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
 
         foreach (var provider in new[] { "SqlServer", "PostgreSql", "Oracle" })
         {
-            var providerDir = Path.Combine(migrationsRoot, provider);
+            var providerDir = Path.Combine(
+                AppContext.BaseDirectory,
+                "RetainedMigrations",
+                "Identity",
+                provider
+            );
+            Assert.Single(Directory.GetFiles(Path.Combine(migrationsRoot, provider), "*_Init.cs"));
+            Microsoft.EntityFrameworkCore.Migrations.Migration init = provider switch
+            {
+                "SqlServer" => new global::Identity.Infrastructure.Migrations.SqlServer.Init
+                {
+                    ActiveProvider = "Microsoft.EntityFrameworkCore.SqlServer",
+                },
+                "PostgreSql" => new global::Identity.Infrastructure.Migrations.PostgreSql.Init
+                {
+                    ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL",
+                },
+                _ => new global::Identity.Infrastructure.Migrations.Oracle.Init
+                {
+                    ActiveProvider = "Oracle.EntityFrameworkCore",
+                },
+            };
+            var tables = init
+                .UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>()
+                .ToDictionary(t => t.Name.Replace("_", ""), StringComparer.OrdinalIgnoreCase);
+            var personal = tables["UserPreferences"]
+                .Columns.Single(c =>
+                    c.Name.Replace("_", "")
+                        .Equals("SidebarCollapsedByDefault", StringComparison.OrdinalIgnoreCase)
+                );
+            Assert.False(personal.IsNullable);
+            Assert.False(Assert.IsType<bool>(personal.DefaultValue));
+            foreach (
+                var name in new[]
+                {
+                    "AllowUserPreferenceOverride",
+                    "AllowedUserPreferencePathsJson",
+                    "DefaultLanguage",
+                    "DefaultSidebarCollapsed",
+                    "DefaultThemeMode",
+                }
+            )
+            {
+                var column = tables["TenantSettings"]
+                    .Columns.Single(c =>
+                        c.Name.Replace("_", "").Equals(name, StringComparison.OrdinalIgnoreCase)
+                    );
+                Assert.True(column.IsNullable);
+            }
+
             var files = Directory
                 .GetFiles(providerDir, "*_AddTypedUserAndTenantDisplayPreferences.cs")
                 .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))

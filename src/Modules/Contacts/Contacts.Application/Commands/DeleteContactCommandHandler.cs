@@ -16,7 +16,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
     private readonly IContactRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
-    private readonly IContactTenantUsageStore _partyUsage;
+    private readonly IContactTenantUsageStore _contactUsage;
     private readonly ICurrentUser _currentUser;
     private readonly IQuotaCounterService? _quotaCounterService;
 
@@ -24,7 +24,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
         IContactRepository repository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
-        IContactTenantUsageStore partyUsage,
+        IContactTenantUsageStore contactUsage,
         ICurrentUser currentUser,
         IQuotaCounterService? quotaCounterService = null
     )
@@ -32,7 +32,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
         _repository = repository;
         _unitOfWork = unitOfWork;
         _l = localizer;
-        _partyUsage = partyUsage;
+        _contactUsage = contactUsage;
         _currentUser = currentUser;
         _quotaCounterService = quotaCounterService;
     }
@@ -43,7 +43,7 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                _l["entity.invalidId", new { entity = _l.Entity("contact") }]
             );
         }
 
@@ -58,15 +58,15 @@ public sealed class DeleteContactCommandHandler : IRequestHandler<DeleteContactC
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         if (!entity.TenantId.HasValue || entity.TenantId.Value != tenantId.Value)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
-        await _partyUsage.ReleaseAsync(tenantId.Value, ct);
+        await _contactUsage.ReleaseAsync(tenantId.Value, ct);
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);

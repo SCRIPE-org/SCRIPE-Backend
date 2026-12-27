@@ -24,7 +24,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/emails")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
 public sealed partial class EmailsController : ControllerBase
@@ -121,7 +121,7 @@ public sealed partial class EmailsController : ControllerBase
     }
 
     /// <summary>
-    /// Searches administrators by username for recipient autocomplete suggestions.
+    /// Searches operators by username for recipient autocomplete suggestions.
     /// </summary>
     /// <param name="search">The search text prefix.</param>
     /// <returns>A list of matching recipient candidates.</returns>

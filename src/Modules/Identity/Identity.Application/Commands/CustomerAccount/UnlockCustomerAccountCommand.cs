@@ -8,7 +8,7 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Command payload record used to unlock a locked-out user account with Sudo verification
+/// Command payload record used to unlock a locked-out customer account with Sudo verification
 /// and mandatory security auditing.
 /// </summary>
 public sealed record UnlockCustomerAccountCommand(string Id, string? Reason = null)
@@ -27,7 +27,7 @@ public sealed record UnlockCustomerAccountCommand(string Id, string? Reason = nu
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a user is unlocked.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a customer account is unlocked.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:", "Auth:"];
 
     /// <summary>Gets the required feature gate name.</summary>

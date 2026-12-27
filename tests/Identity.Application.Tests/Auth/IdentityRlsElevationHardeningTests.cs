@@ -33,24 +33,24 @@ public sealed class IdentityRlsElevationHardeningTests
     [Fact]
     public async Task ResendAccountSetupEmail_DeniesOutOfHierarchyTargetWithoutWriteElevation()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var callerTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdForAccountSetupAsync(adminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdForAccountSetupAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = targetTenantId,
                     Email = "pending@tenant.example",
                 }
             );
 
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(adminId);
+        enc.TryDecrypt("enc-user").Returns(userId);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
@@ -69,7 +69,7 @@ public sealed class IdentityRlsElevationHardeningTests
         elevation.Begin(RlsElevationReason.IdentityResolution, Arg.Any<string>()).Returns(readDisp);
 
         var handler = new ResendAccountSetupEmailCommandHandler(
-            adminRepo,
+            userRepo,
             enc,
             currentUser,
             hierarchy,
@@ -79,7 +79,7 @@ public sealed class IdentityRlsElevationHardeningTests
         );
 
         var result = await handler.Handle(
-            new ResendAccountSetupEmailCommand("enc-admin"),
+            new ResendAccountSetupEmailCommand("enc-user"),
             CancellationToken.None
         );
 
@@ -92,23 +92,23 @@ public sealed class IdentityRlsElevationHardeningTests
     [Fact]
     public async Task ResendAccountSetupEmail_ElevatesWriteForAuthorizedCrossTenantTarget()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var callerTenantId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
 
-        var targetAdmin = new global::Identity.Domain.Entities.User
+        var targetUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = childTenantId,
             Email = "child@tenant.example",
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdForAccountSetupAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(targetAdmin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdForAccountSetupAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(targetUser);
 
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(adminId);
+        enc.TryDecrypt("enc-user").Returns(userId);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
@@ -123,7 +123,7 @@ public sealed class IdentityRlsElevationHardeningTests
 
         var setupService = Substitute.For<IAccountSetupService>();
         setupService
-            .ResendSetupEmailAsync(targetAdmin, Arg.Any<CancellationToken>())
+            .ResendSetupEmailAsync(targetUser, Arg.Any<CancellationToken>())
             .Returns(
                 new AccountSetupResendResult(
                     Success: true,
@@ -143,7 +143,7 @@ public sealed class IdentityRlsElevationHardeningTests
             .Returns(writeDisp);
 
         var handler = new ResendAccountSetupEmailCommandHandler(
-            adminRepo,
+            userRepo,
             enc,
             currentUser,
             hierarchy,
@@ -153,7 +153,7 @@ public sealed class IdentityRlsElevationHardeningTests
         );
 
         var result = await handler.Handle(
-            new ResendAccountSetupEmailCommand("enc-admin"),
+            new ResendAccountSetupEmailCommand("enc-user"),
             CancellationToken.None
         );
 
@@ -163,9 +163,9 @@ public sealed class IdentityRlsElevationHardeningTests
     }
 
     [Fact]
-    public async Task AdminCidrAllowlistService_ElevatesWithIdentityResolutionOnCacheMiss()
+    public async Task UserCidrAllowlistService_ElevatesWithIdentityResolutionOnCacheMiss()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var options = new DbContextOptionsBuilder<TestIdentityDbContext>()
             .UseInMemoryDatabase($"cidr-rls-{Guid.NewGuid():N}")
             .Options;
@@ -177,7 +177,7 @@ public sealed class IdentityRlsElevationHardeningTests
             new UserSecurityProfile
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 AllowedCidrsJson = "[\"198.51.100.0/24\"]",
             }
         );
@@ -189,7 +189,7 @@ public sealed class IdentityRlsElevationHardeningTests
         elevation.Begin(RlsElevationReason.IdentityResolution, Arg.Any<string>()).Returns(disp);
 
         var service = new UserCidrAllowlistService(db, cache, elevation);
-        var (allowed, _) = await service.EvaluateAsync(adminId, "203.0.113.5");
+        var (allowed, _) = await service.EvaluateAsync(userId, "203.0.113.5");
 
         allowed.Should().BeFalse();
         elevation

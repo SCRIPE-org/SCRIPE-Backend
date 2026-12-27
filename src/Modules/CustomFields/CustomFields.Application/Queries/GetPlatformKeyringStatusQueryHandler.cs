@@ -33,12 +33,12 @@ public sealed class GetPlatformKeyringStatusQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Task.FromResult<Result<PlatformKeyStatusDto>>(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    _l["customFields.platformKeyringSuperAdminOnly", "SuperAdmin access required."]
+                    _l["customFields.platformKeyringSuperUserOnly", "SuperUser access required."]
                 )
             );
         }

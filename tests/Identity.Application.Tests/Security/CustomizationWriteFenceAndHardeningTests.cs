@@ -129,7 +129,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var seedCtx = new SqlServerIdentityDbContext(
             seedOptions,
             new DatabaseOptions { Provider = "SqlServer" },
-            FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+            FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid())
         );
         await seedCtx.Database.EnsureCreatedAsync();
         return new EnforcedSqliteHarness(conn, seedCtx);
@@ -183,12 +183,12 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     // ── Verify #1-#4 + Arch #2/#3: Real EF + Enforced TenantWriteGuardInterceptor ──
 
     [Fact]
-    public async Task SecurityPolicyUpdate_ForCurrentTenantAndDelegatedPlatformAdmin_EnforcesWriteGuard_AndStagesTargetAuditOutbox()
+    public async Task SecurityPolicyUpdate_ForCurrentTenantAndDelegatedPlatformUser_EnforcesWriteGuard_AndStagesTargetAuditOutbox()
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var tenantAdminId = Guid.NewGuid();
-        var delegatedAdminId = Guid.NewGuid();
+        var tenantUserId = Guid.NewGuid();
+        var delegatedUserId = Guid.NewGuid();
 
         var tenant = new Tenant
         {
@@ -213,10 +213,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .WriteCommittedEntityChangeAsync(Arg.Any<AuditLog>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
-        // 1. Verify #1: Own-tenant security policy admin succeeds without modifying fenced Tenant entity
+        // 1. Verify #1: Own-tenant security policy user succeeds without modifying fenced Tenant entity
         var ownTenantCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(tenantAdminId)
+            .WithId(tenantUserId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_security_policy.update");
 
@@ -245,10 +245,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             res.IsSuccess.Should().BeTrue();
         }
 
-        // 2. Verify #1 + #4907514654 + Arch #2/#3: Delegated non-protected platform admin elevates write + stamps target TenantId in Outbox/Audit
+        // 2. Verify #1 + #4907514654 + Arch #2/#3: Delegated non-protected platform user elevates write + stamps target TenantId in Outbox/Audit
         var delegatedCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(delegatedAdminId)
+            .WithId(delegatedUserId)
             .WithPermissions("tenant_security_policy.update");
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -321,8 +321,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ToList();
         deserializedAudits.Should().OnlyContain(e => e.AuditLog.TenantId == tenantId);
         deserializedAudits.Should().OnlyContain(e => e.AuditLog.EntityType == "TenantSettings");
-        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(tenantAdminId);
-        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(delegatedAdminId);
+        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(tenantUserId);
+        deserializedAudits.Select(e => e.AuditLog.UserId).Should().Contain(delegatedUserId);
 
         await auditService
             .Received(2)
@@ -337,7 +337,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var tenantAdminId = Guid.NewGuid();
+        var tenantUserId = Guid.NewGuid();
         var sysAdminId = Guid.NewGuid();
         var idEnc = CreatePassthroughEncryption();
 
@@ -353,7 +353,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         harness.SeedContext.Users.AddRange(
             new global::Identity.Domain.Entities.User
             {
-                Id = tenantAdminId,
+                Id = tenantUserId,
                 TenantId = tenantId,
                 Username = "zsc_admin",
                 Email = "zsc@test.local",
@@ -375,7 +375,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         var tenantCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(tenantAdminId)
+            .WithId(tenantUserId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_settings.update");
 
@@ -472,18 +472,18 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         }
 
         // Verify #3: ToggleSafeMode succeeds with IRlsElevationScope under enforced write guard
-        var platformAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var platformUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(sysAdminId)
             .WithPermissions("system_settings.update");
-        await using (var safeDb = harness.CreateEnforcedContext(platformAdmin))
+        await using (var safeDb = harness.CreateEnforcedContext(platformUser))
         {
             var safeRes = await new ToggleSafeModeCommandHandler(
                 new TenantRepository(safeDb),
                 new CustomizationRepository(safeDb),
                 idEnc,
                 new IdentityUnitOfWork(safeDb),
-                platformAdmin,
+                platformUser,
                 CreateLocalizer(),
                 new RlsElevationScope()
             ).Handle(
@@ -627,7 +627,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .Returns(tenant);
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo
-            .GetEnabledForAdminsAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([]);
         idpRepo
             .GetEnabledForCustomerAccountsAsync(
@@ -740,36 +740,36 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .IsValid.Should()
             .BeFalse();
 
-        // #4907313986: UpdateCurrentAdminSettings rejects payload that expands past 10000 after JsonSerializer escaping
-        var adminId = Guid.NewGuid();
-        var adminCaller = FakeCurrentUser.Authenticated().WithId(adminId);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+        // #4907313986: UpdateCurrentUserSettings rejects payload that expands past 10000 after JsonSerializer escaping
+        var userId = Guid.NewGuid();
+        var userCaller = FakeCurrentUser.Authenticated().WithId(userId);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     Username = "a",
                     Email = "a@t.co",
                     PasswordHash = "H",
                     IsActive = true,
                 }
             );
-        var expandingAdminJson = $"{{\"greeting\":{{\"title\":\"{new string('&', 2000)}\"}}}}";
-        expandingAdminJson.Length.Should().BeLessThanOrEqualTo(10000);
-        var adminSettingsRes = await new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var expandingUserJson = $"{{\"greeting\":{{\"title\":\"{new string('&', 2000)}\"}}}}";
+        expandingUserJson.Length.Should().BeLessThanOrEqualTo(10000);
+        var userSettingsRes = await new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             Substitute.For<IIdentityUnitOfWork>(),
-            adminCaller,
+            userCaller,
             CreateLocalizer()
-        ).Handle(new UpdateCurrentAdminSettingsCommand(expandingAdminJson), CancellationToken.None);
-        adminSettingsRes.IsFailure.Should().BeTrue();
-        adminSettingsRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
+        ).Handle(new UpdateCurrentUserSettingsCommand(expandingUserJson), CancellationToken.None);
+        userSettingsRes.IsFailure.Should().BeTrue();
+        userSettingsRes.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
 
         // #4907314012: UpdateSystemSettings accepts JSON array LayoutCatalogJson and rejects malicious element inside array
         var sysAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("system_settings.update");
         var customRepo = Substitute.For<ICustomizationRepository>();
@@ -802,7 +802,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     // ── Rollout Pool Parity (#4907314049) & Authoritative Role Target (Arch #1) ──
 
     [Fact]
-    public async Task RoleAndAdminSeeder_RolloutGrantsSecurityPolicyOnlyToQualifiedPools_AndNeverBindsByNameOrSpoofedCustomCode()
+    public async Task RoleAndUserSeeder_RolloutGrantsSecurityPolicyOnlyToQualifiedPools_AndNeverBindsByNameOrSpoofedCustomCode()
     {
         await using var harness = await CreateHarnessAsync();
         var permSettingsUpdate = CreatePermission("tenant_settings", "update");
@@ -841,10 +841,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         {
             Id = seedRoleId,
             TenantId = tenantWithSettingsId,
-            Code = $"TENANT_{tenantWithSettingsId:N}_SUPER_ADMIN",
-            NameEn = "Tenant Super Admin",
+            Code = $"TENANT_{tenantWithSettingsId:N}_SUPER_USER",
+            NameEn = "Tenant Super User",
             NameAr = "مدير المؤسسة",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsSystem = false,
             IsActive = true,
         };
@@ -853,9 +853,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Id = Guid.NewGuid(),
             TenantId = tenantWithSettingsId,
             Code = "CUSTOM_ANALYST",
-            NameEn = "System Super Admin",
+            NameEn = "System Super User",
             NameAr = "محلل",
-            IsTenantSuperAdmin = false,
+            IsTenantSuperUser = false,
             IsSystem = false,
             IsActive = true,
         };
@@ -863,10 +863,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantWithSettingsId,
-            Code = "SYSTEM_SUPER_ADMIN",
+            Code = "SYSTEM_SUPER_USER",
             NameEn = "Fake Builtin",
             NameAr = "وهمي",
-            IsTenantSuperAdmin = false,
+            IsTenantSuperUser = false,
             IsSystem = false,
             IsActive = true,
         };
@@ -874,10 +874,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantWithoutSettingsId,
-            Code = $"TENANT_{tenantWithoutSettingsId:N}_SUPER_ADMIN",
-            NameEn = "Tenant B Super Admin",
+            Code = $"TENANT_{tenantWithoutSettingsId:N}_SUPER_USER",
+            NameEn = "Tenant B Super User",
             NameAr = "مدير ب",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsSystem = false,
             IsActive = true,
         };
@@ -925,7 +925,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "TestBootstrap!2026",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "TestBootstrap!2026",
                 }
             )
             .Build();
@@ -934,7 +934,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         using (SeedingScope.Begin())
         {
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 harness.SeedContext,
                 Substitute.For<IPasswordHasher>(),
                 allPermissions,
@@ -964,8 +964,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .ToListAsync();
         tenantBPool.Should().NotContain(permPolicyUpdate.Id);
 
-        // Arch #1: Authoritative TenantSuperAdmin receives tenant_security_policy.update,
-        // while spoofed NameEn or custom non-system Code=SYSTEM_SUPER_ADMIN receives NOTHING
+        // Arch #1: Authoritative TenantSuperUser receives tenant_security_policy.update,
+        // while spoofed NameEn or custom non-system Code=SYSTEM_SUPER_USER receives NOTHING
         var rolePerms = await harness
             .SeedContext.RolePermissions.IgnoreQueryFilters()
             .AsNoTracking()
@@ -988,7 +988,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
-        var delegatedAdminId = Guid.NewGuid();
+        var delegatedUserId = Guid.NewGuid();
         var idEnc = CreatePassthroughEncryption();
 
         harness.SeedContext.Tenants.Add(
@@ -1006,7 +1006,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         var callerWithGrant = FakeCurrentUser
             .Authenticated()
-            .WithId(delegatedAdminId)
+            .WithId(delegatedUserId)
             .WithUsername(new string('u', 160))
             .WithPermissions("tenant_security_policy.update");
 
@@ -1018,7 +1018,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var grantResolver = Substitute.For<IScopeGrantResolver>();
         grantResolver
             .GetActiveGrantAsync(
-                delegatedAdminId,
+                delegatedUserId,
                 "tenant_security_policy.update",
                 Arg.Any<CancellationToken>()
             )
@@ -1097,8 +1097,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         // #4921703458 & #4921703471: UpdateTenantSettings checks authorization BEFORE policy check BEFORE RowVersion 409
         var staleRv = Guid.NewGuid().ToByteArray();
-        var unauthorizedAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var unauthorizedUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.update");
         var wrongScope = Substitute.For<IDataScopeService>();
@@ -1106,7 +1106,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns([otherTenantId]);
 
-        await using (var unauthDb = harness.CreateEnforcedContext(unauthorizedAdmin))
+        await using (var unauthDb = harness.CreateEnforcedContext(unauthorizedUser))
         {
             var authFirst = await new UpdateTenantSettingsCommandHandler(
                 new TenantRepository(unauthDb),
@@ -1114,7 +1114,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 wrongScope,
                 new IdentityUnitOfWork(unauthDb),
                 Substitute.For<AstraFlow.Mediator.IPublisher>(),
-                unauthorizedAdmin,
+                unauthorizedUser,
                 CreateLocalizer(),
                 rlsElevation: new RlsElevationScope()
             ).Handle(
@@ -1132,7 +1132,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         fullScope
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
-        await using (var settingsDb = harness.CreateEnforcedContext(unauthorizedAdmin))
+        await using (var settingsDb = harness.CreateEnforcedContext(unauthorizedUser))
         {
             var policyBeforeConcurrency = await new UpdateTenantSettingsCommandHandler(
                 new TenantRepository(settingsDb),
@@ -1140,7 +1140,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 fullScope,
                 new IdentityUnitOfWork(settingsDb),
                 Substitute.For<AstraFlow.Mediator.IPublisher>(),
-                unauthorizedAdmin,
+                unauthorizedUser,
                 CreateLocalizer(),
                 rlsElevation: new RlsElevationScope()
             ).Handle(
@@ -1161,7 +1161,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 fullScope,
                 new IdentityUnitOfWork(settingsDb),
                 Substitute.For<AstraFlow.Mediator.IPublisher>(),
-                unauthorizedAdmin,
+                unauthorizedUser,
                 CreateLocalizer(),
                 rlsElevation: new RlsElevationScope()
             ).Handle(
@@ -1189,7 +1189,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         const string dupJson =
             """{"primary":"#112233","headline":"Old","headline":"New","customCss":""}""";
 
@@ -1226,7 +1226,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         harness.SeedContext.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = tenantId,
                 Username = "djc_admin",
                 Email = "djc@test.local",
@@ -1239,7 +1239,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("branding.manage", "tenant_settings.update");
 
@@ -1316,9 +1316,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Id = Guid.NewGuid(),
             TenantId = parentTenantId,
             Code = "PRNT_SA",
-            NameEn = "Tenant Super Admin",
+            NameEn = "Tenant Super User",
             NameAr = "مدير عام",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsActive = true,
         };
         var childSuperRole = new Role
@@ -1326,9 +1326,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             Id = Guid.NewGuid(),
             TenantId = childTenantId,
             Code = "CHLD_SA",
-            NameEn = "Tenant Super Admin",
+            NameEn = "Tenant Super User",
             NameAr = "مدير عام",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsActive = true,
         };
         var seededTScripeRole = new Role
@@ -1411,7 +1411,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         // Explicit revocation via UpdateTenantPermissionsCommandHandler (Parent + Cascaded Child)
         var sysAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.update");
         var scopeAll = Substitute.For<IDataScopeService>();
@@ -1431,7 +1431,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 scopeAll,
                 sysAdmin,
                 Substitute.For<IAuditService>(),
-                Substitute.For<IAdminPermissionCache>(),
+                Substitute.For<IUserPermissionCache>(),
                 Substitute.For<AstraFlow.Mediator.IPublisher>(),
                 CreateLocalizer(),
                 rlsElevation: new RlsElevationScope()
@@ -1445,13 +1445,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             revokeRes.IsSuccess.Should().BeTrue();
         }
 
-        // Subsequent startup RoleAndAdminSeeder.SyncAsync must NOT re-grant tenant_security_policy.update to parent OR child,
+        // Subsequent startup RoleAndUserSeeder.SyncAsync must NOT re-grant tenant_security_policy.update to parent OR child,
         // and must NOT assign default permissions to a user-created T_SCRIPE_* role with non-null CreatedBy (REV L76).
         var seedConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "TestBootstrap!2026",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "TestBootstrap!2026",
                 }
             )
             .Build();
@@ -1476,7 +1476,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         using (SeedingScope.Begin())
         {
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 harness.SeedContext,
                 Substitute.For<IPasswordHasher>(),
                 allPermissions,
@@ -1524,7 +1524,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         // CreateRoleCommandHandler rejects reserved T_SCRIPE_ prefix case-insensitively on real repositories
         var internalCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("roles.create");
         await using (var roleDb = harness.CreateEnforcedContext(internalCaller))
@@ -1560,15 +1560,15 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     // ── R3 Review Hardening: Cross-Tenant GET RowVersion, Rollback Snapshot Filter, Phosphor Green, Cascade Pool Parity, Menu Masking, Escaped CSS, Outer Transaction Boundaries ──
 
     [Fact]
-    public async Task CrossTenantSettingsQuery_ProtectedPlatformAdmin_ReturnsSettingsRowVersionForPolicyUpdate_AndFailsClosedBeforeElevation()
+    public async Task CrossTenantSettingsQuery_ProtectedPlatformUser_ReturnsSettingsRowVersionForPolicyUpdate_AndFailsClosedBeforeElevation()
     {
         var tenantId = Guid.NewGuid();
         var encryptedId = "enc-cross-tenant";
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt(encryptedId).Returns(tenantId);
 
-        var platformAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var platformUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.view", "tenant_security_policy.update");
 
@@ -1616,7 +1616,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(CreateDefaultEffectivePolicy(tenantId));
 
-        // 1. Out-of-scope admin MUST be refused BEFORE any cross-tenant RLS elevation occurs
+        // 1. Out-of-scope user MUST be refused BEFORE any cross-tenant RLS elevation occurs
         var denyScope = Substitute.For<IDataScopeService>();
         denyScope
             .GetAccessibleTenantIdsAsync("tenants.view", Arg.Any<CancellationToken>())
@@ -1628,7 +1628,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             secPolicySvc,
             idEnc,
             denyScope,
-            platformAdmin,
+            platformUser,
             CreateLocalizer(),
             elevationSpy
         ).Handle(new GetTenantSettingsQuery(encryptedId), CancellationToken.None);
@@ -1640,7 +1640,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .DidNotReceive()
             .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>());
 
-        // 2. Authorized platform admin receives TenantSettings.RowVersion (NOT Tenant.RowVersion) and succeeds on follow-up policy PATCH
+        // 2. Authorized platform user receives TenantSettings.RowVersion (NOT Tenant.RowVersion) and succeeds on follow-up policy PATCH
         var fullScope = Substitute.For<IDataScopeService>();
         fullScope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -1651,7 +1651,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             secPolicySvc,
             idEnc,
             fullScope,
-            platformAdmin,
+            platformUser,
             CreateLocalizer(),
             new RlsElevationScope()
         ).Handle(new GetTenantSettingsQuery(encryptedId), CancellationToken.None);
@@ -1664,7 +1664,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             tenantRepo,
             fullScope,
             Substitute.For<IIdentityUnitOfWork>(),
-            platformAdmin,
+            platformUser,
             CreateLocalizer(),
             rlsElevation: new RlsElevationScope()
         );
@@ -1697,7 +1697,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     {
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var sysAdminId = Guid.NewGuid();
         var idEnc = CreatePassthroughEncryption();
         const string originalLiveBranding = """{"headline":"Original Live"}""";
@@ -1722,7 +1722,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         harness.SeedContext.Users.AddRange(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = tenantId,
                 Username = "rb_admin",
                 Email = "rb_admin@test.local",
@@ -1746,7 +1746,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByUserId = adminId,
+                ChangedByUserId = userId,
                 ChangeType = "publish",
                 PreviousValueJson = originalLiveBranding,
                 NewValueJson = publishedV2Branding,
@@ -1759,11 +1759,11 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         var tenantCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("branding.manage", "tenant_settings.update");
         var platformCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(sysAdminId)
             .WithPermissions("system_settings.update", "tenants.update");
 
@@ -1777,7 +1777,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByUserId = adminId,
+                ChangedByUserId = userId,
                 ChangeType = "preset-apply",
                 PreviousValueJson = """{"colorTheme":"blue"}""",
                 NewValueJson = """{"colorTheme":"slate"}""",
@@ -1788,7 +1788,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await harness.SeedContext.SaveChangesAsync();
         harness.SeedContext.ChangeTracker.Clear();
 
-        // Step 2: Platform admin toggles safe mode at the same SettingsVersion (2) -> writes "safe-mode-on" with PreviousValueJson = null
+        // Step 2: Platform user toggles safe mode at the same SettingsVersion (2) -> writes "safe-mode-on" with PreviousValueJson = null
         await using (var sysDb = harness.CreateEnforcedContext(platformCaller))
         {
             var safeRes = await new ToggleSafeModeCommandHandler(
@@ -1914,20 +1914,20 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = childWithoutPolicyId,
-            Code = "CH_NO_POL_SUPER_ADMIN",
-            NameEn = "Child 1 Admin",
+            Code = "CH_NO_POL_SUPER_USER",
+            NameEn = "Child 1 User",
             NameAr = "مشرف 1",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsActive = true,
         };
         var roleWithOnlyPolicy = new Identity.Domain.Entities.Role
         {
             Id = Guid.NewGuid(),
             TenantId = childWithOnlyPolicyId,
-            Code = "CH_ONLY_POL_SUPER_ADMIN",
-            NameEn = "Child 2 Admin",
+            Code = "CH_ONLY_POL_SUPER_USER",
+            NameEn = "Child 2 User",
             NameAr = "مشرف 2",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsActive = true,
         };
         harness.SeedContext.Roles.AddRange(roleWithoutPolicy, roleWithOnlyPolicy);
@@ -1988,8 +1988,8 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await harness.SeedContext.SaveChangesAsync();
         harness.SeedContext.ChangeTracker.Clear();
 
-        var platformAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var platformUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.update");
 
@@ -1998,7 +1998,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
-        await using (var updateDb = harness.CreateEnforcedContext(platformAdmin))
+        await using (var updateDb = harness.CreateEnforcedContext(platformUser))
         {
             var permRes = await new UpdateTenantPermissionsCommandHandler(
                 new TenantRepository(updateDb),
@@ -2008,9 +2008,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 idEnc,
                 new IdentityUnitOfWork(updateDb),
                 platformScopeAll,
-                platformAdmin,
+                platformUser,
                 Substitute.For<IAuditService>(),
-                Substitute.For<IAdminPermissionCache>(),
+                Substitute.For<IUserPermissionCache>(),
                 Substitute.For<AstraFlow.Mediator.IPublisher>(),
                 CreateLocalizer(),
                 rlsElevation: new RlsElevationScope()
@@ -2028,13 +2028,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var rolloutMarkerTenants = await harness
             .SeedContext.AuditLogs.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(a => a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType)
+            .Where(a => a.EventType == RoleAndUserSeeder.SecurityPolicyRolloutEventType)
             .Select(a => a.TenantId)
             .ToListAsync();
         rolloutMarkerTenants.Should().NotContain(childWithoutPolicyId);
         rolloutMarkerTenants.Should().Contain(childWithOnlyPolicyId);
 
-        // Run RoleAndAdminSeeder.SyncAsync on restart:
+        // Run RoleAndUserSeeder.SyncAsync on restart:
         // 1. Child 1 (has tenant_settings.update and no rollout marker) receives tenant_security_policy.update cleanly
         // 2. Child 2 (emptied pool + rollout marker) preserves EMPTY TenantPermission and RolePermission pools (never restores nonPlatformPermissions!)
         var hasher = Substitute.For<IPasswordHasher>();
@@ -2043,7 +2043,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "BootstrapPass!2026#",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "BootstrapPass!2026#",
                 }
             )
             .Build();
@@ -2052,7 +2052,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         using (SeedingScope.Begin())
         {
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 harness.SeedContext,
                 hasher,
                 [permSettingsUpdate, permPolicyUpdate, permUnrelatedX],
@@ -2115,7 +2115,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         await using var harness = await CreateHarnessAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         harness.SeedContext.Tenants.Add(
             new Tenant
             {
@@ -2133,7 +2133,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         harness.SeedContext.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = tenantId,
                 Username = "esc_admin",
                 Email = "esc@test.local",
@@ -2146,7 +2146,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
 
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("branding.manage");
         await using (var pubDb = harness.CreateEnforcedContext(caller))
@@ -2170,10 +2170,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_security_policy.update", "tenant_settings.update");
 
@@ -2185,7 +2185,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             var seedDb = new SqlServerIdentityDbContext(
                 schemaOptions,
                 new DatabaseOptions { Provider = "Sqlite" },
-                FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+                FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid())
             )
         )
         {
@@ -2208,7 +2208,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             seedDb.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "itc_admin",
                     Email = "itc@test.local",
@@ -2560,7 +2560,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
     public async Task RollbackTenantSettings_SanitizesSnapshotBeforeRestoring_RejectsPoisonedSnapshot_AndPreservesNullOrEmptyLegacyCss()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var originalBranding = """{"primaryColor":"#112233"}""";
         var tenant = new Tenant
         {
@@ -2584,7 +2584,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_settings.update");
         var handler = new RollbackTenantSettingsCommandHandler(
@@ -2603,7 +2603,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = "publish",
                     VersionNumber = 3,
                     PreviousValueJson =
@@ -2630,7 +2630,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = "publish",
                     VersionNumber = 2,
                     PreviousValueJson = """{"customCss":"","primaryColor":"#445566"}""",
@@ -2653,7 +2653,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = "publish",
                     VersionNumber = 1,
                     PreviousValueJson = null,
@@ -2680,7 +2680,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = "publish",
                     VersionNumber = 4,
                     PreviousValueJson = """
@@ -2714,10 +2714,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_security_policy.update");
 
@@ -2728,7 +2728,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             var seedDb = new SqlServerIdentityDbContext(
                 schemaOpts,
                 new DatabaseOptions { Provider = "Sqlite" },
-                FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+                FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid())
             )
         )
         {
@@ -3258,20 +3258,20 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = revokedRoleId,
                 TenantId = revokedTenantId,
-                Code = "TENANT_SUPER_ADMIN",
+                Code = "TENANT_SUPER_USER",
                 NameEn = "Super",
                 NameAr = "مدير",
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             },
             new Identity.Domain.Entities.Role
             {
                 Id = emptiedRoleId,
                 TenantId = emptiedTenantId,
-                Code = "TENANT_SUPER_ADMIN",
+                Code = "TENANT_SUPER_USER",
                 NameEn = "Super",
                 NameAr = "مدير",
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             }
         );
@@ -3292,7 +3292,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             new AuditLog
             {
                 Id = Guid.NewGuid(),
-                EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                EventType = RoleAndUserSeeder.SecurityPolicyRolloutEventType,
                 EntityType = nameof(TenantPermission),
                 EntityId = revokedTenantId.ToString("N"),
                 TenantId = revokedTenantId,
@@ -3304,7 +3304,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             new AuditLog
             {
                 Id = Guid.NewGuid(),
-                EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                EventType = RoleAndUserSeeder.SecurityPolicyRolloutEventType,
                 EntityType = nameof(TenantPermission),
                 EntityId = emptiedTenantId.ToString("N"),
                 TenantId = emptiedTenantId,
@@ -3346,7 +3346,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 {
                     ["Audit:ArchiveAfterDays"] = "90",
                     ["Audit:PurgeAfterDays"] = "730",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "BootstrapPass!2026#",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "BootstrapPass!2026#",
                 }
             )
             .Build();
@@ -3369,7 +3369,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         var survivingMarkers = await harness
             .SeedContext.AuditLogs.IgnoreQueryFilters()
             .AsNoTracking()
-            .CountAsync(a => a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType);
+            .CountAsync(a => a.EventType == RoleAndUserSeeder.SecurityPolicyRolloutEventType);
         survivingMarkers.Should().Be(2);
 
         // Tenant hot-archived record keeps its original Metadata properties alongside archival tags
@@ -3402,10 +3402,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = inactiveRoleId,
                 TenantId = inactiveTenantId,
-                Code = "TENANT_SUPER_ADMIN",
+                Code = "TENANT_SUPER_USER",
                 NameEn = "Super",
                 NameAr = "مدير",
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             }
         );
@@ -3428,10 +3428,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             {
                 Id = deactivatedPolicyRoleId,
                 TenantId = deactivatedPolicyTenantId,
-                Code = "TENANT_SUPER_ADMIN",
+                Code = "TENANT_SUPER_USER",
                 NameEn = "Super",
                 NameAr = "مدير",
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             }
         );
@@ -3472,7 +3472,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         env.EnvironmentName.Returns(Environments.Development);
         using (SeedingScope.Begin())
         {
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 harness.SeedContext,
                 hasher,
                 [permSettingsUpdate, permPolicyUpdate],
@@ -3522,10 +3522,10 @@ public sealed class CustomizationWriteFenceAndHardeningTests
         await using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions("tenant_settings.update", "menus.customize", "menus.customize_tenant");
 
@@ -3623,7 +3623,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .Options;
         var rootId = Guid.NewGuid();
         var childId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var rootRv = Guid.NewGuid().ToByteArray();
         var childRv = Guid.NewGuid().ToByteArray();
 
@@ -3633,7 +3633,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 var seedDb = new SqlServerIdentityDbContext(
                     opts,
                     new DatabaseOptions { Provider = "Sqlite" },
-                    FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+                    FakeCurrentUser.SystemProtectedUser().WithId(userId)
                 )
             )
             {
@@ -3672,9 +3672,9 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 childRv = child.RowVersion!;
             }
 
-            var childAdmin = FakeCurrentUser
+            var childUser = FakeCurrentUser
                 .Authenticated()
-                .WithId(adminId)
+                .WithId(userId)
                 .ForTenant(childId)
                 .WithPermissions(
                     "tenant_security_policy.update",
@@ -3687,7 +3687,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             var idEnc = CreatePassthroughEncryption();
             var idpRepo = Substitute.For<IIdentityProviderRepository>();
             idpRepo
-                .GetEnabledForAdminsAsync(
+                .GetEnabledForOperationalUsersAsync(
                     Arg.Any<Guid>(),
                     Arg.Any<string>(),
                     Arg.Any<CancellationToken>()
@@ -3708,13 +3708,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 var childDb = new SqlServerIdentityDbContext(
                     opts,
                     new DatabaseOptions { Provider = "Sqlite" },
-                    childAdmin
+                    childUser
                 )
             )
             {
                 var res = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
                     new TenantRepository(childDb),
-                    childAdmin,
+                    childUser,
                     new IdentityUnitOfWork(childDb),
                     CreateLocalizer(),
                     identityProviderRepository: idpRepo,
@@ -3733,7 +3733,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 var verifyDb = new SqlServerIdentityDbContext(
                     opts,
                     new DatabaseOptions { Provider = "Sqlite" },
-                    childAdmin
+                    childUser
                 )
             )
             {
@@ -3750,7 +3750,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 // Changing IdentityProviderMode to "custom" under stored SsoOnly MUST still check providers
                 var switchCustomRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
                     new TenantRepository(verifyDb),
-                    childAdmin,
+                    childUser,
                     new IdentityUnitOfWork(verifyDb),
                     CreateLocalizer(),
                     identityProviderRepository: idpRepo,
@@ -3792,7 +3792,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                     new TenantRepository(verifyDb),
                     customRepo,
                     secPolicy,
-                    childAdmin,
+                    childUser,
                     CreateLocalizer()
                 ).Handle(new GetCurrentTenantSettingsQuery(), CancellationToken.None);
                 currentGet.IsSuccess.Should().BeTrue();
@@ -3806,13 +3806,13 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                     idEnc,
                     new DataScopeService(
                         FakeCurrentUser
-                            .SystemProtectedAdmin()
-                            .WithId(adminId)
+                            .SystemProtectedUser()
+                            .WithId(userId)
                             .WithPermissions("tenants.view")
                     ),
                     FakeCurrentUser
-                        .SystemProtectedAdmin()
-                        .WithId(adminId)
+                        .SystemProtectedUser()
+                        .WithId(userId)
                         .WithPermissions("tenants.view"),
                     CreateLocalizer(),
                     new RlsElevationScope()
@@ -3851,7 +3851,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 // R6-09 negative proof: submitting parent Tenant.RowVersion when settings exist with null RowVersion => 409
                 var staleTokenRes = await new UpdateCurrentTenantSecurityPolicyCommandHandler(
                     new TenantRepository(verifyDb),
-                    childAdmin,
+                    childUser,
                     new IdentityUnitOfWork(verifyDb),
                     CreateLocalizer(),
                     rlsElevation: new RlsElevationScope()
@@ -3900,7 +3900,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 raceRepo,
                 FakeCurrentUser
                     .Authenticated()
-                    .WithId(adminId)
+                    .WithId(userId)
                     .ForTenant(raceTenantId)
                     .WithPermissions("tenant_security_policy.update"),
                 raceUow,
@@ -3920,7 +3920,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 var lockCheckDb = new SqlServerIdentityDbContext(
                     opts,
                     new DatabaseOptions { Provider = "Sqlite" },
-                    FakeCurrentUser.SystemProtectedAdmin().WithId(adminId)
+                    FakeCurrentUser.SystemProtectedUser().WithId(userId)
                 )
             )
             {
@@ -4165,7 +4165,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
             });
         var roleCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(tenantId)
             .WithPermissions("roles.create");
         var roleRes = await new CloneRoleCommandHandler(

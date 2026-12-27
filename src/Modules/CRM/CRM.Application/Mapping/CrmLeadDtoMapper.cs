@@ -90,8 +90,8 @@ public static partial class CrmLeadDtoMapper
         var encryptedOwnerTeamId = lead.OwnerTeamId.HasValue
             ? idEncryption.Encrypt(lead.OwnerTeamId.Value)
             : null;
-        var encryptedVerifiedPartyId = lead.VerifiedPartyId.HasValue
-            ? idEncryption.Encrypt(lead.VerifiedPartyId.Value)
+        var encryptedVerifiedContactId = lead.VerifiedContactId.HasValue
+            ? idEncryption.Encrypt(lead.VerifiedContactId.Value)
             : null;
         var encryptedQualifiedByUserId = lead.QualifiedByUserId.HasValue
             ? idEncryption.Encrypt(lead.QualifiedByUserId.Value)
@@ -109,11 +109,11 @@ public static partial class CrmLeadDtoMapper
         var encryptedConvertedOpportunityId = lead.ConvertedOpportunityId.HasValue
             ? idEncryption.Encrypt(lead.ConvertedOpportunityId.Value)
             : null;
-        var encryptedOrganizationPartyId = lead.OrganizationPartyId.HasValue
-            ? idEncryption.Encrypt(lead.OrganizationPartyId.Value)
+        var encryptedOrganizationContactId = lead.OrganizationContactId.HasValue
+            ? idEncryption.Encrypt(lead.OrganizationContactId.Value)
             : null;
-        var encryptedPersonPartyId = lead.PersonPartyId.HasValue
-            ? idEncryption.Encrypt(lead.PersonPartyId.Value)
+        var encryptedPersonContactId = lead.PersonContactId.HasValue
+            ? idEncryption.Encrypt(lead.PersonContactId.Value)
             : null;
 
         var rowVersionBase64 =
@@ -134,7 +134,7 @@ public static partial class CrmLeadDtoMapper
                     ? lead.SubmissionContactName.Trim()
                 : null
             );
-        var partyDisplayName = displayNames?.PartyDisplayName
+        var canonicalContactDisplayName = displayNames?.CanonicalContactDisplayName
             ?? accountDisplayName
             ?? primaryContactName;
         var ownerDisplayName = displayNames?.OwnerDisplayName;
@@ -173,7 +173,7 @@ public static partial class CrmLeadDtoMapper
             ConvertedContactId = encryptedConvertedContactId,
             ConvertedOpportunityId = encryptedConvertedOpportunityId,
             ConvertedAtUtc = lead.ConvertedAtUtc,
-            VerifiedPartyId = encryptedVerifiedPartyId,
+            VerifiedContactId = encryptedVerifiedContactId,
             OwnerUserId = encryptedOwnerUserId,
             OwnerTeamId = encryptedOwnerTeamId,
             CreatedAt = lead.CreatedAt,
@@ -181,8 +181,8 @@ public static partial class CrmLeadDtoMapper
             RowVersion = rowVersionBase64,
             MaskedFieldKeys = maskedFieldKeys,
             IsReplay = isReplay,
-            OrganizationPartyId = encryptedOrganizationPartyId,
-            PersonPartyId = encryptedPersonPartyId,
+            OrganizationContactId = encryptedOrganizationContactId,
+            PersonContactId = encryptedPersonContactId,
             AccountId = encryptedAccountId,
             QualificationDecision = lead.QualificationDecision,
             StageKey = !string.IsNullOrWhiteSpace(lead.StageKey)
@@ -193,7 +193,7 @@ public static partial class CrmLeadDtoMapper
                 : lead.Status.ToString(),
             StageLabelArSnapshot = lead.StageLabelArSnapshot,
             EnteredStageAtUtc = lead.EnteredStageAtUtc ?? lead.CreatedAt,
-            PartyDisplayName = partyDisplayName,
+            CanonicalContactDisplayName = canonicalContactDisplayName,
             AccountDisplayName = accountDisplayName,
             PrimaryContactName = primaryContactName,
             OwnerDisplayName = ownerDisplayName,
@@ -232,7 +232,7 @@ public static partial class CrmLeadDtoMapper
             ConvertedContactId: dto.ConvertedContactId,
             ConvertedOpportunityId: dto.ConvertedOpportunityId,
             ConvertedAtUtc: dto.ConvertedAtUtc,
-            VerifiedPartyId: dto.VerifiedPartyId,
+            VerifiedContactId: dto.VerifiedContactId,
             OwnerUserId: dto.OwnerUserId,
             OwnerTeamId: dto.OwnerTeamId,
             CreatedAt: dto.CreatedAt,
@@ -240,8 +240,8 @@ public static partial class CrmLeadDtoMapper
             RowVersion: dto.RowVersion,
             MaskedFieldKeys: dto.MaskedFieldKeys,
             IsReplay: dto.IsReplay,
-            OrganizationPartyId: dto.OrganizationPartyId,
-            PersonPartyId: dto.PersonPartyId,
+            OrganizationContactId: dto.OrganizationContactId,
+            PersonContactId: dto.PersonContactId,
             AccountId: dto.AccountId,
             QualificationDecision: dto.QualificationDecision,
             StageKey: dto.StageKey,
@@ -249,7 +249,7 @@ public static partial class CrmLeadDtoMapper
             StageLabelArSnapshot: dto.StageLabelArSnapshot,
             EnteredStageAtUtc: dto.EnteredStageAtUtc,
             TriggerDealConversion: false,
-            PartyDisplayName: dto.PartyDisplayName,
+            CanonicalContactDisplayName: dto.CanonicalContactDisplayName,
             AccountDisplayName: dto.AccountDisplayName,
             PrimaryContactName: dto.PrimaryContactName,
             OwnerDisplayName: dto.OwnerDisplayName

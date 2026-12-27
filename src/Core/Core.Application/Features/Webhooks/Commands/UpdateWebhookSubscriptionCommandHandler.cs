@@ -100,7 +100,7 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 return Result.Failure(
                     Error.Validation(
                         "Webhook.InvalidScope",
-                        "System admins can only update to platform or all-tenants webhooks."
+                        "System users can only update to platform or all-tenants webhooks."
                     )
                 );
 
@@ -112,7 +112,7 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 return Result.Failure(
                     Error.Validation(
                         "Webhook.InvalidScope",
-                        "Tenant admins can only update to tenant-scoped webhooks."
+                        "Tenant users can only update to tenant-scoped webhooks."
                     )
                 );
 

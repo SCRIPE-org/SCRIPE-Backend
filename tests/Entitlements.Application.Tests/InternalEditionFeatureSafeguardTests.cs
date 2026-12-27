@@ -108,7 +108,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
         byKey["Compliance.Dsr.SlaHours"].Should().Be("72");
         byKey["Media.MaxFileSizeMB"].Should().Be("500");
         byKey["Media.AllowedTypes"].Should().Be("*/*");
-        byKey["Identity.AdminPoolMode"].Should().Be("shared");
+        byKey["Identity.UserPoolMode"].Should().Be("shared");
         byKey["Tenancy.MaxDepth"].Should().Be("10");
         byKey["Identity.Require2FA"].Should().Be("false");
         byKey["Identity.2FA.Enabled"].Should().Be("true");
@@ -120,7 +120,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Identity.CustomerAccounts.MaxPerTenant",
             "Identity.Roles.MaxPerTenant",
             "Identity.UserGroups.MaxPerTenant",
-            "Identity.TotalAdminPool",
+            "Identity.TotalUserPool",
             "Identity.TotalTenantPool",
             "Identity.Session.MaxConcurrent",
             "Identity.IdentityProviders.MaxPerTenant",
@@ -160,7 +160,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Compliance.Reports.MaxPerMonth",
             "Compliance.Regulations.MaxPerTenant",
             "Entitlements.TenantPlans.MaxPerTenant",
-            "Entitlements.UserSubscriptions.MaxPerTenant",
+            "Entitlements.CustomerAccountSubscriptions.MaxPerTenant",
         ];
 
         foreach (var quotaKey in unlimitedQuotas)
@@ -199,7 +199,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
 
         // 4. Tier-2 tenant self-service Entitlements enabled
         byKey["Entitlements.TenantPlans.Enabled"].Should().Be("true");
-        byKey["Entitlements.UserSubscriptions.Enabled"].Should().Be("true");
+        byKey["Entitlements.CustomerAccountSubscriptions.Enabled"].Should().Be("true");
         byKey["Entitlements.TenantStripeConnect.Enabled"].Should().Be("true");
         byKey["Entitlements.TenantGateways.Enabled"].Should().Be("true");
 
@@ -412,7 +412,7 @@ public sealed partial class InternalEditionFeatureSafeguardTests
                 scripeTenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Identity.Users.MaxPerTenant"] == "-1"
-                    && d["Identity.TotalAdminPool"] == "-1"
+                    && d["Identity.TotalUserPool"] == "-1"
                     && d["CRM.MaxLeads"] == "-1"
                     && d["Media.MaxFileSizeMB"] == "500"
                     && d["Entitlements.Enabled"] == "false"

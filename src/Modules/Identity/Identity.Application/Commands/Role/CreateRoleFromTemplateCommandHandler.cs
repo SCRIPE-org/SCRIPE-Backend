@@ -183,7 +183,7 @@ public sealed class CreateRoleFromTemplateCommandHandler
 
     private string? ClampRecordScopeToCallerCeiling(string? templateScope, string permissionCode)
     {
-        if (_currentUser.IsSystemProtectedAdmin || _currentUser.IsSuperAdmin)
+        if (_currentUser.IsSystemProtectedUser || _currentUser.IsSuperUser)
             return string.IsNullOrWhiteSpace(templateScope) ? null : templateScope;
 
         if (

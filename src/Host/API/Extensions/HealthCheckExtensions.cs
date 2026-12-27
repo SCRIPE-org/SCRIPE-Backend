@@ -109,7 +109,7 @@ public static class HealthCheckExtensions
         // ────────────────────────────────────────────────────────────────
         // /health — Minimal authenticated liveness response
         // Returns aggregate-only status without dependency checks or details.
-        // Detailed diagnostics live exclusively on /health/deep (PlatformAdminPolicy).
+        // Detailed diagnostics live exclusively on /health/deep (PlatformUserPolicy).
         // ────────────────────────────────────────────────────────────────
         app.MapHealthChecks(
                 "/health",
@@ -134,7 +134,7 @@ public static class HealthCheckExtensions
                     ResponseWriter = WriteDetailedJsonResponse,
                 }
             )
-            .RequireAuthorization("PlatformAdminPolicy");
+            .RequireAuthorization("PlatformUserPolicy");
 
         return app;
     }

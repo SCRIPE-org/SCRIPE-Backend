@@ -81,7 +81,7 @@ public sealed class UserEffectiveLandingAndNavigationControllerTests
     }
 
     [Fact]
-    public async Task AdminsController_GetEffectiveLanding_EnforcesAdminsView_ForwardsTenantContextId_AndMapsNotFound()
+    public async Task UsersController_GetEffectiveLanding_EnforcesUsersView_ForwardsTenantContextId_AndMapsNotFound()
     {
         var method = typeof(UsersController).GetMethod(
             nameof(UsersController.GetEffectiveLanding)
@@ -104,11 +104,11 @@ public sealed class UserEffectiveLandingAndNavigationControllerTests
         GetUserEffectiveLandingQuery? captured = null;
 
         var diagnostic = new EffectiveLandingDiagnosticResponse(
-            UserId: "enc-admin",
+            UserId: "enc-user",
             EffectiveTenantId: "enc-tenant",
             ActiveContextKey: "00000000-0000-0000-0000-000000000001",
-            IsPlatformSuperAdmin: false,
-            IsTenantSuperAdmin: false,
+            IsPlatformSuperUser: false,
+            IsTenantSuperUser: false,
             IsMembershipContext: false,
             ActivePreferenceTarget: "workspace:crm",
             Landing: new LandingResolutionDto(
@@ -142,7 +142,7 @@ public sealed class UserEffectiveLandingAndNavigationControllerTests
                 captured = ci.Arg<GetUserEffectiveLandingQuery>();
                 return captured.TenantContextId == "enc-out-of-scope"
                     ? Result.Failure<EffectiveLandingDiagnosticResponse>(
-                        Error.NotFound("Admin.NotFound", "Admin not found.")
+                        Error.NotFound("User.NotFound", "User not found.")
                     )
                     : Result<EffectiveLandingDiagnosticResponse>.Success(diagnostic);
             });
@@ -152,16 +152,16 @@ public sealed class UserEffectiveLandingAndNavigationControllerTests
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
-        var okResult = await controller.GetEffectiveLanding("enc-admin", "enc-tenant", "crm");
+        var okResult = await controller.GetEffectiveLanding("enc-user", "enc-tenant", "crm");
         captured.Should().NotBeNull();
-        captured!.UserId.Should().Be("enc-admin");
+        captured!.UserId.Should().Be("enc-user");
         captured.TenantContextId.Should().Be("enc-tenant");
         captured.WorkspaceKey.Should().Be("crm");
         var ok = okResult as OkObjectResult;
         ok.Should().NotBeNull();
         ok!.StatusCode.Should().Be(StatusCodes.Status200OK);
 
-        var notFoundResult = await controller.GetEffectiveLanding("enc-admin", "enc-out-of-scope");
+        var notFoundResult = await controller.GetEffectiveLanding("enc-user", "enc-out-of-scope");
         var errorObj = notFoundResult as ObjectResult;
         errorObj.Should().NotBeNull();
         errorObj!.StatusCode.Should().Be(StatusCodes.Status404NotFound);

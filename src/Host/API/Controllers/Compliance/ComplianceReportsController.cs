@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [API.Filters.Resource("compliance_reports")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceReportsController(
     ISender mediator,
@@ -43,12 +43,12 @@ public class ComplianceReportsController(
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        // Only platform-scoped super/protected admins (not tenant-bound or membership-context callers) may pass null.
+        // Only platform-scoped super/protected users (not tenant-bound or membership-context callers) may pass null.
         var isPlatformCaller =
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
         var tenantId = isPlatformCaller
             ? (Guid?)null
             : (currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty);
@@ -132,7 +132,7 @@ public class ComplianceReportsController(
 
     private bool HasComplianceReportFieldRestrictions()
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return false;
         }

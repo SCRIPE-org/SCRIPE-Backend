@@ -6,12 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Tenant-scoped bulk status update and soft-deletion operations for <see cref="AdminRepository"/>.
+/// Tenant-scoped bulk status update and soft-deletion operations for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
-    /// Bulk-updates the active status and deactivation reason of administrators within allowed scopes.
+    /// Bulk-updates the active status and deactivation reason of operators within allowed scopes.
     /// </summary>
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
@@ -45,7 +45,7 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Bulk soft-deletes non-protected administrators selected by IDs or search filters within allowed scopes.
+    /// Bulk soft-deletes non-protected operators selected by IDs or search filters within allowed scopes.
     /// </summary>
     public async Task<int> BulkDeleteAsync(
         IEnumerable<Guid>? ids,
@@ -86,13 +86,13 @@ public partial class UserRepository
 
         query = query
             .IgnoreQueryFilters()
-            .Where(admin =>
-                !admin.IsDeleted
-                && admin.TenantId.HasValue
-                && tenantIds.Contains(admin.TenantId.Value)
+            .Where(user =>
+                !user.IsDeleted
+                && user.TenantId.HasValue
+                && tenantIds.Contains(user.TenantId.Value)
             );
 
-        var outOfScopeAdminIds = Context
+        var outOfScopeUserIds = Context
             .Set<UserRole>()
             .IgnoreQueryFilters()
             .Where(role =>
@@ -101,21 +101,21 @@ public partial class UserRepository
             )
             .Select(role => role.UserId);
 
-        return query.Where(admin => !outOfScopeAdminIds.Contains(admin.Id));
+        return query.Where(user => !outOfScopeUserIds.Contains(user.Id));
     }
 
     /// <summary>
-    /// Excludes protected and last tenant super-admin accounts from bulk mutations.
+    /// Excludes protected and last tenant super-user accounts from bulk mutations.
     /// </summary>
     internal static IQueryable<global::Identity.Domain.Entities.User> ApplyTenantGuardianProtection(
         IQueryable<global::Identity.Domain.Entities.User> query
     )
     {
-        return query.Where(admin => !admin.IsProtected && !admin.IsLastSuperAdminInTenant);
+        return query.Where(user => !user.IsProtected && !user.IsLastSuperUserInTenant);
     }
 
     /// <summary>
-    /// Soft-deletes all active administrators belonging to any of the specified tenant identifiers.
+    /// Soft-deletes all active operators belonging to any of the specified tenant identifiers.
     /// </summary>
     public async Task<int> BulkSoftDeleteByTenantIdsAsync(
         IEnumerable<Guid> tenantIds,

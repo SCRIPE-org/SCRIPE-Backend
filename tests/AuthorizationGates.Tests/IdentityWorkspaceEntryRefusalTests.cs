@@ -19,8 +19,8 @@ namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Authorization refusal coverage and positive controls for all per-workspace
-/// start-page entry handlers (<see cref="SetAdminWorkspaceEntryCommandHandler"/>,
-/// <see cref="ResetAdminWorkspaceEntryCommandHandler"/>,
+/// start-page entry handlers (<see cref="SetUserWorkspaceEntryCommandHandler"/>,
+/// <see cref="ResetUserWorkspaceEntryCommandHandler"/>,
 /// <see cref="GetRoleWorkspaceEntriesQueryHandler"/>,
 /// <see cref="UpsertRoleWorkspaceEntriesCommandHandler"/>, and
 /// <see cref="DeleteRoleWorkspaceEntryCommandHandler"/>).
@@ -103,14 +103,14 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         return (ws, mi, evaluation);
     }
 
-    // ── SetAdminWorkspaceEntryCommandHandler ─────────────────────────────────────
+    // ── SetUserWorkspaceEntryCommandHandler ─────────────────────────────────────
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(SetAdminWorkspaceEntryCommandHandler),
-        "refuses non-SuperAdmin personal override with 403 when an assigned role enforces that workspace entry"
+        typeof(SetUserWorkspaceEntryCommandHandler),
+        "refuses non-SuperUser personal override with 403 when an assigned role enforces that workspace entry"
     )]
-    public async Task SetAdminWorkspaceEntry_ShouldRefuse_WhenEnforcedByRoleAndNotSuperAdmin()
+    public async Task SetUserWorkspaceEntry_ShouldRefuse_WhenEnforcedByRoleAndNotSuperUser()
     {
         var wsId = Guid.NewGuid();
         var menuId = Guid.NewGuid();
@@ -125,7 +125,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
             .Returns([RoleWorkspaceEntryPolicy.Create(roleId, wsId, menuId, isEnforced: true)]);
 
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
-        var handler = new SetAdminWorkspaceEntryCommandHandler(
+        var handler = new SetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -135,7 +135,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         );
 
         var result = await handler.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "crm",
                 new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
@@ -147,7 +147,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
     }
 
     [Fact]
-    public async Task SetAdminWorkspaceEntry_ShouldReachPastGate_WhenCallerIsSuperAdmin()
+    public async Task SetUserWorkspaceEntry_ShouldReachPastGate_WhenCallerIsSuperUser()
     {
         var wsId = Guid.NewGuid();
         var menuId = Guid.NewGuid();
@@ -161,8 +161,8 @@ public sealed class IdentityWorkspaceEntryRefusalTests
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([RoleWorkspaceEntryPolicy.Create(roleId, wsId, menuId, isEnforced: true)]);
 
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
-        var handler = new SetAdminWorkspaceEntryCommandHandler(
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
+        var handler = new SetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -172,7 +172,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         );
 
         var result = await handler.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "crm",
                 new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
@@ -182,14 +182,14 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         result.IsSuccess.Should().BeTrue();
     }
 
-    // ── ResetAdminWorkspaceEntryCommandHandler ───────────────────────────────────
+    // ── ResetUserWorkspaceEntryCommandHandler ───────────────────────────────────
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(ResetAdminWorkspaceEntryCommandHandler),
-        "refuses non-SuperAdmin personal reset with 403 when an assigned role enforces that workspace entry"
+        typeof(ResetUserWorkspaceEntryCommandHandler),
+        "refuses non-SuperUser personal reset with 403 when an assigned role enforces that workspace entry"
     )]
-    public async Task ResetAdminWorkspaceEntry_ShouldRefuse_WhenEnforcedByRoleAndNotSuperAdmin()
+    public async Task ResetUserWorkspaceEntry_ShouldRefuse_WhenEnforcedByRoleAndNotSuperUser()
     {
         var wsId = Guid.NewGuid();
         var menuId = Guid.NewGuid();
@@ -204,7 +204,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
             .Returns([RoleWorkspaceEntryPolicy.Create(roleId, wsId, menuId, isEnforced: true)]);
 
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
-        var handler = new ResetAdminWorkspaceEntryCommandHandler(
+        var handler = new ResetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -214,7 +214,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         );
 
         var result = await handler.Handle(
-            new ResetAdminWorkspaceEntryCommand("crm"),
+            new ResetUserWorkspaceEntryCommand("crm"),
             CancellationToken.None
         );
 
@@ -223,7 +223,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
     }
 
     [Fact]
-    public async Task ResetAdminWorkspaceEntry_ShouldReachPastGate_WhenCallerIsSuperAdmin()
+    public async Task ResetUserWorkspaceEntry_ShouldReachPastGate_WhenCallerIsSuperUser()
     {
         var wsId = Guid.NewGuid();
         var menuId = Guid.NewGuid();
@@ -237,8 +237,8 @@ public sealed class IdentityWorkspaceEntryRefusalTests
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([RoleWorkspaceEntryPolicy.Create(roleId, wsId, menuId, isEnforced: true)]);
 
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
-        var handler = new ResetAdminWorkspaceEntryCommandHandler(
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
+        var handler = new ResetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -248,7 +248,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         );
 
         var result = await handler.Handle(
-            new ResetAdminWorkspaceEntryCommand("crm"),
+            new ResetUserWorkspaceEntryCommand("crm"),
             CancellationToken.None
         );
 
@@ -281,8 +281,8 @@ public sealed class IdentityWorkspaceEntryRefusalTests
 
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
@@ -318,7 +318,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
         );
         var handler = new UpsertRoleWorkspaceEntriesCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -363,8 +363,8 @@ public sealed class IdentityWorkspaceEntryRefusalTests
 
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
@@ -395,7 +395,7 @@ public sealed class IdentityWorkspaceEntryRefusalTests
 
         var handler = new DeleteRoleWorkspaceEntryCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<IWorkspaceRepository>(),
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),

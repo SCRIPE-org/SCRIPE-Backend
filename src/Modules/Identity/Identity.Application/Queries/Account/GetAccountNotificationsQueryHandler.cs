@@ -48,12 +48,12 @@ public sealed class GetAccountNotificationsQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var prefs = (await _prefRepository.GetByUserIdAsync(adminId, ct)) ?? [];
+        var prefs = (await _prefRepository.GetByUserIdAsync(userId, ct)) ?? [];
         var (rawRecentItems, _) = await _notificationRepository.GetByUserIdAsync(
-            adminId,
+            userId,
             page: 1,
             pageSize: 15,
             isRead: null,
@@ -61,7 +61,7 @@ public sealed class GetAccountNotificationsQueryHandler
             ct: ct
         );
         var recentItems = rawRecentItems ?? [];
-        var unreadCount = await _notificationRepository.GetUnreadCountAsync(adminId, ct);
+        var unreadCount = await _notificationRepository.GetUnreadCountAsync(userId, ct);
 
         bool IsEnabled(NotificationCategory cat, NotificationChannel ch, bool defaultVal)
         {

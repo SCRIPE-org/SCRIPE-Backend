@@ -19,7 +19,7 @@ namespace Identity.Application.Tests.Auth;
 /// <summary>
 /// Regression tests proving both <see cref="VerifyCustomerAccount2FACommandHandler"/> and
 /// <see cref="Verify2FACommandHandler"/> enforce <see cref="IAuthOriginPolicyEvaluator"/> before
-/// password/TOTP verification: blocking <c>AdminPortal</c> for customer accounts and foreign
+/// password/TOTP verification: blocking <c>UserPortal</c> for customer accounts and foreign
 /// tenant origins for both principal families while allowing central auth and own-tenant origins.
 /// </summary>
 public sealed class TwoFactorOriginPolicyTests
@@ -180,10 +180,10 @@ public sealed class TwoFactorOriginPolicyTests
         bool expectForbidden
     )
     {
-        var adminId = Guid.NewGuid();
-        var admin = new User
+        var userId = Guid.NewGuid();
+        var operationalUser = new User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = TenantAId,
             Username = "op.a",
             Email = "op@cluba.test",
@@ -203,8 +203,8 @@ public sealed class TwoFactorOriginPolicyTests
 
         var repo = Substitute.For<IUserRepository>();
         repo.GetByIdentifierForLoginAsync("op.a", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
-        repo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+            .Returns(operationalUser);
+        repo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
@@ -216,7 +216,7 @@ public sealed class TwoFactorOriginPolicyTests
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),

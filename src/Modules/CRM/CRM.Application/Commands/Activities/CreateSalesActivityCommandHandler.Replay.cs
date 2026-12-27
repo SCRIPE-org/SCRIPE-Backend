@@ -147,8 +147,8 @@ public sealed partial class CreateSalesActivityCommandHandler
             OpportunityId: activity.OpportunityId.HasValue
                 ? _idEncryption.Encrypt(activity.OpportunityId.Value)
                 : null,
-            PartyId: activity.PartyId.HasValue
-                ? _idEncryption.Encrypt(activity.PartyId.Value)
+            CanonicalContactId: activity.CanonicalContactId.HasValue
+                ? _idEncryption.Encrypt(activity.CanonicalContactId.Value)
                 : null,
             ActivityKind: activity.ActivityKind,
             Summary: activity.Summary,

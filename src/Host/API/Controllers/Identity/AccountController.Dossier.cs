@@ -16,7 +16,7 @@ namespace API.Controllers;
 public sealed partial class AccountController
 {
     /// <summary>
-    /// Retrieves the current administrator's B2B profile dossier, club memberships, and custom fields.
+    /// Retrieves the current operator's B2B profile dossier, club memberships, and custom fields.
     /// </summary>
     [HttpGet("dossier")]
     [ProducesResponseType(typeof(AccountDossierDto), StatusCodes.Status200OK)]
@@ -24,7 +24,7 @@ public sealed partial class AccountController
         SendResult(new GetAccountDossierQuery(), ct);
 
     /// <summary>
-    /// Updates the current administrator's B2B dossier fields with optimistic concurrency protection.
+    /// Updates the current operator's B2B dossier fields with optimistic concurrency protection.
     /// </summary>
     [HttpPut("dossier")]
     [HttpPost("dossier/change-identity")]
@@ -34,7 +34,7 @@ public sealed partial class AccountController
         CancellationToken ct
     )
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var command = new UpdateAccountDossierCommand(
@@ -47,7 +47,7 @@ public sealed partial class AccountController
             request.StaffCode,
             request.ResolveOrganizationAffiliation(),
             request.ActiveBranchName,
-            request.AdminSettingsJson,
+            request.UserSettingsJson,
             request.CustomFields,
             request.Email,
             request.Username,
@@ -62,7 +62,7 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Uploads or replaces the current administrator's profile avatar image.
+    /// Uploads or replaces the current operator's profile avatar image.
     /// </summary>
     [HttpPost("dossier/avatar")]
     [Consumes("multipart/form-data")]
@@ -70,7 +70,7 @@ public sealed partial class AccountController
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> UploadAvatar(IFormFile image, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var id))
+        if (!TryGetUserId(out var id))
             return Unauthorized();
         if (image == null || image.Length == 0)
             return this.BadRequestError("No image file provided");
@@ -84,13 +84,13 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Removes the current administrator's profile avatar image.
+    /// Removes the current operator's profile avatar image.
     /// </summary>
     [HttpDelete("dossier/avatar")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> RemoveAvatar(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var id))
+        if (!TryGetUserId(out var id))
             return Unauthorized();
 
         var result = await _sender.Send(new RemoveUserAvatarCommand(id), ct);
@@ -104,7 +104,7 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Sends an email verification OTP to the current administrator's email address
+    /// Sends an email verification OTP to the current operator's email address
     /// or to a specified target email during identity-change verification.
     /// </summary>
     [HttpPost("dossier/send-verification")]
@@ -117,7 +117,7 @@ public sealed partial class AccountController
         CancellationToken ct = default
     )
     {
-        if (!TryGetAdminId(out var adminId))
+        if (!TryGetUserId(out var userId))
             return Task.FromResult<IActionResult>(Unauthorized());
 
         var targetEmail = string.IsNullOrWhiteSpace(request?.TargetEmail)
@@ -125,7 +125,7 @@ public sealed partial class AccountController
             : request.TargetEmail;
 
         return SendIdempotentResult(
-            new SendAccountDossierVerificationCommand(adminId, targetEmail, request?.Mode),
+            new SendAccountDossierVerificationCommand(userId, targetEmail, request?.Mode),
             ct
         );
     }
@@ -159,7 +159,7 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Marks the administrator account unavailable for operations and revokes all active sessions.
+    /// Marks the operator account unavailable for operations and revokes all active sessions.
     /// </summary>
     [HttpPost("dossier/deactivate")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
@@ -167,7 +167,7 @@ public sealed partial class AccountController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DeactivateAccount(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(new DeactivateAccountCommand(userId), ct);

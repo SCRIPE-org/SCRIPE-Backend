@@ -28,7 +28,7 @@ public sealed class BranchAndDepartmentBatchReaderTests
         dbUser.TenantId.Returns(tenantId);
         dbUser.EffectiveTenantId.Returns(tenantId);
         dbUser.IsAuthenticated.Returns(true);
-        dbUser.IsSuperAdmin.Returns(true);
+        dbUser.IsSuperUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<TestOrgCoreDbContext>()
             .UseInMemoryDatabase($"orgcore-batch-{Guid.NewGuid():N}")

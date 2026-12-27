@@ -28,7 +28,7 @@ public record ThemeMarketplaceFilter
 
     /// <summary>
     /// Tenant's edition tier level (int). Used for EditionGated theme filtering.
-    /// Null = show all themes (no tier-based filtering, e.g. system admin).
+    /// Null = show all themes (no tier-based filtering, e.g. system user).
     /// </summary>
     public int? TenantTierLevel { get; init; }
 

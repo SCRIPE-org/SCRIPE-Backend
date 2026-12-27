@@ -26,7 +26,7 @@ public sealed class ManualEmailSettings
 }
 
 /// <summary>
-/// Send a manual email from the admin panel (deferred by a configurable delay for cancellation).
+/// Send a manual email from the user panel (deferred by a configurable delay for cancellation).
 /// </summary>
 public sealed record SendManualEmailCommand(
     string RecipientType,
@@ -269,7 +269,7 @@ public sealed class SendManualEmailCommandHandler
         await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Manual email queued: Id={Id}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",
+            "Manual email queued: Id={Id}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={UserId}",
             logEntry.Id,
             scheduledAt,
             normalizedAttachments?.Count ?? 0,

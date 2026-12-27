@@ -12,7 +12,7 @@ using Venue.Infrastructure.Persistence.Seeding;
 namespace Venue.Application.Tests.Persistence;
 
 /// <summary>
-/// Verifies relational SQLite idempotency and party-linkage integrity for the SCRIPE Demo Arena
+/// Verifies relational SQLite idempotency and contact-linkage integrity for the SCRIPE Demo Arena
 /// inside <see cref="VenueDevDataSeeder"/>.
 /// </summary>
 public sealed class ScripeInternalVenueDevDataSeederTests
@@ -20,11 +20,11 @@ public sealed class ScripeInternalVenueDevDataSeederTests
     /// <summary>
     /// Ensures double execution of <see cref="VenueDevDataSeeder.SeedDevAsync"/> seeds the
     /// SCRIPE Demo Arena facility, schedulable resources, and reservations linked strictly to real
-    /// SCRIPE demo party IDs without expanded-reservation leakage or duplicate rows.
+    /// SCRIPE demo contact IDs without expanded-reservation leakage or duplicate rows.
     /// </summary>
     /// <returns>A task representing the asynchronous Venue development seeding verification.</returns>
     [Fact]
-    public async Task SeedDevAsync_SeedsScripeDemoArenaIdempotently_UsingRealScripeDemoParties()
+    public async Task SeedDevAsync_SeedsScripeDemoArenaIdempotently_UsingRealScripeDemoContacts()
     {
         var scripeId = Guid.NewGuid();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -83,20 +83,20 @@ public sealed class ScripeInternalVenueDevDataSeederTests
         reservations.Should().HaveCount(7);
         reservations.Should().OnlyContain(r => r.ReservationNumber.StartsWith("RES-SCRIPE-"));
 
-        HashSet<Guid> allowedScripePartyIds =
+        HashSet<Guid> allowedScripeContactIds =
         [
             DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId),
             DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId),
-            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoCoachPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoDirectorContactId(scripeId),
+            DevSeedConstants.GetScripeDemoOpsLeadContactId(scripeId),
+            DevSeedConstants.GetScripeDemoCoachContactId(scripeId),
         ];
 
         foreach (var reservation in reservations)
         {
-            allowedScripePartyIds.Should().Contain(reservation.CustomerPartyId);
-            allowedScripePartyIds.Should().Contain(reservation.BookerPartyId);
-            allowedScripePartyIds.Should().Contain(reservation.PayerPartyId);
+            allowedScripeContactIds.Should().Contain(reservation.CustomerContactId);
+            allowedScripeContactIds.Should().Contain(reservation.BookerContactId);
+            allowedScripeContactIds.Should().Contain(reservation.PayerContactId);
         }
 
         reservations

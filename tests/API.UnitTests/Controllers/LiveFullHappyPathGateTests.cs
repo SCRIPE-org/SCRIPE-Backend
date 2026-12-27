@@ -98,9 +98,9 @@ public sealed class LiveFullHappyPathGateTests
         var resourceId = Guid.NewGuid();
         var reservationId = Guid.NewGuid();
         var accessId = Guid.NewGuid();
-        var customerPartyId = Guid.NewGuid();
-        var bookerPartyId = customerPartyId;
-        var payerPartyId = customerPartyId;
+        var customerContactId = Guid.NewGuid();
+        var bookerContactId = customerContactId;
+        var payerContactId = customerContactId;
         var bucketId = Guid.NewGuid();
 
         var reservationNumber = $"RES-GATE-{RandomNumberGenerator.GetInt32(10000, 99999)}";
@@ -312,12 +312,12 @@ public sealed class LiveFullHappyPathGateTests
                 INSERT INTO reservations (
                     id, tenant_id, reservation_number, status, resource_id,
                     requested_start_utc, requested_end_utc, quantity,
-                    customer_party_id, booker_party_id, payer_party_id,
+                    customer_contact_id, booker_contact_id, payer_contact_id,
                     is_deleted, is_active, created_at
                 ) VALUES (
                     @id, @tid, @num, 4, @rid,
                     @start, @end, 1,
-                    @cparty, @bparty, @pparty,
+                    @ccontact, @bcontact, @pcontact,
                     FALSE, TRUE, @now
                 );",
                     conn
@@ -330,9 +330,9 @@ public sealed class LiveFullHappyPathGateTests
                 reservCmd.Parameters.AddWithValue("rid", resourceId);
                 reservCmd.Parameters.AddWithValue("start", startUtc);
                 reservCmd.Parameters.AddWithValue("end", endUtc);
-                reservCmd.Parameters.AddWithValue("cparty", customerPartyId);
-                reservCmd.Parameters.AddWithValue("bparty", bookerPartyId);
-                reservCmd.Parameters.AddWithValue("pparty", payerPartyId);
+                reservCmd.Parameters.AddWithValue("ccontact", customerContactId);
+                reservCmd.Parameters.AddWithValue("bcontact", bookerContactId);
+                reservCmd.Parameters.AddWithValue("pcontact", payerContactId);
                 reservCmd.Parameters.AddWithValue("now", nowUtc);
                 await reservCmd.ExecuteNonQueryAsync();
             }
@@ -439,7 +439,7 @@ public sealed class LiveFullHappyPathGateTests
             bookingJson.GetProperty("canCancel").GetBoolean().Should().BeTrue();
 
             // Strict sanitization assertions (A1.16):
-            // Verify NO Party IDs, Tenant IDs, staff notes, internal pricing details, or internal audit metadata leak
+            // Verify NO Contact IDs, Tenant IDs, staff notes, internal pricing details, or internal audit metadata leak
             var rawJsonString = bookingJson.GetRawText();
             rawJsonString
                 .Should()
@@ -447,15 +447,15 @@ public sealed class LiveFullHappyPathGateTests
             rawJsonString
                 .Should()
                 .NotContain(
-                    customerPartyId.ToString(),
-                    "Customer Party ID must NEVER leak to guest"
+                    customerContactId.ToString(),
+                    "Customer Contact ID must NEVER leak to guest"
                 );
             rawJsonString
                 .Should()
-                .NotContain(bookerPartyId.ToString(), "Booker Party ID must NEVER leak to guest");
+                .NotContain(bookerContactId.ToString(), "Booker Contact ID must NEVER leak to guest");
             rawJsonString
                 .Should()
-                .NotContain(payerPartyId.ToString(), "Payer Party ID must NEVER leak to guest");
+                .NotContain(payerContactId.ToString(), "Payer Contact ID must NEVER leak to guest");
             rawJsonString.ToLowerInvariant().Should().NotContain("staffnote");
             rawJsonString.ToLowerInvariant().Should().NotContain("internalmargin");
             rawJsonString.ToLowerInvariant().Should().NotContain("costprice");

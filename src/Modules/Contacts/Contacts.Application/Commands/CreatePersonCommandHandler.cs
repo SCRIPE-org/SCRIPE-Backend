@@ -13,41 +13,41 @@ namespace Contacts.Application.Commands;
 /// <summary>Atomically creates a tenant-owned Contact, Person profile, and idempotency receipt.</summary>
 public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCommand, Result<Guid>>
 {
-    private readonly IContactRepository _parties;
+    private readonly IContactRepository _contacts;
     private readonly IPersonProfileRepository _people;
     private readonly IPersonProfileCreateReceiptRepository _receipts;
-    private readonly IContactTenantUsageStore _partyUsage;
+    private readonly IContactTenantUsageStore _contactUsage;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly ILocalizer _localizer;
-    private readonly IUserReader? _adminReader;
+    private readonly IUserReader? _userReader;
     private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreatePersonCommandHandler(
-        IContactRepository parties,
+        IContactRepository contacts,
         IPersonProfileRepository people,
         IPersonProfileCreateReceiptRepository receipts,
-        IContactTenantUsageStore partyUsage,
+        IContactTenantUsageStore contactUsage,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         ILocalizer localizer,
-        IUserReader? adminReader = null,
+        IUserReader? userReader = null,
         ICustomerAccountReader? customerAccountReader = null,
         IQuotaCounterService? quotaCounterService = null
     )
     {
-        _parties = parties;
+        _contacts = contacts;
         _people = people;
         _receipts = receipts;
-        _partyUsage = partyUsage;
+        _contactUsage = contactUsage;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
         _localizer = localizer;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _quotaCounterService = quotaCounterService;
     }
@@ -74,19 +74,9 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             }
         }
 
-        var linkedAdminError = await ValidateLinkedAdminAsync(
-            tenantId.Value,
-            request.LinkedUserId,
-            ct
-        );
-        if (linkedAdminError is not null)
-        {
-            return linkedAdminError;
-        }
-
         var linkedUserError = await ValidateLinkedUserAsync(
             tenantId.Value,
-            request.LinkedCustomerAccountId,
+            request.LinkedUserId,
             ct
         );
         if (linkedUserError is not null)
@@ -94,21 +84,31 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             return linkedUserError;
         }
 
-        var maxParties = await _featureChecker.GetLimitAsync(
+        var linkedCustomerAccountError = await ValidateLinkedCustomerAccountAsync(
+            tenantId.Value,
+            request.LinkedCustomerAccountId,
+            ct
+        );
+        if (linkedCustomerAccountError is not null)
+        {
+            return linkedCustomerAccountError;
+        }
+
+        var maxContacts = await _featureChecker.GetLimitAsync(
             tenantId.Value,
             "Contacts.Contacts.MaxPerTenant",
             ct
         );
-        if (!await _partyUsage.TryReserveAsync(tenantId.Value, maxParties, ct))
+        if (!await _contactUsage.TryReserveAsync(tenantId.Value, maxContacts, ct))
         {
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                $"Maximum party profiles limit reached ({maxParties})."
+                $"Maximum contact profiles limit reached ({maxContacts})."
             );
         }
 
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId.Value,
@@ -130,7 +130,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             DateOfBirth = NormalizeUtc(request.DateOfBirth),
             IsMinor = request.IsMinor,
         };
-        await _parties.AddAsync(party, ct);
+        await _contacts.AddAsync(contact, ct);
         await _people.AddAsync(person, ct);
         if (request.KeyHash is not null)
         {
@@ -198,7 +198,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                "The maximum party profiles limit was reached by a concurrent create."
+                "The maximum contact profiles limit was reached by a concurrent create."
             );
         }
 
@@ -226,28 +226,6 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private async Task<Error?> ValidateLinkedAdminAsync(
-        Guid tenantId,
-        Guid? adminId,
-        CancellationToken ct
-    )
-    {
-        if (!adminId.HasValue)
-        {
-            return null;
-        }
-
-        if (_adminReader is null)
-        {
-            return Error.Problem("Linked User references are unavailable.");
-        }
-
-        var result = await _adminReader.GetByIdAsync(tenantId, adminId.Value, ct);
-        return result.IsSuccess
-            ? null
-            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("admin"));
-    }
-
     private async Task<Error?> ValidateLinkedUserAsync(
         Guid tenantId,
         Guid? userId,
@@ -259,12 +237,34 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             return null;
         }
 
+        if (_userReader is null)
+        {
+            return Error.Problem("Linked User references are unavailable.");
+        }
+
+        var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
+        return result.IsSuccess
+            ? null
+            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("user"));
+    }
+
+    private async Task<Error?> ValidateLinkedCustomerAccountAsync(
+        Guid tenantId,
+        Guid? customerAccountId,
+        CancellationToken ct
+    )
+    {
+        if (!customerAccountId.HasValue)
+        {
+            return null;
+        }
+
         if (_customerAccountReader is null)
         {
             return Error.Problem("Linked Customer Account references are unavailable.");
         }
 
-        var result = await _customerAccountReader.GetByIdAsync(tenantId, userId.Value, ct);
+        var result = await _customerAccountReader.GetByIdAsync(tenantId, customerAccountId.Value, ct);
         return result.IsSuccess
             ? null
             : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("customerAccount"));

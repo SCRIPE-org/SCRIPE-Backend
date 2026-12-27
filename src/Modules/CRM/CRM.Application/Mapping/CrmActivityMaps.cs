@@ -54,8 +54,8 @@ public static partial class CrmActivityMaps
             OpportunityId = activity.OpportunityId.HasValue
                 ? idEncryption.Encrypt(activity.OpportunityId.Value)
                 : null,
-            PartyId = activity.PartyId.HasValue
-                ? idEncryption.Encrypt(activity.PartyId.Value)
+            CanonicalContactId = activity.CanonicalContactId.HasValue
+                ? idEncryption.Encrypt(activity.CanonicalContactId.Value)
                 : null,
             ActivityKind = activity.ActivityKind.ToString(),
             Summary = activity.Summary,

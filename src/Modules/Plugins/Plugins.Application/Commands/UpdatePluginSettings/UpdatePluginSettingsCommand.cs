@@ -28,7 +28,7 @@ public sealed record UpdatePluginSettingsCommand(
     /// and <see cref="Plugins.Application.Commands.UpgradePlugin.UpgradePluginCommand"/> (all
     /// three surface through <c>PluginCatalogController</c>, which carries no <c>[Resource]</c>
     /// override). Restriction candidate: <see cref="SettingsJson"/> -- commonly holds a
-    /// tenant-admin's own third-party API keys for the installed plugin, a high-value target
+    /// tenant-user's own third-party API keys for the installed plugin, a high-value target
     /// despite being a single opaque field.
     /// </summary>
     public string RestrictableResource => "plugincatalog";

@@ -1,7 +1,7 @@
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Outcome of finishing an admin login whose primary factor was external (OIDC, OAuth2, SAML, ...).
+/// Outcome of finishing a user login whose primary factor was external (OIDC, OAuth2, SAML, ...).
 /// Either a full session (<see cref="AccessToken"/> + <see cref="RefreshToken"/>) or a pending second factor
 /// (<see cref="Requires2FA"/> + <see cref="TwoFactorPendingToken"/>, never both).
 /// </summary>

@@ -36,7 +36,7 @@ public class CompensationTests
     public CompensationTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.HasPermission("compensation.view").Returns(true);
         _currentUser.HasPermission("compensation.manage").Returns(true);
         _scopeResolver
@@ -391,7 +391,7 @@ public class CompensationTests
         // User has NO salary viewing permissions
         var restrictedUser = Substitute.For<ICurrentUser>();
         restrictedUser.TenantId.Returns(_tenantId);
-        restrictedUser.IsSuperAdmin.Returns(false);
+        restrictedUser.IsSuperUser.Returns(false);
         restrictedUser.HasPermission("compensation.view").Returns(false);
         restrictedUser.HasPermission("employment-contracts.view-salary").Returns(false);
 

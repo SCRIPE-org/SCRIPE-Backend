@@ -20,7 +20,7 @@ public sealed record MoveLeadStageCommand(
     [property: RestrictableFieldDictionary]
         IReadOnlyDictionary<string, string>? CustomFields = null,
     string? IdempotencyKey = null,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     decimal? EstimatedValue = null,
     [property: RestrictableFieldAlias("CurrencyCode")] string? Currency = null,

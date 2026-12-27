@@ -5,7 +5,7 @@ namespace Marketplace.Application;
 /// <summary>
 /// Registers Marketplace's entity types. Ships its own catalog per the pattern
 /// CoreEntityTypeCatalog.cs documents for modules beyond the foundational three
-/// (OrganizationCore/PartyKernel/Hrms).
+/// (OrganizationCore/Contacts/Hrms).
 /// </summary>
 public sealed class MarketplaceEntityTypeCatalog : IEntityTypeCatalog
 {

@@ -14,21 +14,21 @@ namespace Contacts.Application.Commands;
 /// <summary>Updates a canonical Person identity without reassigning its tenant or Contact link.</summary>
 public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCommand, Result>
 {
-    private readonly IContactRepository _parties;
+    private readonly IContactRepository _contacts;
     private readonly IPersonProfileRepository _people;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _localizer;
 
     public UpdatePersonCommandHandler(
-        IContactRepository parties,
+        IContactRepository contacts,
         IPersonProfileRepository people,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
-        _parties = parties;
+        _contacts = contacts;
         _people = people;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -47,17 +47,17 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _localizer["entity.invalidId", new { entity = _localizer.Entity("party") }]
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("contact") }]
             );
         }
 
-        var party = await _parties.GetByIdAsync(request.ContactId, ct);
-        if (party is null || party.IsDeleted || party.TenantId != tenantId)
+        var contact = await _contacts.GetByIdAsync(request.ContactId, ct);
+        if (contact is null || contact.IsDeleted || contact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contact"));
         }
 
-        if (party.Type != ContactType.Person)
+        if (contact.Type != ContactType.Person)
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -76,7 +76,7 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
             );
         }
 
-        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        if (!MatchesCurrentVersion(contact.RowVersion, request.RowVersion))
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
@@ -84,15 +84,15 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
             );
         }
 
-        var person = await _people.GetByContactIdForUpdateAsync(party.Id, ct);
+        var person = await _people.GetByContactIdForUpdateAsync(contact.Id, ct);
         if (
             person is null
             || person.IsDeleted
             || person.TenantId != tenantId
-            || person.ContactId != party.Id
+            || person.ContactId != contact.Id
         )
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contactProfile"));
         }
 
         var previousFullName = person.FullName;
@@ -113,17 +113,17 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         // keep it aligned with the canonical FullName after a rename.
         if (!string.IsNullOrWhiteSpace(request.DisplayName))
         {
-            party.DisplayName = request.DisplayName;
+            contact.DisplayName = request.DisplayName;
         }
         else if (
-            string.IsNullOrWhiteSpace(party.DisplayName)
-            || string.Equals(party.DisplayName, previousFullName, StringComparison.Ordinal)
+            string.IsNullOrWhiteSpace(contact.DisplayName)
+            || string.Equals(contact.DisplayName, previousFullName, StringComparison.Ordinal)
         )
         {
-            party.DisplayName = request.FullName;
+            contact.DisplayName = request.FullName;
         }
 
-        party.AdvanceRowVersion();
+        contact.AdvanceRowVersion();
         var outcome = await _unitOfWork.SaveContactUpdateChangesAsync(ct);
         return outcome == ContactUpdateSaveOutcome.Saved
             ? Result.Success()

@@ -14,12 +14,12 @@ public sealed partial class EssentialCatalogDiffService
     {
         if (
             _currentUser is { IsAuthenticated: true }
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && _currentUser.ClaimTenantId.HasValue
         )
         {
             throw new UnauthorizedAccessException(
-                "Essential catalog drift inspection is restricted to platform administrators and CLI startup."
+                "Essential catalog drift inspection is restricted to platform operators and CLI startup."
             );
         }
 
@@ -60,7 +60,7 @@ public sealed partial class EssentialCatalogDiffService
             .AsNoTracking()
             .Where(r => !r.IsDeleted)
             .ToListAsync(ct);
-        var saRole = roles.FirstOrDefault(r => r.Code == "SYSTEM_SUPER_ADMIN");
+        var saRole = roles.FirstOrDefault(r => r.Code == "SYSTEM_SUPER_USER");
         var internalTenant = await _identityDb
             .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
@@ -70,7 +70,7 @@ public sealed partial class EssentialCatalogDiffService
             ? null
             : roles.FirstOrDefault(r =>
                 r.TenantId == internalTenant.Id
-                && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+                && r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode
             );
 
         var missing = new List<CatalogDriftEntry>();
@@ -85,12 +85,12 @@ public sealed partial class EssentialCatalogDiffService
         {
             missing.Add(
                 new CatalogDriftEntry(
-                    "role:SYSTEM_SUPER_ADMIN",
+                    "role:SYSTEM_SUPER_USER",
                     "missing",
-                    "Platform super admin role missing"
+                    "Platform super user role missing"
                 )
             );
-            issues.Add("SYSTEM_SUPER_ADMIN role missing");
+            issues.Add("SYSTEM_SUPER_USER role missing");
         }
         else
         {
@@ -99,17 +99,17 @@ public sealed partial class EssentialCatalogDiffService
             foreach (var c in allExpectedCodes.Where(c => !grantedCodes.Contains(c)))
                 missing.Add(
                     new CatalogDriftEntry(
-                        $"SYSTEM_SUPER_ADMIN:{c}",
+                        $"SYSTEM_SUPER_USER:{c}",
                         "missing",
-                        "Missing grant on SYSTEM_SUPER_ADMIN"
+                        "Missing grant on SYSTEM_SUPER_USER"
                     )
                 );
             foreach (var c in grantedCodes.Where(c => !allExpectedCodes.Contains(c)))
                 orphaned.Add(
                     new CatalogDriftEntry(
-                        $"SYSTEM_SUPER_ADMIN:{c}",
+                        $"SYSTEM_SUPER_USER:{c}",
                         "orphaned",
-                        "Stale grant on SYSTEM_SUPER_ADMIN"
+                        "Stale grant on SYSTEM_SUPER_USER"
                     )
                 );
         }
@@ -169,7 +169,7 @@ public sealed partial class EssentialCatalogDiffService
         {
             missing.Add(
                 new CatalogDriftEntry(
-                    $"role:{InternalTenantConstants.ScripeTenantSuperAdminRoleCode}",
+                    $"role:{InternalTenantConstants.ScripeTenantSuperUserRoleCode}",
                     "missing",
                     "T_SCRIPE_SA role missing"
                 )
@@ -206,7 +206,7 @@ public sealed partial class EssentialCatalogDiffService
                 .FirstOrDefaultAsync(s => s.TenantId == internalTenant.Id && !s.IsDeleted, ct);
         var hasUnlimitedSettings =
             settings is not null
-            && settings.MaxAdmins == -1
+            && settings.MaxUsers == -1
             && settings.MaxRoles == -1
             && settings.MaxSubTenants == -1;
         if (internalTenant is not null && !hasUnlimitedSettings)
@@ -246,13 +246,13 @@ public sealed partial class EssentialCatalogDiffService
             HasInternalEditionName: internalTenant?.EditionName
                 == InternalTenantConstants.ScripeInternalEditionName,
             HasUnlimitedSettings: hasUnlimitedSettings,
-            HasSuperAdminRole: internalRole is not null,
+            HasSuperUserRole: internalRole is not null,
             InternalRolePermissionCount: internalRolePermCount,
             InternalTenantPermissionCount: internalTenantPermCount,
             ExpectedEligiblePermissionCount: internalEligibleCodes.Count,
             HasActiveLifetimeInternalSubscription: hasActiveLifetimeSub,
-            SystemSuperAdminPermissionCount: saCount,
-            ExpectedSystemSuperAdminPermissionCount: allExpectedCodes.Count,
+            SystemSuperUserPermissionCount: saCount,
+            ExpectedSystemSuperUserPermissionCount: allExpectedCodes.Count,
             Issues: issues
         );
 

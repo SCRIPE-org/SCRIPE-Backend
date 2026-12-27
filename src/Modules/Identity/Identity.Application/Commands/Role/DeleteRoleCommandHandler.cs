@@ -12,17 +12,17 @@ namespace Identity.Application.Commands.Role;
 
 /// <summary>
 /// Handler for DeleteRoleCommand
-/// Supports admin transfer to fallback role before deletion inside a single transaction.
+/// Supports user transfer to fallback role before deletion inside a single transaction.
 /// </summary>
 public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -34,12 +34,12 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     /// </summary>
     public DeleteRoleCommandHandler(
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ITenantQuotaService quotaService,
         ILocalizer localizer,
         ICurrentUser currentUser,
@@ -48,7 +48,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
     )
     {
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -91,7 +91,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             return Error.Validation(ErrorCodes.RoleSystemProtected, _l["role.cannotDeleteSystem"]);
         }
 
-        // Guardian validation: block deletion of protected roles (super admin, default)
+        // Guardian validation: block deletion of protected roles (super user, default)
         var guardianResult = await _guardianService.ValidateRoleDeletion(id, ct);
         if (guardianResult.IsFailure)
         {
@@ -116,11 +116,11 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
         }
 
-        if (!AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        if (!AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser))
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             );
@@ -134,17 +134,17 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
         }
 
-        // Check if role has admins
+        // Check if role has users
         Guid? fallbackId = null;
-        var adminCount = await _roleRepository.CountAdminsWithRoleAsync(id, ct);
-        if (adminCount > 0)
+        var userCount = await _roleRepository.CountUsersWithRoleAsync(id, ct);
+        if (userCount > 0)
         {
             if (string.IsNullOrEmpty(request.FallbackRoleId))
             {
-                // Return warning with admin count
+                // Return warning with user count
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["role.cannotDeleteWithAdmins", new { count = adminCount }]
+                    _l["role.cannotDeleteWithUsers", new { count = userCount }]
                 );
             }
 
@@ -176,7 +176,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
 
             if (
-                !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 && !AccountScopePolicyHelper.HasPermissionForTenant(
                     _currentUser,
                     "users.assign_roles",
@@ -188,8 +188,8 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
 
             if (
-                fallbackRole.Code == "SYSTEM_SUPER_ADMIN"
-                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                fallbackRole.Code == "SYSTEM_SUPER_USER"
+                && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             )
             {
                 return AccountScopePolicyHelper.Forbidden(
@@ -201,7 +201,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
 
             var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 [fallbackRole],
                 _l,
@@ -213,13 +213,13 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             }
         }
 
-        // Execute admin transfer and role deletion inside one transaction so failures roll back cleanly.
+        // Execute user transfer and role deletion inside one transaction so failures roll back cleanly.
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
             async cancellationToken =>
             {
                 if (fallbackId.HasValue)
                 {
-                    await _adminRepository.TransferAdminsFromRoleToRoleAsync(
+                    await _userRepository.TransferUsersFromRoleToRoleAsync(
                         id,
                         fallbackId.Value,
                         cancellationToken
@@ -235,7 +235,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         if (txResult.IsFailure)
             return txResult;
 
-        // Invalidate cache for all admins who had this role
+        // Invalidate cache for all users who had this role
         _permissionCache.InvalidateByRole(id);
         await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
             _navCacheStampService,

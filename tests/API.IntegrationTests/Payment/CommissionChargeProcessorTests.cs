@@ -225,7 +225,7 @@ public sealed class CommissionChargeProcessorTests : BaseIntegrationTest
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    UserSubscriptionId = Guid.NewGuid(),
+                    CustomerAccountSubscriptionId = Guid.NewGuid(),
                     CommissionInvoiceId = invoiceId,
                     Gateway = PaymentGatewayType.Paymob,
                     GatewayTransactionId = "user-payment-1",

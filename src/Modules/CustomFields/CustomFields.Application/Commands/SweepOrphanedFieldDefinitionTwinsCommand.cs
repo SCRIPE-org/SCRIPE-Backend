@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Wave 1 Step 1.5 Part A (D28). One-shot, idempotent, SuperAdmin-only sweep
+/// Wave 1 Step 1.5 Part A (D28). One-shot, idempotent, SuperUser-only sweep
 /// for the narrow window where a CustomField was soft-deleted BEFORE Step
 /// 1.4's delete-twin dual-write shipped: its FieldDefinition twin was left
 /// live even though the source is gone. Finds every soft-deleted CustomField

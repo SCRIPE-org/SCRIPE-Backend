@@ -71,7 +71,7 @@ public sealed class GetEmployeePayrollBreakdownQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }

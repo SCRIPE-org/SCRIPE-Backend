@@ -28,7 +28,7 @@ public sealed class BearerLogoutRevocationSecurityTests
     private static ClaimsPrincipal BuildPrincipal(
         Guid id,
         string principalType,
-        string adminFlag,
+        string userFlag,
         string jti
     ) =>
         new(
@@ -36,7 +36,7 @@ public sealed class BearerLogoutRevocationSecurityTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, id.ToString("D")),
                     new Claim(AccountPrincipalTypes.ClaimName, principalType),
-                    new Claim("admin", adminFlag),
+                    new Claim("operational_user", userFlag),
                     new Claim(JwtRegisteredClaimNames.Jti, jti),
                 ],
                 "Bearer"

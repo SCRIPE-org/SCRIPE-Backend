@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.User;
 /// Returns recent security-relevant events (login, password change, 2FA, session revocation).
 /// </summary>
 public sealed record GetCurrentPrincipalSecurityLogQuery(
-    Guid AdminId,
+    Guid UserId,
     int PageSize = 50,
     int Page = 1
 ) : IQuery<Result<IReadOnlyList<SecurityLogEntry>>>;

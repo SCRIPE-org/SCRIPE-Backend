@@ -154,7 +154,7 @@ public sealed class QrLoginController : ControllerBase
 
             if (relayAuthenticated)
             {
-                // QR approval is restricted to an authenticated admin session.
+                // QR approval is restricted to an authenticated user session.
                 if (
                     status.Status != "approved"
                     || string.IsNullOrWhiteSpace(status.AccessToken)
@@ -252,7 +252,7 @@ public sealed class QrLoginController : ControllerBase
     /// receives its own tokens on its next status poll (nothing is stored on the session).
     /// </summary>
     [HttpPost("approve")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(QrApprovalConfirmation), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -279,7 +279,7 @@ public sealed class QrLoginController : ControllerBase
     /// Reject a QR login session.
     /// </summary>
     [HttpPost("reject")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

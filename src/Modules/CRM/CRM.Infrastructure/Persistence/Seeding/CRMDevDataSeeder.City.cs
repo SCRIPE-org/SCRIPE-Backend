@@ -19,7 +19,7 @@ public partial class CRMDevDataSeeder
     )
     {
         var tenantId = DevSeedConstants.CityTenantId;
-        var adminUserId = DevSeedConstants.CitySuperAdminId;
+        var userId = DevSeedConstants.CitySuperUserId;
         var utcNow = DateTime.UtcNow;
 
         var pipeline = await context
@@ -34,42 +34,42 @@ public partial class CRMDevDataSeeder
         var discoveryStage = stagesByKey["default.discovery"];
         var negotiationStage = stagesByKey["default.negotiation"];
 
-        // 1. Commercial Account & Contact (PartyKernel Projections)
+        // 1. Commercial Account & Contact (Contacts Projections)
         var account1Id = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             1
         );
         if (
             !await context
-                .AccountPartyRefs.IgnoreQueryFilters()
+                .AccountContactRefs.IgnoreQueryFilters()
                 .AnyAsync(a => a.Id == account1Id, ct)
         )
         {
-            var account1 = new CrmAccountPartyRef
+            var account1 = new CrmAccountContactRef
             {
                 Id = account1Id,
                 TenantId = tenantId,
-                PartyId = DevSeedConstants.VendorProSportPartyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CanonicalContactId = DevSeedConstants.VendorProSportContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                 CommercialTierCode = "Pro",
                 PreferredCurrencyCode = "SAR",
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CommercialNotes =
                     "Equipment and performance gear supplier for City FC senior squad and academy.",
                 CreatedAt = utcNow.AddMonths(-2),
                 ModifiedAt = utcNow.AddMonths(-1),
             };
-            await context.AccountPartyRefs.AddAsync(account1, ct);
+            await context.AccountContactRefs.AddAsync(account1, ct);
 
-            await context.PartyCorrelations.AddAsync(
-                new CrmPartyOperationCorrelation
+            await context.ContactCorrelations.AddAsync(
+                new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    CrmEntityType = "AccountPartyRef",
+                    CrmEntityType = "AccountContactRef",
                     CrmEntityId = account1Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     CorrelationKind = "DirectLink",
                     CorrelatedAtUtc = utcNow.AddMonths(-2),
                     CreatedAt = utcNow.AddMonths(-2),
@@ -81,39 +81,39 @@ public partial class CRMDevDataSeeder
 
         var contact1Id = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmContactPartyRef",
+            "CrmPersonContactRef",
             1
         );
         if (
             !await context
-                .ContactPartyRefs.IgnoreQueryFilters()
+                .PersonContactRefs.IgnoreQueryFilters()
                 .AnyAsync(c => c.Id == contact1Id, ct)
         )
         {
-            var contact1 = new CrmContactPartyRef
+            var contact1 = new CrmPersonContactRef
             {
                 Id = contact1Id,
                 TenantId = tenantId,
-                PersonPartyId = DevSeedConstants.CoachTarekContactId,
+                PersonContactId = DevSeedConstants.CoachTarekContactId,
                 PrimaryAccountId = account1Id,
                 JobTitleSnapshot = "Technical Director",
                 DepartmentName = "Academy Operations",
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CommercialNotes =
                     "Oversees training technology and academy licensing negotiations.",
                 CreatedAt = utcNow.AddMonths(-2),
                 ModifiedAt = utcNow.AddMonths(-1),
             };
-            await context.ContactPartyRefs.AddAsync(contact1, ct);
+            await context.PersonContactRefs.AddAsync(contact1, ct);
 
-            await context.PartyCorrelations.AddAsync(
-                new CrmPartyOperationCorrelation
+            await context.ContactCorrelations.AddAsync(
+                new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    CrmEntityType = "ContactPartyRef",
+                    CrmEntityType = "PersonContactRef",
                     CrmEntityId = contact1Id,
-                    PartyId = DevSeedConstants.CoachTarekContactId,
+                    CanonicalContactId = DevSeedConstants.CoachTarekContactId,
                     CorrelationKind = "DirectLink",
                     CorrelatedAtUtc = utcNow.AddMonths(-2),
                     CreatedAt = utcNow.AddMonths(-2),
@@ -144,7 +144,7 @@ public partial class CRMDevDataSeeder
                     Source = "Pitch Day",
                     Notes = "Interested in integrating tracking vests with academy match analysis.",
                     Status = LeadStatus.Working,
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-5),
                     ModifiedAt = utcNow.AddDays(-2),
                 },
@@ -171,11 +171,11 @@ public partial class CRMDevDataSeeder
                 Source = "Inbound Web",
                 Notes = "Exclusive hydration partner for youth regional showcase tournaments.",
                 Status = LeadStatus.Qualified,
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-10),
                 ModifiedAt = utcNow.AddDays(-3),
             };
-            lead2.Qualify(adminUserId, "Confirmed marketing budget and tournament alignment.");
+            lead2.Qualify(userId, "Confirmed marketing budget and tournament alignment.");
             await context.Leads.AddAsync(lead2, ct);
         }
 
@@ -199,7 +199,7 @@ public partial class CRMDevDataSeeder
                     Source = "Referral",
                     Notes = "Inquiry for 150 students summer intensive football camp.",
                     Status = LeadStatus.New,
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-1),
                     ModifiedAt = utcNow.AddDays(-1),
                 },
@@ -227,7 +227,7 @@ public partial class CRMDevDataSeeder
                 EstimatedAmount = 65000m,
                 CurrencyCode = "SAR",
                 TargetCloseDate = utcNow.AddMonths(1),
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-3),
                 ModifiedAt = utcNow.AddDays(-3),
             };
@@ -242,7 +242,7 @@ public partial class CRMDevDataSeeder
                 Id = opp2Id,
                 TenantId = tenantId,
                 AccountId = account1Id,
-                PartyId = DevSeedConstants.VendorProSportPartyId,
+                CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                 Title = "ProSport Annual Training Kit Expansion",
                 DealKind = DealKind.Expansion,
                 PipelineId = pipeline.Id,
@@ -255,7 +255,7 @@ public partial class CRMDevDataSeeder
                 EstimatedAmount = 140000m,
                 CurrencyCode = "SAR",
                 TargetCloseDate = utcNow.AddDays(14),
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-20),
                 ModifiedAt = utcNow.AddDays(-2),
             };
@@ -273,14 +273,14 @@ public partial class CRMDevDataSeeder
                     TenantId = tenantId,
                     AccountId = account1Id,
                     OpportunityId = opp2Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     ActivityKind = SalesActivityKind.MeetingLog,
                     Summary = "Kit supply commercial negotiation with Coach Tarek",
                     BodyText =
                         "Reviewed apparel volume specifications for academy teams. ProSport agreed to provide 10% volume discount on next season order.",
                     ContainsPii = false,
-                    ActorUserId = adminUserId,
-                    ActorDisplaySnapshot = "City Admin",
+                    ActorUserId = userId,
+                    ActorDisplaySnapshot = "City User",
                     OccurredAtUtc = utcNow.AddDays(-4),
                     IsActive = true,
                 },

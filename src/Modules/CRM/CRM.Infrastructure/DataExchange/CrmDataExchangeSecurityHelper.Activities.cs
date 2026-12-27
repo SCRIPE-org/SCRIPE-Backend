@@ -14,7 +14,7 @@ namespace CRM.Infrastructure.DataExchange;
 internal static partial class CrmDataExchangeSecurityHelper
 {
     public static async Task<(
-        Dictionary<Guid, CrmAccountPartyRef> Accounts,
+        Dictionary<Guid, CrmAccountContactRef> Accounts,
         Dictionary<Guid, CrmLead> Leads,
         Dictionary<Guid, CrmOpportunity> Opportunities
     )> LoadActivityParentMapsAsync(
@@ -28,12 +28,12 @@ internal static partial class CrmDataExchangeSecurityHelper
         var leadIds = ExtractLookupIds(rows, "Lead");
         var oppIds = ExtractLookupIds(rows, "Opportunity");
 
-        var accounts = new Dictionary<Guid, CrmAccountPartyRef>();
+        var accounts = new Dictionary<Guid, CrmAccountContactRef>();
         foreach (var chunk in accIds.Chunk(200))
         {
             foreach (
                 var a in await db
-                    .AccountPartyRefs.AsNoTracking()
+                    .AccountContactRefs.AsNoTracking()
                     .Where(a => a.TenantId == tenantId && !a.IsDeleted && chunk.Contains(a.Id))
                     .ToListAsync(ct)
             )
@@ -74,7 +74,7 @@ internal static partial class CrmDataExchangeSecurityHelper
         Guid callerUserId,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
         Dictionary<CrmGrantEntityType, CrmActiveGrants> grantCache,
-        Dictionary<Guid, CrmAccountPartyRef> accounts,
+        Dictionary<Guid, CrmAccountContactRef> accounts,
         Dictionary<Guid, CrmLead> leads,
         Dictionary<Guid, CrmOpportunity> opps,
         Guid? accountId,

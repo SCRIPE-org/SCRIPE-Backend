@@ -21,7 +21,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void PartyPersonListResponse_includes_encrypted_party_id_and_created_at()
+    public void ContactPersonListResponse_includes_encrypted_contact_id_and_created_at()
     {
         var entity = new PersonProfile
         {
@@ -42,18 +42,18 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void PartyPersonDetailResponse_never_exposes_internal_party_guid()
+    public void ContactPersonDetailResponse_never_exposes_internal_contact_guid()
     {
         var entity = new PersonProfile { Id = Guid.NewGuid(), ContactId = Guid.NewGuid() };
 
         var dto = entity.ToResponse(_ids);
 
         dto.ContactId.Should().Be($"enc-{entity.ContactId}");
-        typeof(PersonProfileResponse).GetProperty("EncryptedPartyId").Should().BeNull();
+        typeof(PersonProfileResponse).GetProperty("EncryptedContactId").Should().BeNull();
     }
 
     [Fact]
-    public void PartyOrganizationListResponse_includes_encrypted_party_id_and_created_at()
+    public void ContactOrganizationListResponse_includes_encrypted_contact_id_and_created_at()
     {
         var entity = new OrganizationProfile
         {
@@ -73,7 +73,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void PartyOrganizationDetailResponse_never_exposes_internal_party_guid()
+    public void ContactOrganizationDetailResponse_never_exposes_internal_contact_guid()
     {
         var entity = new OrganizationProfile
         {
@@ -88,7 +88,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void PartyRoleListResponse_includes_encrypted_party_id_and_created_at()
+    public void ContactRoleListResponse_includes_encrypted_contact_id_and_created_at()
     {
         var entity = new ContactRole
         {
@@ -108,7 +108,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void PartyRoleDetailResponse_never_exposes_internal_party_guid()
+    public void ContactRoleDetailResponse_never_exposes_internal_contact_guid()
     {
         var entity = new ContactRole
         {
@@ -123,7 +123,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void ContactPointListResponse_includes_encrypted_party_id_and_created_at()
+    public void ContactPointListResponse_includes_encrypted_contact_id_and_created_at()
     {
         var entity = new ContactPoint
         {
@@ -144,7 +144,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void ContactPointDetailResponse_includes_encrypted_party_id()
+    public void ContactPointDetailResponse_includes_encrypted_contact_id()
     {
         var entity = new ContactPoint
         {
@@ -162,7 +162,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void MergeCandidateListResponse_includes_encrypted_primary_and_duplicate_party_ids_and_created_at()
+    public void MergeCandidateListResponse_includes_encrypted_primary_and_duplicate_contact_ids_and_created_at()
     {
         var entity = new ContactMergeCandidate
         {
@@ -185,7 +185,7 @@ public sealed class ContactChildListMappingRuleTests
     }
 
     [Fact]
-    public void MergeCandidateDetailResponse_never_exposes_internal_party_guids()
+    public void MergeCandidateDetailResponse_never_exposes_internal_contact_guids()
     {
         var entity = new ContactMergeCandidate
         {

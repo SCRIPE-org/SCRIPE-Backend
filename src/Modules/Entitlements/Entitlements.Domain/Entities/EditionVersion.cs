@@ -4,7 +4,7 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Represents a versioned snapshot of an edition's feature values.
-/// Created when an admin publishes a new version of an edition, enabling
+/// Created when a user publishes a new version of an edition, enabling
 /// staged rollouts, scheduled deployments, and at-renewal updates.
 /// </summary>
 public class EditionVersion : AuditableEntity<Guid>
@@ -15,7 +15,7 @@ public class EditionVersion : AuditableEntity<Guid>
     /// <summary>Auto-incremented version number (1, 2, 3, ...).</summary>
     public int VersionNumber { get; set; }
 
-    /// <summary>Admin-provided notes about what changed in this version.</summary>
+    /// <summary>User-provided notes about what changed in this version.</summary>
     [MaxLength(2000)]
     [Core.Domain.Abstractions.AuditRedacted]
     public string? ChangeNotes { get; set; }
@@ -51,7 +51,7 @@ public class EditionVersion : AuditableEntity<Guid>
     /// <summary>When the rollout was canceled (if applicable).</summary>
     public DateTime? CanceledAt { get; set; }
 
-    /// <summary>Who published this version (admin ID).</summary>
+    /// <summary>Who published this version (user ID).</summary>
     public Guid? PublishedBy { get; set; }
 
     // ── Navigation ──

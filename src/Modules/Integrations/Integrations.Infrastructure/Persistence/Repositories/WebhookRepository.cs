@@ -400,7 +400,7 @@ public sealed class WebhookRepository : IWebhookRepository
             && (
                 _currentUser is null
                 || (
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                     && !_currentUser.ClaimTenantId.HasValue
                     && !_currentUser.EffectiveTenantId.HasValue
                 )
@@ -432,7 +432,7 @@ public sealed class WebhookRepository : IWebhookRepository
         // Last 24h stats from delivery logs.
         // IgnoreQueryFilters(): this method already does its OWN correct tenant scoping right
         // below — Contains(tenantSubIds) when scoped, intentionally system-wide (every
-        // tenant's logs) when scopeTenantId is null for a system admin's platform health view.
+        // tenant's logs) when scopeTenantId is null for a system user's platform health view.
         // The ambient WebhookDeliveryLog filter (keyed off the CALLER's CurrentTenantId) would
         // otherwise silently narrow the system-wide branch to global-scope subscriptions only
         // — the same class of bug already fixed once for WebhookRetryJob (see

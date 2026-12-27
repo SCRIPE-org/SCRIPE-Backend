@@ -9,7 +9,7 @@ namespace Identity.Application.Services;
 public sealed partial class IdentityUserLookupProvider
 {
     /// <summary>
-    /// Resolves a stored admin reference by ID using the caller's exact authorized tenant scope,
+    /// Resolves a stored user reference by ID using the caller's exact authorized tenant scope,
     /// enforcing field-level visibility restrictions.
     /// </summary>
     public async Task<EntityLookupRow?> ResolveAsync(
@@ -20,23 +20,23 @@ public sealed partial class IdentityUserLookupProvider
     )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
-        if (restricted.Overlaps(AdminProjectionFields))
+        if (restricted.Overlaps(UserProjectionFields))
         {
             return null;
         }
 
-        if (!string.Equals(entityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var admin = await admins.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
+        var user = await users.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
-        return admin is null ? null : Project(admin);
+        return user is null ? null : Project(user);
     }
 
     /// <summary>
-    /// Batch-resolves admins by email or username natural key within the caller's authorized tenant scope.
+    /// Batch-resolves users by email or username natural key within the caller's authorized tenant scope.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
         string entityTypeKey,
@@ -47,7 +47,7 @@ public sealed partial class IdentityUserLookupProvider
     {
         var result = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
         if (
-            !string.Equals(entityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase)
+            !string.Equals(entityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase)
             || naturalKeys.Count == 0
         )
         {
@@ -55,7 +55,7 @@ public sealed partial class IdentityUserLookupProvider
         }
 
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
-        if (restricted.Overlaps(AdminSearchOrProjectionFields))
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
         {
             return result;
         }
@@ -75,7 +75,7 @@ public sealed partial class IdentityUserLookupProvider
             return result;
         }
 
-        var matches = await admins.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        var matches = await users.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
         foreach (var key in cleanKeys)
         {
             var found = matches.FirstOrDefault(a =>
@@ -91,20 +91,20 @@ public sealed partial class IdentityUserLookupProvider
         return result;
     }
 
-    private static EntityLookupRow Project(Domain.Entities.User admin) =>
+    private static EntityLookupRow Project(Domain.Entities.User user) =>
         new(
             new EntityLookupItem(
-                admin.Id,
-                BuildDisplayName(admin.FirstName, admin.LastName, admin.Username, admin.Id),
+                user.Id,
+                BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
                 // Expose username only; exclude contactable PII, roles, and elevation metadata.
-                admin.Username,
-                IsActive: admin.IsActive
+                user.Username,
+                IsActive: user.IsActive
             ),
             // Keep null TenantId intact for platform rows so EntityLookupScope.Permits excludes them cleanly.
-            admin.TenantId
+            user.TenantId
         );
 
-    private static readonly HashSet<string> AdminProjectionFields = new(
+    private static readonly HashSet<string> UserProjectionFields = new(
         StringComparer.OrdinalIgnoreCase
     )
     {
@@ -114,8 +114,8 @@ public sealed partial class IdentityUserLookupProvider
         nameof(Domain.Entities.User.IsActive),
     };
 
-    private static readonly HashSet<string> AdminSearchOrProjectionFields = new(
-        AdminProjectionFields,
+    private static readonly HashSet<string> UserSearchOrProjectionFields = new(
+        UserProjectionFields,
         StringComparer.OrdinalIgnoreCase
     )
     {

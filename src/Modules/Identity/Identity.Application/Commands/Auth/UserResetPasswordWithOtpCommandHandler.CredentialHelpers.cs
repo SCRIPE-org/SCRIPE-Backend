@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Credential verification, workspace selection, and mutation helpers for
-/// <see cref="AdminResetPasswordWithOtpCommandHandler"/>.
+/// <see cref="UserResetPasswordWithOtpCommandHandler"/>.
 /// </summary>
 public sealed partial class UserResetPasswordWithOtpCommandHandler
 {
@@ -145,13 +145,13 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
     }
 
     private Result<IReadOnlyList<Domain.Entities.User>> SelectWorkspaces(
-        IReadOnlyList<Domain.Entities.User> permittedAdmins,
+        IReadOnlyList<Domain.Entities.User> permittedUsers,
         string[]? requestedTenantIds
     )
     {
         if (requestedTenantIds is null || requestedTenantIds.Length == 0)
         {
-            return Result.Success<IReadOnlyList<Domain.Entities.User>>(permittedAdmins);
+            return Result.Success<IReadOnlyList<Domain.Entities.User>>(permittedUsers);
         }
 
         var decrypted = new List<Guid>(requestedTenantIds.Length);
@@ -171,33 +171,33 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
             decrypted.Add(dec.Value);
         }
 
-        var allowedKeys = permittedAdmins.Select(a => a.TenantId ?? Guid.Empty).ToHashSet();
+        var allowedKeys = permittedUsers.Select(a => a.TenantId ?? Guid.Empty).ToHashSet();
         if (decrypted.Any(id => !allowedKeys.Contains(id)))
         {
             return Error.Validation(ErrorCodes.Forbidden, "Requested workspace is not authorized.");
         }
 
         var selectedKeys = decrypted.ToHashSet();
-        var selected = permittedAdmins
+        var selected = permittedUsers
             .Where(a => selectedKeys.Contains(a.TenantId ?? Guid.Empty))
             .ToList();
 
         return selected.Count > 0
             ? Result.Success<IReadOnlyList<Domain.Entities.User>>(selected)
-            : Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            : Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
     }
 
-    private async Task<Result> MutateSelectedAdminsAsync(
-        IReadOnlyList<Domain.Entities.User> adminsToReset,
+    private async Task<Result> MutateSelectedUsersAsync(
+        IReadOnlyList<Domain.Entities.User> usersToReset,
         string newPassword,
         PasswordMutationKind mutationKind,
         CancellationToken ct
     )
     {
-        foreach (var admin in adminsToReset)
+        foreach (var user in usersToReset)
         {
-            var result = await _passwordMutationService.MutateAdminPasswordAsync(
-                admin,
+            var result = await _passwordMutationService.MutateUserPasswordAsync(
+                user,
                 newPassword,
                 new PasswordMutationOptions(
                     Kind: mutationKind,
@@ -208,7 +208,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
                     CommitUnitOfWork: false,
                     SendNotificationEmail: false,
                     RecordHistory: true,
-                    ValidationContext: BuildValidationContext(admin)
+                    ValidationContext: BuildValidationContext(user)
                 ),
                 ct
             );
@@ -217,21 +217,21 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
                 return result.Error;
             }
 
-            admin.PasswordResetTokenHash = null;
-            admin.PasswordResetTokenExpiry = null;
+            user.PasswordResetTokenHash = null;
+            user.PasswordResetTokenExpiry = null;
         }
 
         return Result.Success();
     }
 
-    private static PasswordValidationContext BuildValidationContext(Domain.Entities.User admin) =>
+    private static PasswordValidationContext BuildValidationContext(Domain.Entities.User user) =>
         new(
-            TenantId: admin.TenantId,
-            Email: admin.Email,
-            Username: admin.Username,
-            FirstName: admin.FirstName,
-            LastName: admin.LastName,
-            TenantName: admin.Tenant?.Name,
-            TenantCode: admin.Tenant?.Code
+            TenantId: user.TenantId,
+            Email: user.Email,
+            Username: user.Username,
+            FirstName: user.FirstName,
+            LastName: user.LastName,
+            TenantName: user.Tenant?.Name,
+            TenantCode: user.Tenant?.Code
         );
 }

@@ -518,16 +518,16 @@ public sealed class DataExchangeSlicesAndTimezoneTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "slice1-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => $"/{tenantId}/";
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _perms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -544,7 +544,7 @@ public sealed class DataExchangeSlicesAndTimezoneTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

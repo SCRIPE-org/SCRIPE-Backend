@@ -8,7 +8,7 @@ public static class PermittedExitFieldKeys
     public const string EstimatedAmount = "estimatedAmount";
     public const string TargetCloseDate = "targetCloseDate";
     public const string ExpectedCloseDate = "expectedCloseDate";
-    public const string PartyId = "partyId";
+    public const string CanonicalContactId = "canonicalContactId";
     public const string ContactId = "contactId";
     public const string AccountId = "accountId";
     public const string OwnerUserId = "ownerUserId";
@@ -35,7 +35,7 @@ public static class PermittedExitFieldKeys
         EstimatedAmount,
         TargetCloseDate,
         ExpectedCloseDate,
-        PartyId,
+        CanonicalContactId,
         ContactId,
         AccountId,
         OwnerUserId,

@@ -18,15 +18,15 @@ using Xunit;
 namespace Identity.Application.Tests.Auth;
 
 /// <summary>
-/// Security unit tests covering Pair B deliverables: <see cref="ChangeAdminPasswordCommandHandler"/>
+/// Security unit tests covering Pair B deliverables: <see cref="ChangeUserPasswordCommandHandler"/>
 /// in-place rotation and replay/lockout defense (<c>HIGH-07</c>), <see cref="ChangeCustomerAccountPasswordCommandHandler"/>
 /// and <see cref="ForceCustomerAccountChangePasswordCommandHandler"/> parity, and mandatory MFA policy enforcement on
 /// <see cref="Disable2FACommandHandler"/> and <see cref="DisableCustomerAccount2FACommandHandler"/> (<c>MED-05</c>).
 /// </summary>
 public sealed class ChangeUserPasswordAndUserAuthParityTests
 {
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
@@ -75,9 +75,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             );
     }
 
-    private ChangeUserPasswordCommandHandler CreateAdminChangeHandler() =>
+    private ChangeUserPasswordCommandHandler CreateUserChangeHandler() =>
         new(
-            _adminRepo,
+            _userRepo,
             _idEnc,
             _hasher,
             _tfa,
@@ -98,16 +98,16 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         );
 
     [Fact]
-    public async Task ChangeAdminPassword_ShouldRefuseImpersonation_BlockTotpReplay_AndRotateInPlace()
+    public async Task ChangeUserPassword_ShouldRefuseImpersonation_BlockTotpReplay_AndRotateInPlace()
     {
         SetupCommonDefaults();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _idEnc.TryDecrypt("enc-adm").Returns(adminId);
-        _currentUser.Id.Returns(adminId);
+        _idEnc.TryDecrypt("enc-adm").Returns(userId);
+        _currentUser.Id.Returns(userId);
         _currentUser.IsImpersonating.Returns(true);
 
-        var impResult = await CreateAdminChangeHandler()
+        var impResult = await CreateUserChangeHandler()
             .Handle(
                 new ChangeUserPasswordCommand(
                     "enc-adm",
@@ -122,9 +122,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         impResult.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
         _currentUser.IsImpersonating.Returns(false);
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "secadm",
             Email = "sec@t.test",
@@ -136,12 +136,12 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             LastTwoFactorCodeUsed = "REPLAY-HASH",
             LastTwoFactorCodeUsedAt = DateTime.UtcNow.AddSeconds(-10),
         };
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         _hasher.Verify("Old!1", "old-h").Returns(true);
         _tfa.VerifyCode("TOTP-SEC", "111222").Returns(true);
         _tfa.HashCode("111222").Returns("REPLAY-HASH");
 
-        var replayResult = await CreateAdminChangeHandler()
+        var replayResult = await CreateUserChangeHandler()
             .Handle(
                 new ChangeUserPasswordCommand(
                     "enc-adm",
@@ -159,7 +159,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         _mutationSvc
             .ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.User,
-                adminId,
+                userId,
                 "old-h",
                 "NewStrong!2",
                 tenantId,
@@ -169,8 +169,8 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             )
             .Returns(Result.Success());
         _mutationSvc
-            .MutateAdminPasswordAsync(
-                admin,
+            .MutateUserPasswordAsync(
+                operationalUser,
                 "NewStrong!2",
                 Arg.Any<PasswordMutationOptions>(),
                 Arg.Any<CancellationToken>()
@@ -178,7 +178,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             .Returns(
                 Result.Success(
                     new PasswordMutationOutcome(
-                        adminId,
+                        userId,
                         PasswordPrincipalType.User,
                         DateTime.UtcNow,
                         null
@@ -189,7 +189,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         _mutationSvc
             .PublishPasswordChangedSideEffectsAsync(
                 PasswordPrincipalType.User,
-                adminId,
+                userId,
                 "sec@t.test",
                 Arg.Any<string>(),
                 "secadm",
@@ -204,7 +204,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         var currentRt = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "rt-old",
             StaySignedIn = true,
             ExpiresAt = DateTime.UtcNow.AddDays(5),
@@ -216,7 +216,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
 
         UserSessionIssueRequest? capturedSession = null;
         _sessionSvc
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Do<UserSessionIssueRequest>(r => capturedSession = r),
                 Arg.Any<CancellationToken>()
             )
@@ -236,7 +236,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
                 )
             );
 
-        var ok = await CreateAdminChangeHandler()
+        var ok = await CreateUserChangeHandler()
             .Handle(
                 new ChangeUserPasswordCommand(
                     "enc-adm",
@@ -259,8 +259,8 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             .TryRevokeAsync(currentRt.Id, Arg.Any<string>(), null, Arg.Any<CancellationToken>());
         await _refreshRepo
             .Received(1)
-            .RevokeAllForAdminAsync(adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _hubSubs.Received(1).RequestAdminRevocation(adminId);
+            .RevokeAllForUserAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _hubSubs.Received(1).RequestUserRevocation(userId);
         capturedSession.Should().NotBeNull();
         capturedSession!.IssuedAtUtc.Should().Be(cutoff.AddMilliseconds(5));
         capturedSession.StaySignedIn.Should().BeTrue();
@@ -270,11 +270,11 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
     public async Task ChangeAndForceUserPassword_ShouldEnforceLockoutAndRotateIntoMfaEnroll()
     {
         SetupCommonDefaults();
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var user = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "usr",
             Email = "u@t.test",
@@ -284,13 +284,13 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             MustChangePassword = true,
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
-        _currentUser.Id.Returns(userId);
-        _userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _currentUser.Id.Returns(customerAccountId);
+        _customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
         _hasher.Verify("bad-pw", "uh").Returns(false);
 
         var changeHandler = new ChangeCustomerAccountPasswordCommandHandler(
             _currentUser,
-            _userRepo,
+            _customerAccountRepo,
             _hasher,
             _tfa,
             _refreshRepo,
@@ -314,7 +314,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         _mutationSvc
             .ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.CustomerAccount,
-                userId,
+                customerAccountId,
                 "uh",
                 "NewUsr!9",
                 tenantId,
@@ -333,7 +333,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             .Returns(
                 Result.Success(
                     new PasswordMutationOutcome(
-                        userId,
+                        customerAccountId,
                         PasswordPrincipalType.CustomerAccount,
                         DateTime.UtcNow,
                         null
@@ -344,7 +344,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         _mutationSvc
             .PublishPasswordChangedSideEffectsAsync(
                 PasswordPrincipalType.CustomerAccount,
-                userId,
+                customerAccountId,
                 "u@t.test",
                 Arg.Any<string>(),
                 "usr",
@@ -378,7 +378,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
 
         var forceHandler = new ForceCustomerAccountChangePasswordCommandHandler(
             _currentUser,
-            _userRepo,
+            _customerAccountRepo,
             _hasher,
             _refreshRepo,
             _uow,
@@ -404,14 +404,14 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
     }
 
     [Fact]
-    public async Task DisableAdminAndUser2FA_ShouldBlockWhenMfaPolicyRequired_AndRevokeSessionsOnSuccess()
+    public async Task DisableUserAndUser2FA_ShouldBlockWhenMfaPolicyRequired_AndRevokeSessionsOnSuccess()
     {
         SetupCommonDefaults();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
             Username = "a2fa",
             PasswordHash = "ah",
@@ -421,10 +421,10 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             TwoFactorSecret = "S1",
         };
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
-        var multiTenantAdmin = new global::Identity.Domain.Entities.User
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
+        var multiTenantUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
             Username = "a2fa",
             PasswordHash = "ah",
@@ -436,20 +436,20 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             [
                 new UserRole
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     TenantId = tenantId,
                     RoleId = Guid.NewGuid(),
                 },
             ],
         };
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.IsImpersonating.Returns(false);
-        _adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(multiTenantAdmin);
-        _adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepo
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(multiTenantUser);
+        _userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         _hasher.Verify("pw", "ah").Returns(true);
         _tfa.VerifyCode("S1", "123456").Returns(true);
         _tfa.HashCode("123456").Returns("H-123456");
@@ -467,8 +467,8 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
                 )
             );
 
-        var adminDisable = new Disable2FACommandHandler(
-            _adminRepo,
+        var userDisable = new Disable2FACommandHandler(
+            _userRepo,
             _hasher,
             _tfa,
             _uow,
@@ -484,25 +484,25 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             _hubSubs
         );
 
-        var blocked = await adminDisable.Handle(
-            new Disable2FACommand(adminId, "pw", "123456"),
+        var blocked = await userDisable.Handle(
+            new Disable2FACommand(userId, "pw", "123456"),
             CancellationToken.None
         );
         blocked.IsFailure.Should().BeTrue();
         blocked.Error.Code.Should().Be(ErrorCodes.MfaEnrollmentRequired);
 
         _currentUser.Id.Returns(Guid.NewGuid());
-        var crossAdmin = await adminDisable.Handle(
-            new Disable2FACommand(adminId, "pw", "123456"),
+        var crossUser = await userDisable.Handle(
+            new Disable2FACommand(userId, "pw", "123456"),
             CancellationToken.None
         );
-        crossAdmin.IsFailure.Should().BeTrue();
-        crossAdmin.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        crossUser.IsFailure.Should().BeTrue();
+        crossUser.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var user = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "u2fa",
             PasswordHash = "uh",
@@ -511,13 +511,13 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "S2",
         };
-        _currentUser.Id.Returns(userId);
+        _currentUser.Id.Returns(customerAccountId);
         _currentUser.IsImpersonating.Returns(false);
-        _userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
         _hasher.Verify("upw", "uh").Returns(true);
 
         var failClosedDisable = new DisableCustomerAccount2FACommandHandler(
-            _userRepo,
+            _customerAccountRepo,
             _hasher,
             _uow,
             _currentUser,
@@ -527,14 +527,14 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             tfaService: null
         );
         var failClosed = await failClosedDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", null),
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", null),
             CancellationToken.None
         );
         failClosed.IsFailure.Should().BeTrue();
         user.IsTwoFactorEnabled.Should().BeTrue();
 
-        var userDisable = new DisableCustomerAccount2FACommandHandler(
-            _userRepo,
+        var customerAccountDisable = new DisableCustomerAccount2FACommandHandler(
+            _customerAccountRepo,
             _hasher,
             _uow,
             _currentUser,
@@ -549,16 +549,16 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         );
 
         _currentUser.Id.Returns(Guid.NewGuid());
-        var crossUser = await userDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", "654321"),
+        var crossCustomerAccount = await customerAccountDisable.Handle(
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
-        crossUser.IsFailure.Should().BeTrue();
-        crossUser.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        _currentUser.Id.Returns(userId);
+        crossCustomerAccount.IsFailure.Should().BeTrue();
+        crossCustomerAccount.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        _currentUser.Id.Returns(customerAccountId);
 
-        var userBlocked = await userDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", "654321"),
+        var userBlocked = await customerAccountDisable.Handle(
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
         userBlocked.IsFailure.Should().BeTrue();
@@ -578,16 +578,16 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             );
 
         user.IsAccountActivated = false;
-        var unactivated = await userDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", "654321"),
+        var unactivated = await customerAccountDisable.Handle(
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
         unactivated.IsFailure.Should().BeTrue();
         unactivated.Error.Code.Should().Be(ErrorCodes.NotFound);
         user.IsAccountActivated = true;
 
-        var missingCode = await userDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", null),
+        var missingCode = await customerAccountDisable.Handle(
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", null),
             CancellationToken.None
         );
         missingCode.IsFailure.Should().BeTrue();
@@ -595,8 +595,8 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
 
         _tfa.VerifyCode("S2", "654321").Returns(true);
         _tfa.HashCode("654321").Returns("H-654321");
-        var userDisabled = await userDisable.Handle(
-            new DisableCustomerAccount2FACommand(userId, "upw", "654321"),
+        var userDisabled = await customerAccountDisable.Handle(
+            new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
         userDisabled.IsSuccess.Should().BeTrue();
@@ -604,11 +604,11 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         await _refreshRepo
             .Received(1)
             .RevokeAllForCustomerAccountAsync(
-                userId,
+                customerAccountId,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
-        await _revCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
+        await _revCache.Received(1).MarkRevokedAsync(customerAccountId, Arg.Any<CancellationToken>());
         await _audit
             .Received(1)
             .LogSecurityEventAsync(

@@ -125,7 +125,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         // Manager approval and role-based approval tokens must come from server-verified
         // override authority OR persisted payload-bound CrmApprovalDecision records — never from client strings.
         bool hasOverrideAuthority =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("crm.opportunities.stage.override");
 
         var (hasPersistedApproval, persistedApprovedRoles) =
@@ -239,7 +239,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             _catalogQuoteLookupReader is not null
             && await _catalogQuoteLookupReader.HasActiveQuoteAsync(
                 tenantId,
-                opportunity.PartyId,
+                opportunity.CanonicalContactId,
                 opportunity.Id,
                 DateTime.UtcNow,
                 ct
@@ -253,14 +253,14 @@ public sealed partial class MoveOpportunityStageCommandHandler
             UserPermissions: grantedPerms,
             UserRoles: userRoles,
             VisitedStageKeys: visitedStageKeys,
-            HasVerifiedParty: opportunity.PartyId.HasValue,
+            HasVerifiedContact: opportunity.CanonicalContactId.HasValue,
             EstimatedAmount: opportunity.EstimatedAmount,
             TargetCloseDate: opportunity.TargetCloseDate,
             BuyingCommitteeRoles: committeeRoles.ToList(),
             AllActivitiesCompleted: allActivitiesCompleted,
             HasManagerApproval: hasManagerApproval,
             HasActiveQuote: hasActiveQuote,
-            IsSystemOrApiTrigger: _currentUser.IsSystemProtectedAdmin,
+            IsSystemOrApiTrigger: _currentUser.IsSystemProtectedUser,
             Reason: effectiveReason,
             AuditNote: effectiveReason,
             RecordFields: recordFields,

@@ -21,28 +21,28 @@ public sealed class AddMembersToGroupCommandHandler
     : IRequestHandler<AddMembersToGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IRoleRepository? _roleRepository;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddMembersToGroupCommandHandler"/> class.
     /// </summary>
     public AddMembersToGroupCommandHandler(
         IUserGroupRepository repo,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IRoleRepository? roleRepository = null,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -80,26 +80,26 @@ public sealed class AddMembersToGroupCommandHandler
 
         if (
             !EncryptedIdListResolver.TryResolveAll(
-                request.AdminIds,
+                request.UserIds,
                 _idEncryption,
-                out var distinctAdminIds
+                out var distinctUserIds
             )
         )
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
 
-        if (distinctAdminIds.Count == 0)
-            return Error.Validation(ErrorCodes.ValidationFailed, "No valid admin IDs provided");
+        if (distinctUserIds.Count == 0)
+            return Error.Validation(ErrorCodes.ValidationFailed, "No valid user IDs provided");
 
         if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             && _currentUser.Id.HasValue
             && _currentUser.Id.Value != Guid.Empty
-            && distinctAdminIds.Contains(_currentUser.Id.Value)
+            && distinctUserIds.Contains(_currentUser.Id.Value)
         )
         {
             return AccountScopePolicyHelper.Forbidden(_l);
@@ -113,7 +113,7 @@ public sealed class AddMembersToGroupCommandHandler
                 var guardResult = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
                     _repo,
                     _roleRepository,
-                    _adminRepository,
+                    _userRepository,
                     _currentUser,
                     [groupId],
                     group.TenantId,
@@ -127,26 +127,26 @@ public sealed class AddMembersToGroupCommandHandler
             }
         }
 
-        var existingAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
-            distinctAdminIds,
+        var existingUserIds = await _userRepository.GetExistingIdsIgnoreFiltersAsync(
+            distinctUserIds,
             group.TenantId,
             ct
         );
-        if (existingAdminIds.Count != distinctAdminIds.Count)
+        if (existingUserIds.Count != distinctUserIds.Count)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                _l["entity.notFound", new { entity = _l.Entity("admin") }]
+                _l["entity.notFound", new { entity = _l.Entity("user") }]
             );
         }
 
-        await _repo.AddMembersAsync(groupId, distinctAdminIds, ct);
+        await _repo.AddMembersAsync(groupId, distinctUserIds, ct);
 
         if (_permissionCache != null)
         {
-            foreach (var addedAdminId in distinctAdminIds)
+            foreach (var addedUserId in distinctUserIds)
             {
-                _permissionCache.InvalidateAdmin(addedAdminId);
+                _permissionCache.InvalidateUser(addedUserId);
             }
         }
 

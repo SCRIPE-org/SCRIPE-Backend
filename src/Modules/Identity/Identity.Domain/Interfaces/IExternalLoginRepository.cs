@@ -10,7 +10,7 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
 {
     /// <summary>
     /// Find an external login by provider name and provider key.
-    /// This is the primary lookup during OIDC/OAuth callback to find the linked Admin/User.
+    /// This is the primary lookup during OIDC/OAuth callback to find the linked User or CustomerAccount.
     /// </summary>
     Task<ExternalLogin?> GetByProviderAsync(
         string providerName,
@@ -19,10 +19,10 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     );
 
     /// <summary>
-    /// Get all external logins for a specific admin.
+    /// Get all external logins for a specific user.
     /// </summary>
-    Task<IReadOnlyList<ExternalLogin>> GetByAdminIdAsync(
-        Guid adminId,
+    Task<IReadOnlyList<ExternalLogin>> GetByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     );
 
@@ -30,16 +30,16 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     /// Get all external logins for a specific user.
     /// </summary>
     Task<IReadOnlyList<ExternalLogin>> GetByCustomerAccountIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Find external login for an admin by provider name.
-    /// Used to check if an admin already has a link for a specific provider.
+    /// Find external login for a user by provider name.
+    /// Used to check if a user already has a link for a specific provider.
     /// </summary>
-    Task<ExternalLogin?> GetByAdminAndProviderAsync(
-        Guid adminId,
+    Task<ExternalLogin?> GetByUserAndProviderAsync(
+        Guid userId,
         string providerName,
         CancellationToken ct = default
     );
@@ -49,20 +49,20 @@ public partial interface IExternalLoginRepository : IRepository<ExternalLogin, G
     /// Used to check if a user already has a link for a specific provider.
     /// </summary>
     Task<ExternalLogin?> GetByCustomerAccountAndProviderAsync(
-        Guid userId,
+        Guid customerAccountId,
         string providerName,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Count external logins for a specific admin.
+    /// Count external logins for a specific user.
     /// Used to prevent unlinking the last identity.
     /// </summary>
-    Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default);
+    Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Count external logins for a specific user.
     /// Used to prevent unlinking the last identity.
     /// </summary>
-    Task<int> CountByCustomerAccountIdAsync(Guid userId, CancellationToken ct = default);
+    Task<int> CountByCustomerAccountIdAsync(Guid customerAccountId, CancellationToken ct = default);
 }

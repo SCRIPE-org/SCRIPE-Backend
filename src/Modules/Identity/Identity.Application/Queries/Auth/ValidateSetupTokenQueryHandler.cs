@@ -12,13 +12,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Auth;
 
 /// <summary>
-/// Validates an administrator onboarding setup token and returns safe onboarding metadata.
+/// Validates an operator onboarding setup token and returns safe onboarding metadata.
 /// Blanks all PII on invalid, expired, locked, or already-activated tokens and encrypts <c>TenantId</c>.
 /// </summary>
 public sealed class ValidateSetupTokenQueryHandler
     : IRequestHandler<ValidateSetupTokenQuery, Result<SetupTokenInfo>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantRepository? _tenantRepository;
@@ -27,13 +27,13 @@ public sealed class ValidateSetupTokenQueryHandler
     /// Initializes a new instance of <see cref="ValidateSetupTokenQueryHandler"/>.
     /// </summary>
     public ValidateSetupTokenQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         ITenantRepository? tenantRepository = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _tenantRepository = tenantRepository;
@@ -53,15 +53,15 @@ public sealed class ValidateSetupTokenQueryHandler
         }
 
         var tokenHash = HashToken(request.Token);
-        var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
+        var user = await _userRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
         if (
-            admin == null
-            || admin.IsDeleted
-            || !admin.IsActive
-            || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+            user == null
+            || user.IsDeleted
+            || !user.IsActive
+            || user.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
             || await AccountSetupSecurityHelper.IsTenantUnavailableAsync(
-                admin,
+                user,
                 _tenantRepository,
                 ct
             )
@@ -70,14 +70,14 @@ public sealed class ValidateSetupTokenQueryHandler
             return new SetupTokenInfo("", "", "", false, "Invalid or expired setup link");
         }
 
-        if (admin.IsAccountActivated)
+        if (user.IsAccountActivated)
         {
             return new SetupTokenInfo("", "", "", false, "Account already activated");
         }
 
         if (
-            admin.AccountSetupTokenExpiry.HasValue
-            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+            user.AccountSetupTokenExpiry.HasValue
+            && user.AccountSetupTokenExpiry.Value < DateTime.UtcNow
         )
         {
             return new SetupTokenInfo(
@@ -89,23 +89,23 @@ public sealed class ValidateSetupTokenQueryHandler
             );
         }
 
-        var policy = await _securityPolicyService.GetPasswordPolicyAsync(admin.TenantId, ct);
+        var policy = await _securityPolicyService.GetPasswordPolicyAsync(user.TenantId, ct);
 
         return new SetupTokenInfo(
-            Username: admin.Username,
-            TenantName: admin.Tenant?.Name ?? "",
-            Email: admin.Email,
+            Username: user.Username,
+            TenantName: user.Tenant?.Name ?? "",
+            Email: user.Email,
             IsValid: true,
             PasswordMinLength: policy.MinLength,
             PasswordRequireUppercase: policy.RequireUppercase,
             PasswordRequireNumber: policy.RequireDigit,
             PasswordRequireSpecial: policy.RequireSpecial,
-            UserId: _idEncryption.Encrypt(admin.Id),
-            FirstName: admin.FirstName,
-            LastName: admin.LastName,
-            PhoneNumber: admin.PhoneNumber,
-            ProfileImageUrl: admin.ProfileImageUrl,
-            TenantId: admin.TenantId.HasValue ? _idEncryption.Encrypt(admin.TenantId.Value) : null,
+            UserId: _idEncryption.Encrypt(user.Id),
+            FirstName: user.FirstName,
+            LastName: user.LastName,
+            PhoneNumber: user.PhoneNumber,
+            ProfileImageUrl: user.ProfileImageUrl,
+            TenantId: user.TenantId.HasValue ? _idEncryption.Encrypt(user.TenantId.Value) : null,
             PasswordPolicy: policy
         );
     }

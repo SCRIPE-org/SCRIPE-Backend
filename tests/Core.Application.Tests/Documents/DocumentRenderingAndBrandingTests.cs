@@ -256,14 +256,14 @@ public sealed class DocumentRenderingAndBrandingTests
             Title: isRtl ? $"مستند {kind}" : $"{kind} Document",
             CurrencyCode: "EGP",
             IssuedAtUtc: new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc),
-            Issuer: new TransactionalPartyBlock(
+            Issuer: new TransactionalContactBlock(
                 Name: isRtl ? "نادي النيل الرياضي" : "Nile Athletics Club",
                 TaxRegistrationNumber: "EG-123-456-789",
                 City: isRtl ? "القاهرة" : "Cairo",
                 Country: "EG",
                 Email: "billing@nileathletics.example"
             ),
-            Recipient: new TransactionalPartyBlock(
+            Recipient: new TransactionalContactBlock(
                 Name: isRtl ? "سيف مصطفى" : "Seif Moustafa",
                 AddressLine1: "14 Nile Corniche",
                 City: isRtl ? "الجيزة" : "Giza",
@@ -279,7 +279,7 @@ public sealed class DocumentRenderingAndBrandingTests
                     LineTotal: 2500m
                 ),
                 new TransactionalLineItem(
-                    Description: isRtl ? "رسوم إدارية" : "Admin Deduction",
+                    Description: isRtl ? "رسوم إدارية" : "User Deduction",
                     Quantity: 1,
                     UnitPrice: 150m,
                     LineTotal: 150m,

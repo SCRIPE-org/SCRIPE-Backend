@@ -3,6 +3,6 @@ using Identity.Application.DTOs.Tenant;
 
 namespace Identity.Application.Queries.Tenant;
 
-/// <summary>Get settings for a specific tenant (system admin view).</summary>
+/// <summary>Get settings for a specific tenant (system user view).</summary>
 public sealed record GetTenantSettingsQuery(string TenantId)
     : IQuery<Result<TenantSettingsResponse>>;

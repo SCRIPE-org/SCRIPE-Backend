@@ -17,21 +17,21 @@ internal static class CrmAccountCountSortingHelper
         sortBy?.Trim().ToLowerInvariant() is "linkedcontactscount" or "activeopportunitiescount";
 
     public static async Task<(
-        IReadOnlyList<CrmAccountPartyRef> Items,
+        IReadOnlyList<CrmAccountContactRef> Items,
         int TotalCount,
         IReadOnlyDictionary<Guid, int>? ContactCounts,
         IReadOnlyDictionary<Guid, int>? OpportunityCounts
     )> FetchSortedByVisibleCountAsync(
-        ICrmAccountPartyRefRepository accountRepository,
-        ICrmContactPartyRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
         ICrmOpportunityRepository opportunityRepository,
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>> visibilityPredicate,
+        Expression<Func<CrmAccountContactRef, bool>> visibilityPredicate,
         string? search,
         string? tierCode,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
-        Expression<Func<CrmContactPartyRef, bool>> combinedContactFilter,
+        IReadOnlyCollection<Guid>? matchedContactIds,
+        Expression<Func<CrmPersonContactRef, bool>> combinedContactFilter,
         Expression<Func<CrmOpportunity, bool>> combinedOppFilter,
         string? sortBy,
         string? sortDirection,
@@ -41,7 +41,7 @@ internal static class CrmAccountCountSortingHelper
         bool includeCurrencyInSearch = true
     )
     {
-        var buffered = new List<CrmAccountPartyRef>();
+        var buffered = new List<CrmAccountContactRef>();
         var totalCount = 0;
         var currentBatchPage = 1;
 
@@ -53,13 +53,13 @@ internal static class CrmAccountCountSortingHelper
         {
             var (batch, count) =
                 restrictCrmSearchFields
-                    ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                    ? await accountRepository.GetPagedMatchingContactIdsAsync(
                         currentBatchPage,
                         BatchPageSize,
                         visibilityPredicate,
                         search,
                         tierCode,
-                        matchedPartyIds,
+                        matchedContactIds,
                         null,
                         null,
                         includeTierInSearch,
@@ -67,14 +67,14 @@ internal static class CrmAccountCountSortingHelper
                         includeCurrencyInSearch,
                         ct
                     )
-                : matchedPartyIds is { Count: > 0 }
-                    ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                : matchedContactIds is { Count: > 0 }
+                    ? await accountRepository.GetPagedMatchingContactIdsAsync(
                         currentBatchPage,
                         BatchPageSize,
                         visibilityPredicate,
                         search,
                         tierCode,
-                        matchedPartyIds,
+                        matchedContactIds,
                         ct
                     )
                 : await accountRepository.GetPagedAsync(

@@ -29,7 +29,7 @@ namespace CustomFields.Application.OptionSets;
 /// <param name="Untouched">Set-owned rows already identical to their source item.</param>
 /// <param name="PreservedLocalCount">
 /// Hand-authored rows (null provenance) left completely alone. Reported so a caller can tell an
-/// admin what survived a rebind.
+/// user what survived a rebind.
 /// </param>
 /// <summary>
 /// Represents the MaterialisationPlan type.
@@ -61,7 +61,7 @@ public sealed record MaterialisationPlan(
 /// <b>Provenance drives everything.</b> A row with a null <c>OptionSetItemId</c> is hand-authored and
 /// is never touched. A row with a non-null one is owned by the set and is reconciled. Without that
 /// column this class could not exist: it would have to guess, and guessing wrong either wipes an
-/// admin's local additions or refuses to reconcile at all.
+/// user's local additions or refuses to reconcile at all.
 /// </para>
 /// </summary>
 public static class OptionSetMaterialiser
@@ -80,7 +80,7 @@ public static class OptionSetMaterialiser
     /// </para>
     ///
     /// <para>
-    /// So the key passes through and a clash is surfaced. The admin renames their local option, which
+    /// So the key passes through and a clash is surfaced. The user renames their local option, which
     /// is a decision only they can make. The <c>(FieldVersionId, Key)</c> unique index would refuse
     /// the write anyway; this turns a <c>DbUpdateException</c> into an answer that names the
     /// offending keys.
@@ -185,7 +185,7 @@ public static class OptionSetMaterialiser
         {
             // Deactivated, never Deleted. A stored value still points at this row and must stay
             // readable; FieldOptionStatus.Deleted requires an explicit remap-or-blank decision per
-            // referencing value, which is not a thing a rebind may take on an admin's behalf.
+            // referencing value, which is not a thing a rebind may take on a user's behalf.
             row.Status = FieldOptionStatus.Deactivated;
         }
 

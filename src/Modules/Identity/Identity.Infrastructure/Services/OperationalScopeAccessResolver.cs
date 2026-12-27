@@ -18,7 +18,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
 
     private readonly ICurrentUser _currentUser;
     private readonly ITenantRepository _tenants;
-    private readonly IUserRepository _admins;
+    private readonly IUserRepository _users;
     private readonly IOperationalScopeGrantRepository _grants;
     private readonly IAuditService _audit;
     private readonly IStaffReader? _staffReader;
@@ -32,7 +32,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
     public OperationalScopeAccessResolver(
         ICurrentUser currentUser,
         ITenantRepository tenants,
-        IUserRepository admins,
+        IUserRepository users,
         IOperationalScopeGrantRepository grants,
         IAuditService audit,
         IStaffReader? staffReader = null,
@@ -43,7 +43,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
     {
         _currentUser = currentUser;
         _tenants = tenants;
-        _admins = admins;
+        _users = users;
         _grants = grants;
         _audit = audit;
         _staffReader = staffReader;
@@ -71,7 +71,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
             return decision == ScopePolicyDecision.AllowAll;
 
         var utcNow = DateTime.UtcNow;
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+        var grants = await _grants.GetActiveForUserAndTenantAsync(
             _currentUser.Id!.Value,
             tenantId,
             ct
@@ -119,7 +119,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         }
 
         var utcNow = DateTime.UtcNow;
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+        var grants = await _grants.GetActiveForUserAndTenantAsync(
             _currentUser.Id!.Value,
             tenantId,
             ct
@@ -171,7 +171,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         }
 
         var utcNow = DateTime.UtcNow;
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+        var grants = await _grants.GetActiveForUserAndTenantAsync(
             _currentUser.Id!.Value,
             tenantId,
             ct
@@ -219,7 +219,7 @@ public sealed partial class OperationalScopeAccessResolver : IOperationalScopeAc
         }
 
         var utcNow = DateTime.UtcNow;
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(
+        var grants = await _grants.GetActiveForUserAndTenantAsync(
             _currentUser.Id!.Value,
             tenantId,
             ct

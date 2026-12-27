@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Update admin command.
+/// Update user command.
 /// </summary>
 public sealed record UpdateUserCommand(
     string Id,
@@ -22,18 +22,18 @@ public sealed record UpdateUserCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the operator record.</summary>
     public byte[]? RowVersion { get; set; }
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator is updated.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator is updated.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "AccountDossier:", "AuthorizedNavigation:", "Permissions:"];
+        ["User:", "AccountDossier:", "AuthorizedNavigation:", "Permissions:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "user.updated";
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "admins" key
+    /// FLS write-path enforcement resource key -- matches the "users" key
     /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>UsersController</c>
     /// (lowercased controller name minus the "Controller" suffix; the controller carries no
     /// explicit <c>[Resource]</c> attribute). See

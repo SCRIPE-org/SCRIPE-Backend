@@ -653,7 +653,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
         subRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns(activeSubs);
 
         var resolver = ResolverWithScripeInternal(customerId);
-        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid());
+        var caller = FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid());
         var dataScope = Substitute.For<IDataScopeService>();
 
         var dashHandler = new GetSubscriptionDashboardQueryHandler(
@@ -789,7 +789,7 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
             subRepo,
             resolver,
             docService,
-            FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid()),
+            FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid()),
             Substitute.For<ICurrencyExchangeService>()
         );
         var exportResult = await exportHandler.Handle(
@@ -812,6 +812,60 @@ public sealed class InternalEditionAndAnalyticsExclusionTests
     }
 
     // ── 4. AnalyticsSnapshotJob, TenantHealthScoreJob, Cohort & Health Queries ──
+
+    [Theory]
+    [InlineData(0, 0, 58)]
+    [InlineData(1, 0, 76)]
+    [InlineData(0, 1, 70)]
+    [InlineData(1, 1, 76)]
+    public async Task TenantHealthScoreJob_RecognizesEitherAccountFamilyAsActivity(
+        int userLogins,
+        int customerAccountLogins,
+        int expectedHealthScore
+    )
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var tenantId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        await using (var setup = CreateDb(options))
+        {
+            await setup.Database.EnsureCreatedAsync();
+            setup.AnalyticsSnapshots.Add(
+                new AnalyticsSnapshot
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Month = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc),
+                    ActiveSubscriptions = 1,
+                    UserLoginCount = userLogins,
+                    CustomerAccountLoginCount = customerAccountLogins,
+                }
+            );
+            await setup.SaveChangesAsync();
+        }
+
+        var services = new ServiceCollection();
+        services.AddScoped<EntitlementsDbContext>(_ => CreateDb(options));
+        services.AddScoped<IAnalyticsSnapshotRepository, AnalyticsSnapshotRepository>();
+        services.AddSingleton(ResolverWithScripeInternal(tenantId));
+        services.AddSingleton(Substitute.For<IMediator>());
+        await using var provider = services.BuildServiceProvider();
+        var job = new TenantHealthScoreJob(provider, NullLogger<TenantHealthScoreJob>.Instance);
+        await job.ExecuteAsync(CancellationToken.None);
+
+        // Payment and growth contribute 55. Activity adds 3, 15 or 21 depending on the login mix.
+        await using var read = CreateDb(options);
+        var score = await read.AnalyticsSnapshots.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(snapshot => snapshot.TenantId == tenantId)
+            .Select(snapshot => snapshot.HealthScore)
+            .SingleAsync();
+        score.Should().Be((decimal)expectedHealthScore);
+    }
 
     [Fact]
     public async Task AnalyticsSnapshotJob_AndHealthScoreJob_AndQueries_ExcludeInternalTenantAndEdition()

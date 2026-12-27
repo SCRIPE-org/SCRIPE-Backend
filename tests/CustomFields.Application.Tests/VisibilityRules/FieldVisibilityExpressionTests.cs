@@ -8,7 +8,7 @@ namespace CustomFields.Application.Tests.VisibilityRules;
 ///
 /// Every rejection below is rejected at PARSE time on purpose. The alternative is discovering it at
 /// evaluation time, where the only available response is to hide the field for a reason the
-/// administrator cannot see — see FieldVisibilityEvaluator's malformed-rule policy.
+/// operator cannot see — see FieldVisibilityEvaluator's malformed-rule policy.
 /// </summary>
 public sealed class FieldVisibilityExpressionTests
 {
@@ -91,7 +91,7 @@ public sealed class FieldVisibilityExpressionTests
     [InlineData("  equals  ")]
     public void TryParse_ShouldNormalizeOperatorCasingAndWhitespace(string wire)
     {
-        // The payload is hand-authorable through the admin UI's JSON escape hatch, so a casing
+        // The payload is hand-authorable through the user UI's JSON escape hatch, so a casing
         // difference is not a meaningful failure.
         var json =
             $"{{\"version\":1,\"visibleWhen\":{{\"fieldKey\":\"f\",\"operator\":\"{wire}\",\"value\":\"x\"}}}}";

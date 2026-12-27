@@ -104,13 +104,13 @@ public interface IWebhookOrchestrator
     // ── Flow B: User ↔ Tenant (via Platform commission) ───────────────────────
 
     /// <summary>
-    /// Activate a UserSubscription (Tier 2) after a successful payment.
+    /// Activate a CustomerAccountSubscription (Tier 2) after a successful payment.
     /// Sets status=Active, calculates ExpiresAt from billingCycle,
-    /// dispatches UserSubscriptionActivatedByPaymentEvent,
+    /// dispatches CustomerAccountSubscriptionActivatedByPaymentEvent,
     /// AND records a CommissionLedgerEntry for the platform commission.
     /// </summary>
-    Task<Result> ActivateUserSubscriptionAsync(
-        Guid userSubscriptionId,
+    Task<Result> ActivateCustomerAccountSubscriptionAsync(
+        Guid customerAccountSubscriptionId,
         PaymentGatewayType gateway,
         string gatewayTransactionId,
         decimal grossAmount,
@@ -127,7 +127,7 @@ public interface IWebhookOrchestrator
     /// </summary>
     Task RecordPostBillingCommissionAsync(
         Guid tenantId,
-        Guid userSubscriptionId,
+        Guid customerAccountSubscriptionId,
         PaymentGatewayType gateway,
         string gatewayTransactionId,
         decimal grossAmount,

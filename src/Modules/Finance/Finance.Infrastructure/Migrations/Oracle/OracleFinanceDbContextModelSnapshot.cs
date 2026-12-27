@@ -197,9 +197,9 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnName("CURRENCY_CODE")
                         .IsFixedLength();
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CUSTOMER_PARTY_ID");
+                        .HasColumnName("CUSTOMER_CONTACT_ID");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -262,9 +262,9 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("DECIMAL(18,4)")
                         .HasColumnName("PAID_AMOUNT");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PAYER_PARTY_ID");
+                        .HasColumnName("PAYER_CONTACT_ID");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("RAW(16)")
@@ -343,7 +343,7 @@ namespace Finance.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "BranchId");
 
-                    b.HasIndex("TenantId", "CustomerPartyId");
+                    b.HasIndex("TenantId", "CustomerContactId");
 
                     b.HasIndex("TenantId", "DepartmentId");
 
@@ -351,7 +351,7 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PriceSnapshotId");
 
@@ -1215,9 +1215,9 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PAYER_PARTY_ID");
+                        .HasColumnName("PAYER_CONTACT_ID");
 
                     b.Property<string>("PaymentNumber")
                         .IsRequired()
@@ -1292,7 +1292,7 @@ namespace Finance.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PaymentNumber")
                         .IsUnique()

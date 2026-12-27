@@ -18,15 +18,15 @@ public sealed class CrmEntityExistenceChecker(
     ICrmRecordVisibilityPolicy visibilityPolicy,
     ICrmLeadRepository leadRepository,
     ICrmOpportunityRepository opportunityRepository,
-    ICrmAccountPartyRefRepository accountRepository,
-    ICrmContactPartyRefRepository contactRepository
+    ICrmAccountContactRefRepository accountRepository,
+    ICrmPersonContactRefRepository contactRepository
 ) : IEntityExistenceChecker
 {
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = visibilityPolicy;
     private readonly ICrmLeadRepository _leadRepository = leadRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository = opportunityRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository = accountRepository;
-    private readonly ICrmContactPartyRefRepository _contactRepository = contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository = accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository = contactRepository;
 
     public IReadOnlyList<string> HandledKeys { get; } =
     ["crm.lead", "crm.account", "crm.contact", "crm.opportunity"];

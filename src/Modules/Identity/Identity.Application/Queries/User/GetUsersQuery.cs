@@ -4,7 +4,7 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Get paginated admins query - returns admins based on current user's data scope
+/// Get paginated users query - returns users based on current user's data scope
 /// </summary>
 public sealed record GetUsersQuery(
     int Page = 1,

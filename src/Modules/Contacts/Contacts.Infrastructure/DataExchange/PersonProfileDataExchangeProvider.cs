@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Contacts.Infrastructure.DataExchange;
 
 /// <summary>
-/// SCRIPE Data Exchange provider for Individual Persons (<c>party.person</c>).
+/// SCRIPE Data Exchange provider for Individual Persons (<c>contact.person</c>).
 /// Creates/updates <see cref="Contact"/> + <see cref="PersonProfile"/> plus optional primary Email/Phone <see cref="ContactPoint"/>s.
 /// </summary>
 public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
@@ -164,7 +164,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                 OwningModule: "Contacts",
                 DisplayNameEn: "Individual People (Contacts)",
                 DisplayNameAr: "الأفراد (الأطراف)",
-                DescriptionEn: "Import and export canonical Person parties with optional primary email and phone contact points.",
+                DescriptionEn: "Import and export canonical Person contacts with optional primary email and phone contact points.",
                 DescriptionAr: "استيراد وتصدير سجلات الأفراد مع نقاط الاتصال الأساسية للبريد والهاتف.",
                 RequiredFeatureKey: "Contacts.Enabled",
                 ModuleImportFeatureKey: "Contacts.DataImport",
@@ -215,7 +215,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                     row,
                     "FullName",
                     "REQUIRED_FIELD",
-                    "FullName is required when creating a person party."
+                    "FullName is required when creating a person contact."
                 )
             );
         }
@@ -373,7 +373,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
             }
         }
 
-        var emailPartyPairs = new List<(Guid ContactId, string Email)>();
+        var emailContactPairs = new List<(Guid ContactId, string Email)>();
         foreach (var chunk in emailVariants.Chunk(200))
         {
             var found = await db
@@ -387,13 +387,13 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                 .Select(cp => new { cp.ContactId, cp.Value })
                 .ToListAsync(context.CancellationToken);
             foreach (var f in found)
-                emailPartyPairs.Add((f.ContactId, f.Value.Trim().ToLowerInvariant()));
+                emailContactPairs.Add((f.ContactId, f.Value.Trim().ToLowerInvariant()));
         }
 
-        var matchedPartyIds = emailPartyPairs.Select(e => e.ContactId).Distinct().ToList();
+        var matchedContactIds = emailContactPairs.Select(e => e.ContactId).Distinct().ToList();
         var existingPeople = new List<PersonProfile>();
 
-        foreach (var chunk in matchedPartyIds.Chunk(200))
+        foreach (var chunk in matchedContactIds.Chunk(200))
         {
             var found = await db
                 .PersonProfiles.Include(p => p.ContactNavigation)
@@ -435,7 +435,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
             var unresolved = cleanNames.Where(n => !loadedNames.Contains(n)).ToList();
             if (unresolved.Count > 0)
             {
-                var candidatePartyIds =
+                var candidateContactIds =
                     await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                         db,
                         context.TenantId,
@@ -443,7 +443,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                         unresolved,
                         context.CancellationToken
                     );
-                foreach (var chunk in candidatePartyIds.Chunk(200))
+                foreach (var chunk in candidateContactIds.Chunk(200))
                 {
                     var found = await db
                         .PersonProfiles.Include(p => p.ContactNavigation)
@@ -463,7 +463,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
             existingById.TryAdd(p.Id, p);
 
         var byEmail = new Dictionary<string, PersonProfile>(StringComparer.OrdinalIgnoreCase);
-        foreach (var em in emailPartyPairs)
+        foreach (var em in emailContactPairs)
         {
             var match = dedupedPeople.FirstOrDefault(p => p.ContactId == em.ContactId);
             if (match is not null)
@@ -479,11 +479,11 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                 byName.TryAdd(p.ContactNavigation.DisplayName.Trim(), p);
         }
 
-        var allPartyIds = existingById.Values.Select(p => p.ContactId).Distinct().ToList();
+        var allContactIds = existingById.Values.Select(p => p.ContactId).Distinct().ToList();
         var contactCache = await ContactDataExchangeHelpers.PreloadExistingContactPointsAsync(
             db,
             context.TenantId,
-            allPartyIds,
+            allContactIds,
             context.CancellationToken
         );
 
@@ -663,7 +663,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
             {
                 var displayName = fullName ?? email ?? "Imported Person";
                 var contactId = Guid.NewGuid();
-                var party = new Contact
+                var contact = new Contact
                 {
                     Id = contactId,
                     TenantId = context.TenantId,
@@ -688,7 +688,7 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
                     CreatedBy = context.ActorUserId,
                 };
 
-                await db.Contacts.AddAsync(party, context.CancellationToken);
+                await db.Contacts.AddAsync(contact, context.CancellationToken);
                 await db.PersonProfiles.AddAsync(person, context.CancellationToken);
 
                 if (!string.IsNullOrWhiteSpace(email))
@@ -896,9 +896,9 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
             if (page.Count == 0)
                 yield break;
 
-            var pagePartyIds = page.Select(i => i.ContactId).Distinct().ToList();
-            var contactsByParty = new Dictionary<Guid, List<ContactPoint>>();
-            foreach (var chunk in pagePartyIds.Chunk(200))
+            var pageContactIds = page.Select(i => i.ContactId).Distinct().ToList();
+            var contactsByContact = new Dictionary<Guid, List<ContactPoint>>();
+            foreach (var chunk in pageContactIds.Chunk(200))
             {
                 var contacts = await db
                     .ContactPoints.AsNoTracking()
@@ -913,10 +913,10 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
 
                 foreach (var c in contacts)
                 {
-                    if (!contactsByParty.TryGetValue(c.ContactId, out var list))
+                    if (!contactsByContact.TryGetValue(c.ContactId, out var list))
                     {
                         list = [];
-                        contactsByParty[c.ContactId] = list;
+                        contactsByContact[c.ContactId] = list;
                     }
                     list.Add(c);
                 }
@@ -924,11 +924,11 @@ public sealed class PersonProfileDataExchangeProvider(ContactsDbContext db)
 
             foreach (var p in page)
             {
-                contactsByParty.TryGetValue(p.ContactId, out var partyContacts);
-                var primaryEmail = partyContacts
+                contactsByContact.TryGetValue(p.ContactId, out var contactContacts);
+                var primaryEmail = contactContacts
                     ?.FirstOrDefault(c => c.Type == ContactPointType.Email)
                     ?.Value;
-                var primaryPhone = partyContacts
+                var primaryPhone = contactContacts
                     ?.FirstOrDefault(c => c.Type == ContactPointType.Phone)
                     ?.Value;
 

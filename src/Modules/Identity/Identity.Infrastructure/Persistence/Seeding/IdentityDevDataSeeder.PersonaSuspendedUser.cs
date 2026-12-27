@@ -6,11 +6,11 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Suspended administrator scenario seeding for lifecycle and moderation development verification.
+/// Suspended operator scenario seeding for lifecycle and moderation development verification.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static async Task SeedSuspendedPersonaAdminAsync(
+    private static async Task SeedSuspendedPersonaUserAsync(
         IdentityDbContext context,
         Guid tenantId,
         string tenantCode,
@@ -23,28 +23,28 @@ public partial class IdentityDevDataSeeder
         var suspendedInfo = tenantCode switch
         {
             "AHLY" => (
-                DevSeedConstants.AhlySuspendedAdminId,
+                DevSeedConstants.AhlySuspendedUserId,
                 "Mostafa",
                 "Fathy",
                 "+201088887771",
                 DevSeedConstants.AhlyBookingCoordinatorRoleId
             ),
             "CITY" => (
-                DevSeedConstants.CitySuspendedAdminId,
+                DevSeedConstants.CitySuspendedUserId,
                 "Phil",
                 "Jones",
                 "+447911122233",
                 DevSeedConstants.CityBookingCoordinatorRoleId
             ),
             "FALCON" => (
-                DevSeedConstants.FalconSuspendedAdminId,
+                DevSeedConstants.FalconSuspendedUserId,
                 "Khalid",
                 "Al-Qasimi",
                 "+971501112233",
                 DevSeedConstants.FalconBookingCoordinatorRoleId
             ),
             "ACFC" => (
-                DevSeedConstants.ArabContractorsSuspendedAdminId,
+                DevSeedConstants.ArabContractorsSuspendedUserId,
                 "Hatem",
                 "Soliman",
                 "+201188887771",
@@ -68,10 +68,10 @@ public partial class IdentityDevDataSeeder
                     ct
                 );
 
-            Guid suspAdminId;
+            Guid suspUserId;
             if (existingSusp == null)
             {
-                var suspAdmin = new global::Identity.Domain.Entities.User
+                var suspUser = new global::Identity.Domain.Entities.User
                 {
                     Id = suspendedInfo.Item1,
                     Username = suspUsername,
@@ -81,18 +81,18 @@ public partial class IdentityDevDataSeeder
                     PhoneNumber = suspendedInfo.Item4,
                     PasswordHash = hashedPassword,
                     TenantId = tenantId,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     IsProtected = false,
                     IsActive = false,
                     IsAccountActivated = false,
                     FailedLoginAttempts = 5,
                     LockoutEnd = DateTime.UtcNow.AddYears(1),
-                    DeactivationReason = "Administrative Security Hold",
+                    DeactivationReason = "Operational Security Hold",
                     CreatedAt = DateTime.UtcNow.AddMonths(-6),
                 };
-                await context.Users.AddAsync(suspAdmin, ct);
+                await context.Users.AddAsync(suspUser, ct);
                 await context.SaveChangesAsync(ct);
-                suspAdminId = suspAdmin.Id;
+                suspUserId = suspUser.Id;
                 logger.LogInformation(
                     "Seeded Suspended Staff Account: {Email} (Deactivated, Locked Out)",
                     suspEmail
@@ -106,16 +106,16 @@ public partial class IdentityDevDataSeeder
                 existingSusp.IsProtected = false;
                 existingSusp.FailedLoginAttempts = 5;
                 existingSusp.LockoutEnd = DateTime.UtcNow.AddYears(1);
-                existingSusp.DeactivationReason = "Administrative Security Hold";
+                existingSusp.DeactivationReason = "Operational Security Hold";
                 await context.SaveChangesAsync(ct);
-                suspAdminId = existingSusp.Id;
+                suspUserId = existingSusp.Id;
             }
 
             if (
                 !await context
                     .UserRoles.IgnoreQueryFilters()
                     .AnyAsync(
-                        ar => ar.UserId == suspAdminId && ar.RoleId == suspendedInfo.Item5,
+                        ar => ar.UserId == suspUserId && ar.RoleId == suspendedInfo.Item5,
                         ct
                     )
             )
@@ -124,7 +124,7 @@ public partial class IdentityDevDataSeeder
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        UserId = suspAdminId,
+                        UserId = suspUserId,
                         RoleId = suspendedInfo.Item5,
                         TenantId = tenantId,
                         InheritToChildren = false,

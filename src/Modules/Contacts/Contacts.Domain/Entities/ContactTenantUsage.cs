@@ -32,12 +32,12 @@ public sealed class ContactTenantUsage : AuditableEntity<Guid>, ITenantAwareEnti
     public int Used { get; private set; }
     public int Revision { get; private set; }
 
-    public static ContactTenantUsage Initialize(Guid tenantId, int activePartyCount) =>
+    public static ContactTenantUsage Initialize(Guid tenantId, int activeContactCount) =>
         new()
         {
             Id = tenantId,
             TenantId = tenantId,
-            Used = activePartyCount,
+            Used = activeContactCount,
         };
 
     public bool TryReserve(int maximum)

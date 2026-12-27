@@ -14,26 +14,26 @@ using NSubstitute;
 namespace Identity.Application.Tests.Persistence;
 
 /// <summary>
-/// Regression tests verifying global admin username uniqueness and explicit-tenant role code
+/// Regression tests verifying global operational username uniqueness and explicit-tenant role code
 /// uniqueness pre-checks bypass ambient EF Core tenant query filters correctly.
 /// </summary>
 public sealed class GlobalAndExplicitTenantUniquenessTests
 {
     [Fact]
-    public async Task AdminUsernameExistsAsync_ChecksGloballyAcrossTenants_IgnoringAmbientFilterAndExcludingSoftDeleted()
+    public async Task OperationalUsernameExistsAsync_ChecksGloballyAcrossTenants_IgnoringAmbientFilterAndExcludingSoftDeleted()
     {
-        var dbName = $"AdminUsernameGlobal_{Guid.NewGuid():N}";
+        var dbName = $"OperationalUsernameGlobal_{Guid.NewGuid():N}";
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var activeAdminId = Guid.NewGuid();
-        var deletedAdminId = Guid.NewGuid();
+        var activeUserId = Guid.NewGuid();
+        var deletedUserId = Guid.NewGuid();
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
             setupCtx.Users.AddRange(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = activeAdminId,
+                    Id = activeUserId,
                     TenantId = tenantA,
                     Username = "ahly_coach",
                     Email = "coach@ahly.test",
@@ -42,7 +42,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
                 },
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = deletedAdminId,
+                    Id = deletedUserId,
                     TenantId = tenantA,
                     Username = "ahly_deleted",
                     Email = "deleted@ahly.test",
@@ -61,7 +61,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
         var repoB = new UserRepository(tenantBContext, currentUserB);
 
         (await repoB.UsernameExistsAsync("ahly_coach")).Should().BeTrue();
-        (await repoB.UsernameExistsAsync("ahly_coach", excludeId: activeAdminId))
+        (await repoB.UsernameExistsAsync("ahly_coach", excludeId: activeUserId))
             .Should()
             .BeFalse();
         (await repoB.UsernameExistsAsync("ahly_deleted")).Should().BeFalse();
@@ -113,7 +113,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
             await setupCtx.SaveChangesAsync();
         }
 
-        // Platform admin context (ambient TenantId = null) checking Tenant A and Tenant B explicitly.
+        // Platform user context (ambient TenantId = null) checking Tenant A and Tenant B explicitly.
         await using var platformCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var repo = new RoleRepository(platformCtx);
 
@@ -133,11 +133,11 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
     }
 
     [Fact]
-    public async Task CreateRoleCommandHandler_UsesExplicitTenantIdCodeCheck_WhenPlatformAdminCreatesTenantRole()
+    public async Task CreateRoleCommandHandler_UsesExplicitTenantIdCodeCheck_WhenPlatformUserCreatesTenantRole()
     {
         var targetTenantId = Guid.NewGuid();
         var roles = Substitute.For<IRoleRepository>();
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var tenants = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -170,7 +170,7 @@ public sealed class GlobalAndExplicitTenantUniquenessTests
 
         var handler = new CreateRoleCommandHandler(
             roles,
-            admins,
+            users,
             tenants,
             encryption,
             unitOfWork,

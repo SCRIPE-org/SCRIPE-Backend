@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("availability-calendars")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AvailabilityCalendarsController : ControllerBase
 {

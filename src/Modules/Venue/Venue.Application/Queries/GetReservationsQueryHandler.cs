@@ -68,18 +68,18 @@ public sealed class GetReservationsQueryHandler
             resourceId = decrypted.Value;
         }
 
-        Guid? customerPartyId = null;
-        if (!string.IsNullOrWhiteSpace(request.CustomerPartyId))
+        Guid? customerContactId = null;
+        if (!string.IsNullOrWhiteSpace(request.CustomerContactId))
         {
-            var decrypted = _idEncryption.TryDecrypt(request.CustomerPartyId);
+            var decrypted = _idEncryption.TryDecrypt(request.CustomerContactId);
             if (!decrypted.HasValue || decrypted == Guid.Empty)
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                    _l["entity.invalidId", new { entity = _l.Entity("contact") }]
                 );
             }
-            customerPartyId = decrypted.Value;
+            customerContactId = decrypted.Value;
         }
 
         var tenantId = _currentUser.EffectiveTenantId ?? _currentUser.TenantId ?? Guid.Empty;
@@ -105,7 +105,7 @@ public sealed class GetReservationsQueryHandler
             pageSize,
             resourceId,
             allowedIds,
-            customerPartyId,
+            customerContactId,
             ct
         );
 

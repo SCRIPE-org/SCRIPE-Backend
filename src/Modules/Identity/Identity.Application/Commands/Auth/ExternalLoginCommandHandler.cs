@@ -87,7 +87,7 @@ public sealed partial class ExternalLoginCommandHandler
         }
 
         // 2. Resolve by (ProviderName, ProviderKey) FIRST — never trust email before stable subject binding
-        Identity.Domain.Entities.CustomerAccount? user;
+        Identity.Domain.Entities.CustomerAccount? customerAccount;
         var shouldCreateLink = false;
 
         var existingLogin = await _externalLoginRepository.GetByProviderAsync(
@@ -98,16 +98,16 @@ public sealed partial class ExternalLoginCommandHandler
 
         if (existingLogin is not null)
         {
-            // An ExternalLogin bound to an Admin must never authenticate a User
-            if (existingLogin.CustomerAccountId is not { } linkedUserId)
+            // An ExternalLogin bound to an User must never authenticate a User
+            if (existingLogin.CustomerAccountId is not { } linkedCustomerAccountId)
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
                 );
             }
 
-            user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(linkedUserId, ct);
-            if (user is null || user.IsDeleted)
+            customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(linkedCustomerAccountId, ct);
+            if (customerAccount is null || customerAccount.IsDeleted)
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
@@ -124,12 +124,12 @@ public sealed partial class ExternalLoginCommandHandler
                 );
             }
 
-            var matchingUsers = await _customerAccountRepository.FindByEmailAcrossTenantsAsync(
+            var matchingCustomerAccounts = await _customerAccountRepository.FindByEmailAcrossTenantsAsync(
                 externalUser.Email,
                 ct
             );
 
-            if (matchingUsers.Count == 0)
+            if (matchingCustomerAccounts.Count == 0)
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
@@ -137,19 +137,19 @@ public sealed partial class ExternalLoginCommandHandler
             }
 
             // Reject ambiguous cross-tenant (or duplicate) email matches — built-in social login carries no tenant hint
-            if (matchingUsers.Count > 1 || matchingUsers[0].TenantId == Guid.Empty)
+            if (matchingCustomerAccounts.Count > 1 || matchingCustomerAccounts[0].TenantId == Guid.Empty)
             {
                 return Result.Failure<TokenResponse>(
                     Error.Validation(ErrorCodes.TenantInvalidContext, _l["auth.invalidTenantId"])
                 );
             }
 
-            user = matchingUsers[0];
+            customerAccount = matchingCustomerAccounts[0];
 
             // Subject-swap guard: never silently re-bind a user already linked to this provider with a different subject
             var existingProviderLink =
                 await _externalLoginRepository.GetByCustomerAccountAndProviderAsync(
-                    user.Id,
+                    customerAccount.Id,
                     providerName,
                     ct
                 );
@@ -171,15 +171,15 @@ public sealed partial class ExternalLoginCommandHandler
         }
 
         // 4. Security gates — enforce tenant suspension, active state, and lockout before linking or issuing tokens
-        var gateFailure = ValidateAccountEligibility(user);
+        var gateFailure = ValidateAccountEligibility(customerAccount);
         if (gateFailure is not null)
         {
-            await TryLogExternalAttemptAsync(user.Username, false, gateFailure.Message);
+            await TryLogExternalAttemptAsync(customerAccount.Username, false, gateFailure.Message);
             return Result.Failure<TokenResponse>(gateFailure);
         }
 
         return await IssueExternalSessionAsync(
-            user,
+            customerAccount,
             externalUser,
             providerName,
             shouldCreateLink,

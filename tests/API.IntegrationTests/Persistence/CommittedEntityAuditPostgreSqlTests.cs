@@ -923,7 +923,7 @@ public sealed class IdentityPostgreSqlOutboxMigrationTests
 
 /// <summary>
 /// Verifies the PostgreSQL Core initializer provisions a non-migration-owned queue in single-database
-/// mode without starting the API host or migrating any PartyKernel context.
+/// mode without starting the API host or migrating any Contacts context.
 /// </summary>
 public sealed class IdentityPostgreSqlOutboxInitializerTests
 {

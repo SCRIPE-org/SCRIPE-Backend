@@ -13,6 +13,6 @@ public enum WorkspaceContextScope
     /// <summary>Visible only at platform level (no tenant drilled into).</summary>
     PlatformOnly = 1,
 
-    /// <summary>Visible only when drilled into a tenant or as a native tenant admin.</summary>
+    /// <summary>Visible only when drilled into a tenant or as a native tenant user.</summary>
     TenantOnly = 2,
 }

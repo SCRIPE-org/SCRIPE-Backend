@@ -36,7 +36,7 @@ public class CompensationComponentTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.HasPermission("compensation-components.view").Returns(true);
         _currentUser.HasPermission("compensation-components.manage").Returns(true);
         _scopeResolver
@@ -406,7 +406,7 @@ public class CompensationComponentTests
         // 2. Unauthorized user test
         var unauthorizedUser = Substitute.For<ICurrentUser>();
         unauthorizedUser.TenantId.Returns(_tenantId);
-        unauthorizedUser.IsSuperAdmin.Returns(false);
+        unauthorizedUser.IsSuperUser.Returns(false);
         unauthorizedUser.HasPermission("compensation-components.view").Returns(false);
         unauthorizedUser.HasPermission("compensation.view").Returns(false);
 

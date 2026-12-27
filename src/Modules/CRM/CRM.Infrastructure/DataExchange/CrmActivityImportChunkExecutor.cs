@@ -282,9 +282,9 @@ internal static class CrmActivityImportChunkExecutor
                 containsPii = piiVal;
             }
 
-            Guid? partyId =
+            Guid? canonicalContactId =
                 accountId.HasValue && accounts.TryGetValue(accountId.Value, out var accRef)
-                    ? accRef.PartyId
+                    ? accRef.CanonicalContactId
                     : null;
             var activity = new CrmSalesActivity
             {
@@ -292,7 +292,7 @@ internal static class CrmActivityImportChunkExecutor
                 TenantId = context.TenantId,
                 LeadId = leadId,
                 AccountId = accountId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 OpportunityId = oppId,
                 ActivityKind = kind,
                 Summary = summary,

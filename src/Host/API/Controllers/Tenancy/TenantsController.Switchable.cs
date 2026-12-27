@@ -17,7 +17,7 @@ public sealed partial class TenantsController
     /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
     /// <returns>A paginated list of switchable tenants.</returns>
     [HttpGet("switchable")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("tenants.drill_down")]
     [ProducesResponseType(typeof(PagedResult<SwitchableTenantResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSwitchableTenants(

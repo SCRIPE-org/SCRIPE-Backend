@@ -24,7 +24,7 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// Optional stable link to an Identity User or CustomerAccount aggregate; null until access is
     /// needed. Identity is a different module, so this is a plain Guid reference only --
     /// never an EF navigation/FK (rule 9). Validated tenant-scoped via IUserReader/
-    /// ICustomerAccountReader before persistence (F-18 fold-in; see PartyKernel's LinkedAdminId/
+    /// ICustomerAccountReader before persistence (F-18 fold-in; see Contacts's LinkedUserId/
     /// LinkedCustomerAccountId under F-18b for the identical pattern).
     /// </summary>
     public Guid? IdentityUserId { get; set; }

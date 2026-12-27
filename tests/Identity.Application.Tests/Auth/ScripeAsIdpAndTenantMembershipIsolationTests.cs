@@ -42,24 +42,24 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
     }
 
     [Fact]
-    public async Task SwitchedTenantMembershipAdmin_RemainsBoundToClaimHomeTenantForIdpCrud()
+    public async Task SwitchedTenantMembershipUser_RemainsBoundToClaimHomeTenantForIdpCrud()
     {
         var homeTenantA = Guid.NewGuid();
         var memberTenantB = Guid.NewGuid();
         var tenantBIdpId = Guid.NewGuid();
         var globalIdpId = Guid.NewGuid();
 
-        // Simulate Tenant A admin switched into Tenant B via an active TenantMembership (X-Tenant-Context):
+        // Simulate Tenant A user switched into Tenant B via an active TenantMembership (X-Tenant-Context):
         // ICurrentUser.TenantId is B, while immutable ClaimTenantId remains A.
-        var switchedAdmin = Substitute.For<ICurrentUser>();
-        switchedAdmin.IsAuthenticated.Returns(true);
-        switchedAdmin.IsAdmin.Returns(true);
-        switchedAdmin.IsSystemProtectedAdmin.Returns(false);
-        switchedAdmin.ClaimTenantId.Returns(homeTenantA);
-        switchedAdmin.TenantId.Returns(memberTenantB);
+        var switchedUser = Substitute.For<ICurrentUser>();
+        switchedUser.IsAuthenticated.Returns(true);
+        switchedUser.IsOperationalUser.Returns(true);
+        switchedUser.IsSystemProtectedUser.Returns(false);
+        switchedUser.ClaimTenantId.Returns(homeTenantA);
+        switchedUser.TenantId.Returns(memberTenantB);
 
         var (scopeAllowed, scopeTenantId) = IdentityProviderScope.Resolve(
-            switchedAdmin,
+            switchedUser,
             targetTenantId: null
         );
         scopeAllowed.Should().BeTrue();
@@ -95,7 +95,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             repo,
             idEnc,
             CreateLocalizer(),
-            switchedAdmin
+            switchedUser
         );
         (await getById.Handle(new GetIdentityProviderByIdQuery("enc-b"), CancellationToken.None))
             .IsFailure.Should()
@@ -109,7 +109,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .IsFailure.Should()
             .BeTrue();
 
-        var getAll = new GetIdentityProvidersQueryHandler(repo, idEnc, switchedAdmin);
+        var getAll = new GetIdentityProvidersQueryHandler(repo, idEnc, switchedUser);
         repo.GetPagedAsync(1, 20, homeTenantA, null, Arg.Any<CancellationToken>()).Returns(([], 0));
         await getAll.Handle(new GetIdentityProvidersQuery(1, 20), CancellationToken.None);
         await repo.Received(1)
@@ -150,11 +150,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         };
         tenantB.Settings.TenantId = tenantB.Id;
 
-        var adminA = new global::Identity.Domain.Entities.User
+        var userA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA.Id,
-            Username = "admin.a",
+            Username = "user.a",
             Email = "admin.a@falcon.test",
             PasswordHash = "hash",
             IsActive = true,
@@ -197,7 +197,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
             setupCtx.Tenants.AddRange(tenantA, tenantB);
-            setupCtx.Users.Add(adminA);
+            setupCtx.Users.Add(userA);
             setupCtx.CustomerAccounts.Add(userB);
             setupCtx.IdentityProviders.AddRange(
                 new IdentityProvider
@@ -225,8 +225,8 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
 
         await using var ctx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
         var oauthRepo = new OAuthApplicationRepository(ctx);
-        var adminRepo = new UserRepository(ctx, Substitute.For<ICurrentUser>());
-        var userRepo = new CustomerAccountRepository(ctx);
+        var userRepo = new UserRepository(ctx, Substitute.For<ICurrentUser>());
+        var customerAccountRepo = new CustomerAccountRepository(ctx);
         var tenantRepo = new TenantRepository(ctx);
         var loc = CreateLocalizer();
 
@@ -275,17 +275,17 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .IsFailure.Should()
             .BeTrue();
 
-        // 2. ValidateOidcTokenPrincipal blocks Tenant B user redeeming Tenant A OAuth app, permits Tenant A admin & Global app
+        // 2. ValidateOidcTokenPrincipal blocks Tenant B user redeeming Tenant A OAuth app, permits Tenant A user & Global app
         var validatePrincipal = new ValidateOidcTokenPrincipalQueryHandler(
-            adminRepo,
             userRepo,
+            customerAccountRepo,
             tenantRepo,
             oauthRepo,
             loc
         );
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(adminA.Id, IsAdmin: true, appTenantA.ClientId),
+                new ValidateOidcTokenPrincipalQuery(userA.Id, IsOperationalUser: true, appTenantA.ClientId),
                 CancellationToken.None
             )
         )
@@ -293,7 +293,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .BeTrue();
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appTenantA.ClientId),
+                new ValidateOidcTokenPrincipalQuery(userB.Id, IsOperationalUser: false, appTenantA.ClientId),
                 CancellationToken.None
             )
         )
@@ -301,7 +301,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .BeTrue();
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appGlobal.ClientId),
+                new ValidateOidcTokenPrincipalQuery(userB.Id, IsOperationalUser: false, appGlobal.ClientId),
                 CancellationToken.None
             )
         )
@@ -347,8 +347,8 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         var assertionResult = await samlServer.GenerateAssertionAsync(
             appGlobal,
             processed.Value,
-            adminA.Email,
-            new Dictionary<string, string> { ["email"] = adminA.Email }
+            userA.Email,
+            new Dictionary<string, string> { ["email"] = userA.Email }
         );
         var content = assertionResult.Should().BeOfTypeAndWhich<ContentResult>().Subject;
         content.Content.Should().Contain(appGlobal.SamlAcsUrl);

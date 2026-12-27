@@ -49,15 +49,15 @@ public static partial class ReservationMaps
             RequestedStartUtc = entity.RequestedStartUtc,
             RequestedEndUtc = entity.RequestedEndUtc,
             Quantity = entity.Quantity,
-            CustomerPartyId = ids is not null
-                ? ids.Encrypt(entity.CustomerPartyId)
-                : entity.CustomerPartyId.ToString("D"),
-            BookerPartyId = ids is not null
-                ? ids.Encrypt(entity.BookerPartyId)
-                : entity.BookerPartyId.ToString("D"),
-            PayerPartyId = ids is not null
-                ? ids.Encrypt(entity.PayerPartyId)
-                : entity.PayerPartyId.ToString("D"),
+            CustomerContactId = ids is not null
+                ? ids.Encrypt(entity.CustomerContactId)
+                : entity.CustomerContactId.ToString("D"),
+            BookerContactId = ids is not null
+                ? ids.Encrypt(entity.BookerContactId)
+                : entity.BookerContactId.ToString("D"),
+            PayerContactId = ids is not null
+                ? ids.Encrypt(entity.PayerContactId)
+                : entity.PayerContactId.ToString("D"),
             PriceSnapshotId = entity.PriceSnapshotId.HasValue
                 ? (
                     ids is not null
@@ -86,9 +86,9 @@ public static partial class ReservationMaps
             dto.RequestedStartUtc,
             dto.RequestedEndUtc,
             dto.Quantity,
-            dto.CustomerPartyId,
-            dto.BookerPartyId,
-            dto.PayerPartyId,
+            dto.CustomerContactId,
+            dto.BookerContactId,
+            dto.PayerContactId,
             dto.PriceSnapshotId,
             dto.CreatedAt,
             dto.ModifiedAt,

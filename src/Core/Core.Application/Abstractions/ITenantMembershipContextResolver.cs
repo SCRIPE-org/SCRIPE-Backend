@@ -7,14 +7,14 @@ namespace Core.Application.Abstractions;
 public interface ITenantMembershipContextResolver
 {
     /// <summary>
-    /// Returns the scoped roles and target-tenant-entitled permissions when the administrator holds
+    /// Returns the scoped roles and target-tenant-entitled permissions when the operator holds
     /// an active, non-expired membership for an active, non-deleted, non-suspended target tenant; otherwise <see langword="null"/>.
     /// </summary>
-    /// <param name="adminId">The administrator identifier.</param>
+    /// <param name="userId">The operator identifier.</param>
     /// <param name="targetTenantId">The target tenant identifier requested via <c>X-Tenant-Context</c>.</param>
     /// <param name="ct">A cancellation token.</param>
     Task<TenantMembershipSecurityContext?> ResolveAsync(
-        Guid adminId,
+        Guid userId,
         Guid targetTenantId,
         CancellationToken ct = default
     );

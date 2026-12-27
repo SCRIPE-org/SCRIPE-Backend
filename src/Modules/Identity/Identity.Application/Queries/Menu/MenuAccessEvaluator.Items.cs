@@ -102,7 +102,7 @@ public sealed partial class MenuAccessEvaluator
         var actions = ResolveActions(
             item.Resource,
             effectivePermissions,
-            context.IsSuperAdmin || context.IsSystemProtectedAdmin
+            context.IsSuperUser || context.IsSystemProtectedUser
         );
 
         return new EvaluatedMenuItem(
@@ -183,8 +183,8 @@ public sealed partial class MenuAccessEvaluator
 
     private static HashSet<string> GetEffectivePermissions(MenuAccessEvaluationContext context)
     {
-        var perms = new HashSet<string>(context.AdminPermissions, StringComparer.OrdinalIgnoreCase);
-        if (context.ClaimTenantId.HasValue && !context.IsSystemProtectedAdmin)
+        var perms = new HashSet<string>(context.UserPermissions, StringComparer.OrdinalIgnoreCase);
+        if (context.ClaimTenantId.HasValue && !context.IsSystemProtectedUser)
         {
             perms.ExceptWith(context.PlatformOnlyPermissions);
         }
@@ -207,7 +207,7 @@ public sealed partial class MenuAccessEvaluator
         if (effectiveRequiresPlatformContext && context.EffectiveTenantId.HasValue)
         {
             // Tenant-bound callers can never leave their home tenant to satisfy platform context.
-            if (context.ClaimTenantId.HasValue && !context.IsSystemProtectedAdmin)
+            if (context.ClaimTenantId.HasValue && !context.IsSystemProtectedUser)
             {
                 return null;
             }

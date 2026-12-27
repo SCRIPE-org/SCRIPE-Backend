@@ -62,11 +62,11 @@ public sealed class ContactTenantUsageStore(
             return _trackedUsage = usage;
         }
 
-        var activePartyCount = await db.Contacts.CountAsync(
+        var activeContactCount = await db.Contacts.CountAsync(
             x => x.TenantId == tenantId && !x.IsDeleted,
             ct
         );
-        var initial = ContactTenantUsage.Initialize(tenantId, activePartyCount);
+        var initial = ContactTenantUsage.Initialize(tenantId, activeContactCount);
         await usageSet.AddAsync(initial, ct);
 
         try

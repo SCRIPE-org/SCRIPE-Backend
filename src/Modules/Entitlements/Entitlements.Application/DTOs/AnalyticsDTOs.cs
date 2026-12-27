@@ -148,7 +148,7 @@ public record TenantHealthScoreResponse
     // ── Key Metrics ──
     public decimal CurrentMrr { get; init; }
     public int ActiveSubscriptions { get; init; }
-    public int AdminLoginCount { get; init; }
+    public int UserLoginCount { get; init; }
     public int ActiveUserCount { get; init; }
     public int TotalUserCount { get; init; }
     public string Currency { get; init; } = "USD";

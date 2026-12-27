@@ -96,7 +96,7 @@ namespace CustomFields.Domain.Enums;
 /// dispatches BY key), and a key with no id names a table but no row. Note the
 /// deliberate name collision hazard these two columns avoid: EntityFieldValue/
 /// CustomFieldValue ALREADY carry an EntityTypeKey column, and that one is the
-/// OWNER record's type (the Admin the field hangs off), not the TARGET's (the
+/// OWNER record's type (the User the field hangs off), not the TARGET's (the
 /// Employee it points at) -- hence the Target infix on both new columns rather
 /// than the shorter ValueEntityTypeKey/ValueEntityId, which would have read as
 /// a synonym of the existing column two lines above it.
@@ -105,7 +105,7 @@ namespace CustomFields.Domain.Enums;
 /// EntityReference configured to point at an identity entity type -- see
 /// UserReferenceValueTypeHandler's own doc comment for the full reasoning, and
 /// for why its target allowlist is exactly one key (identity.customer-account) with
-/// identity.admin deliberately excluded.
+/// identity.user deliberately excluded.
 ///
 /// NOTHING about the reference is snapshotted into ValueText. The obvious
 /// shortcut -- store the target's display name alongside the id the way
@@ -138,7 +138,7 @@ namespace CustomFields.Domain.Enums;
 /// (OwnerEntityTypeKey, OwnerEntityId) must equal the record being edited.
 /// MediaFile.TenantId is NULLABLE and the ambient tenant filter is
 /// `TenantId == null || TenantId == CurrentTenantId`, so a tenant-global media row
-/// is visible to every tenant -- the same hazard that keeps identity.admin off
+/// is visible to every tenant -- the same hazard that keeps identity.user off
 /// UserReference's allowlist. See FileValueTypeHandler's own doc comment.
 ///
 /// RichText = 21 is Wave 3.4's third addition and needs no new column either: it

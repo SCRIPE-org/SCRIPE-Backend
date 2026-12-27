@@ -27,13 +27,13 @@ public sealed class CustomerAccountInfoResolver : ICustomerAccountInfoResolver
         CancellationToken ct = default
     )
     {
-        var user = await _accountRepo.GetByIdAsync(customerAccountId, ct);
-        if (user == null)
+        var customerAccount = await _accountRepo.GetByIdAsync(customerAccountId, ct);
+        if (customerAccount == null)
             return null;
 
         return new CustomerAccountBasicInfo(
-            Name: BuildDisplayName(user.FirstName, user.LastName, user.Username),
-            Email: user.Email ?? string.Empty
+            Name: BuildDisplayName(customerAccount.FirstName, customerAccount.LastName, customerAccount.Username),
+            Email: customerAccount.Email ?? string.Empty
         );
     }
 
@@ -47,9 +47,9 @@ public sealed class CustomerAccountInfoResolver : ICustomerAccountInfoResolver
         if (ids.Count == 0)
             return new Dictionary<Guid, CustomerAccountBasicInfo>();
 
-        var users = await _accountRepo.FindAsync(u => ids.Contains(u.Id), ct);
+        var customerAccounts = await _accountRepo.FindAsync(u => ids.Contains(u.Id), ct);
 
-        return users.ToDictionary(
+        return customerAccounts.ToDictionary(
             u => u.Id,
             u => new CustomerAccountBasicInfo(
                 Name: BuildDisplayName(u.FirstName, u.LastName, u.Username),

@@ -17,9 +17,9 @@ internal static partial class OpportunityStageGateInputApplier
         MoveOpportunityStageCommand request,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         ICrmTenantUserLookupReader? tenantUserLookupReader,
         HashSet<string> reservedWorkflowKeys,
         CancellationToken ct
@@ -32,7 +32,7 @@ internal static partial class OpportunityStageGateInputApplier
                 request.AccountId,
                 tenantId,
                 idEncryption,
-                accountPartyRefRepository,
+                accountContactRefRepository,
                 ct
             );
             if (err != null)
@@ -47,8 +47,8 @@ internal static partial class OpportunityStageGateInputApplier
                 request.ContactId,
                 tenantId,
                 idEncryption,
-                contactPartyRefRepository,
-                partyReadService,
+                personContactRefRepository,
+                contactReadService,
                 ct
             );
             if (contactResult.IsFailure)
@@ -56,20 +56,20 @@ internal static partial class OpportunityStageGateInputApplier
             resolvedContactIdToSnapshot = contactResult.Value;
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
+        if (!string.IsNullOrWhiteSpace(request.CanonicalContactId))
         {
-            var partyErr = await ApplyPartyRefAsync(
+            var contactErr = await ApplyContactRefAsync(
                 opportunity,
-                request.PartyId,
+                request.CanonicalContactId,
                 tenantId,
                 idEncryption,
-                partyReadService,
-                accountPartyRefRepository,
-                contactPartyRefRepository,
+                contactReadService,
+                accountContactRefRepository,
+                personContactRefRepository,
                 ct
             );
-            if (partyErr != null)
-                return partyErr;
+            if (contactErr != null)
+                return contactErr;
         }
 
         if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
@@ -104,7 +104,7 @@ internal static partial class OpportunityStageGateInputApplier
         string rawAccountId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
         CancellationToken ct
     )
     {
@@ -117,20 +117,20 @@ internal static partial class OpportunityStageGateInputApplier
         if (decryptedAcc.IsFailure)
             return decryptedAcc.Error;
 
-        if (accountPartyRefRepository != null)
+        if (accountContactRefRepository != null)
         {
             var verifiedAccount = await CrmReferenceValidationHelper.ResolveTenantAccountAsync(
                 tenantId,
                 decryptedAcc.Value,
-                accountPartyRefRepository,
+                accountContactRefRepository,
                 ct
             );
             if (verifiedAccount.IsFailure)
                 return verifiedAccount.Error;
 
             opportunity.AccountId = verifiedAccount.Value.AccountId;
-            if (!opportunity.PartyId.HasValue && verifiedAccount.Value.PartyId != Guid.Empty)
-                opportunity.PartyId = verifiedAccount.Value.PartyId;
+            if (!opportunity.CanonicalContactId.HasValue && verifiedAccount.Value.CanonicalContactId != Guid.Empty)
+                opportunity.CanonicalContactId = verifiedAccount.Value.CanonicalContactId;
         }
         else
         {
@@ -145,8 +145,8 @@ internal static partial class OpportunityStageGateInputApplier
         string rawContactId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmPersonContactRefRepository? personContactRefRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         CancellationToken ct
     )
     {
@@ -159,73 +159,73 @@ internal static partial class OpportunityStageGateInputApplier
         if (decryptedContact.IsFailure)
             return decryptedContact.Error;
 
-        if (contactPartyRefRepository != null || partyReadService != null)
+        if (personContactRefRepository != null || contactReadService != null)
         {
             var verifiedContact =
-                await CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
+                await CrmReferenceValidationHelper.ResolveTenantContactOrContactAsync(
                     tenantId,
                     decryptedContact.Value,
-                    contactPartyRefRepository,
-                    partyReadService,
+                    personContactRefRepository,
+                    contactReadService,
                     ct
                 );
             if (verifiedContact.IsFailure)
                 return verifiedContact.Error;
 
-            if (!opportunity.PartyId.HasValue)
-                opportunity.PartyId = verifiedContact.Value.PersonPartyId;
+            if (!opportunity.CanonicalContactId.HasValue)
+                opportunity.CanonicalContactId = verifiedContact.Value.PersonContactId;
             if (!opportunity.AccountId.HasValue && verifiedContact.Value.PrimaryAccountId.HasValue)
                 opportunity.AccountId = verifiedContact.Value.PrimaryAccountId.Value;
 
-            return verifiedContact.Value.PersonPartyId;
+            return verifiedContact.Value.PersonContactId;
         }
 
-        if (!opportunity.PartyId.HasValue)
-            opportunity.PartyId = decryptedContact.Value;
+        if (!opportunity.CanonicalContactId.HasValue)
+            opportunity.CanonicalContactId = decryptedContact.Value;
         return decryptedContact.Value;
     }
 
-    private static async Task<Error?> ApplyPartyRefAsync(
+    private static async Task<Error?> ApplyContactRefAsync(
         CrmOpportunity opportunity,
-        string rawPartyId,
+        string rawContactId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmContactDirectoryReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
         CancellationToken ct
     )
     {
-        var decryptedParty = CrmReferenceValidationHelper.DecryptRequiredId(
+        var decryptedContact = CrmReferenceValidationHelper.DecryptRequiredId(
             idEncryption,
-            rawPartyId,
-            "CRM_INVALID_PARTY_ID",
-            "The specified party ID is invalid."
+            rawContactId,
+            "CRM_INVALID_CONTACT_ID",
+            "The specified contact ID is invalid."
         );
-        if (decryptedParty.IsFailure)
-            return decryptedParty.Error;
+        if (decryptedContact.IsFailure)
+            return decryptedContact.Error;
 
         if (
-            partyReadService != null
-            || accountPartyRefRepository != null
-            || contactPartyRefRepository != null
+            contactReadService != null
+            || accountContactRefRepository != null
+            || personContactRefRepository != null
         )
         {
-            var verifiedParty = await CrmReferenceValidationHelper.ResolveTenantPartyAsync(
+            var verifiedContact = await CrmReferenceValidationHelper.ResolveTenantContactAsync(
                 tenantId,
-                decryptedParty.Value,
-                partyReadService,
-                accountPartyRefRepository,
-                contactPartyRefRepository,
+                decryptedContact.Value,
+                contactReadService,
+                accountContactRefRepository,
+                personContactRefRepository,
                 ct
             );
-            if (verifiedParty.IsFailure)
-                return verifiedParty.Error;
-            opportunity.PartyId = verifiedParty.Value;
+            if (verifiedContact.IsFailure)
+                return verifiedContact.Error;
+            opportunity.CanonicalContactId = verifiedContact.Value;
         }
         else
         {
-            opportunity.PartyId = decryptedParty.Value;
+            opportunity.CanonicalContactId = decryptedContact.Value;
         }
 
         return null;

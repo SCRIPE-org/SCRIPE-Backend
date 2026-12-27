@@ -197,9 +197,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnName("currency_code")
                         .IsFixedLength();
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("customer_party_id");
+                        .HasColumnName("customer_contact_id");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -262,9 +262,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("paid_amount");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("payer_party_id");
+                        .HasColumnName("payer_contact_id");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("uuid")
@@ -343,14 +343,14 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "BranchId");
 
-                    b.HasIndex("TenantId", "CustomerPartyId");
+                    b.HasIndex("TenantId", "CustomerContactId");
 
                     b.HasIndex("TenantId", "DepartmentId");
 
                     b.HasIndex("TenantId", "InvoiceNumber")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PriceSnapshotId");
 
@@ -1205,9 +1205,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("payer_party_id");
+                        .HasColumnName("payer_contact_id");
 
                     b.Property<string>("PaymentNumber")
                         .IsRequired()
@@ -1281,7 +1281,7 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PaymentNumber")
                         .IsUnique();

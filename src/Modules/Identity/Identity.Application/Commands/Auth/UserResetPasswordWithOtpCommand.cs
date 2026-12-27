@@ -7,7 +7,7 @@ using Identity.Application.Abstractions;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to reset an administrator password using an OTP.
+/// Command payload record used to reset an operator password using an OTP.
 /// </summary>
 public sealed record UserResetPasswordWithOtpCommand(
     string Email,
@@ -21,6 +21,6 @@ public sealed record UserResetPasswordWithOtpCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator password is reset.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when an operator password is reset.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

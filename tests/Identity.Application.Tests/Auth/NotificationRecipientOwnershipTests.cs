@@ -17,9 +17,9 @@ public sealed class NotificationRecipientOwnershipTests
     [InlineData(true, true, "operator@example.test", null)]
     [InlineData(false, false, "", null)]
     public async Task UntypedRecipientRequiresOneUnambiguousAddress(
-        bool hasAdmin,
+        bool hasUser,
         bool hasCustomer,
-        string adminEmail,
+        string userEmail,
         string? expected
     )
     {
@@ -32,7 +32,7 @@ public sealed class NotificationRecipientOwnershipTests
             Substitute.For<ICurrentUser>()
         );
         var id = Guid.NewGuid();
-        if (hasAdmin)
+        if (hasUser)
         {
             db.Users.Add(
                 new global::Identity.Domain.Entities.User
@@ -40,7 +40,7 @@ public sealed class NotificationRecipientOwnershipTests
                     Id = id,
                     TenantId = Guid.NewGuid(),
                     Username = "operator",
-                    Email = adminEmail,
+                    Email = userEmail,
                     PasswordHash = "unused",
                 }
             );

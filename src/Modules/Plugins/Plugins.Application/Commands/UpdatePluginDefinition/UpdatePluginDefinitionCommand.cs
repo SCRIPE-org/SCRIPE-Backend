@@ -34,7 +34,7 @@ public sealed record UpdatePluginDefinitionCommand(
     int? ColorHue,
     /// <summary>Color chroma for the plugin tile in the catalog.</summary>
     double? ColorChroma,
-    /// <summary>Target workspace key in the admin navigation.</summary>
+    /// <summary>Target workspace key in the user navigation.</summary>
     string? WorkspaceKey,
     /// <summary>For native plugins: the assembly name to load.</summary>
     string? AssemblyName,
@@ -64,7 +64,7 @@ public sealed record UpdatePluginDefinitionCommand(
     /// three write through the same <c>PluginCatalogController</c> surface. Restriction
     /// candidates: <see cref="Description"/>, <see cref="DescriptionAr"/>,
     /// <see cref="ManifestJson"/>. This is a per-property reflection check, not a whitelist -- any other property
-    /// on this command is checked the same way if an admin ever restricts it by name.
+    /// on this command is checked the same way if a user ever restricts it by name.
     /// </summary>
     public string RestrictableResource => "plugincatalog";
 }

@@ -19,14 +19,14 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Regression tests verifying security-first scope ordering before RowVersion/state checks,
-/// UpdateAdmin guardian/cache/audit enforcement, BulkDeleteAdmins tenant scoping,
-/// RemoveRoleFromAdmin non-empty TenantId fail-closed handling, and fail-closed bulk ID resolution.
+/// UpdateUser guardian/cache/audit enforcement, BulkDeleteUsers tenant scoping,
+/// RemoveRoleFromUser non-empty TenantId fail-closed handling, and fail-closed bulk ID resolution.
 /// </summary>
 public sealed class UserAndTenantSecurityOrderingTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-    private static readonly Guid AdminId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid UserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid RoleId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private static ILocalizer CreateLocalizer()
@@ -46,32 +46,32 @@ public sealed class UserAndTenantSecurityOrderingTests
     }
 
     [Fact]
-    public async Task UpdateAdmin_CrossTenantCallerWithStaleRowVersion_ReturnsNotFoundBeforeConflict()
+    public async Task UpdateUser_CrossTenantCallerWithStaleRowVersion_ReturnsNotFoundBeforeConflict()
     {
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetWithRolesAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(
                 WithRowVersion(
                     new User
                     {
-                        Id = AdminId,
+                        Id = UserId,
                         TenantId = TenantB,
-                        Username = "b-admin",
+                        Username = "b-user",
                         Email = "b@test.local",
                     },
                     [1, 2, 3, 4]
                 )
             );
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(AdminId);
+        enc.TryDecrypt("enc-user").Returns(UserId);
         var scope = Substitute.For<IDataScopeService>();
         scope
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
         var handler = new UpdateUserCommandHandler(
-            adminRepo,
+            userRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
             scope,
@@ -79,7 +79,7 @@ public sealed class UserAndTenantSecurityOrderingTests
         );
 
         var result = await handler.Handle(
-            new UpdateUserCommand("enc-admin", "X", null, null, null, null, null)
+            new UpdateUserCommand("enc-user", "X", null, null, null, null, null)
             {
                 RowVersion = [9, 9, 9, 9],
             },
@@ -91,25 +91,25 @@ public sealed class UserAndTenantSecurityOrderingTests
     }
 
     [Fact]
-    public async Task UpdateAdmin_BlocksProtectedDeactivation_AndInvalidatesCacheOnNormalDeactivation()
+    public async Task UpdateUser_BlocksProtectedDeactivation_AndInvalidatesCacheOnNormalDeactivation()
     {
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(AdminId);
+        enc.TryDecrypt("enc-user").Returns(UserId);
         var scope = Substitute.For<IDataScopeService>();
         scope
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var audit = Substitute.For<IAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         var protectedRepo = Substitute.For<IUserRepository>();
         protectedRepo
-            .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
+            .GetWithRolesAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(
                 new User
                 {
-                    Id = AdminId,
+                    Id = UserId,
                     TenantId = TenantA,
                     Username = "sa",
                     Email = "sa@test.local",
@@ -128,26 +128,26 @@ public sealed class UserAndTenantSecurityOrderingTests
         );
 
         var blocked = await protectedHandler.Handle(
-            new UpdateUserCommand("enc-admin", null, null, null, null, null, IsActive: false),
+            new UpdateUserCommand("enc-user", null, null, null, null, null, IsActive: false),
             CancellationToken.None
         );
         blocked.IsFailure.Should().BeTrue();
-        blocked.Error.Code.Should().Be(ErrorCodes.AdminProtected);
+        blocked.Error.Code.Should().Be(ErrorCodes.UserProtected);
         await audit
             .Received(1)
             .LogSecurityEventAsync(
-                AuditEventTypes.GuardianAdminDeactivateBlocked,
+                AuditEventTypes.GuardianUserDeactivateBlocked,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
 
         var normalRepo = Substitute.For<IUserRepository>();
         normalRepo
-            .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
+            .GetWithRolesAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(
                 new User
                 {
-                    Id = AdminId,
+                    Id = UserId,
                     TenantId = TenantA,
                     Username = "u1",
                     Email = "u1@test.local",
@@ -165,31 +165,31 @@ public sealed class UserAndTenantSecurityOrderingTests
             permCache
         );
         var ok = await normalHandler.Handle(
-            new UpdateUserCommand("enc-admin", null, null, null, null, null, IsActive: false),
+            new UpdateUserCommand("enc-user", null, null, null, null, null, IsActive: false),
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();
-        permCache.Received(1).InvalidateAdmin(AdminId);
+        permCache.Received(1).InvalidateUser(UserId);
         await audit
             .Received(1)
             .LogSecurityEventAsync(
-                AuditEventTypes.AdminStatusChanged,
+                AuditEventTypes.UserStatusChanged,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
     }
 
     [Fact]
-    public async Task SetAdminActive_AndResetAdminMfa_EnforceDataScopeBeforeRowVersionOrState()
+    public async Task SetUserActive_AndResetUserMfa_EnforceDataScopeBeforeRowVersionOrState()
     {
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetWithRolesAsync(UserId, Arg.Any<CancellationToken>())
             .Returns(
                 WithRowVersion(
                     new User
                     {
-                        Id = AdminId,
+                        Id = UserId,
                         TenantId = TenantB,
                         Username = "b",
                         Email = "b@test.local",
@@ -199,23 +199,23 @@ public sealed class UserAndTenantSecurityOrderingTests
                 )
             );
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(AdminId);
+        enc.TryDecrypt("enc-user").Returns(UserId);
         var scope = Substitute.For<IDataScopeService>();
         scope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
         var setActiveHandler = new SetUserActiveCommandHandler(
-            adminRepo,
+            userRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
             scope,
             Substitute.For<IAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer()
         );
         var activeRes = await setActiveHandler.Handle(
-            new SetUserActiveCommand("enc-admin", false) { RowVersion = [9, 9, 9, 9] },
+            new SetUserActiveCommand("enc-user", false) { RowVersion = [9, 9, 9, 9] },
             CancellationToken.None
         );
         activeRes.IsFailure.Should().BeTrue();
@@ -225,7 +225,7 @@ public sealed class UserAndTenantSecurityOrderingTests
         caller.Id.Returns(Guid.NewGuid());
         caller.IsImpersonating.Returns(false);
         var resetMfaHandler = new ResetUserMfaCommandHandler(
-            adminRepo,
+            userRepo,
             enc,
             scope,
             Substitute.For<IUserSecurityService>(),
@@ -240,7 +240,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             Substitute.For<Microsoft.Extensions.Logging.ILogger<ResetUserMfaCommandHandler>>()
         );
         var resetMfaRes = await resetMfaHandler.Handle(
-            new ResetUserMfaCommand("enc-admin", "Scope check"),
+            new ResetUserMfaCommand("enc-user", "Scope check"),
             CancellationToken.None
         );
         resetMfaRes.IsFailure.Should().BeTrue();
@@ -248,10 +248,10 @@ public sealed class UserAndTenantSecurityOrderingTests
     }
 
     [Fact]
-    public async Task RemoveRoleFromAdmin_MalformedNonEmptyTenantId_FailsClosedWithInvalidId()
+    public async Task RemoveRoleFromUser_MalformedNonEmptyTenantId_FailsClosedWithInvalidId()
     {
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-admin").Returns(AdminId);
+        enc.TryDecrypt("enc-user").Returns(UserId);
         enc.TryDecrypt("enc-role").Returns(RoleId);
         enc.TryDecrypt("corrupted-tenant").Returns((Guid?)null);
 
@@ -263,12 +263,12 @@ public sealed class UserAndTenantSecurityOrderingTests
             Substitute.For<IDataScopeService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<Identity.Application.Services.IRoleAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new RemoveRoleFromUserCommand("enc-admin", "enc-role", "corrupted-tenant"),
+            new RemoveRoleFromUserCommand("enc-user", "enc-role", "corrupted-tenant"),
             CancellationToken.None
         );
 
@@ -277,10 +277,10 @@ public sealed class UserAndTenantSecurityOrderingTests
     }
 
     [Fact]
-    public async Task BulkDeleteAdmins_HonorsExplicitTenantId_AndRejectsInvalidOrOutOfScopeTenant()
+    public async Task BulkDeleteUsers_HonorsExplicitTenantId_AndRejectsInvalidOrOutOfScopeTenant()
     {
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .BulkDeleteAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
                 Arg.Any<string?>(),
@@ -298,9 +298,9 @@ public sealed class UserAndTenantSecurityOrderingTests
         enc.TryDecrypt("bad-tenant").Returns((Guid?)null);
 
         var handler = new BulkDeleteUsersCommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             scope,
             enc,
             CreateLocalizer()
@@ -318,7 +318,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();
-        await adminRepo
+        await userRepo
             .Received(1)
             .BulkDeleteAsync(
                 Arg.Is<IEnumerable<Guid>?>(x => x == null),
@@ -370,7 +370,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             scope,
             currentUser,
             Substitute.For<IAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<AstraFlow.Mediator.IPublisher>(),
             CreateLocalizer()
         );
@@ -410,7 +410,7 @@ public sealed class UserAndTenantSecurityOrderingTests
             .Returns((Array.Empty<Identity.Domain.Entities.Role>(), 0));
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("roles.delete", TenantA).Returns(true);
         var scope = Substitute.For<IDataScopeService>();
         scope

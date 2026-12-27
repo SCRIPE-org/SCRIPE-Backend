@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Menu;
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Toggles a workspace pin for the current admin.
+/// Toggles a workspace pin for the current user.
 ///
 /// If the workspace is not pinned → creates a pin.
 /// If the workspace is already pinned → removes the pin.

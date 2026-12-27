@@ -23,7 +23,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Integrations")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class IntegrationsController : ControllerBase
 {
@@ -40,7 +40,7 @@ public class IntegrationsController : ControllerBase
     /// Resolves the current request's tenant for the ApiKey endpoints below, or produces the
     /// error response to return immediately when there is none. <c>ApiKey.TenantId</c> is
     /// non-nullable and this module has no global/system-row design for API keys, so a caller
-    /// with no tenant context (e.g. a platform Super Admin who hasn't drilled into/impersonated
+    /// with no tenant context (e.g. a platform Super User who hasn't drilled into/impersonated
     /// a tenant) must be rejected cleanly instead of silently coalescing to <see cref="Guid.Empty"/>
     /// -- which for Create would persist a data-integrity-junk row against a nonexistent tenant,
     /// and for every other action would just silently return not-found/empty against a

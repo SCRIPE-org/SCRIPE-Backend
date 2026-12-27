@@ -16,7 +16,7 @@ public sealed partial class UserGroupsController
     // ═══════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Add members (admins) to a user group
+    /// Add members (users) to a user group
     /// </summary>
     [HttpPost("{groupId}/members")]
     [PermissionRequired("user_groups.update")]

@@ -17,19 +17,19 @@ public sealed class UpdateOrganizationProfileCommandHandler
     : IRequestHandler<UpdateOrganizationProfileCommand, Result>
 {
     private readonly IOrganizationProfileRepository _repository;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdateOrganizationProfileCommandHandler(
         IOrganizationProfileRepository repository,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _repository = repository;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
@@ -51,20 +51,20 @@ public sealed class UpdateOrganizationProfileCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationProfile"));
         }
 
-        var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || party.TenantId != entity.TenantId)
+        var contact = await _contactRepository.GetByIdAsync(request.ContactId, ct);
+        if (contact == null || contact.IsDeleted || contact.TenantId != entity.TenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         // Type invariant: OrganizationProfile is the Organization-side child table (see
         // CreateOrganizationProfileCommandHandler for the full rationale) -- also enforced here
-        // since Update can reassign ContactId to a different party.
-        if (party.Type != ContactType.Organization)
+        // since Update can reassign ContactId to a different contact.
+        if (contact.Type != ContactType.Organization)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Organization can have a OrganizationProfile record."
+                "Only a contact of type Organization can have a OrganizationProfile record."
             );
         }
 
@@ -76,7 +76,7 @@ public sealed class UpdateOrganizationProfileCommandHandler
             );
         }
 
-        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        if (!MatchesCurrentVersion(contact.RowVersion, request.RowVersion))
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
@@ -104,7 +104,7 @@ public sealed class UpdateOrganizationProfileCommandHandler
 
         entity.LegalName = request.LegalName;
         entity.TaxId = request.TaxId;
-        party.AdvanceRowVersion();
+        contact.AdvanceRowVersion();
 
         var outcome = await _unitOfWork.SaveContactUpdateChangesAsync(ct);
         return outcome == ContactUpdateSaveOutcome.Saved

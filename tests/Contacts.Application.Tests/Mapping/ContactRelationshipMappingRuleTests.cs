@@ -11,7 +11,7 @@ namespace Contacts.Application.Tests.Mapping;
 public sealed class ContactRelationshipMappingRuleTests
 {
     [Fact]
-    public void Detail_and_list_map_party_endpoints_to_encrypted_canonical_ids()
+    public void Detail_and_list_map_contact_endpoints_to_encrypted_canonical_ids()
     {
         var codec = Substitute.For<ISecureIdCodec>();
         codec.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>()}");

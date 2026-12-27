@@ -53,7 +53,7 @@ public sealed class GetSwitchableTenantsQueryHandler
     )
     {
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("tenants.drill_down")
         )
         {
@@ -128,12 +128,12 @@ public sealed class GetSwitchableTenantsQueryHandler
             return (false, null);
         }
 
-        var adminId = _currentUser.Id.Value;
+        var userId = _currentUser.Id.Value;
 
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             var grantedIds = await _operationalScopeGrants.GetActiveTenantContextTargetIdsAsync(
-                adminId,
+                userId,
                 ct
             );
             return grantedIds.Count > 0 ? (true, grantedIds) : (false, null);
@@ -142,7 +142,7 @@ public sealed class GetSwitchableTenantsQueryHandler
         if (_scopeGrantResolver is not null)
         {
             var scopeGrant = await _scopeGrantResolver.GetActiveGrantAsync(
-                adminId,
+                userId,
                 "tenants.drill_down",
                 ct
             );
@@ -159,7 +159,7 @@ public sealed class GetSwitchableTenantsQueryHandler
         }
 
         var targetIds = await _operationalScopeGrants.GetActiveTenantContextTargetIdsAsync(
-            adminId,
+            userId,
             ct
         );
         return targetIds.Count > 0 ? (true, targetIds) : (false, null);

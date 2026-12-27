@@ -40,7 +40,7 @@ public class CrmRemainingMutationsIdempotencyTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
-    private readonly ICrmContactDirectoryReadService _partyReadService =
+    private readonly ICrmContactDirectoryReadService _contactReadService =
         Substitute.For<ICrmContactDirectoryReadService>();
     private readonly List<CrmIdempotencyReceipt> _storedReceipts = new();
 
@@ -91,7 +91,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .Returns(true);
         _visibilityPolicy
             .CanViewRecordAsync(
-                Arg.Any<CrmAccountPartyRef>(),
+                Arg.Any<CrmAccountContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -102,7 +102,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .Returns(true);
         _visibilityPolicy
             .CanViewRecordAsync(
-                Arg.Any<CrmContactPartyRef>(),
+                Arg.Any<CrmPersonContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -113,7 +113,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .Returns(true);
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmAccountPartyRef>(),
+                Arg.Any<CrmAccountContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -122,7 +122,7 @@ public class CrmRemainingMutationsIdempotencyTests
             .Returns(true);
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmContactPartyRef>(),
+                Arg.Any<CrmPersonContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -292,14 +292,14 @@ public class CrmRemainingMutationsIdempotencyTests
     [Fact]
     public async Task UpdateAccountCommandHandler_PersistsIdempotencyReceipt_ReplaysIdenticalRequest_AndRejectsPayloadMismatch()
     {
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             OwnerUserId = _userId,
             CommercialTierCode = "Standard",
             PreferredCurrencyCode = "EGP",
@@ -315,7 +315,7 @@ public class CrmRemainingMutationsIdempotencyTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             _idempotencyStore
         );
 
@@ -360,15 +360,15 @@ public class CrmRemainingMutationsIdempotencyTests
     [Fact]
     public async Task UpdateContactCommandHandler_PersistsIdempotencyReceipt_ReplaysIdenticalRequest_AndRejectsPayloadMismatch()
     {
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         var contactId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var contact = new CrmContactPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var contact = new CrmPersonContactRef
         {
             Id = contactId,
             TenantId = _tenantId,
-            PersonPartyId = partyId,
+            PersonContactId = canonicalContactId,
             OwnerUserId = _userId,
             JobTitleSnapshot = "Coach",
             RowVersion = [1, 2, 3, 4],
@@ -384,7 +384,7 @@ public class CrmRemainingMutationsIdempotencyTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             _idempotencyStore
         );
 

@@ -12,7 +12,7 @@ public sealed record SalesActivityDto(
     string? LeadId,
     string? AccountId,
     string? OpportunityId,
-    string? PartyId,
+    string? CanonicalContactId,
     SalesActivityKind ActivityKind,
     string Summary,
     [property: AstraSensitive] string? BodyText,

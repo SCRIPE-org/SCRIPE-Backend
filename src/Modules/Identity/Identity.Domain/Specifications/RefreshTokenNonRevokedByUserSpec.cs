@@ -5,22 +5,22 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters non-revoked <see cref="RefreshToken"/> entities by admin ID.
+/// Filters non-revoked <see cref="RefreshToken"/> entities by user ID.
 /// </summary>
 public sealed class RefreshTokenNonRevokedByUserSpec : Specification<RefreshToken>
 {
-    private readonly Guid _adminId;
+    private readonly Guid _userId;
 
     /// <summary>
     /// Initializes a new instance of <see cref="RefreshTokenNonRevokedByUserSpec"/>.
     /// </summary>
-    /// <param name="adminId">The admin identifier to match.</param>
-    public RefreshTokenNonRevokedByUserSpec(Guid adminId) => _adminId = adminId;
+    /// <param name="userId">The user identifier to match.</param>
+    public RefreshTokenNonRevokedByUserSpec(Guid userId) => _userId = userId;
 
     /// <summary>
-    /// Builds the predicate expression matching non-revoked refresh tokens for the specified admin.
+    /// Builds the predicate expression matching non-revoked refresh tokens for the specified user.
     /// </summary>
-    /// <returns>An expression matching non-revoked <see cref="RefreshToken"/> entities by admin ID.</returns>
+    /// <returns>An expression matching non-revoked <see cref="RefreshToken"/> entities by user ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
-        rt => rt.UserId == _adminId && rt.RevokedAt == null;
+        rt => rt.UserId == _userId && rt.RevokedAt == null;
 }

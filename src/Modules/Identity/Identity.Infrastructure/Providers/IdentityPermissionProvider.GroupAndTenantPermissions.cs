@@ -114,10 +114,10 @@ public sealed partial class IdentityPermissionProvider
             ),
             new PermissionDefinition(
                 "tenants",
-                "view_admins",
-                "View the list of administrators specific to a tenant.",
+                "view_users",
+                "View the list of operators specific to a tenant.",
                 "عرض قائمة المشرفين الخاصين بمستأجر معين.",
-                "View Tenant Admins",
+                "View Tenant Users",
                 "عرض مشرفي المستأجر",
                 "Tenant Management",
                 RequiredFeature: "Tenancy.Management.Enabled"
@@ -165,7 +165,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "tenants",
                 "cascade_delete",
-                "Delete a tenant along with all its descendant tenants, admins, roles, and users.",
+                "Delete a tenant along with all its descendant tenants, users, roles, and users.",
                 "حذف مستأجر مع جميع المستأجرين الفرعيين والمسؤولين والأدوار والمستخدمين.",
                 "Cascade Delete Tenant",
                 "حذف متتالي للمستأجر",

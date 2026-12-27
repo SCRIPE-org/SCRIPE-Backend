@@ -40,17 +40,17 @@ public sealed class GetWebhookSubscriptionsQueryHandler
     {
         Guid? resolvedTenantId =
             Commands.CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
-        if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
+        if (!_currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue)
             return Result.Failure<WebhookSubscriptionListResponse>(
                 Error.Forbidden(
                     "Webhook.Unauthorized",
-                    "You must be a system protected admin or belong to a tenant to list webhooks."
+                    "You must be a system protected user or belong to a tenant to list webhooks."
                 )
             );
 
-        // Scope visibility: Un-drilled System Protected Admins see all; drilled/tenant callers see only their tenant's webhooks
+        // Scope visibility: Un-drilled System Protected Users see all; drilled/tenant callers see only their tenant's webhooks
         Guid? scopeTenantId =
-            _currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue
+            _currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue
                 ? null
                 : resolvedTenantId;
 

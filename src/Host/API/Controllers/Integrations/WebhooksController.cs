@@ -20,7 +20,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Integrations")]
 [EnableRateLimiting("per-user")]
 public class WebhooksController : ControllerBase

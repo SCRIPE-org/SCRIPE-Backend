@@ -17,12 +17,12 @@ using Microsoft.Extensions.Options;
 namespace API.Controllers;
 
 /// <summary>
-/// Admin management endpoints for CRUD, roles, bulk operations, impersonation, and transfers.
+/// User management endpoints for CRUD, roles, bulk operations, impersonation, and transfers.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/users")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("users")]
 [EnableRateLimiting("per-user")]
@@ -51,7 +51,7 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated list of admins based on user's data scope
+    /// Get paginated list of users based on user's data scope
     /// </summary>
     [HttpGet]
     [PermissionRequired("users.view")]
@@ -72,7 +72,7 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Get admins for a specific tenant by tenant ID
+    /// Get users for a specific tenant by tenant ID
     /// </summary>
     [HttpGet("byTenantId/{tenantId}")]
     [PermissionRequired("users.view")]
@@ -95,7 +95,7 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Get admins belonging to the current user's tenant
+    /// Get users belonging to the current user's tenant
     /// Returns error if user is not associated with any tenant
     /// </summary>
     [HttpGet("current-tenant")]
@@ -118,7 +118,7 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Get admin by ID
+    /// Get user by ID
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("users.view")]
@@ -133,7 +133,7 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Get admin's assigned roles
+    /// Get user's assigned roles
     /// </summary>
     [HttpGet("{id}/roles")]
     [PermissionRequired("users.view")]
@@ -148,10 +148,10 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Diagnostic endpoint returning an administrator's resolved post-login landing decision
+    /// Diagnostic endpoint returning an operator's resolved post-login landing decision
     /// and candidate role trace for a target context.
     /// </summary>
-    /// <param name="id">The encrypted administrator identifier.</param>
+    /// <param name="id">The encrypted operator identifier.</param>
     /// <param name="tenantContextId">Optional encrypted tenant identifier to simulate context switching.</param>
     /// <param name="workspaceKey">Optional workspace key to filter per-workspace entry start-page diagnostics.</param>
     /// <returns>Explainability diagnostics containing landing resolution and candidate traces.</returns>
@@ -173,13 +173,13 @@ public sealed partial class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Stream all admins matching the filter as Server-Sent Events (NDJSON).
+    /// Stream all users matching the filter as Server-Sent Events (NDJSON).
     /// Uses AstraFlow.Mediator IStreamQuery for zero-buffer, cancellation-aware streaming.
-    /// Each SSE event is one AdminListResponse JSON object.
+    /// Each SSE event is one UserListResponse JSON object.
     /// </summary>
     /// <remarks>
     /// Connect with <c>Accept: text/event-stream</c>.
-    /// Stream ends naturally when all admins are yielded or client disconnects.
+    /// Stream ends naturally when all users are yielded or client disconnects.
     /// </remarks>
     [HttpGet("stream")]
     [PermissionRequired("users.view")]
@@ -187,7 +187,7 @@ public sealed partial class UsersController : ControllerBase
     public async IAsyncEnumerable<UserListResponse> StreamUsers(
         [FromQuery] string? Search,
         [FromQuery] bool? IsActive,
-        [FromQuery] bool? IsSuperAdmin,
+        [FromQuery] bool? IsSuperUser,
         [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? TenantId,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken
     )
@@ -200,12 +200,12 @@ public sealed partial class UsersController : ControllerBase
             TenantId: TenantId,
             Search: Search,
             IsActive: IsActive,
-            IsSuperAdmin: IsSuperAdmin
+            IsSuperUser: IsSuperUser
         );
 
-        await foreach (var admin in _streamSender.CreateStream(query, cancellationToken))
+        await foreach (var user in _streamSender.CreateStream(query, cancellationToken))
         {
-            yield return admin;
+            yield return user;
         }
     }
 }

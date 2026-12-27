@@ -31,7 +31,7 @@ public sealed partial class OidcServerController
         }
 
         if (
-            !AccountPrincipalTypes.TryReadSessionPrincipal(sessionPrincipal, out var sessionIsAdmin)
+            !AccountPrincipalTypes.TryReadSessionPrincipal(sessionPrincipal, out var sessionIsOperationalUser)
         )
         {
             return false;
@@ -41,6 +41,6 @@ public sealed partial class OidcServerController
         return identityCheck.IsSuccess
             && identityCheck.Value is not null
             && identityCheck.Value.Id == sessionUserId
-            && identityCheck.Value.IsAdmin == sessionIsAdmin;
+            && identityCheck.Value.IsOperationalUser == sessionIsOperationalUser;
     }
 }

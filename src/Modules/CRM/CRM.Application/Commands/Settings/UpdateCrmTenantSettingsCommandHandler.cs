@@ -95,7 +95,7 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.settings.manage")
         )
         {
@@ -160,7 +160,7 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
             {
                 return Error.Conflict(
                     "CRM_CONCURRENCY_CONFLICT",
-                    "The tenant CRM settings were modified by another administrator. Please reload and try again."
+                    "The tenant CRM settings were modified by another operator. Please reload and try again."
                 );
             }
         }
@@ -173,7 +173,7 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         tenantSettings.SnapshotExchangeRateOnDealCreation =
             request.SnapshotExchangeRateOnDealCreation;
         tenantSettings.StageGateStrictness = strictness;
-        tenantSettings.RequireVerifiedPartyOnProposal = request.RequireVerifiedPartyOnProposal;
+        tenantSettings.RequireVerifiedContactOnProposal = request.RequireVerifiedContactOnProposal;
         tenantSettings.RequireCloseNotesOnWin = request.RequireCloseNotesOnWin;
         tenantSettings.DefaultLeadSource = string.IsNullOrWhiteSpace(request.DefaultLeadSource)
             ? "Inbound"
@@ -203,7 +203,7 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
         )
             ? "email"
             : request.DefaultCommunicationChannel.Trim().ToLowerInvariant();
-        tenantSettings.AutoSyncPartyKernelOnConvert = request.AutoSyncPartyKernelOnConvert;
+        tenantSettings.AutoSyncContactsOnConvert = request.AutoSyncContactsOnConvert;
         tenantSettings.DefaultDealViewMode = string.IsNullOrWhiteSpace(request.DefaultDealViewMode)
             ? "Kanban"
             : request.DefaultDealViewMode.Trim();
@@ -246,7 +246,7 @@ public sealed partial class UpdateCrmTenantSettingsCommandHandler
                     tenantSettings.CustomFieldsConfigJson,
                     mergedConfigResult.Value.Json
                 )
-                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("crm.workflow_roles.manage")
             )
             {

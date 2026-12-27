@@ -21,7 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/onboarding/rules")]
 [BelongsToModule("Entitlements")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class OnboardingRulesController : ControllerBase
 {
@@ -36,7 +36,7 @@ public class OnboardingRulesController : ControllerBase
     [HttpGet]
     [PermissionRequired("onboarding_rules.view")]
     [ProducesResponseType(
-        typeof(PagedResult<AdminRecommendationRuleListResponse>),
+        typeof(PagedResult<UserRecommendationRuleListResponse>),
         StatusCodes.Status200OK
     )]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -60,7 +60,7 @@ public class OnboardingRulesController : ControllerBase
     /// <summary>Get a single recommendation rule by ID.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("onboarding_rules.view")]
-    [ProducesResponseType(typeof(AdminRecommendationRuleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UserRecommendationRuleResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRuleById(string id, CancellationToken ct = default)
     {

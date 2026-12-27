@@ -70,7 +70,7 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
             {
                 query = query.Where(t => t.TenantId == callerTenantId || t.TenantId == null);
             }
-            else if (!_currentUser.IsSuperAdmin)
+            else if (!_currentUser.IsSuperUser)
             {
                 query = query.Where(t => t.TenantId == null);
             }
@@ -109,7 +109,7 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
             {
                 query = query.Where(t => t.TenantId == callerTenantId || t.TenantId == null);
             }
-            else if (!_currentUser.IsSuperAdmin)
+            else if (!_currentUser.IsSuperUser)
             {
                 query = query.Where(t => t.TenantId == null);
             }

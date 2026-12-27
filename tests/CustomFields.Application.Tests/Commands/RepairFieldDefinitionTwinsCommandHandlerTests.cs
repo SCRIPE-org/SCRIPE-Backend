@@ -115,7 +115,7 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
             _l
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         // Safe defaults so every test that doesn't care about a particular lookup doesn't
         // NRE on an unconfigured substitute. Individual tests override whichever of these
@@ -206,9 +206,9 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperUser()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(
             new RepairFieldDefinitionTwinsCommand(),
@@ -579,9 +579,9 @@ public sealed class RepairFieldDefinitionTwinsCommandHandlerTests
     public void RepairTwinsPermission_IsPlatformOnly()
     {
         // Step 1.2's own final-review lesson (commit 4c70fb41): a cross-tenant,
-        // SuperAdmin-only data-migration permission missing PlatformOnly: true gets
+        // SuperUser-only data-migration permission missing PlatformOnly: true gets
         // auto-granted to every tenant with the module enabled by
-        // TenantPermissionManager -- the in-handler IsSuperAdmin check still blocks misuse,
+        // TenantPermissionManager -- the in-handler IsSuperUser check still blocks misuse,
         // but every tenant's permission catalog would carry an operation that always 403s
         // for them. A dedicated test against the real registration (not just a one-time
         // reviewer read, as Task 4's own review did) is what actually prevents this

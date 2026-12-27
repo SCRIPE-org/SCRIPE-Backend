@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using NSubstitute;
+using TestCommon.Authorization;
 
 namespace Identity.Application.Tests;
 
@@ -121,7 +122,7 @@ public sealed class CompleteSamlLoginCommandHandlerTests
     }
 
     [Theory]
-    [InlineData("admin")]
+    [InlineData(RetiredIdentityContract.PrincipalType)]
     [InlineData("")]
     [InlineData("unknown")]
     public async Task Handle_ObsoleteOrMissingFamily_RejectsAndEvictsCode(string family)

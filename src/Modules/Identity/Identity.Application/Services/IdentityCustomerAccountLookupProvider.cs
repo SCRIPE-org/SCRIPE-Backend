@@ -12,12 +12,12 @@ namespace Identity.Application.Services;
 /// any hierarchy tenants beyond the caller's home tenant. The registry rechecks each row's owner.
 /// </summary>
 /// <remarks>
-/// <see cref="IdentityUserLookupProvider"/> handles admins separately because platform admins
+/// <see cref="IdentityUserLookupProvider"/> handles users separately because platform users
 /// can have no tenant. Customer accounts always belong to a tenant. Themes and groups are outside
 /// this person selector. Displaying the username distinguishes namesakes without publishing email.
 /// </remarks>
 public sealed class IdentityCustomerAccountLookupProvider(
-    ICustomerAccountRepository users,
+    ICustomerAccountRepository customerAccounts,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
@@ -75,7 +75,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
 
-        var (items, totalCount) = await users.GetLookupPagedAsync(
+        var (items, totalCount) = await customerAccounts.GetLookupPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
@@ -113,11 +113,11 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return null;
         }
 
-        var user = await users.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
+        var customerAccount = await customerAccounts.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
 
         // The owning repository applies the same exact tenant set as paged search while restoring
         // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
-        return user is null ? null : Project(user);
+        return customerAccount is null ? null : Project(customerAccount);
     }
 
     /// <summary>Resolves customer accounts by email or username natural keys within the tenant lookup scope.</summary>
@@ -158,7 +158,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return result;
         }
 
-        var matches = await users.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        var matches = await customerAccounts.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
         foreach (var key in cleanKeys)
         {
             var found = matches.FirstOrDefault(u =>
@@ -180,16 +180,16 @@ public sealed class IdentityCustomerAccountLookupProvider(
     /// Retains inactive accounts so existing references can still resolve. Only the persisted
     /// activation flag is exposed. Temporary login lockouts remain private.
     /// </summary>
-    private static EntityLookupRow Project(Domain.Entities.CustomerAccount user) =>
+    private static EntityLookupRow Project(Domain.Entities.CustomerAccount customerAccount) =>
         new(
             new EntityLookupItem(
-                user.Id,
-                BuildDisplayName(user.FirstName, user.LastName, user.Username, user.Id),
-                user.Username,
-                IsActive: user.IsActive
+                customerAccount.Id,
+                BuildDisplayName(customerAccount.FirstName, customerAccount.LastName, customerAccount.Username, customerAccount.Id),
+                customerAccount.Username,
+                IsActive: customerAccount.IsActive
             ),
             // The registry needs the actual owner to validate the caller's scope.
-            user.TenantId
+            customerAccount.TenantId
         );
 
     private static readonly HashSet<string> CustomerAccountProjectionFields = new(
@@ -211,7 +211,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
     };
 
     /// <summary>
-    /// Never returns blank. Falls back through username before the id, unlike the staff/party
+    /// Never returns blank. Falls back through username before the id, unlike the staff/contact
     /// providers which go straight to the id — a user always HAS a username (it is non-nullable and
     /// is what they log in with), so it is a strictly better last resort than a raw Guid, and reaching
     /// the id at all would mean the row is malformed.

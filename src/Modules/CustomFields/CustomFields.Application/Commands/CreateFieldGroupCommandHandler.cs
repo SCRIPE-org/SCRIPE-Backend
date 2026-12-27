@@ -56,11 +56,11 @@ public sealed class CreateFieldGroupCommandHandler
         // honoring it, exact same guard CreateCustomFieldCommandHandler uses. A tenant-scoped
         // caller sending IsGlobal=true is either a stale UI or a deliberate attempt to leak a
         // group into every other tenant.
-        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        if (request.IsGlobal && !_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.groups.globalRequiresSuperAdmin"]
+                _l["customFields.groups.globalRequiresSuperUser"]
             );
         }
 

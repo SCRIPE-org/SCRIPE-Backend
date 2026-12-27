@@ -9,12 +9,12 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQuestions;
 
 /// <summary>
-/// Handler for retrieving a paginated list of OnboardingQuestions for admin management.
+/// Handler for retrieving a paginated list of OnboardingQuestions for user management.
 /// </summary>
 public sealed class GetOnboardingQuestionsQueryHandler
     : IRequestHandler<
         GetOnboardingQuestionsQuery,
-        Result<PagedResult<AdminOnboardingQuestionListResponse>>
+        Result<PagedResult<UserOnboardingQuestionListResponse>>
     >
 {
     private readonly IOnboardingQuestionRepository _questionRepo;
@@ -29,7 +29,7 @@ public sealed class GetOnboardingQuestionsQueryHandler
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PagedResult<AdminOnboardingQuestionListResponse>>> Handle(
+    public async Task<Result<PagedResult<UserOnboardingQuestionListResponse>>> Handle(
         GetOnboardingQuestionsQuery request,
         CancellationToken ct
     )
@@ -55,7 +55,7 @@ public sealed class GetOnboardingQuestionsQueryHandler
         );
 
         var dtos = items
-            .Select(q => new AdminOnboardingQuestionListResponse(
+            .Select(q => new UserOnboardingQuestionListResponse(
                 Id: _idEncryption.Encrypt(q.Id),
                 Key: q.Key,
                 EditionCategoryId: q.EditionCategoryId.HasValue
@@ -72,7 +72,7 @@ public sealed class GetOnboardingQuestionsQueryHandler
             ))
             .ToList();
 
-        return new PagedResult<AdminOnboardingQuestionListResponse>(
+        return new PagedResult<UserOnboardingQuestionListResponse>(
             dtos,
             totalCount,
             request.Page,

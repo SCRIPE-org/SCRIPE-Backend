@@ -78,7 +78,7 @@ public sealed class StreamAuditLogsQueryHandler
                 entry.EntityType,
                 entry.EntityId,
                 entry.Username,
-                entry.IsAdmin,
+                entry.IsOperationalUser,
                 entry.IpAddress,
                 entry.IsSuccess,
                 entry.ErrorMessage,

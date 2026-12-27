@@ -6,7 +6,7 @@
 
 ## Overview
 
-Every successful login (or 2FA verification) creates a **session** represented by a `RefreshToken` entity. Admins can view all their active sessions across devices and revoke them individually or all at once.
+Every successful login (or 2FA verification) creates a **session** represented by a `RefreshToken` entity. Operational Users can view all their active sessions across devices and revoke them individually or all other sessions at once.
 
 ---
 
@@ -20,7 +20,7 @@ flowchart LR
     subgraph "Session Operations"
         List[GET /sessions] --> DB
         Revoke[DELETE /sessions/:id] --> DB
-        RevokeAll[DELETE /sessions] --> DB
+        RevokeAll[POST /sessions/revoke-all] --> DB
     end
 ```
 
@@ -30,9 +30,9 @@ flowchart LR
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| `GET` | `/api/auth/admin/sessions` | ✅ | List all active sessions |
-| `DELETE` | `/api/auth/admin/sessions/{id}` | ✅ | Revoke specific session |
-| `DELETE` | `/api/auth/admin/sessions` | ✅ | Revoke all except current |
+| `GET` | `/api/v1/auth/user/sessions` | ✅ | List all active sessions |
+| `DELETE` | `/api/v1/auth/user/sessions/{tokenId}` | ✅ | Revoke specific session |
+| `POST` | `/api/v1/auth/user/sessions/revoke-all` | ✅ | Revoke all except current |
 
 ---
 
@@ -48,28 +48,27 @@ Each session stores:
 | `DeviceInfo` | User-Agent string (browser, OS) |
 | `IpAddress` | Client IP at login time |
 | `CreatedAt` | When the session started |
-| `ExpiresAt` | Token expiration (7 days from creation) |
+| `ExpiresAt` | Rolling session expiry, capped by `AbsoluteExpiresAt` |
 | `IsActive` | Whether the session is valid |
-| `AdminId` | Which admin owns this session |
+| `UserId` | Operational User who owns this session. Customer sessions use `CustomerAccountId` instead. |
 
 ### List Sessions
 
-1. Query all `RefreshToken` records where `AdminId = currentAdmin` and `IsActive = true`
+1. Query all `RefreshToken` records where `UserId = currentUser` and `IsActive = true`
 2. Return device info, IP, creation date, and whether it's the current session
 
 ### Revoke Session
 
 1. Find the `RefreshToken` by ID
-2. Verify it belongs to the current admin
-3. Set `IsActive = false`
-4. If the admin tries to use this token again → 401 Unauthorized
+2. Verify it belongs to the current User
+3. Record the revocation in `RevokedAt`
+4. If the User tries to use this token again → 401 Unauthorized
 
 ### Revoke All Sessions
 
-1. Find all active `RefreshToken` records for the current admin
-2. Exclude the current session (identified by the token in the Authorization header)
-3. Set `IsActive = false` on all others
-4. The admin stays logged in on the current device only
+1. Match the current User's refresh token against their active sessions.
+2. Revoke the other sessions and invalidate their access tokens.
+3. If no current refresh token matches, revocation also covers the current session. The client may need to sign in again.
 
 ---
 
@@ -79,22 +78,22 @@ Each session stores:
 
 ```typescript
 async getSessions(): Promise<ActiveSession[]> {
-    const response = await api.get('/api/auth/admin/sessions');
+    const response = await api.get('/api/v1/auth/user/sessions');
     return response.data;
 }
 
 async revokeSession(sessionId: string): Promise<void> {
-    await api.delete(`/api/auth/admin/sessions/${sessionId}`);
+    await api.delete(`/api/v1/auth/user/sessions/${sessionId}`);
 }
 
 async revokeAllSessions(): Promise<void> {
-    await api.delete('/api/auth/admin/sessions');
+    await api.post('/api/v1/auth/user/sessions/revoke-all', {});
 }
 ```
 
 ### View
 
-The sessions page (`/profile/sessions`) shows:
+The sessions page (`/account/sessions`) shows:
 - All active sessions with device icon, browser info, IP address, and login time
 - "This device" badge on the current session
 - Revoke button on each session

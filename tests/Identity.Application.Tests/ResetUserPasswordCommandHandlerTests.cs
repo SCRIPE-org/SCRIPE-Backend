@@ -18,19 +18,19 @@ using Xunit;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Regression tests for administrator-initiated password reset (<c>PWD-02</c>):
+/// Regression tests for operator-initiated password reset (<c>PWD-02</c>):
 /// verifies 256-bit SHA-256 link issuance, immediate session/cache/Sudo/SignalR revocation,
 /// complete data-scope enforcement, <c>IsProtected</c> defense, privilege ceiling, pending-account
-/// rejection, <c>SsoOnly</c> rejection, single-admin token binding, and token invalidation on email failure.
+/// rejection, <c>SsoOnly</c> rejection, single-user token binding, and token invalidation on email failure.
 /// </summary>
 public sealed class ResetUserPasswordCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordResetTokenRepository _resetTokenRepository =
         Substitute.For<IPasswordResetTokenRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
@@ -50,17 +50,17 @@ public sealed class ResetUserPasswordCommandHandlerTests
 
     private readonly ResetUserPasswordCommandHandler _handler;
     private readonly Guid _callerId = Guid.NewGuid();
-    private readonly Guid _adminId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-admin-id";
+    private readonly Guid _userId = Guid.NewGuid();
+    private const string EncryptedId = "encrypted-user-id";
 
     public ResetUserPasswordCommandHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()} not found");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_adminId);
+        _idEncryption.TryDecrypt(EncryptedId).Returns(_userId);
         _currentUser.Id.Returns(_callerId);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.IsImpersonating.Returns(false);
         _currentUser.Permissions.Returns(["users.reset_password", "dashboard.view"]);
 
@@ -84,7 +84,7 @@ public sealed class ResetUserPasswordCommandHandlerTests
             .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
-        _adminSecurityService
+        _userSecurityService
             .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(
                 new TokenGenerationModel(
@@ -135,12 +135,12 @@ public sealed class ResetUserPasswordCommandHandlerTests
             .Returns(ci => ci.Arg<Func<CancellationToken, Task>>().Invoke(CancellationToken.None));
 
         _handler = new ResetUserPasswordCommandHandler(
-            _adminRepository,
+            _userRepository,
             _idEncryption,
             _resetTokenRepository,
             _unitOfWork,
             _dataScopeService,
-            _adminSecurityService,
+            _userSecurityService,
             _securityPolicyService,
             _tenantUrlResolver,
             _emailSender,
@@ -159,12 +159,12 @@ public sealed class ResetUserPasswordCommandHandlerTests
     public async Task Handle_ShouldIssueTargetBoundSha256ResetLink_RevokeAllSessions_AndAudit()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = tenantId,
-            Username = "someadmin",
-            Email = "SomeAdmin@Example.Test",
+            Username = "someuser",
+            Email = "SomeUser@Example.Test",
             PasswordHash = "old-hash",
             IsActive = true,
             IsAccountActivated = true,
@@ -182,10 +182,10 @@ public sealed class ResetUserPasswordCommandHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         _resetTokenRepository
             .AddAsync(
                 Arg.Do<PasswordResetToken>(t => persistedToken = t),
@@ -207,26 +207,26 @@ public sealed class ResetUserPasswordCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        admin.PasswordHash.Should().Be("old-hash");
+        user.PasswordHash.Should().Be("old-hash");
         persistedToken.Should().NotBeNull();
-        persistedToken!.TargetUserId.Should().Be(_adminId);
+        persistedToken!.TargetUserId.Should().Be(_userId);
         persistedToken.InitiatedByUserId.Should().Be(_callerId);
         persistedToken.ScopedTenantId.Should().Be(tenantId);
         persistedToken.TokenHash.Length.Should().Be(64);
         persistedToken.Purpose.Should().Be(PasswordResetToken.PurposeMagicLink);
         resetUrlSent.Should().Contain("#token=");
-        resetUrlSent.Should().Contain("email=someadmin%40example.test");
+        resetUrlSent.Should().Contain("email=someuser%40example.test");
 
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForAdminAsync(_adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _revocationCache.Received(1).MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>());
-        await _sudoService.Received(1).LockAsync(_adminId, Arg.Any<CancellationToken>());
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+            .RevokeAllForUserAsync(_userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _revocationCache.Received(1).MarkRevokedAsync(_userId, Arg.Any<CancellationToken>());
+        await _sudoService.Received(1).LockAsync(_userId, Arg.Any<CancellationToken>());
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(_userId);
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
-                AuditEventTypes.AdminPasswordResetInitiated,
+                AuditEventTypes.UserPasswordResetInitiated,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
@@ -237,11 +237,11 @@ public sealed class ResetUserPasswordCommandHandlerTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = tenantA,
-            Username = "shared-admin",
+            Username = "shared-user",
             Email = "shared@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -250,7 +250,7 @@ public sealed class ResetUserPasswordCommandHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantA]));
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
             new ResetUserPasswordCommand(EncryptedId, "Cross-tenant check"),
@@ -264,7 +264,7 @@ public sealed class ResetUserPasswordCommandHandlerTests
             .AddAsync(Arg.Any<PasswordResetToken>(), Arg.Any<CancellationToken>());
         await _refreshTokenRepository
             .DidNotReceive()
-            .RevokeAllForAdminAsync(
+            .RevokeAllForUserAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
@@ -272,39 +272,39 @@ public sealed class ResetUserPasswordCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldBlockProtectedAdminTarget_AndPendingUnactivatedAdmin()
+    public async Task Handle_ShouldBlockProtectedUserTarget_AndPendingUnactivatedUser()
     {
-        var protectedAdmin = new global::Identity.Domain.Entities.User
+        var protectedUser = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Username = "root",
             Email = "root@example.test",
             IsActive = true,
             IsAccountActivated = true,
             IsProtected = true,
         };
-        _adminRepository
-            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(protectedAdmin);
+        _userRepository
+            .GetWithRolesAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(protectedUser);
 
         var protectedRes = await _handler.Handle(
             new ResetUserPasswordCommand(EncryptedId),
             CancellationToken.None
         );
         protectedRes.IsFailure.Should().BeTrue();
-        protectedRes.Error.Code.Should().Be(ErrorCodes.AdminProtected);
+        protectedRes.Error.Code.Should().Be(ErrorCodes.UserProtected);
 
-        var pendingAdmin = new global::Identity.Domain.Entities.User
+        var pendingUser = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Username = "pending",
             Email = "pending@example.test",
             IsActive = true,
             IsAccountActivated = false,
         };
-        _adminRepository
-            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(pendingAdmin);
+        _userRepository
+            .GetWithRolesAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(pendingUser);
 
         var pendingRes = await _handler.Handle(
             new ResetUserPasswordCommand(EncryptedId),
@@ -318,11 +318,11 @@ public sealed class ResetUserPasswordCommandHandlerTests
     public async Task Handle_ShouldRejectSsoOnlyTenant_AndRevokeTokenWhenEmailDeliveryFails()
     {
         var tenantId = Guid.NewGuid();
-        var ssoAdmin = new global::Identity.Domain.Entities.User
+        var ssoUser = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = tenantId,
-            Username = "ssoadmin",
+            Username = "ssouser",
             Email = "sso@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -339,12 +339,12 @@ public sealed class ResetUserPasswordCommandHandlerTests
                 },
             },
         };
-        _adminRepository
-            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(ssoAdmin);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(ssoAdmin);
+        _userRepository
+            .GetWithRolesAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(ssoUser);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(ssoUser);
 
         _securityPolicyService
             .GetEffectiveTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
@@ -363,7 +363,7 @@ public sealed class ResetUserPasswordCommandHandlerTests
         ssoRes.IsFailure.Should().BeTrue();
         ssoRes.Error.Code.Should().Be("Identity.SsoOnlyPolicy");
 
-        ssoAdmin.Tenant.Settings!.AuthenticationMode = TenantAuthenticationMode.Hybrid;
+        ssoUser.Tenant.Settings!.AuthenticationMode = TenantAuthenticationMode.Hybrid;
         _securityPolicyService
             .GetEffectiveTenantSettingsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(

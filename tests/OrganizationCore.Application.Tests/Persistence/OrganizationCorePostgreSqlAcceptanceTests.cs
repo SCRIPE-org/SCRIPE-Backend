@@ -406,7 +406,7 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         Assert.Collection(preBackfillFuzzySearch.Items, item => Assert.Equal(branchId, item.Id));
 
         var platformOperator = Substitute.For<ICurrentUser>();
-        platformOperator.IsSuperAdmin.Returns(true);
+        platformOperator.IsSuperUser.Returns(true);
         var backfillResult = await new BackfillBranchSearchNamesCommandHandler(
             repository,
             platformOperator

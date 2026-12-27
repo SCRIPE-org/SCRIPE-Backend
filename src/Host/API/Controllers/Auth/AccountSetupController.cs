@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Public account setup endpoints for the token-based admin activation flow.
+/// Public account setup endpoints for the token-based user activation flow.
 /// No authentication required — the setup token serves as proof of identity.
 /// Pure CQRS controller — dispatches all queries and commands via AstraFlow.Mediator.
 /// </summary>
@@ -67,7 +67,7 @@ public sealed class AccountSetupController : ControllerBase
 
     /// <summary>
     /// Get custom field definitions and current values for an account being set up.
-    /// Validates the token first to identify the admin and tenant.
+    /// Validates the token first to identify the user and tenant.
     /// </summary>
     [HttpGet("custom-fields")]
     [AllowAnonymous]
@@ -92,7 +92,7 @@ public sealed class AccountSetupController : ControllerBase
     }
 
     /// <summary>
-    /// Activate an admin account by setting the password, updating profile, and saving custom fields.
+    /// Activate a user account by setting the password, updating profile, and saving custom fields.
     /// Consumes the one-time setup token.
     /// </summary>
     [HttpPost("activate")]
@@ -137,12 +137,12 @@ public sealed class AccountSetupController : ControllerBase
     }
 
     /// <summary>
-    /// Resend the account setup email for an admin who hasn't activated yet.
+    /// Resend the account setup email for a user who hasn't activated yet.
     /// Generates a new token (invalidating the old one).
     /// </summary>
     [HttpPost("resend")]
     [Authorize]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("users.update")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]

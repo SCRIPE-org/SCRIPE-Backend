@@ -33,7 +33,7 @@ public class OperationalBranchSecurityTests
         user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermission("academy-programs.create").Returns(true);
         user.HasPermission("academy-sessions.view").Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(false);
@@ -67,7 +67,7 @@ public class OperationalBranchSecurityTests
         user.Id.Returns(userId);
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
 
         await using var db = CreateInMemoryDb(user);
         db.GroupCoaches.Add(
@@ -104,7 +104,7 @@ public class OperationalBranchSecurityTests
         user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermission("academy-sessions.view").Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
         user.PermissionScopes.Returns(
@@ -140,7 +140,7 @@ public class OperationalBranchSecurityTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId);
         user.CanAccessTenant(targetTenantId).Returns(false);
-        user.IsSuperAdmin.Returns(true);
+        user.IsSuperUser.Returns(true);
 
         await using var db = CreateInMemoryDb();
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
@@ -152,7 +152,7 @@ public class OperationalBranchSecurityTests
         (await guard.IsAssignedCoachForGroupAsync(targetTenantId, targetGroupId))
             .Should()
             .BeFalse(
-                "Cross-tenant access must strictly fail closed even if super admin claim is set"
+                "Cross-tenant access must strictly fail closed even if super user claim is set"
             );
     }
 }

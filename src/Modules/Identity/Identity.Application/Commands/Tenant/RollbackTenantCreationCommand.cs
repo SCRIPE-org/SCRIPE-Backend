@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Tenant;
 /// edition-assignment step fails, so the request never leaves behind a tenant
 /// with no subscription (and therefore no features/permissions/quotas resolved).
 /// Soft-deletes the tenant and everything auto-created for it moments earlier
-/// (admin, roles, domain, tenant-permission rows) and reverses the quota counters
+/// (user, roles, domain, tenant-permission rows) and reverses the quota counters
 /// that were incremented during creation. Idempotent: a missing/already-deleted
 /// tenant is treated as a no-op success.
 /// </summary>
@@ -25,5 +25,5 @@ public sealed record RollbackTenantCreationCommand(string TenantId)
 
     /// <summary>Gets the cache key prefixes invalidated when tenant creation is rolled back.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Tenant:", "TenantDomains:", "Admin:", "Roles:", "Permissions:"];
+        ["Tenant:", "TenantDomains:", "User:", "Roles:", "Permissions:"];
 }

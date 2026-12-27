@@ -71,8 +71,8 @@ public sealed class SqlCommandCounterInterceptor : DbCommandInterceptor
             || sql.Contains("TenantMenuOverrides", StringComparison.Ordinal)
             || sql.Contains("workspaces", StringComparison.OrdinalIgnoreCase)
             || sql.Contains("Workspaces", StringComparison.Ordinal)
-            || sql.Contains("admin_workspace_pins", StringComparison.OrdinalIgnoreCase)
-            || sql.Contains("AdminWorkspacePins", StringComparison.Ordinal)
+            || sql.Contains("user_workspace_pins", StringComparison.OrdinalIgnoreCase)
+            || sql.Contains("UserWorkspacePins", StringComparison.Ordinal)
         )
         {
             Interlocked.Increment(ref _navigationMetadataCommandCount);

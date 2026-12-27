@@ -36,7 +36,7 @@ internal static class CrmExportVisibilityHelper
     [
         ("OrganizationNameEn", "NameEn"),
         ("OrganizationNameAr", "NameAr"),
-        ("PrimaryContact", "PrimaryContactPartyId"),
+        ("PrimaryContact", "PrimaryCanonicalContactId"),
     ];
 
     internal static readonly (string ColumnKey, string Alias)[] ContactAliases =
@@ -151,9 +151,9 @@ internal static class CrmExportVisibilityHelper
                 )
             );
         var visibleAccounts = db
-            .AccountPartyRefs.AsNoTracking()
+            .AccountContactRefs.AsNoTracking()
             .Where(
-                visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+                visibilityPolicy.BuildVisibilityPredicate<CrmAccountContactRef>(
                     tenantId,
                     callerUserId,
                     Array.Empty<Guid>(),

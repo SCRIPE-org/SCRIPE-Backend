@@ -502,7 +502,7 @@ public sealed class CrmLeadsControllerTests
     }
 
     [Fact]
-    public async Task AdminAuthController_Verify2FA_DispatchesCommandAndEmitsReplayHeaderOnReplay()
+    public async Task UserAuthController_Verify2FA_DispatchesCommandAndEmitsReplayHeaderOnReplay()
     {
         var httpContext = new DefaultHttpContext();
         var ambient = new Core.Application.Idempotency.IdempotencyContext();

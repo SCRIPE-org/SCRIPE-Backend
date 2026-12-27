@@ -25,7 +25,7 @@ public static partial class PricingEvaluator
     /// <summary>
     /// Evaluates candidate rates, rules, price books, and discounts against a pricing request.
     /// </summary>
-    /// <param name="request">The pricing request detailing offering, party, quantity, currency, and timestamp.</param>
+    /// <param name="request">The pricing request detailing offering, contact, quantity, currency, and timestamp.</param>
     /// <param name="agreementRates">Candidate agreement rates available for consideration.</param>
     /// <param name="pricingRules">Candidate site and resource pricing rules.</param>
     /// <param name="priceBooks">Candidate price book entries.</param>
@@ -60,7 +60,7 @@ public static partial class PricingEvaluator
                 PricingTier.AgreementRate,
                 c => c.AgreementRateId,
                 c => c.UnitPrice,
-                "Active agreement rate for this party and offering - highest precedence tier, applied as-is.",
+                "Active agreement rate for this contact and offering - highest precedence tier, applied as-is.",
                 winnerId =>
                     $"Superseded by agreement rate {winnerId}, which is effective more recently."
             );
@@ -90,7 +90,7 @@ public static partial class PricingEvaluator
 
             return PriceCalculation.Priced(
                 request.OfferingId,
-                request.PartyId,
+                request.ContactId,
                 request.CurrencyCode,
                 subtotal,
                 discountTotal: 0m,
@@ -192,10 +192,10 @@ public static partial class PricingEvaluator
 
         return PriceCalculation.Unpriceable(
             request.OfferingId,
-            request.PartyId,
+            request.ContactId,
             PricingRejectionReason.NoApplicablePriceSource,
             "No active agreement rate, condition-eligible pricing rule, or price-book default entry "
-                + "resolved a price for this offering, party, currency, and instant. See Trace for each "
+                + "resolved a price for this offering, contact, currency, and instant. See Trace for each "
                 + "candidate's specific reason.",
             Concat(
                 agreementIneligibleEntries,
@@ -244,7 +244,7 @@ public static partial class PricingEvaluator
 
         return PriceCalculation.Priced(
             request.OfferingId,
-            request.PartyId,
+            request.ContactId,
             request.CurrencyCode,
             subtotal,
             discountTotal,

@@ -67,7 +67,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
                 }
 
                 // The declared type lives in two places -- the definition twin's version, and the CustomField
-                // the admin surface reads. Both move, or the field disagrees with itself.
+                // the user surface reads. Both move, or the field disagrees with itself.
                 liveField.ValueType = targetType;
                 _fields.Update(liveField);
                 await ApplyToTwinAsync(liveField, targetType, token);

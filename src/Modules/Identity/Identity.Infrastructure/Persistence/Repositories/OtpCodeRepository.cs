@@ -244,14 +244,14 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     /// <inheritdoc />
     public async Task InvalidateAllForCustomerAccountAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         using var _ = BeginPreAuth(nameof(InvalidateAllForCustomerAccountAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByCustomerAccountSpec(userId))
+            .Where(new OtpUnusedByCustomerAccountSpec(customerAccountId))
             .ToListAsync(ct);
 
         foreach (var code in codes)
@@ -261,12 +261,12 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     }
 
     /// <inheritdoc />
-    public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
+    public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        using var _ = BeginPreAuth(nameof(InvalidateAllForAdminAsync));
+        using var _ = BeginPreAuth(nameof(InvalidateAllForUserAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByUserSpec(adminId))
+            .Where(new OtpUnusedByUserSpec(userId))
             .ToListAsync(ct);
 
         foreach (var code in codes)

@@ -14,14 +14,14 @@ public sealed partial class MenusController
 {
     /// <summary>
     /// Gets authorized menu items, routes, descriptors, workspace groups, and resolved landing
-    /// for the current authenticated admin (single-pass bootstrap when <paramref name="workspace"/> is omitted,
+    /// for the current authenticated user (single-pass bootstrap when <paramref name="workspace"/> is omitted,
     /// or JIT single-workspace fetch when <paramref name="workspace"/> is specified).
     /// </summary>
     /// <param name="workspace">Optional workspace key to load a specific workspace tree.</param>
     /// <param name="redirect">Optional deep-link redirect target evaluated at Tier 1.</param>
     /// <returns>The authorized navigation payload for bootstrap or the requested workspace.</returns>
     [HttpGet("navigation")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(AuthorizedNavigationResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedNavigation(
         [FromQuery] string? workspace = null,
@@ -49,7 +49,7 @@ public sealed partial class MenusController
     /// </summary>
     /// <returns>A list of authorized workspace metadata stubs.</returns>
     [HttpGet("navigation/workspaces")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedWorkspaces()
     {
@@ -70,12 +70,12 @@ public sealed partial class MenusController
     }
 
     /// <summary>
-    /// Toggles a workspace pin for the current authenticated admin.
+    /// Toggles a workspace pin for the current authenticated user.
     /// </summary>
     /// <param name="key">The unique workspace key.</param>
     /// <returns>The updated pin state and pin sort order wrapped in the standard API envelope.</returns>
     [HttpPost("navigation/workspaces/{key}/pin")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -93,11 +93,11 @@ public sealed partial class MenusController
     }
 
     /// <summary>
-    /// Gets a flat list of all accessible routes for the current admin across every workspace.
+    /// Gets a flat list of all accessible routes for the current user across every workspace.
     /// </summary>
     /// <returns>The complete authorized route set and per-workspace route map.</returns>
     [HttpGet("navigation/routes")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(AuthorizedRoutesResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuthorizedRoutes()
     {
@@ -118,11 +118,11 @@ public sealed partial class MenusController
     }
 
     /// <summary>
-    /// Gets all active menu overrides for the current authenticated admin across applicable scopes.
+    /// Gets all active menu overrides for the current authenticated user across applicable scopes.
     /// </summary>
     /// <returns>The list of active menu override records.</returns>
     [HttpGet("navigation/overrides")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(IReadOnlyList<MenuOverrideDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetActiveMenuOverrides()
     {
@@ -144,14 +144,14 @@ public sealed partial class MenusController
 
     /// <summary>
     /// Gets the lazy flat catalog of authorized landing target workspaces and leaf routes
-    /// across all unlocked workspaces for the current authenticated admin.
+    /// across all unlocked workspaces for the current authenticated user.
     /// </summary>
     /// <param name="scopeMode">
     /// Optional scope filter: <c>current_context</c> (default), <c>platform_role</c>, or <c>tenant_role</c>.
     /// </param>
     /// <returns>The flat authorized landing targets catalog.</returns>
     [HttpGet("navigation/landing-targets")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ProducesResponseType(typeof(LandingTargetsCatalogResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetLandingTargets([FromQuery] string? scopeMode = null)

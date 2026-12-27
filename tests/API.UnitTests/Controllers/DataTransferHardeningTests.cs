@@ -28,10 +28,10 @@ namespace API.UnitTests.Controllers;
 public sealed class DataTransferHardeningTests
 {
     [Fact]
-    public void DataTransferController_ShouldEnforceAdminOnly_AndExportHeavyRateLimitingOnHeavyEndpoints()
+    public void DataTransferController_ShouldEnforceOperationalUserOnly_AndExportHeavyRateLimitingOnHeavyEndpoints()
     {
         var controllerType = typeof(DataTransferController);
-        controllerType.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        controllerType.GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
 
         string[] heavyMethods =
         [
@@ -153,7 +153,7 @@ public sealed class DataTransferHardeningTests
         var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
         httpContextAccessor.HttpContext.Returns((HttpContext?)null);
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var leakedHomePerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "home.secret.permission",
@@ -178,16 +178,16 @@ public sealed class DataTransferHardeningTests
         var snapshot1 = new DataTransferActorSnapshot(
             UserId: actorId,
             Username: "scoped-worker",
-            IsAdmin: true,
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: false,
+            IsOperationalUser: true,
+            IsSuperUser: false,
+            IsSystemProtectedUser: false,
             ClaimTenantId: homeTenantId,
             ContextTenantId: memberTenantId,
             TenantHierarchyPath: $"/{homeTenantId}/",
             IncludeChildTenants: true,
             IpAddress: "127.0.0.1",
             UserAgent: "BackgroundWorker",
-            Roles: ["MEMBER_ADMIN"],
+            Roles: ["MEMBER_USER"],
             Permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase), // Empty home permissions
             IsMembershipContext: true,
             RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)

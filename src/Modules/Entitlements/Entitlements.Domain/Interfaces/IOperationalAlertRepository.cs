@@ -13,7 +13,7 @@ public interface IOperationalAlertRepository
     /// <summary>Load alert by primary key.</summary>
     Task<OperationalAlert?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Load paginated open alerts for the admin panel.</summary>
+    /// <summary>Load paginated open alerts for the user panel.</summary>
     Task<(IReadOnlyList<OperationalAlert> Items, int TotalCount)> GetOpenAsync(
         int page,
         int pageSize,

@@ -1,5 +1,25 @@
 # Oracle Upgrade Runbook — `PARTYKERNEL` → `CONTACTS` (`OR-A2` / `SCRIPE-863`)
 
+## Identify the migration chain before proceeding
+
+**Stop if the assembly, database history or target is uncertain.** Record the database and pluggable database (PDB), migration assembly, applied migration IDs and visible owners. Preserve the current catalog and history. This document grants no permission to deploy, change privileges, remove policies, edit history or drop objects.
+
+### Fresh development database only
+
+Use the [Oracle Contacts Init migration](../../src/Modules/Contacts/Contacts.Infrastructure/Migrations/Oracle/20261227143018_Init.cs) (`20261227143018_Init`) only for a verified empty Contacts target in an isolated development database reserved for synthetic data. Verify complete source and target catalog visibility and the Virtual Private Database (VPD) policy inventory independently. Keep concurrent writers and schema changes excluded throughout the checks and DDL. The guard queries alone cannot establish those conditions.
+
+- **Up** checks before creating the schema or tables. `ORA-20201` means `ALL_USERS` lists the `PARTYKERNEL` owner, `ALL_OBJECTS` lists any object under that owner, or an object in `CONTACTS` matches one of the 15 planned table names. Even an empty visible source owner blocks installation.
+- **Down** checks all 15 tables before the first drop. `ORA-20202` means `ALL_TABLES` does not expose all 15 distinct names, `ALL_POLICIES` lists any policy on those tables (including disabled policies), or at least one table contains a row. Zero recent writes does not prove the tables are empty. Passing these checks does not authorize rollback.
+- **On refusal or partial DDL**, stop and preserve the error, catalog and history for review. Never clear data, remove an owner or policy, or mark a migration applied to bypass a guard. Use a separately verified fresh target for a new rehearsal. Any retained data requires a reviewed recovery or upgrade procedure for its exact chain.
+
+### Historical retained chain only
+
+Sections 1 through 4 below preserve the original `OR-A2` procedure for `20261226000110_InitialContacts` and the six companion migrations listed in step 6. Confirm the matching historical release and its separate cutover authorization before using that procedure. Its founder decision applies only to that lineage.
+
+**Do not apply the historical cutover, history reconciliation or rollback steps to the development Init chain.** The two migration IDs are not interchangeable. A remapped schema with a retained source owner still triggers the Init guard. No retained-data transition to Init is defined here.
+
+---
+
 > **Decision Reference:** Founder-approved **`OR-A2` / `D-ORA-COUNT`** (`ADR-P03-02`, `BE-043` lineage baseline `Contacts: { SqlServer: 5, PostgreSql: 5, Oracle: 0 }`).  
 > **Safety Classification:** Production DBA maintenance window (`DESTRUCTIVE`-adjacent cutover; **never** drop `PARTYKERNEL` schema/user during cutover — `D-DROP-SCHEMA`).
 

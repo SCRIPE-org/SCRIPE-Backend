@@ -12,8 +12,8 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// Defines utility methods and parameters for the Identity Provider Repository component within the identity, billing, or system layers.
 /// </summary>
 /// <remarks>
-/// Identity providers are read in anonymous (pre-login) and cross-scope (platform admin managing a
-/// tenant, tenant admin reading inherited global providers) contexts where the ambient EF tenant
+/// Identity providers are read in anonymous (pre-login) and cross-scope (platform user managing a
+/// tenant, tenant user reading inherited global providers) contexts where the ambient EF tenant
 /// query filter (<c>TenantId == CurrentTenantId</c>) would hide legitimate rows. Every query here
 /// therefore bypasses the ambient filter and applies an explicit <c>TenantId</c> predicate plus
 /// soft-delete filtering. Callers that mutate by id MUST verify ownership of the returned row.
@@ -108,13 +108,13 @@ public class IdentityProviderRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForAdminsAsync(
+    public async Task<IReadOnlyList<IdentityProvider>> GetEnabledForOperationalUsersAsync(
         Guid? tenantId,
         string mode = "inherit",
         CancellationToken ct = default
     )
     {
-        return await GetEnabledProvidersAsync(ip => ip.EnabledForAdmins, tenantId, mode, ct);
+        return await GetEnabledProvidersAsync(ip => ip.EnabledForOperationalUsers, tenantId, mode, ct);
     }
 
     /// <inheritdoc />

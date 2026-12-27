@@ -46,17 +46,17 @@ public sealed class BulkToggleWebhooksCommandHandler
         Guid? resolvedTenantId = CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(
             _currentUser
         );
-        if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
+        if (!_currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue)
             return Result.Failure(
                 Error.Forbidden(
                     "Webhook.Unauthorized",
-                    "You must be a system protected admin or belong to a tenant to bulk-toggle webhooks."
+                    "You must be a system protected user or belong to a tenant to bulk-toggle webhooks."
                 )
             );
 
-        // Scope: Un-drilled System Protected Admin toggles all, drilled/tenant admin toggles only their tenant
+        // Scope: Un-drilled System Protected User toggles all, drilled/tenant user toggles only their tenant
         Guid? scopeTenantId =
-            _currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue
+            _currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue
                 ? null
                 : resolvedTenantId;
 

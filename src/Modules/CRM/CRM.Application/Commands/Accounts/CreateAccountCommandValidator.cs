@@ -9,7 +9,7 @@ public sealed class CreateAccountCommandValidator : AbstractValidator<CreateAcco
 {
     public CreateAccountCommandValidator()
     {
-        RuleFor(x => x.PartyId)
+        RuleFor(x => x.CanonicalContactId)
             .NotEmpty()
             .When(x => string.IsNullOrWhiteSpace(x.OrganizationNameEn))
             .WithMessage("An Organization name or existing Organization selection is required.");

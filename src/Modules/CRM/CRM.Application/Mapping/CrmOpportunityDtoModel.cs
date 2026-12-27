@@ -12,7 +12,7 @@ public sealed class CrmOpportunityDtoModel
     public string Title { get; set; } = string.Empty;
     public string? LeadId { get; set; }
     public string? AccountId { get; set; }
-    public string? PartyId { get; set; }
+    public string? CanonicalContactId { get; set; }
     public string PipelineId { get; set; } = string.Empty;
     public string StageId { get; set; } = string.Empty;
     public string StageKey { get; set; } = string.Empty;
@@ -45,7 +45,7 @@ public sealed class CrmOpportunityDtoModel
     public bool IsReplay { get; set; }
     public string? PrimaryContactRole { get; set; }
     public bool SolutionFitConfirmed { get; set; }
-    public string? PartyDisplayName { get; set; }
+    public string? CanonicalContactDisplayName { get; set; }
     public string? AccountDisplayName { get; set; }
     public string? PrimaryContactName { get; set; }
     public string? OwnerDisplayName { get; set; }

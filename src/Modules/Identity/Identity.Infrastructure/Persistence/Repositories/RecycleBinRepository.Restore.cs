@@ -28,7 +28,7 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<global::Identity.Domain.Entities.User?> RestoreAdminAsync(
+    public async Task<global::Identity.Domain.Entities.User?> RestoreUserAsync(
         Guid id,
         Guid? tenantId = null,
         CancellationToken ct = default
@@ -162,18 +162,18 @@ public partial class RecycleBinRepository
 
             if (restoreUsers)
             {
-                var adminIdsInGroup = await _context
+                var userIdsInGroup = await _context
                     .UserGroupMemberships.Where(aug => aug.UserGroupId == id)
                     .Select(aug => aug.UserId)
                     .ToListAsync(ct);
 
-                if (adminIdsInGroup.Count > 0)
+                if (userIdsInGroup.Count > 0)
                 {
                     await _context
                         .Users.IgnoreQueryFilters()
                         .Where(a =>
                             a.IsDeleted
-                            && adminIdsInGroup.Contains(a.Id)
+                            && userIdsInGroup.Contains(a.Id)
                             && (!tenantId.HasValue || a.TenantId == tenantId.Value)
                         )
                         .ExecuteUpdateAsync(

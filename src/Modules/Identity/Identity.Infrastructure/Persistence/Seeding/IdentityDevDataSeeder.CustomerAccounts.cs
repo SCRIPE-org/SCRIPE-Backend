@@ -81,7 +81,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.CoachKarimPartyId,
+                Id = DevSeedConstants.CoachKarimContactId,
                 Username = "karim.coach",
                 Email = "karim.coach@falcon-dev.local",
                 FirstName = "Karim",
@@ -93,7 +93,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                Id = DevSeedConstants.AcfcCoachAhmedHassanContactId,
                 Username = "ahmed.hassan.acfc",
                 Email = "ahmed.hassan@acfc-dev.local",
                 FirstName = "Ahmed",
@@ -105,7 +105,7 @@ public partial class IdentityDevDataSeeder
             },
             new
             {
-                Id = DevSeedConstants.AcfcCoachOmarPartyId,
+                Id = DevSeedConstants.AcfcCoachOmarContactId,
                 Username = "omar.coach.acfc",
                 Email = "omar.coach@acfc-dev.local",
                 FirstName = "Omar",
@@ -162,8 +162,8 @@ public partial class IdentityDevDataSeeder
         {
             for (int i = 1; i <= 300; i++)
             {
-                var userId = DevSeedConstants.CreateDeterministicGuid(tenantId, "person", i);
-                if (existingUserIds.Contains(userId))
+                var customerAccountId = DevSeedConstants.CreateDeterministicGuid(tenantId, "person", i);
+                if (existingUserIds.Contains(customerAccountId))
                     continue;
 
                 var username = $"{code.ToLower()}_user_{i:D3}";
@@ -181,7 +181,7 @@ public partial class IdentityDevDataSeeder
                 newUsers.Add(
                     new CustomerAccount
                     {
-                        Id = userId,
+                        Id = customerAccountId,
                         Username = username,
                         Email = email,
                         FirstName = $"Athlete{i}",
@@ -196,7 +196,7 @@ public partial class IdentityDevDataSeeder
                     }
                 );
 
-                existingUserIds.Add(userId);
+                existingUserIds.Add(customerAccountId);
                 existingUsernames.Add(username);
             }
         }

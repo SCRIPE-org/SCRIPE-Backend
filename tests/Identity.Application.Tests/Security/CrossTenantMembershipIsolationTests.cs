@@ -53,14 +53,14 @@ public sealed class CrossTenantMembershipIsolationTests
     [Fact]
     public async Task StandingMembership_MR07_IsolatesCrossTenantUserGroupRestrictionsAcrossExplicitAndMirroredModes()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantA = Guid.NewGuid();
         var targetTenantB = Guid.NewGuid();
         var unrelatedTenantC = Guid.NewGuid();
 
         var crmLeadPermId = Guid.NewGuid();
         var crmOppPermId = Guid.NewGuid();
-        var adminsPermId = Guid.NewGuid();
+        var usersPermId = Guid.NewGuid();
         var contactsPermId = Guid.NewGuid();
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId: null);
@@ -106,7 +106,7 @@ public sealed class CrossTenantMembershipIsolationTests
             },
             new Permission
             {
-                Id = adminsPermId,
+                Id = usersPermId,
                 Resource = "users",
                 Action = "view",
                 RequiredModule = "Identity",
@@ -127,7 +127,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantB,
                 PermissionId = crmLeadPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -136,7 +136,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantB,
                 PermissionId = crmOppPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -144,8 +144,8 @@ public sealed class CrossTenantMembershipIsolationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantB,
-                PermissionId = adminsPermId,
-                AssignedBy = adminId,
+                PermissionId = usersPermId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -154,7 +154,7 @@ public sealed class CrossTenantMembershipIsolationTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantB,
                 PermissionId = contactsPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -210,21 +210,21 @@ public sealed class CrossTenantMembershipIsolationTests
             }
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenantA,
             Username = "cross_tenant_member",
             Email = "member@home-a.local",
             PasswordHash = "h",
             IsActive = true,
         };
-        db.Users.Add(admin);
+        db.Users.Add(user);
         db.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = homeRole.Id,
                 IsActive = true,
             }
@@ -262,19 +262,19 @@ public sealed class CrossTenantMembershipIsolationTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = homeGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = targetGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = otherGroup.Id,
             }
         );
@@ -305,11 +305,11 @@ public sealed class CrossTenantMembershipIsolationTests
         var membership = new TenantMembership
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             MemberTenantId = targetTenantB,
             EffectiveRoleCode = "T_SCRIPE_CRM_MANAGER",
             GrantedAt = DateTime.UtcNow,
-            GrantedByUserId = adminId,
+            GrantedByUserId = userId,
         };
         db.TenantMemberships.Add(membership);
         await db.SaveChangesAsync();
@@ -334,7 +334,7 @@ public sealed class CrossTenantMembershipIsolationTests
         var resolver = new TenantMembershipContextResolver(db, featureChecker, catalog);
 
         // 1. Explicit EffectiveRoleCode on Target Tenant B: target CRM enabled + ONLY Target B group restrictions apply
-        var explicitCtx = await resolver.ResolveAsync(adminId, targetTenantB);
+        var explicitCtx = await resolver.ResolveAsync(userId, targetTenantB);
         explicitCtx.Should().NotBeNull();
         explicitCtx!
             .Permissions.Should()
@@ -348,7 +348,7 @@ public sealed class CrossTenantMembershipIsolationTests
         // 2. Mirrored mode (EffectiveRoleCode == null): Home A + Target B group restrictions apply, Tenant C excluded
         membership.EffectiveRoleCode = null;
         await db.SaveChangesAsync();
-        var mirroredCtx = await resolver.ResolveAsync(adminId, targetTenantB);
+        var mirroredCtx = await resolver.ResolveAsync(userId, targetTenantB);
         mirroredCtx.Should().NotBeNull();
         mirroredCtx!.RestrictedFields.Should().NotBeNull();
         mirroredCtx.RestrictedFields!["users"].Should().BeEquivalentTo(["phoneNumber", "email"]);
@@ -358,28 +358,28 @@ public sealed class CrossTenantMembershipIsolationTests
             .BeEquivalentTo(["estimatedAmount"]);
         mirroredCtx.RestrictedFields!.Should().NotContainKey("contacts");
 
-        // 3. Adversarial: SUPER_ADMIN EffectiveRoleCode resolves empty; expired membership resolves null
-        membership.EffectiveRoleCode = "SUPER_ADMIN";
+        // 3. Adversarial: SUPER_USER EffectiveRoleCode resolves empty; expired membership resolves null
+        membership.EffectiveRoleCode = "SUPER_USER";
         await db.SaveChangesAsync();
-        var superCtx = await resolver.ResolveAsync(adminId, targetTenantB);
+        var superCtx = await resolver.ResolveAsync(userId, targetTenantB);
         superCtx.Should().NotBeNull();
         superCtx!.Permissions.Should().BeEmpty();
 
         membership.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
         await db.SaveChangesAsync();
-        (await resolver.ResolveAsync(adminId, targetTenantB)).Should().BeNull();
+        (await resolver.ResolveAsync(userId, targetTenantB)).Should().BeNull();
     }
 
     [Fact]
     public async Task PatAndMembershipIntersection_DeniesProtectedBypassUnscopedPatAndPlatformOnly()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(true);
         permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
@@ -412,7 +412,7 @@ public sealed class CrossTenantMembershipIsolationTests
         // In pat_scope ∩ EffectivePermissions ∩ live feature -> allowed
         var allowed = CreateAuthContext(
             "crm.leads.view",
-            adminId,
+            userId,
             homeTenantId,
             httpContext,
             "crm.leads.view",
@@ -421,10 +421,10 @@ public sealed class CrossTenantMembershipIsolationTests
         await ((IAuthorizationHandler)handler).HandleAsync(allowed);
         allowed.HasSucceeded.Should().BeTrue();
 
-        // Missing from pat_scope -> denied even though IsSystemProtectedAdmin == true
+        // Missing from pat_scope -> denied even though IsSystemProtectedUser == true
         var missingScope = CreateAuthContext(
             "crm.opportunities.delete",
-            adminId,
+            userId,
             homeTenantId,
             httpContext,
             "crm.leads.view"
@@ -435,7 +435,7 @@ public sealed class CrossTenantMembershipIsolationTests
         // PlatformOnly permission -> denied even when present in both pat_scope and membership
         var platformOnly = CreateAuthContext(
             "tenants.manage",
-            adminId,
+            userId,
             homeTenantId,
             httpContext,
             "tenants.manage"
@@ -445,15 +445,15 @@ public sealed class CrossTenantMembershipIsolationTests
 
         // Helper confirms protected bypass is always false for PAT + MembershipMode
         var patMembershipUser = Substitute.For<ICurrentUser>();
-        patMembershipUser.IsSystemProtectedAdmin.Returns(true);
+        patMembershipUser.IsSystemProtectedUser.Returns(true);
         patMembershipUser.IsPersonalAccessToken.Returns(true);
         patMembershipUser.IsMembershipContext.Returns(true);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(patMembershipUser).Should().BeFalse();
+        AccountScopePolicyHelper.IsSystemProtectedUser(patMembershipUser).Should().BeFalse();
     }
 
     private static AuthorizationHandlerContext CreateAuthContext(
         string permission,
-        Guid adminId,
+        Guid userId,
         Guid? claimTenantId,
         HttpContext httpContext,
         params string[] patScopes
@@ -462,8 +462,8 @@ public sealed class CrossTenantMembershipIsolationTests
         var claims = new List<Claim>
         {
             new("principal_type", "user"),
-            new("admin", "true"),
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new("operational_user", "true"),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
             new("auth_method", "pat"),
         };
         if (claimTenantId.HasValue)

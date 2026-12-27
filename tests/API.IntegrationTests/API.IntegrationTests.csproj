@@ -36,4 +36,5 @@
     <ProjectReference Include="..\..\src\Host\API\API.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
+  <Import Project="../RetainedMigrations.targets" />
 </Project>

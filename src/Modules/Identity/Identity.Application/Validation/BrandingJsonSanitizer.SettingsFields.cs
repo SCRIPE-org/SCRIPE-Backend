@@ -68,9 +68,9 @@ public static partial class BrandingJsonSanitizer
     }
 
     /// <summary>
-    /// Validates and sanitizes an optional <c>AllowedAdminSettingsJson</c> allowlist payload (array or <c>allowedPaths</c> object).
+    /// Validates and sanitizes an optional <c>AllowedUserSettingsJson</c> allowlist payload (array or <c>allowedPaths</c> object).
     /// </summary>
-    public static Error? ValidateAndApplyAllowedAdminSettingsJson(
+    public static Error? ValidateAndApplyAllowedUserSettingsJson(
         string? input,
         string fieldName,
         int maxLength,
@@ -82,7 +82,7 @@ public static partial class BrandingJsonSanitizer
             return null;
         }
 
-        var res = ValidateAndSanitizeAllowedAdminSettingsJson(input, fieldName, maxLength);
+        var res = ValidateAndSanitizeAllowedUserSettingsJson(input, fieldName, maxLength);
         if (!res.IsValid)
         {
             return Error.Validation(

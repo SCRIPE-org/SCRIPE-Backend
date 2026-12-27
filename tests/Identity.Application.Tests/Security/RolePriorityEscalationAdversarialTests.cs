@@ -80,8 +80,8 @@ public sealed class RolePriorityEscalationAdversarialTests
             UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo
             .GetWithPermissionsAsync(higherPriorityRole.Id, Arg.Any<CancellationToken>())
@@ -100,12 +100,12 @@ public sealed class RolePriorityEscalationAdversarialTests
         currentUser.Id.Returns(caller.Id);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         // 1. Higher-priority role (20 < 40) -> RoleInsufficientPriority
         var higherRes = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             [higherPriorityRole],
             localizer,
@@ -117,7 +117,7 @@ public sealed class RolePriorityEscalationAdversarialTests
         // 2. Equal-priority peer role (40 == 40) -> RoleInsufficientPriority
         var equalRes = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             [equalPriorityRole],
             localizer,
@@ -129,7 +129,7 @@ public sealed class RolePriorityEscalationAdversarialTests
         // 3. Lower-priority role (42 > 40) holding permission caller lacks -> PermissionEscalation
         var supersetRes = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             [lowerPrioritySupersetRole],
             localizer,
@@ -138,18 +138,18 @@ public sealed class RolePriorityEscalationAdversarialTests
         supersetRes.IsFailure.Should().BeTrue();
         supersetRes.Error.Code.Should().Be(ErrorCodes.PermissionEscalation);
 
-        // 4. Protected admin under PAT cannot bypass priority/permission checks
+        // 4. Protected user under PAT cannot bypass priority/permission checks
         var protectedPat = Substitute.For<ICurrentUser>();
         protectedPat.Id.Returns(caller.Id);
         protectedPat.TenantId.Returns(tenantId);
         protectedPat.EffectiveTenantId.Returns(tenantId);
-        protectedPat.IsSystemProtectedAdmin.Returns(true);
+        protectedPat.IsSystemProtectedUser.Returns(true);
         protectedPat.IsPersonalAccessToken.Returns(true);
         protectedPat.Permissions.Returns(new HashSet<string>(["crm.leads.view"]));
 
         var patRes = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roleRepo,
-            adminRepo,
+            userRepo,
             protectedPat,
             [higherPriorityRole],
             localizer,

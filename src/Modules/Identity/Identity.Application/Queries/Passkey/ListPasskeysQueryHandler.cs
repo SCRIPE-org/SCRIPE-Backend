@@ -11,7 +11,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Passkey;
 
 /// <summary>
-/// Query handler for retrieving all enrolled passkeys for the current authenticated admin.
+/// Query handler for retrieving all enrolled passkeys for the current authenticated user.
 /// Follows Clean Architecture CQRS rules: returns Result containing the read-only list.
 /// </summary>
 public sealed class ListPasskeysQueryHandler
@@ -25,7 +25,7 @@ public sealed class ListPasskeysQueryHandler
     /// Initializes a new instance of <see cref="ListPasskeysQueryHandler"/>.
     /// </summary>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
-    /// <param name="passkeyRepository">Repository for querying registered administrator WebAuthn passkeys.</param>
+    /// <param name="passkeyRepository">Repository for querying registered operator WebAuthn passkeys.</param>
     /// <param name="idEncryptionService">Service for encrypting and decrypting external entity identifiers.</param>
     public ListPasskeysQueryHandler(
         ICurrentUser currentUser,
@@ -49,11 +49,11 @@ public sealed class ListPasskeysQueryHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
 
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
+        var passkeys = await _passkeyRepository.GetByUserIdAsync(userId.Value, ct);
 
         IReadOnlyList<PasskeyListResponse> list = passkeys
             .Select(p => p.ToResponse(_idEncryptionService))

@@ -7,8 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Single source of truth for "which enterprise SSO providers may this administrator link".
-/// Reuses <see cref="IIdentityProviderRepository.GetEnabledForAdminsAsync"/> — the exact same
+/// Single source of truth for "which enterprise SSO providers may this operator link".
+/// Reuses <see cref="IIdentityProviderRepository.GetEnabledForOperationalUsersAsync"/> — the exact same
 /// inherit/custom + slug-shadowing engine the anonymous <c>/login</c> page uses — so the Account
 /// Console can never disagree with the login page.
 /// </summary>
@@ -17,11 +17,11 @@ internal static class AccountSsoProviderResolver
     private static readonly TimeSpan IconSessionExpiration = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// Resolves the active, admin-enabled providers for the principal's scope and annotates the
-    /// ones the administrator has already linked.
+    /// Resolves the active, user-enabled providers for the principal's scope and annotates the
+    /// ones the operator has already linked.
     /// </summary>
     public static async Task<IReadOnlyList<AvailableSsoProviderDto>> ResolveAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         IIdentityProviderRepository idpRepository,
         ITenantRepository tenantRepository,
@@ -44,11 +44,11 @@ internal static class AccountSsoProviderResolver
             mode = tenant?.Settings?.IdentityProviderMode ?? "inherit";
         }
 
-        var providers = await idpRepository.GetEnabledForAdminsAsync(normalizedTenantId, mode, ct);
+        var providers = await idpRepository.GetEnabledForOperationalUsersAsync(normalizedTenantId, mode, ct);
         if (providers.Count == 0)
             return [];
 
-        var links = await externalLoginRepository.GetByAdminIdAsync(adminId, ct);
+        var links = await externalLoginRepository.GetByUserIdAsync(userId, ct);
 
         var result = new List<AvailableSsoProviderDto>(providers.Count);
         foreach (var p in providers)

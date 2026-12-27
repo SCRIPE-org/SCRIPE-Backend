@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.IdentityContext;
 internal static class OperationalScopeAuthorizationHelper
 {
     internal static bool IsRootScopeAuthority(ICurrentUser currentUser) =>
-        (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin)
+        (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser)
         && !currentUser.IsPersonalAccessToken;
 
     internal static async Task<Error?> VerifyTenantWideManagementAuthorityAsync(

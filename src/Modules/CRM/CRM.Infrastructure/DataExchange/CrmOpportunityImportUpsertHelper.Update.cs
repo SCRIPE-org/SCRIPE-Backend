@@ -21,7 +21,7 @@ internal static partial class CrmOpportunityImportUpsertHelper
         string? title,
         Guid? accountId,
         Guid? leadId,
-        Guid? partyId,
+        Guid? canonicalContactId,
         DealKind? parsedDealKind,
         decimal? parsedAmount,
         string? currency,
@@ -31,10 +31,10 @@ internal static partial class CrmOpportunityImportUpsertHelper
         ICurrentUser? currentUser = null
     )
     {
-        Guid? effectivePartyId =
+        Guid? effectiveContactId =
             (CrmDataExchangeHelpers.HasMappedField(context, "Account") && accountId.HasValue)
-                ? partyId
-                : existing.PartyId;
+                ? canonicalContactId
+                : existing.CanonicalContactId;
 
         if (
             CrmDataExchangeHelpers.HasMappedField(context, "StageKey")
@@ -88,14 +88,14 @@ internal static partial class CrmOpportunityImportUpsertHelper
                 )
                 ?.SortOrder;
 
-            if (targetStage.RequiresVerifiedParty(targetProposalSort) && !effectivePartyId.HasValue)
+            if (targetStage.RequiresVerifiedContact(targetProposalSort) && !effectiveContactId.HasValue)
                 return new DataExchangeRowOutcome(
                     row.RowNumber,
                     false,
                     null,
                     false,
                     row.ExternalKey,
-                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                    "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                     "Account",
                     "A verified Account must be linked before Proposal or later pipeline stages (PD-1 gate)."
                 );
@@ -115,7 +115,7 @@ internal static partial class CrmOpportunityImportUpsertHelper
                         existing,
                         oppPipeline,
                         targetStage,
-                        effectivePartyId,
+                        effectiveContactId,
                         parsedAmount,
                         parsedCloseDate,
                         currentUser
@@ -193,7 +193,7 @@ internal static partial class CrmOpportunityImportUpsertHelper
         if (CrmDataExchangeHelpers.HasMappedField(context, "Account") && accountId.HasValue)
         {
             existing.AccountId = accountId;
-            existing.PartyId = partyId;
+            existing.CanonicalContactId = canonicalContactId;
         }
         if (CrmDataExchangeHelpers.HasMappedField(context, "Lead") && leadId.HasValue)
             existing.LeadId = leadId;

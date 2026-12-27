@@ -10,5 +10,5 @@ public sealed record AccountColleagueOptionDto(
     string Email,
     string Username,
     string RoleLabel,
-    bool IsSuperAdmin
+    bool IsSuperUser
 );

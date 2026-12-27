@@ -7,13 +7,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.ValidateOidcTokenPrincipal;
 
 /// <summary>
-/// Re-validates the live database status of an OIDC principal (Admin or User), its owning tenant,
+/// Re-validates the live database status of an OIDC principal (User or CustomerAccount), its owning tenant,
 /// and the calling <c>OAuthApplication</c> during <c>/connect/token</c> code/refresh exchanges.
 /// </summary>
 public sealed class ValidateOidcTokenPrincipalQueryHandler
     : IRequestHandler<ValidateOidcTokenPrincipalQuery, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IOAuthApplicationRepository _oauthApplicationRepository;
@@ -23,14 +23,14 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
     /// Initializes a new instance of <see cref="ValidateOidcTokenPrincipalQueryHandler"/>.
     /// </summary>
     public ValidateOidcTokenPrincipalQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IOAuthApplicationRepository oauthApplicationRepository,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _oauthApplicationRepository = oauthApplicationRepository;
@@ -43,40 +43,40 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
         var now = DateTime.UtcNow;
         Guid? principalTenantId;
 
-        if (request.IsAdmin)
+        if (request.IsOperationalUser)
         {
-            var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(request.SubjectId, ct);
-            if (admin is null || admin.IsDeleted || !admin.IsActive || !admin.IsAccountActivated)
+            var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(request.SubjectId, ct);
+            if (operationalUser is null || operationalUser.IsDeleted || !operationalUser.IsActive || !operationalUser.IsAccountActivated)
             {
                 return Result.Failure(
                     Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
                 );
             }
 
-            if (admin.LockoutEnd.HasValue && admin.LockoutEnd > now)
+            if (operationalUser.LockoutEnd.HasValue && operationalUser.LockoutEnd > now)
             {
                 return Result.Failure(
                     Error.Unauthorized(
                         ErrorCodes.AccountLocked,
                         AccountLockoutRecordingHelper.FormatAccountLockedMessage(
                             _l,
-                            admin.LockoutEnd
+                            operationalUser.LockoutEnd
                         )
                     )
                 );
             }
 
-            if (admin.TenantId.HasValue)
+            if (operationalUser.TenantId.HasValue)
             {
                 if (
                     (
-                        admin.Tenant is not null
+                        operationalUser.Tenant is not null
                         && (
-                            admin.Tenant.IsSuspended
-                            || !admin.Tenant.IsActive
-                            || admin.Tenant.IsDeleted
+                            operationalUser.Tenant.IsSuspended
+                            || !operationalUser.Tenant.IsActive
+                            || operationalUser.Tenant.IsDeleted
                         )
-                    ) || !await _tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct)
+                    ) || !await _tenantRepository.IsActiveTenantAsync(operationalUser.TenantId.Value, ct)
                 )
                 {
                     return Result.Failure(
@@ -88,41 +88,50 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
                 }
             }
 
-            principalTenantId = admin.TenantId;
+            principalTenantId = operationalUser.TenantId;
         }
         else
         {
-            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+            var customerAccount = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
                 request.SubjectId,
                 ct
             );
-            if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+            if (
+                customerAccount is null
+                || customerAccount.IsDeleted
+                || !customerAccount.IsActive
+                || !customerAccount.IsAccountActivated
+            )
             {
                 return Result.Failure(
                     Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
                 );
             }
 
-            if (user.LockoutEnd.HasValue && user.LockoutEnd > now)
+            if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > now)
             {
                 return Result.Failure(
                     Error.Unauthorized(
                         ErrorCodes.AccountLocked,
                         AccountLockoutRecordingHelper.FormatAccountLockedMessage(
                             _l,
-                            user.LockoutEnd
+                            customerAccount.LockoutEnd
                         )
                     )
                 );
             }
 
             if (
-                user.TenantId == Guid.Empty
+                customerAccount.TenantId == Guid.Empty
                 || (
-                    user.Tenant is not null
-                    && (user.Tenant.IsSuspended || !user.Tenant.IsActive || user.Tenant.IsDeleted)
+                    customerAccount.Tenant is not null
+                    && (
+                        customerAccount.Tenant.IsSuspended
+                        || !customerAccount.Tenant.IsActive
+                        || customerAccount.Tenant.IsDeleted
+                    )
                 )
-                || !await _tenantRepository.IsActiveTenantAsync(user.TenantId, ct)
+                || !await _tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, ct)
             )
             {
                 return Result.Failure(
@@ -130,7 +139,7 @@ public sealed class ValidateOidcTokenPrincipalQueryHandler
                 );
             }
 
-            principalTenantId = user.TenantId;
+            principalTenantId = customerAccount.TenantId;
         }
 
         if (!string.IsNullOrWhiteSpace(request.ClientId))

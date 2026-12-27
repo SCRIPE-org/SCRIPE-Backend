@@ -77,18 +77,20 @@ public sealed class SendEmailVerificationCommandHandler
             return new OtpSendResponse(true, null, null);
         }
 
-        var user = await _customerAccountRepository.GetByEmailForVerificationAsync(
+        var customerAccount = await _customerAccountRepository.GetByEmailForVerificationAsync(
             request.Email,
             activeTenantId,
             ct
         ) ?? await _customerAccountRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
-            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+            customerAccount is null
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
+                customerAccount,
                 _tenantRepository,
                 ct
-            ) || user.IsEmailVerified
+            )
+            || customerAccount.IsEmailVerified
         )
         {
             return new OtpSendResponse(true, null, null);
@@ -105,7 +107,7 @@ public sealed class SendEmailVerificationCommandHandler
         }
 
         var code = await _otpService.GenerateOtpAsync(
-            user.Id,
+            customerAccount.Id,
             null,
             request.Email,
             null,
@@ -113,7 +115,7 @@ public sealed class SendEmailVerificationCommandHandler
             ct
         );
 
-        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(customerAccount.TenantId, ct);
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
 
@@ -127,7 +129,7 @@ public sealed class SendEmailVerificationCommandHandler
                     new Dictionary<string, string>
                     {
                         { "Code", code },
-                        { "UserName", user.FirstName ?? user.Username },
+                        { "UserName", customerAccount.FirstName ?? customerAccount.Username },
                         { "ExpiresInMinutes", expiryText },
                         { "ExpiryMinutes", expiryText },
                     },

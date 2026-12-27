@@ -10,7 +10,7 @@ public sealed class RecordExternalPaymentCommandValidator
 {
     public RecordExternalPaymentCommandValidator()
     {
-        RuleFor(v => v.PayerPartyId).NotEmpty();
+        RuleFor(v => v.PayerContactId).NotEmpty();
         RuleFor(v => v.CurrencyCode).NotEmpty().MaximumLength(200);
         RuleFor(v => v.IdempotencyKey).NotEmpty();
         RuleFor(v => v.ExternalReference).MaximumLength(200).When(v => v.ExternalReference != null);

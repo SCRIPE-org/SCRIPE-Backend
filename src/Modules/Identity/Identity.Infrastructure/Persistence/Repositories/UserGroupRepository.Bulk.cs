@@ -40,7 +40,7 @@ public partial class UserGroupRepository
     /// </summary>
     public async Task<int> BulkDeleteAsync(
         IEnumerable<Guid> groupIds,
-        bool cascadeAdmins = false,
+        bool cascadeUsers = false,
         CancellationToken ct = default
     )
     {
@@ -48,7 +48,7 @@ public partial class UserGroupRepository
         if (requestedIds.Count == 0)
             return 0;
 
-        // Tenant fence: AdminUserGroups has no TenantId column, so all downstream writes key off fenced group IDs.
+        // Tenant fence: UserGroups has no TenantId column, so all downstream writes key off fenced group IDs.
         var groupIdList = await NarrowToAccessibleAsync(requestedIds, ct);
         if (groupIdList.Count == 0)
             return 0;
@@ -67,14 +67,14 @@ public partial class UserGroupRepository
         if (count == 0)
             return 0;
 
-        if (cascadeAdmins)
+        if (cascadeUsers)
         {
-            var adminIdsToCascade = await GetCascadeAdminIdsAsync(context, groupIdList, ct);
-            if (adminIdsToCascade.Count > 0)
+            var userIdsToCascade = await GetCascadeUserIdsAsync(context, groupIdList, ct);
+            if (userIdsToCascade.Count > 0)
             {
                 await context
                     .Users.Where(a =>
-                        !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
+                        !a.IsDeleted && userIdsToCascade.Contains(a.Id) && !a.IsProtected
                     )
                     .ExecuteUpdateAsync(
                         setters =>
@@ -98,7 +98,7 @@ public partial class UserGroupRepository
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid> groupIds,
         bool isActive,
-        bool cascadeAdmins = false,
+        bool cascadeUsers = false,
         CancellationToken ct = default
     )
     {
@@ -106,7 +106,7 @@ public partial class UserGroupRepository
         if (requestedIds.Count == 0)
             return 0;
 
-        // Tenant fence: cascade reads AdminUserGroups which carries no TenantId filter.
+        // Tenant fence: cascade reads UserGroups which carries no TenantId filter.
         var groupIdList = await NarrowToAccessibleAsync(requestedIds, ct);
         if (groupIdList.Count == 0)
             return 0;
@@ -116,14 +116,14 @@ public partial class UserGroupRepository
             .Where(g => !g.IsDeleted && groupIdList.Contains(g.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.IsActive, isActive), ct);
 
-        if (count > 0 && cascadeAdmins)
+        if (count > 0 && cascadeUsers)
         {
-            var adminIdsToCascade = await GetCascadeAdminIdsAsync(context, groupIdList, ct);
-            if (adminIdsToCascade.Count > 0)
+            var userIdsToCascade = await GetCascadeUserIdsAsync(context, groupIdList, ct);
+            if (userIdsToCascade.Count > 0)
             {
                 await context
                     .Users.Where(a =>
-                        !a.IsDeleted && adminIdsToCascade.Contains(a.Id) && !a.IsProtected
+                        !a.IsDeleted && userIdsToCascade.Contains(a.Id) && !a.IsProtected
                     )
                     .ExecuteUpdateAsync(
                         setters => setters.SetProperty(a => a.IsActive, isActive),
@@ -146,7 +146,7 @@ public partial class UserGroupRepository
             .ToListAsync(ct);
     }
 
-    private static async Task<List<Guid>> GetCascadeAdminIdsAsync(
+    private static async Task<List<Guid>> GetCascadeUserIdsAsync(
         IdentityDbContext context,
         List<Guid> groupIdList,
         CancellationToken ct
@@ -165,25 +165,25 @@ public partial class UserGroupRepository
         CancellationToken ct
     )
     {
-        var adminUserGroupsToDelete = await context
+        var userGroupsToDelete = await context
             .UserGroupMemberships.Where(aug => groupIdList.Contains(aug.UserGroupId))
             .ToListAsync(ct);
 
-        if (adminUserGroupsToDelete.Count == 0)
+        if (userGroupsToDelete.Count == 0)
             return;
 
-        var affectedAdminIds = adminUserGroupsToDelete.Select(a => a.UserId).Distinct().ToList();
-        context.UserGroupMemberships.RemoveRange(adminUserGroupsToDelete);
+        var affectedUserIds = userGroupsToDelete.Select(a => a.UserId).Distinct().ToList();
+        context.UserGroupMemberships.RemoveRange(userGroupsToDelete);
         await context.SaveChangesAsync(ct);
 
-        var adminsNeedingFallback = await context
-            .Users.Where(a => affectedAdminIds.Contains(a.Id) && !a.IsDeleted)
+        var usersNeedingFallback = await context
+            .Users.Where(a => affectedUserIds.Contains(a.Id) && !a.IsDeleted)
             .Where(a => !context.UserRoles.Any(ar => ar.UserId == a.Id && !ar.IsDeleted))
             .Where(a => !context.UserGroupMemberships.Any(aug => aug.UserId == a.Id && !aug.IsDeleted))
             .Select(a => a.Id)
             .ToListAsync(ct);
 
-        if (adminsNeedingFallback.Count == 0)
+        if (usersNeedingFallback.Count == 0)
             return;
 
         var defaultRole = await context
@@ -193,10 +193,10 @@ public partial class UserGroupRepository
         if (defaultRole == null)
             return;
 
-        var newFallbackRoles = adminsNeedingFallback.Select(adminId => new UserRole
+        var newFallbackRoles = usersNeedingFallback.Select(userId => new UserRole
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             RoleId = defaultRole.Id,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,

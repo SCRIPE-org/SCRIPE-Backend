@@ -5,7 +5,7 @@ namespace Core.Application.DataExchange;
 
 /// <summary>
 /// RFC 4122 Section 4.3 deterministic UUIDv5 generator using SHA-1 over namespace + name bytes.
-/// Used for repeatable cross-module idempotency receipts (e.g. PartyKernel batch creation).
+/// Used for repeatable cross-module idempotency receipts (e.g. Contacts batch creation).
 /// </summary>
 public static class DeterministicGuid
 {

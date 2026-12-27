@@ -65,7 +65,7 @@ public sealed class GetTenantHealthByIdQueryHandler
                     : "AtRisk",
                 CurrentMrr = snapshot.MrrEnd,
                 ActiveSubscriptions = snapshot.ActiveSubscriptions,
-                AdminLoginCount = snapshot.AdminLoginCount,
+                UserLoginCount = snapshot.UserLoginCount,
                 ActiveUserCount = snapshot.ActiveUserCount,
                 TotalUserCount = snapshot.TotalUserCount,
                 Currency = snapshot.Currency,

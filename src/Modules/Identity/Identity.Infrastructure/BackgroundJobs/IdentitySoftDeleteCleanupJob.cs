@@ -14,7 +14,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// Identity-specific soft-delete cleanup job.
 ///
 /// Extends the generic SoftDeleteCleanupJob with Identity-specific behavior:
-///   1. PreCleanup: Unlocks guardian flags on soft-deleted commercial roles and admins
+///   1. PreCleanup: Unlocks guardian flags on soft-deleted commercial roles and users
 ///   2. Custom FK order: Ensures junction tables are deleted before principals
 ///   3. Exclusion: Never unlocks or hard-deletes internal tenants or any of their child records
 ///
@@ -44,62 +44,62 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
     public override string JobId => "identity-soft-delete-cleanup";
 
     /// <summary>
-    /// Clears guardian protection flags on soft-deleted commercial roles and admins past the cutoff date.
+    /// Clears guardian protection flags on soft-deleted commercial roles and users past the cutoff date.
     /// This ensures Oracle triggers won't block the subsequent hard-delete operations.
-    /// Never clears guardian flags on internal tenant roles or admins.
+    /// Never clears guardian flags on internal tenant roles or users.
     /// </summary>
     protected override async Task PreCleanupAsync(DateTime cutoffDate, CancellationToken ct)
     {
         var internalIds = await GetInternalTenantIdArrayAsync(ct);
 
-        // Unlock soft-deleted commercial roles only: clear IsPermissionLocked, IsDeletable, IsTenantSuperAdmin, IsDefaultRole
+        // Unlock soft-deleted commercial roles only: clear IsPermissionLocked, IsDeletable, IsTenantSuperUser, IsDefaultRole
         var rolesUnlocked = await Context
             .Roles.IgnoreQueryFilters()
             .Where(r => r.IsDeleted && r.DeletedAt < cutoffDate)
             .Where(r => !r.TenantId.HasValue || !internalIds.Contains(r.TenantId.Value))
             .Where(r =>
-                r.IsPermissionLocked || !r.IsDeletable || r.IsTenantSuperAdmin || r.IsDefaultRole
+                r.IsPermissionLocked || !r.IsDeletable || r.IsTenantSuperUser || r.IsDefaultRole
             )
             .ExecuteUpdateAsync(
                 setters =>
                     setters
                         .SetProperty(r => r.IsPermissionLocked, false)
                         .SetProperty(r => r.IsDeletable, true)
-                        .SetProperty(r => r.IsTenantSuperAdmin, false)
+                        .SetProperty(r => r.IsTenantSuperUser, false)
                         .SetProperty(r => r.IsDefaultRole, false),
                 ct
             );
 
-        // Unlock soft-deleted commercial admins only: clear IsProtected, IsLastSuperAdminInTenant
-        var adminsUnlocked = await Context
+        // Unlock soft-deleted commercial users only: clear IsProtected, IsLastSuperUserInTenant
+        var usersUnlocked = await Context
             .Users.IgnoreQueryFilters()
             .Where(a => a.IsDeleted && a.DeletedAt < cutoffDate)
             .Where(a => !a.TenantId.HasValue || !internalIds.Contains(a.TenantId.Value))
-            .Where(a => a.IsProtected || a.IsLastSuperAdminInTenant)
+            .Where(a => a.IsProtected || a.IsLastSuperUserInTenant)
             .ExecuteUpdateAsync(
                 setters =>
                     setters
                         .SetProperty(a => a.IsProtected, false)
-                        .SetProperty(a => a.IsLastSuperAdminInTenant, false),
+                        .SetProperty(a => a.IsLastSuperUserInTenant, false),
                 ct
             );
 
-        if (rolesUnlocked > 0 || adminsUnlocked > 0)
+        if (rolesUnlocked > 0 || usersUnlocked > 0)
         {
             Logger.LogInformation(
-                "Unlocked guardian flags on {Roles} roles and {Admins} admins for hard-delete",
+                "Unlocked guardian flags on {Roles} roles and {Users} users for hard-delete",
                 rolesUnlocked,
-                adminsUnlocked
+                usersUnlocked
             );
         }
 
         // NOTE: Tenant hard-delete is handled in PostCleanupAsync (after all FK children
-        // like AdminRoles, Roles, Admins, etc. have been cleaned by the main loop).
+        // like UserRoles, Roles, Users, etc. have been cleaned by the main loop).
     }
 
     /// <summary>
     /// Runs AFTER the main entity cleanup loop completes.
-    /// Handles Tenant hard-delete here because Tenants have FK children (AdminRoles, Roles, etc.)
+    /// Handles Tenant hard-delete here because Tenants have FK children (UserRoles, Roles, etc.)
     /// that must be deleted first by the main cleanup loop (GetCustomCleanupOrder).
     /// Deletes leaf-first to handle the self-referencing ParentTenantId FK, always excluding internal tenants.
     /// </summary>
@@ -152,7 +152,7 @@ public partial class IdentitySoftDeleteCleanupJob : SoftDeleteCleanupJob<Identit
     protected override List<Type>? GetCustomCleanupOrder() =>
         [
             // 1. Junction tables (no dependents, safe to delete first)
-            typeof(UserRole), // Junction: Admin ↔ Role
+            typeof(UserRole), // Junction: User ↔ Role
             typeof(RolePermission), // Junction: Role ↔ Permission
             typeof(TenantPermission), // Junction: Tenant ↔ Permission
             typeof(RoleMenuItem), // Junction: Role ↔ MenuItem

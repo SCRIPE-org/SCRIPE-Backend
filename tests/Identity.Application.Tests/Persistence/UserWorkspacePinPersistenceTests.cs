@@ -26,8 +26,8 @@ public sealed class UserWorkspacePinPersistenceTests
         await conn.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var adminWs = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both, 0);
+        var userId = Guid.NewGuid();
+        var userWs = CreateWorkspace("user", WorkspaceType.User, WorkspaceContextScope.Both, 0);
         var crmWs = CreateWorkspace(
             "crm",
             WorkspaceType.Module,
@@ -36,40 +36,40 @@ public sealed class UserWorkspacePinPersistenceTests
             featureFlag: "CRM.Enabled"
         );
 
-        var currentUser = CreateCurrentUser(adminId, tenantId, isSuperAdmin: true);
+        var currentUser = CreateCurrentUser(userId, tenantId, isSuperUser: true);
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
             .Options;
 
-        await SeedTenantAdminAndWorkspacesAsync(
+        await SeedTenantUserAndWorkspacesAsync(
             options,
             currentUser,
             tenantId,
-            adminId,
-            adminWs,
+            userId,
+            userWs,
             crmWs
         );
 
-        // 1. Fresh admin starts with zero pins on both workspaces (no synthetic default pin);
-        //    explicitly pinning "admin" (@ 0) then "crm" (@ 10) persists only requested pins.
+        // 1. Fresh user starts with zero pins on both workspaces (no synthetic default pin);
+        //    explicitly pinning "user" (@ 0) then "crm" (@ 10) persists only requested pins.
         await using (var preCheckDb = CreateDbContext(options, currentUser))
         {
             var initialWorkspaces = await CreateWorkspacesQueryHandler(preCheckDb, currentUser)
                 .Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
             initialWorkspaces.IsSuccess.Should().BeTrue();
             initialWorkspaces
-                .Value.Single(w => w.WorkspaceKey == "admin")
+                .Value.Single(w => w.WorkspaceKey == "user")
                 .IsPinned.Should()
                 .BeFalse();
             initialWorkspaces
-                .Value.Single(w => w.WorkspaceKey == "admin")
+                .Value.Single(w => w.WorkspaceKey == "user")
                 .PinSortOrder.Should()
                 .BeNull();
             initialWorkspaces
                 .Value.Single(w => w.WorkspaceKey == "crm")
                 .IsPinned.Should()
                 .BeFalse();
-            (await new UserWorkspacePinRepository(preCheckDb).HasAnyPinsAsync(adminId, tenantId))
+            (await new UserWorkspacePinRepository(preCheckDb).HasAnyPinsAsync(userId, tenantId))
                 .Should()
                 .BeFalse();
         }
@@ -78,13 +78,13 @@ public sealed class UserWorkspacePinPersistenceTests
         {
             var handler = CreateToggleHandler(db, currentUser);
 
-            var pinAdmin = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+            var pinUser = await handler.Handle(
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
-            pinAdmin.IsSuccess.Should().BeTrue();
-            pinAdmin.Value.IsPinned.Should().BeTrue();
-            pinAdmin.Value.PinSortOrder.Should().Be(0);
+            pinUser.IsSuccess.Should().BeTrue();
+            pinUser.Value.IsPinned.Should().BeTrue();
+            pinUser.Value.PinSortOrder.Should().Be(0);
 
             var pinCrm = await handler.Handle(
                 new ToggleWorkspacePinCommand("crm"),
@@ -99,11 +99,11 @@ public sealed class UserWorkspacePinPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
-            var activePins = await repo.GetByAdminIdAsync(adminId, tenantId);
-            activePins.Select(p => p.WorkspaceId).Should().Equal([adminWs.Id, crmWs.Id]);
+            var activePins = await repo.GetByUserIdAsync(userId, tenantId);
+            activePins.Select(p => p.WorkspaceId).Should().Equal([userWs.Id, crmWs.Id]);
             activePins.Select(p => p.SortOrder).Should().Equal([0, 10]);
-            (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
-            (await repo.GetNextSortOrderAsync(adminId, tenantId)).Should().Be(20);
+            (await repo.HasAnyPinsAsync(userId, tenantId)).Should().BeTrue();
+            (await repo.GetNextSortOrderAsync(userId, tenantId)).Should().Be(20);
         }
 
         // 2. Unpin CRM (higher SortOrder = 10) -> BaseDbContext soft-deletes it
@@ -125,33 +125,33 @@ public sealed class UserWorkspacePinPersistenceTests
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
 
-            var crmActive = await repo.GetAsync(adminId, tenantId, crmWs.Id);
+            var crmActive = await repo.GetAsync(userId, tenantId, crmWs.Id);
             crmActive.Should().BeNull();
 
             var crmIncludingDeleted = await repo.GetIncludingDeletedAsync(
-                adminId,
+                userId,
                 tenantId,
                 crmWs.Id
             );
             crmIncludingDeleted.Should().NotBeNull();
             crmIncludingDeleted!.IsDeleted.Should().BeTrue();
             crmIncludingDeleted.DeletedAt.Should().NotBeNull();
-            crmIncludingDeleted.DeletedBy.Should().Be(adminId);
+            crmIncludingDeleted.DeletedBy.Should().Be(userId);
 
-            var activePins = await repo.GetByAdminIdAsync(adminId, tenantId);
-            activePins.Should().ContainSingle().Which.WorkspaceId.Should().Be(adminWs.Id);
+            var activePins = await repo.GetByUserIdAsync(userId, tenantId);
+            activePins.Should().ContainSingle().Which.WorkspaceId.Should().Be(userWs.Id);
 
-            // Max active SortOrder is 0 (adminWs), ignoring deleted crmWs (SortOrder 10) -> next is 10
-            (await repo.GetNextSortOrderAsync(adminId, tenantId))
+            // Max active SortOrder is 0 (userWs), ignoring deleted crmWs (SortOrder 10) -> next is 10
+            (await repo.GetNextSortOrderAsync(userId, tenantId))
                 .Should()
                 .Be(10);
-            (await repo.HasAnyPinsAsync(adminId, tenantId)).Should().BeTrue();
+            (await repo.HasAnyPinsAsync(userId, tenantId)).Should().BeTrue();
 
             var workspacesResult = await CreateWorkspacesQueryHandler(verifyDb, currentUser)
                 .Handle(new GetAuthorizedWorkspacesQuery(), CancellationToken.None);
             workspacesResult.IsSuccess.Should().BeTrue();
             workspacesResult
-                .Value.Single(w => w.WorkspaceKey == "admin")
+                .Value.Single(w => w.WorkspaceKey == "user")
                 .IsPinned.Should()
                 .BeTrue();
             var unpinnedCrmStub = workspacesResult.Value.Single(w => w.WorkspaceKey == "crm");
@@ -167,38 +167,38 @@ public sealed class UserWorkspacePinPersistenceTests
                 .BeFalse();
         }
 
-        // 3. Unpin the last active workspace ("admin") -> all pins are now soft-deleted
+        // 3. Unpin the last active workspace ("user") -> all pins are now soft-deleted
         await using (var db = CreateDbContext(options, currentUser))
         {
             var handler = CreateToggleHandler(db, currentUser);
-            var unpinAdmin = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+            var unpinUser = await handler.Handle(
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
 
-            unpinAdmin.IsSuccess.Should().BeTrue();
-            unpinAdmin.Value.IsPinned.Should().BeFalse();
-            unpinAdmin.Value.PinSortOrder.Should().BeNull();
+            unpinUser.IsSuccess.Should().BeTrue();
+            unpinUser.Value.IsPinned.Should().BeFalse();
+            unpinUser.Value.PinSortOrder.Should().BeNull();
         }
 
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
 
-            (await repo.GetByAdminIdAsync(adminId, tenantId)).Should().BeEmpty();
-            (await repo.GetAsync(adminId, tenantId, adminWs.Id)).Should().BeNull();
-            (await repo.GetAsync(adminId, tenantId, crmWs.Id)).Should().BeNull();
+            (await repo.GetByUserIdAsync(userId, tenantId)).Should().BeEmpty();
+            (await repo.GetAsync(userId, tenantId, userWs.Id)).Should().BeNull();
+            (await repo.GetAsync(userId, tenantId, crmWs.Id)).Should().BeNull();
 
             // HasAnyPinsAsync must STILL return true so explicit unpin history is preserved
-            (await repo.HasAnyPinsAsync(adminId, tenantId))
+            (await repo.HasAnyPinsAsync(userId, tenantId))
                 .Should()
                 .BeTrue();
 
             // GetNextSortOrderAsync ignores all deleted pins -> starts cleanly back at 0
-            (await repo.GetNextSortOrderAsync(adminId, tenantId))
+            (await repo.GetNextSortOrderAsync(userId, tenantId))
                 .Should()
                 .Be(0);
-            (await repo.GetByAdminIdAsync(adminId, tenantId)).Should().BeEmpty();
+            (await repo.GetByUserIdAsync(userId, tenantId)).Should().BeEmpty();
         }
 
         // 4. Re-pin CRM via ToggleWorkspacePinCommandHandler -> reactivates the existing row in place
@@ -218,7 +218,7 @@ public sealed class UserWorkspacePinPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
-            var activePins = await repo.GetByAdminIdAsync(adminId, tenantId);
+            var activePins = await repo.GetByUserIdAsync(userId, tenantId);
             var reactivated = activePins.Should().ContainSingle().Subject;
 
             reactivated.WorkspaceId.Should().Be(crmWs.Id);
@@ -227,13 +227,13 @@ public sealed class UserWorkspacePinPersistenceTests
             reactivated.DeletedBy.Should().BeNull();
             reactivated.SortOrder.Should().Be(0);
             reactivated.ModifiedAt.Should().NotBeNull();
-            reactivated.ModifiedBy.Should().Be(adminId);
+            reactivated.ModifiedBy.Should().Be(userId);
 
             // Confirm row was reactivated in place (no duplicate rows created)
             var totalRowsForCrm = await verifyDb
                 .UserWorkspacePins.AsNoTracking()
                 .CountAsync(p =>
-                    p.UserId == adminId && p.TenantId == tenantId && p.WorkspaceId == crmWs.Id
+                    p.UserId == userId && p.TenantId == tenantId && p.WorkspaceId == crmWs.Id
                 );
             totalRowsForCrm.Should().Be(1);
 
@@ -261,9 +261,9 @@ public sealed class UserWorkspacePinPersistenceTests
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
 
-        var adminId = Guid.NewGuid();
-        var adminWs = CreateWorkspace("admin", WorkspaceType.Admin, WorkspaceContextScope.Both, 0);
-        var currentUser = CreateCurrentUser(adminId, tenantId: null, isSuperAdmin: true);
+        var userId = Guid.NewGuid();
+        var userWs = CreateWorkspace("user", WorkspaceType.User, WorkspaceContextScope.Both, 0);
+        var currentUser = CreateCurrentUser(userId, tenantId: null, isSuperUser: true);
 
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
@@ -275,25 +275,25 @@ public sealed class UserWorkspacePinPersistenceTests
             seedDb.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = null,
                     Username = "platform_super",
                     Email = "super@scripe.test",
                     PasswordHash = "HASH",
                     IsActive = true,
-                    IsSuperAdmin = true,
+                    IsSuperUser = true,
                 }
             );
-            seedDb.Workspaces.Add(adminWs);
+            seedDb.Workspaces.Add(userWs);
             await seedDb.SaveChangesAsync();
         }
 
         await using (var db = CreateDbContext(options, currentUser))
         {
             var handler = CreateToggleHandler(db, currentUser);
-            // Fresh platform admin starts with zero pins -> first toggle pins "admin" explicitly
+            // Fresh platform user starts with zero pins -> first toggle pins "user" explicitly
             var pinRes = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
             pinRes.IsSuccess.Should().BeTrue();
@@ -305,7 +305,7 @@ public sealed class UserWorkspacePinPersistenceTests
         {
             var handler = CreateToggleHandler(db, currentUser);
             var unpinRes = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
             unpinRes.IsSuccess.Should().BeTrue();
@@ -316,21 +316,21 @@ public sealed class UserWorkspacePinPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
-            (await repo.GetByAdminIdAsync(adminId, null)).Should().BeEmpty();
-            (await repo.GetAsync(adminId, null, adminWs.Id)).Should().BeNull();
-            (await repo.HasAnyPinsAsync(adminId, null)).Should().BeTrue();
-            (await repo.GetNextSortOrderAsync(adminId, null)).Should().Be(0);
-            var marker = await repo.GetIncludingDeletedAsync(adminId, null, adminWs.Id);
+            (await repo.GetByUserIdAsync(userId, null)).Should().BeEmpty();
+            (await repo.GetAsync(userId, null, userWs.Id)).Should().BeNull();
+            (await repo.HasAnyPinsAsync(userId, null)).Should().BeTrue();
+            (await repo.GetNextSortOrderAsync(userId, null)).Should().Be(0);
+            var marker = await repo.GetIncludingDeletedAsync(userId, null, userWs.Id);
             marker.Should().NotBeNull();
             marker!.IsDeleted.Should().BeTrue();
-            marker.DeletedBy.Should().Be(adminId);
+            marker.DeletedBy.Should().Be(userId);
         }
 
         await using (var db = CreateDbContext(options, currentUser))
         {
             var handler = CreateToggleHandler(db, currentUser);
             var repinRes = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
             repinRes.IsSuccess.Should().BeTrue();
@@ -342,7 +342,7 @@ public sealed class UserWorkspacePinPersistenceTests
         {
             var handler = CreateToggleHandler(db, currentUser);
             var unpinAgain = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
             unpinAgain.IsSuccess.Should().BeTrue();
@@ -353,7 +353,7 @@ public sealed class UserWorkspacePinPersistenceTests
         {
             var handler = CreateToggleHandler(db, currentUser);
             var repinAgain = await handler.Handle(
-                new ToggleWorkspacePinCommand("admin"),
+                new ToggleWorkspacePinCommand("user"),
                 CancellationToken.None
             );
             repinAgain.IsSuccess.Should().BeTrue();
@@ -364,7 +364,7 @@ public sealed class UserWorkspacePinPersistenceTests
         await using (var verifyDb = CreateDbContext(options, currentUser))
         {
             var repo = new UserWorkspacePinRepository(verifyDb);
-            var active = await repo.GetByAdminIdAsync(adminId, null);
+            var active = await repo.GetByUserIdAsync(userId, null);
             var pin = active.Should().ContainSingle().Subject;
             pin.IsDeleted.Should().BeFalse();
             pin.DeletedAt.Should().BeNull();
@@ -373,11 +373,11 @@ public sealed class UserWorkspacePinPersistenceTests
         }
     }
 
-    private static async Task SeedTenantAdminAndWorkspacesAsync(
+    private static async Task SeedTenantUserAndWorkspacesAsync(
         DbContextOptions<SqlServerIdentityDbContext> options,
         ICurrentUser currentUser,
         Guid tenantId,
-        Guid adminId,
+        Guid userId,
         params Workspace[] workspaces
     )
     {
@@ -395,13 +395,13 @@ public sealed class UserWorkspacePinPersistenceTests
         seedDb.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = tenantId,
                 Username = "ahly_admin",
                 Email = "admin@ahly.test",
                 PasswordHash = "HASH",
                 IsActive = true,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
             }
         );
         seedDb.Workspaces.AddRange(workspaces);
@@ -495,16 +495,16 @@ public sealed class UserWorkspacePinPersistenceTests
         );
     }
 
-    private static ICurrentUser CreateCurrentUser(Guid adminId, Guid? tenantId, bool isSuperAdmin)
+    private static ICurrentUser CreateCurrentUser(Guid userId, Guid? tenantId, bool isSuperUser)
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.ContextTenantId.Returns(tenantId);
         currentUser.ClaimTenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(isSuperAdmin);
-        currentUser.IsSystemProtectedAdmin.Returns(isSuperAdmin);
+        currentUser.IsSuperUser.Returns(isSuperUser);
+        currentUser.IsSystemProtectedUser.Returns(isSuperUser);
         currentUser.Permissions.Returns(Array.Empty<string>());
         return currentUser;
     }

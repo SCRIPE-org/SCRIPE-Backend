@@ -366,9 +366,9 @@ public sealed class BookingAuthorizationRefusalTests
     private static CreateBookingDraftCommand NewDraftCommand() =>
         new(
             ResourceId: Guid.NewGuid().ToString(),
-            CustomerPartyId: Guid.NewGuid().ToString(),
-            BookerPartyId: null,
-            PayerPartyId: null,
+            CustomerContactId: Guid.NewGuid().ToString(),
+            BookerContactId: null,
+            PayerContactId: null,
             RequestedStartUtc: new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc: new DateTime(2026, 9, 1, 11, 0, 0, DateTimeKind.Utc),
             Quantity: 1

@@ -130,7 +130,7 @@ public sealed class UpdateTenantCommissionRateFieldRestrictionTests
 
     // Restricted + Rate=null ("clear the override") -> STILL Forbidden. This is the exact scenario
     // IBlanketRestrictedWrite exists to cover: a precise per-property check would see null and
-    // treat it as "not sent", letting a restricted admin silently clear a protective override.
+    // treat it as "not sent", letting a restricted user silently clear a protective override.
     [Fact]
     public async Task Handle_AnyFieldRestrictedOnStripeConnect_RateClearedToNull_StillReturnsForbidden()
     {

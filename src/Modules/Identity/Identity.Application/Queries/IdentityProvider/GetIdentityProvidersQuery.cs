@@ -13,6 +13,6 @@ public sealed record GetIdentityProvidersQuery(
     string? Search = null
 ) : IQuery<Result<PagedResult<IdentityProviderListResponse>>>
 {
-    /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
+    /// <summary>Explicit tenant scope (platform user tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 }

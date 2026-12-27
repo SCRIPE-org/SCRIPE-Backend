@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand, Result<bool>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -36,7 +36,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
     /// </summary>
     public Confirm2FACommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -51,7 +51,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         ISudoService? sudoService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
@@ -82,41 +82,41 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         if (
             _currentUser?.Id is { } callerId
             && callerId != Guid.Empty
-            && callerId != request.AdminId
+            && callerId != request.UserId
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-            "admin",
-            request.AdminId,
+            "user",
+            request.UserId,
             _distributedLock,
             ct
         );
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
-            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
+            ?? await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        if (admin.IsDeleted || !admin.IsActive)
+        if (user.IsDeleted || !user.IsActive)
         {
             return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
         if (
-            admin.TenantId is Guid tid
+            user.TenantId is Guid tid
             && tid != Guid.Empty
             && _featureChecker is not null
             && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
@@ -125,7 +125,7 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
-        if (admin.IsTwoFactorEnabled)
+        if (user.IsTwoFactorEnabled)
         {
             return Error.Conflict(
                 ErrorCodes.TwoFactorAlreadyEnabled,
@@ -133,14 +133,14 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             );
         }
 
-        if (string.IsNullOrEmpty(admin.TwoFactorSecret))
+        if (string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             return Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"]);
         }
 
         // Verify code with monotonic time-step & replay tracking + lockout recording
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-            admin,
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
             request.Code,
             _tfaService,
             _distributedCache,
@@ -157,9 +157,9 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
 
         if (totpStatus != TotpVerificationStatus.Valid)
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                admin,
-                admin.TenantId,
+            await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+                user,
+                user.TenantId,
                 "Invalid TOTP code during 2FA confirmation",
                 _securityPolicyService,
                 _unitOfWork,
@@ -170,24 +170,24 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         }
 
         // Enable 2FA and reset failed-attempt counters + any forced MFA re-enrollment flag
-        admin.ConfirmTwoFactor();
-        admin.RequireMfaReEnrollment = false;
-        admin.ResetFailedAttempts();
+        user.ConfirmTwoFactor();
+        user.RequireMfaReEnrollment = false;
+        user.ResetFailedAttempts();
 
-        _adminRepository.Update(admin);
+        _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
         if (_sudoService is not null)
-            await _sudoService.LockAsync(admin.Id, ct);
+            await _sudoService.LockAsync(user.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorEnabled,
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = admin.Id,
-                    Username = admin.Username,
+                    UserId = user.Id,
+                    Username = user.Username,
                     Stage = "Confirmed",
                 }
             ),
@@ -203,8 +203,8 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
                     "TOTP Multi-Factor Authentication is now active on your enterprise account.",
                     Core.Domain.Enums.NotificationType.Info,
                     Core.Domain.Enums.NotificationTarget.User,
-                    userId: admin.Id,
-                    tenantId: admin.TenantId,
+                    userId: user.Id,
+                    tenantId: user.TenantId,
                     category: Core.Domain.Enums.NotificationCategory.Security,
                     actionUrl: "/account/security",
                     ct: ct
@@ -214,8 +214,8 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit 2FA enablement notification failed for admin {AdminId}.",
-                    admin.Id
+                    "Post-commit 2FA enablement notification failed for user {UserId}.",
+                    user.Id
                 );
             }
         }

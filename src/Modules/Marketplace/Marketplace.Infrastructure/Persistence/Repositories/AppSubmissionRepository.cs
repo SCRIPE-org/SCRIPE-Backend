@@ -8,7 +8,7 @@ namespace Marketplace.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core repository implementation for <see cref="AppSubmission"/> entities.
-/// Provides detail loading with review tasks, pending-submission lookup, and paginated admin queue retrieval.
+/// Provides detail loading with review tasks, pending-submission lookup, and paginated user queue retrieval.
 /// </summary>
 public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubmissionRepository
 {
@@ -17,7 +17,7 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
         : base(context) { }
 
     /// <summary>
-    /// Loads a submission with its associated listing and review task for the admin detail view.
+    /// Loads a submission with its associated listing and review task for the user detail view.
     /// Uses tracked context to allow mutation (approve/reject).
     /// </summary>
     public async Task<AppSubmission?> GetByIdWithDetailsAsync(
@@ -48,7 +48,7 @@ public class AppSubmissionRepository : Repository<AppSubmission, Guid>, IAppSubm
     }
 
     /// <summary>
-    /// Returns a paginated list of submissions for the admin review queue.
+    /// Returns a paginated list of submissions for the user review queue.
     /// Optionally filters by submission status and owning developer profile. Sorted by submission date descending.
     /// </summary>
     public async Task<(List<AppSubmission> Items, int Total)> GetPagedAsync(

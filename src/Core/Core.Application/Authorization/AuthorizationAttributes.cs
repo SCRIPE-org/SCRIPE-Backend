@@ -4,7 +4,7 @@ namespace Core.Application.Authorization;
 
 /// <summary>
 /// Attribute to require a specific permission for an endpoint.
-/// Permissions are dynamic - admins create them and assign to roles.
+/// Permissions are dynamic - users create them and assign to roles.
 /// Format: "resource.action" (e.g., "users.create", "contracts.approve")
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
@@ -24,24 +24,24 @@ public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationReq
 }
 
 /// <summary>
-/// Require admin authentication only (no specific permission)
+/// Require user authentication only (no specific permission)
 /// </summary>
-public class AdminOnlyAttribute : AuthorizeAttribute
+public class OperationalUserOnlyAttribute : AuthorizeAttribute
 {
-    public AdminOnlyAttribute()
+    public OperationalUserOnlyAttribute()
     {
-        Policy = "AdminOnly";
+        Policy = "OperationalUserOnly";
     }
 }
 
 /// <summary>
-/// Require platform admin authentication (admin claim with no tenant ID)
+/// Require platform user authentication (user claim with no tenant ID)
 /// </summary>
-public class PlatformAdminOnlyAttribute : AuthorizeAttribute
+public class PlatformUserOnlyAttribute : AuthorizeAttribute
 {
-    public PlatformAdminOnlyAttribute()
+    public PlatformUserOnlyAttribute()
     {
-        Policy = "PlatformAdminPolicy";
+        Policy = "PlatformUserPolicy";
     }
 }
 

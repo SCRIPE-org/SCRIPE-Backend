@@ -86,7 +86,7 @@ public sealed class GetExpiringContractsQueryHandler
         }
 
         var canViewSalary =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("employment-contracts.view-salary");
         var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
             request.SortBy,

@@ -24,10 +24,10 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
         CancellationToken ct = default
     )
     {
-        var parties = _context
+        var contacts = _context
             .Contacts.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(party => party.TenantId == tenantId && !party.IsDeleted);
+            .Where(contact => contact.TenantId == tenantId && !contact.IsDeleted);
         var people = _context
             .PersonProfiles.IgnoreQueryFilters()
             .AsNoTracking()
@@ -37,38 +37,38 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
             .AsNoTracking()
             .Where(organization => !organization.IsDeleted);
 
-        var personRootsWithoutProfile = await parties
-            .Where(party =>
-                party.Type == ContactType.Person
+        var personRootsWithoutProfile = await contacts
+            .Where(contact =>
+                contact.Type == ContactType.Person
                 && !people.Any(person =>
-                    person.ContactId == party.Id && person.TenantId == tenantId
+                    person.ContactId == contact.Id && person.TenantId == tenantId
                 )
             )
             .CountAsync(ct);
 
-        var organizationRootsWithoutProfile = await parties
-            .Where(party =>
-                party.Type == ContactType.Organization
+        var organizationRootsWithoutProfile = await contacts
+            .Where(contact =>
+                contact.Type == ContactType.Organization
                 && !organizations.Any(organization =>
-                    organization.ContactId == party.Id && organization.TenantId == tenantId
+                    organization.ContactId == contact.Id && organization.TenantId == tenantId
                 )
             )
             .CountAsync(ct);
 
-        var personProfilesWithoutParty = await people
+        var personProfilesWithoutContact = await people
             .Where(person =>
                 person.TenantId == tenantId
-                && !parties.Any(party =>
-                    party.Id == person.ContactId && party.Type == ContactType.Person
+                && !contacts.Any(contact =>
+                    contact.Id == person.ContactId && contact.Type == ContactType.Person
                 )
             )
             .CountAsync(ct);
 
-        var organizationProfilesWithoutParty = await organizations
+        var organizationProfilesWithoutContact = await organizations
             .Where(organization =>
                 organization.TenantId == tenantId
-                && !parties.Any(party =>
-                    party.Id == organization.ContactId && party.Type == ContactType.Organization
+                && !contacts.Any(contact =>
+                    contact.Id == organization.ContactId && contact.Type == ContactType.Organization
                 )
             )
             .CountAsync(ct);
@@ -76,8 +76,8 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
         var mismatchedPersonProfiles = await people
             .Where(person =>
                 person.TenantId == tenantId
-                && parties.Any(party =>
-                    party.Id == person.ContactId && party.Type != ContactType.Person
+                && contacts.Any(contact =>
+                    contact.Id == person.ContactId && contact.Type != ContactType.Person
                 )
             )
             .CountAsync(ct);
@@ -85,26 +85,26 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
         var mismatchedOrganizationProfiles = await organizations
             .Where(organization =>
                 organization.TenantId == tenantId
-                && parties.Any(party =>
-                    party.Id == organization.ContactId && party.Type != ContactType.Organization
+                && contacts.Any(contact =>
+                    contact.Id == organization.ContactId && contact.Type != ContactType.Organization
                 )
             )
             .CountAsync(ct);
 
-        var partiesWithBothProfiles = await parties
-            .Where(party =>
-                people.Any(person => person.ContactId == party.Id && person.TenantId == tenantId)
+        var contactsWithBothProfiles = await contacts
+            .Where(contact =>
+                people.Any(person => person.ContactId == contact.Id && person.TenantId == tenantId)
                 && organizations.Any(organization =>
-                    organization.ContactId == party.Id && organization.TenantId == tenantId
+                    organization.ContactId == contact.Id && organization.TenantId == tenantId
                 )
             )
             .CountAsync(ct);
 
-        var tenantMismatchFromTenantRoot = await parties
-            .Where(party =>
-                people.Any(person => person.ContactId == party.Id && person.TenantId != tenantId)
+        var tenantMismatchFromTenantRoot = await contacts
+            .Where(contact =>
+                people.Any(person => person.ContactId == contact.Id && person.TenantId != tenantId)
                 || organizations.Any(organization =>
-                    organization.ContactId == party.Id && organization.TenantId != tenantId
+                    organization.ContactId == contact.Id && organization.TenantId != tenantId
                 )
             )
             .CountAsync(ct);
@@ -115,10 +115,10 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
                     person.TenantId == tenantId
                     && _context
                         .Contacts.IgnoreQueryFilters()
-                        .Any(party =>
-                            party.Id == person.ContactId
-                            && party.TenantId != tenantId
-                            && !party.IsDeleted
+                        .Any(contact =>
+                            contact.Id == person.ContactId
+                            && contact.TenantId != tenantId
+                            && !contact.IsDeleted
                         )
                 )
                 .CountAsync(ct)
@@ -127,10 +127,10 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
                     organization.TenantId == tenantId
                     && _context
                         .Contacts.IgnoreQueryFilters()
-                        .Any(party =>
-                            party.Id == organization.ContactId
-                            && party.TenantId != tenantId
-                            && !party.IsDeleted
+                        .Any(contact =>
+                            contact.Id == organization.ContactId
+                            && contact.TenantId != tenantId
+                            && !contact.IsDeleted
                         )
                 )
                 .CountAsync(ct);
@@ -138,11 +138,11 @@ public sealed class ContactIdentityAuditReader : IContactIdentityAuditReader
         return new ContactIdentityAuditResponse(
             personRootsWithoutProfile,
             organizationRootsWithoutProfile,
-            personProfilesWithoutParty,
-            organizationProfilesWithoutParty,
+            personProfilesWithoutContact,
+            organizationProfilesWithoutContact,
             mismatchedPersonProfiles,
             mismatchedOrganizationProfiles,
-            partiesWithBothProfiles,
+            contactsWithBothProfiles,
             tenantMismatchFromTenantRoot + tenantMismatchFromTenantProfile
         );
     }

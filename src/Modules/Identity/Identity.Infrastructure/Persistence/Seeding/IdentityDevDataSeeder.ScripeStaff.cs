@@ -22,13 +22,13 @@ public partial class IdentityDevDataSeeder
     )
     {
         var specs = GetScripeInternalStaffSpecs(scripeTenantId);
-        var specIds = specs.Select(s => s.AdminId).ToHashSet();
+        var specIds = specs.Select(s => s.UserId).ToHashSet();
         var specUsernames = specs
             .Select(s => s.Username)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var specEmails = specs.Select(s => s.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var existingAdmins = await context
+        var existingUsers = await context
             .Users.IgnoreQueryFilters()
             .Where(a =>
                 a.TenantId == scripeTenantId
@@ -40,23 +40,23 @@ public partial class IdentityDevDataSeeder
             )
             .ToListAsync(ct);
 
-        var adminIds = new List<Guid>(specs.Count);
-        var adminsBySpec = new Dictionary<Guid, global::Identity.Domain.Entities.User>();
-        var adminChanges = 0;
+        var userIds = new List<Guid>(specs.Count);
+        var usersBySpec = new Dictionary<Guid, global::Identity.Domain.Entities.User>();
+        var userChanges = 0;
 
         foreach (var spec in specs)
         {
-            var admin = existingAdmins.FirstOrDefault(a =>
-                a.Id == spec.AdminId
+            var user = existingUsers.FirstOrDefault(a =>
+                a.Id == spec.UserId
                 || string.Equals(a.Username, spec.Username, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(a.Email, spec.Email, StringComparison.OrdinalIgnoreCase)
             );
 
-            if (admin is null)
+            if (user is null)
             {
-                admin = new global::Identity.Domain.Entities.User
+                user = new global::Identity.Domain.Entities.User
                 {
-                    Id = spec.AdminId,
+                    Id = spec.UserId,
                     Username = spec.Username,
                     Email = spec.Email,
                     FirstName = spec.FirstName,
@@ -65,7 +65,7 @@ public partial class IdentityDevDataSeeder
                     PasswordHash = hashedPassword,
                     MustChangePassword = false,
                     TenantId = scripeTenantId,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     IsProtected = false,
                     IsActive = true,
                     IsDeleted = false,
@@ -75,34 +75,34 @@ public partial class IdentityDevDataSeeder
                     ActiveBranchName = "Cairo HQ & Showcase Hub",
                     CreatedAt = utcNow.AddMonths(-6),
                 };
-                await context.Users.AddAsync(admin, ct);
-                adminChanges++;
+                await context.Users.AddAsync(user, ct);
+                userChanges++;
             }
-            else if (ApplyScripeStaffDefaults(admin, spec, hashedPassword))
+            else if (ApplyScripeStaffDefaults(user, spec, hashedPassword))
             {
-                adminChanges++;
+                userChanges++;
             }
 
-            adminsBySpec[spec.AdminId] = admin;
-            adminIds.Add(admin.Id);
+            usersBySpec[spec.UserId] = user;
+            userIds.Add(user.Id);
         }
 
-        if (adminChanges > 0)
+        if (userChanges > 0)
         {
             await context.SaveChangesAsync(ct);
         }
 
-        var trackedAdminIds = adminsBySpec.Values.Select(a => a.Id).Distinct().ToList();
+        var trackedUserIds = usersBySpec.Values.Select(a => a.Id).Distinct().ToList();
         var managedRoleIds = rolesByCode.Values.Select(r => r.Id).ToHashSet();
         var managedGroupIds = groupsByCode.Values.Select(g => g.Id).ToHashSet();
 
-        var roleChanges = await SyncScripeStaffAdminRolesAsync(
+        var roleChanges = await SyncScripeStaffUserRolesAsync(
             context,
             scripeTenantId,
             specs,
-            adminsBySpec,
+            usersBySpec,
             rolesByCode,
-            trackedAdminIds,
+            trackedUserIds,
             managedRoleIds,
             utcNow,
             ct
@@ -111,106 +111,106 @@ public partial class IdentityDevDataSeeder
         var groupChanges = await SyncScripeStaffGroupMembershipsAsync(
             context,
             specs,
-            adminsBySpec,
+            usersBySpec,
             groupsByCode,
-            trackedAdminIds,
+            trackedUserIds,
             managedGroupIds,
             utcNow,
             ct
         );
 
-        if (adminChanges + roleChanges + groupChanges > 0)
+        if (userChanges + roleChanges + groupChanges > 0)
         {
             logger.LogInformation(
-                "Synchronized {Count} SCRIPE internal staff accounts ({AdminChanges} profile updates, {RoleChanges} role links, {GroupChanges} group memberships)",
+                "Synchronized {Count} SCRIPE internal staff accounts ({UserChanges} profile updates, {RoleChanges} role links, {GroupChanges} group memberships)",
                 specs.Count,
-                adminChanges,
+                userChanges,
                 roleChanges,
                 groupChanges
             );
         }
 
-        return adminIds;
+        return userIds;
     }
 
     private static bool ApplyScripeStaffDefaults(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         ScripeInternalStaffAccountSpec spec,
         string hashedPassword
     )
     {
         var changed = false;
-        if (!string.Equals(admin.FirstName, spec.FirstName, StringComparison.Ordinal))
+        if (!string.Equals(user.FirstName, spec.FirstName, StringComparison.Ordinal))
         {
-            admin.FirstName = spec.FirstName;
+            user.FirstName = spec.FirstName;
             changed = true;
         }
-        if (!string.Equals(admin.LastName, spec.LastName, StringComparison.Ordinal))
+        if (!string.Equals(user.LastName, spec.LastName, StringComparison.Ordinal))
         {
-            admin.LastName = spec.LastName;
+            user.LastName = spec.LastName;
             changed = true;
         }
-        if (!string.Equals(admin.PhoneNumber, spec.PhoneNumber, StringComparison.Ordinal))
+        if (!string.Equals(user.PhoneNumber, spec.PhoneNumber, StringComparison.Ordinal))
         {
-            admin.PhoneNumber = spec.PhoneNumber;
+            user.PhoneNumber = spec.PhoneNumber;
             changed = true;
         }
-        if (!string.Equals(admin.StaffCode, spec.StaffCode, StringComparison.Ordinal))
+        if (!string.Equals(user.StaffCode, spec.StaffCode, StringComparison.Ordinal))
         {
-            admin.StaffCode = spec.StaffCode;
+            user.StaffCode = spec.StaffCode;
             changed = true;
         }
-        if (!string.Equals(admin.PasswordHash, hashedPassword, StringComparison.Ordinal))
+        if (!string.Equals(user.PasswordHash, hashedPassword, StringComparison.Ordinal))
         {
-            admin.PasswordHash = hashedPassword;
+            user.PasswordHash = hashedPassword;
             changed = true;
         }
-        if (admin.MustChangePassword)
+        if (user.MustChangePassword)
         {
-            admin.MustChangePassword = false;
+            user.MustChangePassword = false;
             changed = true;
         }
-        if (!admin.IsActive)
+        if (!user.IsActive)
         {
-            admin.IsActive = true;
+            user.IsActive = true;
             changed = true;
         }
-        if (admin.IsDeleted)
+        if (user.IsDeleted)
         {
-            admin.IsDeleted = false;
-            admin.DeletedAt = null;
+            user.IsDeleted = false;
+            user.DeletedAt = null;
             changed = true;
         }
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
         {
-            admin.IsAccountActivated = true;
+            user.IsAccountActivated = true;
             changed = true;
         }
-        if (admin.IsProtected)
+        if (user.IsProtected)
         {
-            admin.IsProtected = false;
+            user.IsProtected = false;
             changed = true;
         }
-        if (admin.FailedLoginAttempts != 0)
+        if (user.FailedLoginAttempts != 0)
         {
-            admin.FailedLoginAttempts = 0;
+            user.FailedLoginAttempts = 0;
             changed = true;
         }
-        if (admin.LockoutEnd is not null)
+        if (user.LockoutEnd is not null)
         {
-            admin.LockoutEnd = null;
+            user.LockoutEnd = null;
             changed = true;
         }
         return changed;
     }
 
-    private static async Task<int> SyncScripeStaffAdminRolesAsync(
+    private static async Task<int> SyncScripeStaffUserRolesAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> usersBySpec,
         IReadOnlyDictionary<string, Role> rolesByCode,
-        IReadOnlyList<Guid> trackedAdminIds,
+        IReadOnlyList<Guid> trackedUserIds,
         HashSet<Guid> managedRoleIds,
         DateTime utcNow,
         CancellationToken ct
@@ -218,21 +218,21 @@ public partial class IdentityDevDataSeeder
     {
         var existingLinks = await context
             .UserRoles.IgnoreQueryFilters()
-            .Where(ar => trackedAdminIds.Contains(ar.UserId) && ar.TenantId == scripeTenantId)
+            .Where(ar => trackedUserIds.Contains(ar.UserId) && ar.TenantId == scripeTenantId)
             .ToListAsync(ct);
 
         var changes = 0;
         foreach (var spec in specs)
         {
-            var adminId = adminsBySpec[spec.AdminId].Id;
+            var userId = usersBySpec[spec.UserId].Id;
             var desiredRoleIds = spec
                 .RoleCodes.Where(rolesByCode.ContainsKey)
                 .Select(c => rolesByCode[c].Id)
                 .ToHashSet();
 
-            var adminLinks = existingLinks.Where(l => l.UserId == adminId).ToList();
+            var userLinks = existingLinks.Where(l => l.UserId == userId).ToList();
             foreach (
-                var stale in adminLinks.Where(l =>
+                var stale in userLinks.Where(l =>
                     managedRoleIds.Contains(l.RoleId) && !desiredRoleIds.Contains(l.RoleId)
                 )
             )
@@ -243,14 +243,14 @@ public partial class IdentityDevDataSeeder
 
             foreach (var roleId in desiredRoleIds)
             {
-                var match = adminLinks.FirstOrDefault(l => l.RoleId == roleId);
+                var match = userLinks.FirstOrDefault(l => l.RoleId == roleId);
                 if (match is null)
                 {
                     await context.UserRoles.AddAsync(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             RoleId = roleId,
                             TenantId = scripeTenantId,
                             IsDeleted = false,

@@ -111,7 +111,7 @@ public sealed partial class PriceSnapshotCaptureService
         }
 
         if (
-            quote.PartyId != request.PayerPartyId
+            quote.ContactId != request.PayerContactId
             || quote.Quantity != request.Quantity
             || quote.RequestedStartUtc != request.RequestedStartUtc
             || quote.RequestedEndUtc != request.RequestedEndUtc

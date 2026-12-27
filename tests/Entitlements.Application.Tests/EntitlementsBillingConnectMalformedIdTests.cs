@@ -91,7 +91,7 @@ public sealed class EntitlementsBillingConnectMalformedIdTests
         var handler = new SendInvoiceEmailCommandHandler(
             Substitute.For<IInvoiceRepository>(),
             Substitute.For<ITenantInfoResolver>(),
-            Substitute.For<ITenantAdminEmailResolver>(),
+            Substitute.For<ITenantUserEmailResolver>(),
             Substitute.For<IEmailSender>(),
             _realIdEncryption,
             Substitute.For<AstraFlow.Mediator.ISender>(),

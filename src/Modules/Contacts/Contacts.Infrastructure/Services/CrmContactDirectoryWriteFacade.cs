@@ -160,27 +160,27 @@ public sealed class CrmContactDirectoryWriteFacade : ICrmContactDirectoryWriteFa
             return Guid.Empty;
 
         var cleanName = legalNameEn.Trim();
-        var existingPartyId = await ContactBatchDeduplicationMatcher.FindExistingContactByNameAsync(
+        var existingContactId = await ContactBatchDeduplicationMatcher.FindExistingContactByNameAsync(
             _dbContext,
             tenantId,
             contactType,
             cleanName,
             cancellationToken
         );
-        if (existingPartyId.HasValue)
-            return existingPartyId.Value;
+        if (existingContactId.HasValue)
+            return existingContactId.Value;
 
         var isPerson = contactType == ContactType.Person;
         if (!ContactProvisioningPermissionPolicy.CanProvisionContact(_currentUser, isPerson))
             return Guid.Empty;
 
-        var (usage, maxParties) = await ContactBatchDeduplicationMatcher.PreparePartyUsageAsync(
+        var (usage, maxContacts) = await ContactBatchDeduplicationMatcher.PrepareContactUsageAsync(
             _dbContext,
             _featureChecker,
             tenantId,
             cancellationToken
         );
-        if (usage is not null && !usage.TryReserve(maxParties))
+        if (usage is not null && !usage.TryReserve(maxContacts))
             return Guid.Empty;
 
         var reservedCounter = false;

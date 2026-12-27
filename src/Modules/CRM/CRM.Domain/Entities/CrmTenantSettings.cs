@@ -57,9 +57,9 @@ public class CrmTenantSettings : AuditableEntity<Guid>, ITenantAwareEntity, ICon
     public string StageGateStrictness { get; set; } = "strict";
 
     /// <summary>
-    /// Whether advancing to Proposal or Negotiation requires a verified PartyKernel Organization/Person link.
+    /// Whether advancing to Proposal or Negotiation requires a verified Contacts Organization/Person link.
     /// </summary>
-    public bool RequireVerifiedPartyOnProposal { get; set; } = true;
+    public bool RequireVerifiedContactOnProposal { get; set; } = true;
 
     /// <summary>
     /// Whether closing an opportunity as Won requires commercial close notes.
@@ -114,9 +114,9 @@ public class CrmTenantSettings : AuditableEntity<Guid>, ITenantAwareEntity, ICon
     public string DefaultCommunicationChannel { get; set; } = "email";
 
     /// <summary>
-    /// Whether converting a qualified lead automatically provisions/syncs Organization &amp; Person records in PartyKernel.
+    /// Whether converting a qualified lead automatically provisions/syncs Organization &amp; Person records in Contacts.
     /// </summary>
-    public bool AutoSyncPartyKernelOnConvert { get; set; } = true;
+    public bool AutoSyncContactsOnConvert { get; set; } = true;
 
     /// <summary>
     /// Serialized JSON array of CRM custom field definitions bound to CRM entities and workflow stage exit gates.

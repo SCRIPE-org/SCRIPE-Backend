@@ -90,7 +90,7 @@ public sealed class RegisterCustomerAccountCommandHandler
             );
         }
 
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<TokenResponse>>(
             async txCt =>
             {
@@ -146,9 +146,9 @@ public sealed class RegisterCustomerAccountCommandHandler
                 }
 
                 var now = DateTime.UtcNow;
-                var user = new Identity.Domain.Entities.CustomerAccount
+                var customerAccount = new Identity.Domain.Entities.CustomerAccount
                 {
-                    Id = userId,
+                    Id = customerAccountId,
                     Username = request.Username,
                     PasswordHash = _passwordHasher.Hash(request.Password),
                     PasswordLastChanged = now,
@@ -158,11 +158,11 @@ public sealed class RegisterCustomerAccountCommandHandler
                     CreatedAt = now,
                 };
 
-                await _customerAccountRepository.AddAsync(user, txCt);
+                await _customerAccountRepository.AddAsync(customerAccount, txCt);
                 await _passwordMutationService.RecordInitialPasswordHistoryAsync(
                     PasswordPrincipalType.CustomerAccount,
-                    user.Id,
-                    user.PasswordHash,
+                    customerAccount.Id,
+                    customerAccount.PasswordHash,
                     tenant.Id,
                     txCt
                 );
@@ -171,7 +171,7 @@ public sealed class RegisterCustomerAccountCommandHandler
                 {
                     var session = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                         new CustomerAccountSessionIssueRequest(
-                            CustomerAccount: user,
+                            CustomerAccount: customerAccount,
                             StaySignedIn: false,
                             EnforceMfaChallenge: false,
                             IssuedAtUtc: new DateTimeOffset(now, TimeSpan.Zero),
@@ -188,8 +188,8 @@ public sealed class RegisterCustomerAccountCommandHandler
                 }
 
                 var accessToken = _jwtService.GenerateCustomerAccountToken(
-                    user.Id,
-                    user.Username,
+                    customerAccount.Id,
+                    customerAccount.Username,
                     tenant.Id
                 );
                 var refreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -197,8 +197,8 @@ public sealed class RegisterCustomerAccountCommandHandler
                 var refreshToken = new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = user.Id,
-                    TenantId = user.TenantId,
+                    CustomerAccountId = customerAccount.Id,
+                    TenantId = customerAccount.TenantId,
                     Token = refreshTokenValue,
                     CreatedAt = now,
                     ExpiresAt = now.AddHours(24),
@@ -237,7 +237,7 @@ public sealed class RegisterCustomerAccountCommandHandler
                 new
                 {
                     Entity = "CustomerAccount",
-                    CustomerAccountId = userId,
+                    CustomerAccountId = customerAccountId,
                     TenantId = tenant.Id,
                 }
             ),

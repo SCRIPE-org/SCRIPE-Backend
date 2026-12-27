@@ -123,7 +123,7 @@ public sealed class RlsPostgreSqlFixture : IAsyncLifetime
     )
     {
         var user = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithUsername(useMigratorConnection ? "rls-fixture-migrator" : "rls-fixture-verifier");
 
         return RlsFixtureSupport.BuildVerificationServiceProvider(
@@ -206,7 +206,7 @@ public sealed class RlsPostgreSqlFixture : IAsyncLifetime
     private BaseDbContext CreateMigratorContext(Type contextType, ICurrentUser? currentUser = null)
     {
         var user = currentUser
-            ?? FakeCurrentUser.SystemProtectedAdmin().WithUsername("rls-fixture-migrator");
+            ?? FakeCurrentUser.SystemProtectedUser().WithUsername("rls-fixture-migrator");
         return RlsFixtureModuleCatalog.CreatePostgreSqlContext(
             contextType,
             MigratorConnectionString,

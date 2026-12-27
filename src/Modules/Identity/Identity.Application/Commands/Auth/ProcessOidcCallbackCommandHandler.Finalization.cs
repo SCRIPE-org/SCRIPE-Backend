@@ -65,7 +65,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             TargetTenantCode = keepPrincipalTenant
                 ? val.TargetTenantCode
                 : val.TargetTenantCode ?? userInfo.TargetTenantCode,
-            ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
+            ExpectedLinkUserId = val.ExpectedLinkUserId ?? userInfo.LinkUserId,
             BrowserBindingHash = val.BrowserBindingHash ?? userInfo.BrowserBindingHash,
         };
     }

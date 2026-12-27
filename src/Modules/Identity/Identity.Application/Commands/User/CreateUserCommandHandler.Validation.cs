@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Partial implementation of <see cref="CreateAdminCommandHandler"/>.
+/// Partial implementation of <see cref="CreateUserCommandHandler"/>.
 /// </summary>
 public sealed partial class CreateUserCommandHandler
 {
@@ -38,13 +38,13 @@ public sealed partial class CreateUserCommandHandler
         if (request.TenantId.HasValue)
         {
             // 1. Verify Scope Access (Can I create in this tenant?)
-            // System admins (TenantId=null) can create anywhere, but we still check data scope if restricted
+            // System users (TenantId=null) can create anywhere, but we still check data scope if restricted
             var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
                 "users.create",
                 ct
             );
 
-            // If accessibleTenantIds is null, it means ALL tenants (Super Admin with global scope)
+            // If accessibleTenantIds is null, it means ALL tenants (Super User with global scope)
             if (
                 accessibleTenantIds != null
                 && !accessibleTenantIds.Contains(request.TenantId.Value)
@@ -53,7 +53,7 @@ public sealed partial class CreateUserCommandHandler
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
 
-            // 2. Block admin creation if tenant is suspended
+            // 2. Block user creation if tenant is suspended
             resolvedTenant = await _tenantRepository.GetByIdAsync(request.TenantId.Value, ct);
             if (resolvedTenant != null && resolvedTenant.IsSuspended)
             {
@@ -63,7 +63,7 @@ public sealed partial class CreateUserCommandHandler
         else
         {
             // SECURITY: request.TenantId is null, i.e. the caller is trying to create a GLOBAL
-            // admin (IsSuperAdmin=true, TenantId=null). A data-scope-restricted caller must not
+            // user (IsSuperUser=true, TenantId=null). A data-scope-restricted caller must not
             // be able to reach that simply by omitting TenantId -- this branch was previously
             // missing entirely, so the whole scope check above was skipped whenever TenantId was
             // null. Mirrors CreateUserGroupCommandHandler's / CreateRoleCommandHandler's
@@ -99,16 +99,16 @@ public sealed partial class CreateUserCommandHandler
 
             roleIds = roleIds.Distinct().ToList();
 
-            // SECURITY: existence + SYSTEM_SUPER_ADMIN exclusivity + tenant-compatibility --
-            // mirrors the checks AssignRoleToAdminCommandHandler applies when assigning a role
-            // to an EXISTING admin. Without this, any caller holding the ordinary admins.create
-            // permission could directly link SYSTEM_SUPER_ADMIN (TenantId=null, so it always
+            // SECURITY: existence + SYSTEM_SUPER_USER exclusivity + tenant-compatibility --
+            // mirrors the checks AssignRoleToUserCommandHandler applies when assigning a role
+            // to an EXISTING user. Without this, any caller holding the ordinary users.create
+            // permission could directly link SYSTEM_SUPER_USER (TenantId=null, so it always
             // resolves as "existing" regardless of the caller's own tenant scope) to a
-            // brand-new admin, or link a role belonging to a different tenant than this new
-            // admin's own request.TenantId.
+            // brand-new user, or link a role belonging to a different tenant than this new
+            // user's own request.TenantId.
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 roleIds,
                 request.TenantId,
@@ -136,12 +136,12 @@ public sealed partial class CreateUserCommandHandler
 
             // SECURITY: existence + tenant-compatibility + privilege escalation -- a group's
             // linked roles grant their full permission set to every member, so attaching a
-            // brand-new admin to an existing, more-privileged group must be gated by the same
+            // brand-new user to an existing, more-privileged group must be gated by the same
             // priority/permission-subset check as a direct role assignment.
             var groupValidation = await RoleAssignabilityGuard.ValidateUserGroupIdsAsync(
                 _userGroupRepository,
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 groupIds,
                 request.TenantId,
@@ -171,7 +171,7 @@ public sealed partial class CreateUserCommandHandler
         }
         var username = $"{prefix}_{request.Username}";
 
-        if (await _adminRepository.UsernameExistsAsync(username, null, ct))
+        if (await _userRepository.UsernameExistsAsync(username, null, ct))
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -184,7 +184,7 @@ public sealed partial class CreateUserCommandHandler
         var trimmedEmail = request.Email?.Trim();
         if (!string.IsNullOrEmpty(trimmedEmail))
         {
-            var existingByEmail = await _adminRepository.GetByEmailAsync(
+            var existingByEmail = await _userRepository.GetByEmailAsync(
                 trimmedEmail,
                 request.TenantId,
                 ct

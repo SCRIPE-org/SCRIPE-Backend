@@ -1,35 +1,35 @@
 namespace Identity.Domain.Extensions;
 
 /// <summary>
-/// Extension methods for Admin entity
+/// Extension methods for User entity
 /// </summary>
 public static class UserExtensions
 {
     /// <summary>
-    /// Checks if the admin is a system-level administrator.
-    /// A system admin is one who has IsSuperAdmin=true AND no TenantId assignment.
+    /// Checks if the user is a system-level operator.
+    /// A system user is one who has IsSuperUser=true AND no TenantId assignment.
     /// This unifies the two separate checks that were inconsistently used across the codebase.
     /// </summary>
-    public static bool IsSystemAdmin(this Entities.User admin)
+    public static bool IsSystemUser(this Entities.User user)
     {
-        return admin.IsSuperAdmin && admin.TenantId == null;
+        return user.IsSuperUser && user.TenantId == null;
     }
 
     /// <summary>
-    /// Checks if the admin belongs to a specific tenant
+    /// Checks if the user belongs to a specific tenant
     /// </summary>
-    public static bool BelongsToTenant(this Entities.User admin, Guid tenantId)
+    public static bool BelongsToTenant(this Entities.User user, Guid tenantId)
     {
-        return admin.TenantId == tenantId;
+        return user.TenantId == tenantId;
     }
 
     /// <summary>
-    /// Gets the display name for the admin
+    /// Gets the display name for the user
     /// </summary>
-    public static string GetDisplayName(this Entities.User admin)
+    public static string GetDisplayName(this Entities.User user)
     {
-        if (!string.IsNullOrEmpty(admin.FirstName) || !string.IsNullOrEmpty(admin.LastName))
-            return $"{admin.FirstName} {admin.LastName}".Trim();
-        return admin.Username;
+        if (!string.IsNullOrEmpty(user.FirstName) || !string.IsNullOrEmpty(user.LastName))
+            return $"{user.FirstName} {user.LastName}".Trim();
+        return user.Username;
     }
 }

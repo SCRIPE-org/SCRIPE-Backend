@@ -61,11 +61,11 @@ public sealed class IdentityPreAuthEncryptedIdTests
         return l;
     }
 
-    // ── AdminLoginCommandHandler ─────────────────────────────────────────────
+    // ── UserLoginCommandHandler ─────────────────────────────────────────────
 
     [Theory]
     [MemberData(nameof(BadTenantIds))]
-    public async Task AdminLogin_MalformedTenantId_NotThrow(string badTenantId)
+    public async Task UserLogin_MalformedTenantId_NotThrow(string badTenantId)
     {
         var handler = new UserLoginCommandHandler(
             Substitute.For<IUserRepository>(),
@@ -74,7 +74,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _realIdEncryption,
             Microsoft.Extensions.Options.Options.Create(
                 new SecurityOptions { MaxFailedAttempts = 5, LockoutMinutes = 15 }
@@ -101,14 +101,14 @@ public sealed class IdentityPreAuthEncryptedIdTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeFalse(); // falls through to "not found" since no admin is mocked
+        result.IsSuccess.Should().BeFalse(); // falls through to "not found" since no user is mocked
     }
 
-    // ── AdminRequestPasswordResetCommandHandler ──────────────────────────────
+    // ── UserRequestPasswordResetCommandHandler ──────────────────────────────
 
     [Theory]
     [MemberData(nameof(BadTenantIds))]
-    public async Task AdminRequestPasswordReset_MalformedTenantId_NotThrow_StaysEnumerationSafe(
+    public async Task UserRequestPasswordReset_MalformedTenantId_NotThrow_StaysEnumerationSafe(
         string badTenantId
     )
     {
@@ -134,8 +134,8 @@ public sealed class IdentityPreAuthEncryptedIdTests
         result.Value.Sent.Should().BeTrue();
     }
 
-    private static IPasswordMutationService CreateAdminResetMutationService(
-        IUserRepository adminRepository,
+    private static IPasswordMutationService CreateUserResetMutationService(
+        IUserRepository userRepository,
         IIdentityUnitOfWork? unitOfWork = null,
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
@@ -168,7 +168,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             validator,
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
-            adminRepository,
+            userRepository,
             Substitute.For<ICustomerAccountRepository>(),
             refreshTokenRepository ?? Substitute.For<IRefreshTokenRepository>(),
             unitOfWork ?? Substitute.For<IIdentityUnitOfWork>(),
@@ -197,10 +197,10 @@ public sealed class IdentityPreAuthEncryptedIdTests
         return uow;
     }
 
-    // ── AdminResetPasswordWithOtpCommandHandler (bulk TenantIds) ─────────────
+    // ── UserResetPasswordWithOtpCommandHandler (bulk TenantIds) ─────────────
 
     [Fact]
-    public async Task AdminResetPasswordWithOtp_MalformedTenantIdInList_DoesNotCrash_FailsClosedWithInvalidId()
+    public async Task UserResetPasswordWithOtp_MalformedTenantIdInList_DoesNotCrash_FailsClosedWithInvalidId()
     {
         var otpId = Guid.NewGuid();
         var otpService = Substitute.For<IOtpService>();
@@ -223,7 +223,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             .Returns(true);
 
         var validTenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = validTenantId,
@@ -234,17 +234,17 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsAccountActivated = true,
         };
 
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository
             .GetAllByEmailForPasswordResetAsync("someone@example.com", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
 
         var uow = CreateTxUnitOfWork();
         var handler = new UserResetPasswordWithOtpCommandHandler(
             otpService,
-            adminRepository,
+            userRepository,
             Substitute.For<IPasswordResetTokenRepository>(),
-            CreateAdminResetMutationService(adminRepository, uow),
+            CreateUserResetMutationService(userRepository, uow),
             uow,
             _realIdEncryption,
             Localizer()
@@ -266,7 +266,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
         var result = await handler.Handle(command, CancellationToken.None);
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        admin.PasswordHash.Should().Be("old-hash");
+        user.PasswordHash.Should().Be("old-hash");
         await otpService
             .DidNotReceiveWithAnyArgs()
             .ConsumeByIdAsync(default, default!, default, default, default);
@@ -274,11 +274,11 @@ public sealed class IdentityPreAuthEncryptedIdTests
 
     /// <summary>
     /// SF-4 regression: revoking refresh tokens alone doesn't touch an access token the
-    /// admin's device already holds. Every admin actually reset must also be marked in
+    /// user's device already holds. Every user actually reset must also be marked in
     /// IAccountRevocationCache so that token is rejected on its next request too.
     /// </summary>
     [Fact]
-    public async Task AdminResetPasswordWithOtp_MarksEveryResetAdmin_InAccountRevocationCache()
+    public async Task UserResetPasswordWithOtp_MarksEveryResetUser_InAccountRevocationCache()
     {
         var otpId = Guid.NewGuid();
         var otpService = Substitute.For<IOtpService>();
@@ -300,7 +300,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             )
             .Returns(true);
 
-        var adminA = new global::Identity.Domain.Entities.User
+        var userA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -310,7 +310,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminB = new global::Identity.Domain.Entities.User
+        var userB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -321,10 +321,10 @@ public sealed class IdentityPreAuthEncryptedIdTests
             IsAccountActivated = true,
         };
 
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository
             .GetAllByEmailForPasswordResetAsync("shared@example.com", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { adminA, adminB });
+            .Returns(new List<global::Identity.Domain.Entities.User> { userA, userB });
 
         var refreshTokenRepository = Substitute.For<IRefreshTokenRepository>();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
@@ -333,10 +333,10 @@ public sealed class IdentityPreAuthEncryptedIdTests
 
         var handler = new UserResetPasswordWithOtpCommandHandler(
             otpService,
-            adminRepository,
+            userRepository,
             Substitute.For<IPasswordResetTokenRepository>(),
-            CreateAdminResetMutationService(
-                adminRepository,
+            CreateUserResetMutationService(
+                userRepository,
                 uow,
                 refreshTokenRepository,
                 revocationCache,
@@ -359,14 +359,14 @@ public sealed class IdentityPreAuthEncryptedIdTests
         result.IsSuccess.Should().BeTrue();
         await refreshTokenRepository
             .Received(1)
-            .RevokeAllForAdminAsync(adminA.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            .RevokeAllForUserAsync(userA.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await refreshTokenRepository
             .Received(1)
-            .RevokeAllForAdminAsync(adminB.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
-        await revocationCache.Received(1).MarkRevokedAsync(adminA.Id);
-        await revocationCache.Received(1).MarkRevokedAsync(adminB.Id);
-        auditHubSubscriptions.Received(1).RequestAdminRevocation(adminA.Id);
-        auditHubSubscriptions.Received(1).RequestAdminRevocation(adminB.Id);
+            .RevokeAllForUserAsync(userB.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await revocationCache.Received(1).MarkRevokedAsync(userA.Id);
+        await revocationCache.Received(1).MarkRevokedAsync(userB.Id);
+        auditHubSubscriptions.Received(1).RequestUserRevocation(userA.Id);
+        auditHubSubscriptions.Received(1).RequestUserRevocation(userB.Id);
     }
 
     // ── RequestMagicLinkLoginCommandHandler ──────────────────────────────────
@@ -407,7 +407,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _realIdEncryption,
             Localizer(),
             Substitute.For<IMapper>(),
@@ -428,7 +428,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeFalse(); // falls through to invalid-token since no admin is mocked
+        result.IsSuccess.Should().BeFalse(); // falls through to invalid-token since no user is mocked
     }
 
     // ── Verify2FACommandHandler ───────────────────────────────────────────────
@@ -445,7 +445,7 @@ public sealed class IdentityPreAuthEncryptedIdTests
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(
                 new SecurityOptions { MaxFailedAttempts = 5, LockoutMinutes = 15 }
@@ -466,6 +466,6 @@ public sealed class IdentityPreAuthEncryptedIdTests
             );
 
         var result = await handler.Handle(command, CancellationToken.None);
-        result.IsSuccess.Should().BeFalse(); // falls through to invalid-credentials since no admin is mocked
+        result.IsSuccess.Should().BeFalse(); // falls through to invalid-credentials since no user is mocked
     }
 }

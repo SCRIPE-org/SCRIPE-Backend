@@ -116,7 +116,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                SubjectId = DevSeedConstants.AcfcCoachAhmedHassanContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "staff_onboarding",
@@ -231,7 +231,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 RegulationProfileId = regId,
                 Status = DsrStatus.Completed,
                 Deadline = DateTime.UtcNow.AddDays(25),
-                AssignedToUserId = DevSeedConstants.AhlySuperAdminId,
+                AssignedToUserId = DevSeedConstants.AhlySuperUserId,
                 Resolution =
                     "Full export bundle generated and encrypted download link dispatched to user email.",
                 ExportFileUrl = "https://storage.scripe.local/dsr-exports/export-farouk-2026.zip",
@@ -249,7 +249,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 RegulationProfileId = regId,
                 Status = DsrStatus.Pending,
                 Deadline = DateTime.UtcNow.AddDays(20),
-                AssignedToUserId = DevSeedConstants.AhlySuperAdminId,
+                AssignedToUserId = DevSeedConstants.AhlySuperUserId,
                 CreatedAt = DateTime.UtcNow.AddDays(-2),
             },
         };
@@ -421,7 +421,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 RegulationProfileId = regId,
                 Name = "Security Audit Logs (1 Year)",
                 Description =
-                    "Access, login, and administrative event logs preserved for security forensics",
+                    "Access, login, and operational event logs preserved for security forensics",
                 Category = RetentionCategory.AuditLogs,
                 RetentionDays = 365,
                 MinRetentionDays = 90,

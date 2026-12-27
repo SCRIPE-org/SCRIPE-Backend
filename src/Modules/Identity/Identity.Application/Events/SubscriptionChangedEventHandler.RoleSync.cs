@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Events;
 
 /// <summary>
-/// Super-admin role permission synchronization helpers for <see cref="SubscriptionChangedEventHandler"/>.
+/// Super-user role permission synchronization helpers for <see cref="SubscriptionChangedEventHandler"/>.
 /// </summary>
 public sealed partial class SubscriptionChangedEventHandler
 {
@@ -17,20 +17,20 @@ public sealed partial class SubscriptionChangedEventHandler
         );
 
     /// <summary>
-    /// Auto-syncs the tenant's super admin role to have ALL tenant permissions and returns
+    /// Auto-syncs the tenant's super user role to have ALL tenant permissions and returns
     /// its identifier when present so platform-scoped role caches can be targeted.
     /// Pattern: find role -> unlock -> nuke old perms -> add all new -> lock.
     /// </summary>
-    private async Task<Guid?> SyncSuperAdminRolePermissionsAsync(
+    private async Task<Guid?> SyncSuperUserRolePermissionsAsync(
         Guid tenantId,
         CancellationToken ct
     )
     {
-        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(tenantId, ct);
-        if (superAdminRole == null)
+        var superUserRole = await _roleRepository.GetTenantSuperUserRoleAsync(tenantId, ct);
+        if (superUserRole == null)
         {
             _logger.LogWarning(
-                "No super admin role found for Tenant {TenantId} — skipping role permission sync",
+                "No super user role found for Tenant {TenantId} — skipping role permission sync",
                 tenantId
             );
             return null;
@@ -42,21 +42,21 @@ public sealed partial class SubscriptionChangedEventHandler
         );
         var permIdList = tenantPermissionIds.ToList();
 
-        var trackedRole = await _roleRepository.GetByIdIgnoringFiltersAsync(superAdminRole.Id, ct);
+        var trackedRole = await _roleRepository.GetByIdIgnoringFiltersAsync(superUserRole.Id, ct);
         if (trackedRole == null)
-            return superAdminRole.Id;
+            return superUserRole.Id;
 
         trackedRole.IsPermissionLocked = false;
         await _unitOfWork.SaveChangesAsync(ct);
 
-        await _roleRepository.RemoveAllPermissionsDirectAsync(superAdminRole.Id, ct);
+        await _roleRepository.RemoveAllPermissionsDirectAsync(superUserRole.Id, ct);
 
         if (permIdList.Count > 0)
         {
             var newRolePermissions = permIdList.Select(permId => new RolePermission
             {
                 Id = Guid.NewGuid(),
-                RoleId = superAdminRole.Id,
+                RoleId = superUserRole.Id,
                 PermissionId = permId,
                 ScopeOverride = "hierarchy",
                 RecordScope = RecordScopeNames.TenantAll,
@@ -70,21 +70,21 @@ public sealed partial class SubscriptionChangedEventHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Synced super admin role for Tenant {TenantId}: {Count} permissions assigned",
+            "Synced super user role for Tenant {TenantId}: {Count} permissions assigned",
             tenantId,
             permIdList.Count
         );
 
-        return superAdminRole.Id;
+        return superUserRole.Id;
     }
 
     private async Task InvalidateSubscriptionCachesAsync(
         Guid tenantId,
-        Guid? superAdminRoleId,
+        Guid? superUserRoleId,
         CancellationToken ct
     )
     {
-        var affectedRoleIds = await CollectAffectedRoleIdsAsync(tenantId, superAdminRoleId, ct);
+        var affectedRoleIds = await CollectAffectedRoleIdsAsync(tenantId, superUserRoleId, ct);
         _permissionCache.InvalidateAll();
         await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
             tenantId,
@@ -104,12 +104,12 @@ public sealed partial class SubscriptionChangedEventHandler
 
     private async Task<IReadOnlyList<Guid>> CollectAffectedRoleIdsAsync(
         Guid tenantId,
-        Guid? superAdminRoleId,
+        Guid? superUserRoleId,
         CancellationToken ct
     )
     {
         var roleIds = new HashSet<Guid>();
-        if (superAdminRoleId is Guid saRoleId && saRoleId != Guid.Empty)
+        if (superUserRoleId is Guid saRoleId && saRoleId != Guid.Empty)
         {
             roleIds.Add(saRoleId);
         }
@@ -136,14 +136,14 @@ public sealed partial class SubscriptionChangedEventHandler
                 }
             }
 
-            if (superAdminRoleId is null)
+            if (superUserRoleId is null)
             {
-                var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(
+                var superUserRole = await _roleRepository.GetTenantSuperUserRoleAsync(
                     tenantId,
                     ct
                 );
-                if (superAdminRole is not null && superAdminRole.Id != Guid.Empty)
-                    roleIds.Add(superAdminRole.Id);
+                if (superUserRole is not null && superUserRole.Id != Guid.Empty)
+                    roleIds.Add(superUserRole.Id);
             }
         }
 

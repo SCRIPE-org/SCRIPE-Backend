@@ -122,11 +122,11 @@ public static partial class CrmGovernanceCatalog
                     "طلب رمز سبب مهيكل وتعليق تدقيق إلزامي قبل إتمام الانتقال."
                 ),
                 new(
-                    "validate.verified_party",
+                    "validate.verified_contact",
                     "validate",
-                    "Validate verified Customer Account / Party linked",
+                    "Validate verified Customer Account / Contact linked",
                     "التحقق من ربط حساب عميل موثق",
-                    "Ensure a verified Company Account or Individual Party is linked to the Deal/Lead.",
+                    "Ensure a verified Company Account or Individual Contact is linked to the Deal/Lead.",
                     "التأكد من ربط حساب شركة أو عميل موثق بالصفقة."
                 ),
                 new(

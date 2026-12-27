@@ -23,7 +23,7 @@ public sealed class UpsertTeamMemberCommandHandler
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IUserReader? _adminReader;
+    private readonly IUserReader? _userReader;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
@@ -35,7 +35,7 @@ public sealed class UpsertTeamMemberCommandHandler
         IOrganizationCoreUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IUserReader? adminReader = null,
+        IUserReader? userReader = null,
         IDepartmentRepository? departmentRepository = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
@@ -47,7 +47,7 @@ public sealed class UpsertTeamMemberCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
         _scopeCacheStamp = scopeCacheStamp;
@@ -108,14 +108,14 @@ public sealed class UpsertTeamMemberCommandHandler
             }
         }
 
-        if (_adminReader is not null)
+        if (_userReader is not null)
         {
-            var adminResult = await _adminReader.GetByIdAsync(
+            var userResult = await _userReader.GetByIdAsync(
                 team.TenantId.Value,
                 userId.Value,
                 ct
             );
-            if (!adminResult.IsSuccess)
+            if (!userResult.IsSuccess)
             {
                 return Error.NotFound(
                     ErrorCodes.NotFound,
@@ -128,7 +128,7 @@ public sealed class UpsertTeamMemberCommandHandler
             request.IsLead
             && _currentUser.Id.HasValue
             && userId.Value == _currentUser.Id.Value
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("teams.manage")
         )
         {

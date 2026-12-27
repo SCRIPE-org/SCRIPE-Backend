@@ -21,11 +21,11 @@ internal static partial class ContactBatchProvisioningEngine
         DateTime utcNow,
         BatchContactEnsureRequestItem item,
         ContactTenantUsage? usage,
-        int maxParties,
+        int maxContacts,
         Dictionary<string, Guid> existingPeopleByName,
         Dictionary<string, Guid> existingOrgsByName,
-        Dictionary<string, Guid> existingPartyByContact,
-        Dictionary<Guid, List<ContactPoint>> trackedContactsByParty,
+        Dictionary<string, Guid> existingContactByContact,
+        Dictionary<Guid, List<ContactPoint>> trackedContactsByContact,
         List<ContactBatchQuotaReservationHelper.StagedBatchContact> stagedRows,
         Dictionary<int, BatchContactEnsureResultItem> results
     )
@@ -41,29 +41,29 @@ internal static partial class ContactBatchProvisioningEngine
         );
         var isPerson = item.Kind.Equals("Person", StringComparison.OrdinalIgnoreCase);
 
-        Guid? matchedPartyId = null;
-        if (normEmail is not null && existingPartyByContact.TryGetValue(normEmail, out var byEmail))
-            matchedPartyId = byEmail;
+        Guid? matchedContactId = null;
+        if (normEmail is not null && existingContactByContact.TryGetValue(normEmail, out var byEmail))
+            matchedContactId = byEmail;
         else if (
             normPhone is not null
-            && existingPartyByContact.TryGetValue(normPhone, out var byPhone)
+            && existingContactByContact.TryGetValue(normPhone, out var byPhone)
         )
-            matchedPartyId = byPhone;
+            matchedContactId = byPhone;
         else if (isPerson && existingPeopleByName.TryGetValue(cleanName, out var byPersonName))
-            matchedPartyId = byPersonName;
+            matchedContactId = byPersonName;
         else if (!isPerson && existingOrgsByName.TryGetValue(cleanName, out var byOrgName))
-            matchedPartyId = byOrgName;
+            matchedContactId = byOrgName;
 
         var wasCreated = false;
         Guid contactId;
-        Contact? stagedParty = null;
+        Contact? stagedContact = null;
         PersonProfile? stagedPerson = null;
         OrganizationProfile? stagedOrg = null;
         var stagedContacts = new List<ContactPoint>();
 
-        if (matchedPartyId.HasValue)
+        if (matchedContactId.HasValue)
         {
-            contactId = matchedPartyId.Value;
+            contactId = matchedContactId.Value;
         }
         else
         {
@@ -73,19 +73,19 @@ internal static partial class ContactBatchProvisioningEngine
                     item.RowNumber,
                     Guid.Empty,
                     false,
-                    "PARTY_FORBIDDEN",
+                    "CONTACT_FORBIDDEN",
                     "Caller is not authorized to create Contact records."
                 );
                 return;
             }
-            if (usage is not null && !usage.TryReserve(maxParties))
+            if (usage is not null && !usage.TryReserve(maxContacts))
             {
                 results[item.RowNumber] = new BatchContactEnsureResultItem(
                     item.RowNumber,
                     Guid.Empty,
                     false,
-                    "PARTY_QUOTA_EXCEEDED",
-                    $"Maximum party profiles limit reached ({maxParties})."
+                    "CONTACT_QUOTA_EXCEEDED",
+                    $"Maximum contact profiles limit reached ({maxContacts})."
                 );
                 return;
             }
@@ -96,7 +96,7 @@ internal static partial class ContactBatchProvisioningEngine
             );
             wasCreated = true;
 
-            stagedParty = new Contact
+            stagedContact = new Contact
             {
                 Id = contactId,
                 TenantId = tenantId,
@@ -105,7 +105,7 @@ internal static partial class ContactBatchProvisioningEngine
                 CreatedAt = utcNow,
                 CreatedBy = actorId,
             };
-            dbContext.Contacts.Add(stagedParty);
+            dbContext.Contacts.Add(stagedContact);
 
             if (isPerson)
             {
@@ -141,7 +141,7 @@ internal static partial class ContactBatchProvisioningEngine
         if (
             normEmail is not null
             && (
-                !existingPartyByContact.TryGetValue(normEmail, out var emailOwnerId)
+                !existingContactByContact.TryGetValue(normEmail, out var emailOwnerId)
                 || emailOwnerId == contactId
             )
         )
@@ -155,17 +155,17 @@ internal static partial class ContactBatchProvisioningEngine
                 true,
                 actorId,
                 utcNow,
-                trackedContactsByParty
+                trackedContactsByContact
             );
             if (addedCp is not null)
                 stagedContacts.Add(addedCp);
-            existingPartyByContact[normEmail] = contactId;
+            existingContactByContact[normEmail] = contactId;
         }
 
         if (
             normPhone is not null
             && (
-                !existingPartyByContact.TryGetValue(normPhone, out var phoneOwnerId)
+                !existingContactByContact.TryGetValue(normPhone, out var phoneOwnerId)
                 || phoneOwnerId == contactId
             )
         )
@@ -179,19 +179,19 @@ internal static partial class ContactBatchProvisioningEngine
                 true,
                 actorId,
                 utcNow,
-                trackedContactsByParty
+                trackedContactsByContact
             );
             if (addedCp is not null)
                 stagedContacts.Add(addedCp);
-            existingPartyByContact[normPhone] = contactId;
+            existingContactByContact[normPhone] = contactId;
         }
 
-        if (stagedParty is not null)
+        if (stagedContact is not null)
         {
             stagedRows.Add(
                 new ContactBatchQuotaReservationHelper.StagedBatchContact(
                     item.RowNumber,
-                    stagedParty,
+                    stagedContact,
                     stagedPerson,
                     stagedOrg,
                     stagedContacts

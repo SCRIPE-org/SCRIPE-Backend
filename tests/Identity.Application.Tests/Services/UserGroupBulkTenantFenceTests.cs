@@ -11,9 +11,9 @@ namespace Identity.Application.Tests.Services;
 /// The tenant fence on <c>UserGroupRepository</c>'s two bulk writes.
 ///
 /// <para>
-/// WHAT WAS BROKEN. Both bulk writes cascade into <c>AdminUserGroups</c> — the non-cascade path
-/// HARD-DELETES its rows, and the cascade path reads it to choose admins to deactivate.
-/// <c>AdminUserGroup</c> is a junction with no <c>TenantId</c> column, so
+/// WHAT WAS BROKEN. Both bulk writes cascade into <c>UserGroups</c> — the non-cascade path
+/// HARD-DELETES its rows, and the cascade path reads it to choose users to deactivate.
+/// <c>UserGroup</c> is a junction with no <c>TenantId</c> column, so
 /// <c>BaseDbContext.ApplyTenantFilters</c> attaches no query filter to it and none can be attached.
 /// Meanwhile the id lists arriving at these methods were unfenced from both directions: the
 /// filter-based handlers read them via <c>GetPagedAsync</c>, which starts from
@@ -24,7 +24,7 @@ namespace Identity.Application.Tests.Services;
 /// <para>
 /// The group soft-delete was always contained — it goes through <c>AsQueryable()</c>, which keeps the
 /// ambient filter. The junction cleanup was not. So one request with an empty filter could strip
-/// every admin in every tenant out of every group they belonged to, by hard delete, while correctly
+/// every user in every tenant out of every group they belonged to, by hard delete, while correctly
 /// reporting how few groups it had soft-deleted.
 /// </para>
 ///
@@ -112,7 +112,7 @@ public class UserGroupBulkTenantFenceTests
         var (foreignGroupId, foreignJunctionId, _) = Seed();
         var repository = RepositoryFor(CallerTenant);
 
-        var deleted = await repository.BulkDeleteAsync([foreignGroupId], cascadeAdmins: false);
+        var deleted = await repository.BulkDeleteAsync([foreignGroupId], cascadeUsers: false);
 
         deleted.Should().Be(0, "no group the caller may act on was named");
         (await ForeignJunctionSurvives(foreignJunctionId))
@@ -126,12 +126,12 @@ public class UserGroupBulkTenantFenceTests
     [Fact]
     public async Task BulkDelete_WithCascade_AlsoRefusesAnotherTenantsGroup()
     {
-        // The cascade path reads the same unfenced junction table to pick admins to soft-delete, so
+        // The cascade path reads the same unfenced junction table to pick users to soft-delete, so
         // it needs the fence for the same reason the non-cascade path does.
         var (foreignGroupId, foreignJunctionId, _) = Seed();
         var repository = RepositoryFor(CallerTenant);
 
-        var deleted = await repository.BulkDeleteAsync([foreignGroupId], cascadeAdmins: true);
+        var deleted = await repository.BulkDeleteAsync([foreignGroupId], cascadeUsers: true);
 
         deleted.Should().Be(0);
         (await ForeignJunctionSurvives(foreignJunctionId)).Should().BeTrue();
@@ -146,7 +146,7 @@ public class UserGroupBulkTenantFenceTests
         var updated = await repository.BulkUpdateStatusAsync(
             [foreignGroupId],
             isActive: false,
-            cascadeAdmins: true
+            cascadeUsers: true
         );
 
         updated.Should().Be(0);
@@ -161,7 +161,7 @@ public class UserGroupBulkTenantFenceTests
         Seed();
         var repository = RepositoryFor(CallerTenant);
 
-        var deleted = await repository.BulkDeleteAsync([Guid.NewGuid()], cascadeAdmins: false);
+        var deleted = await repository.BulkDeleteAsync([Guid.NewGuid()], cascadeUsers: false);
 
         deleted.Should().Be(0);
     }
@@ -172,7 +172,7 @@ public class UserGroupBulkTenantFenceTests
         Seed();
         var repository = RepositoryFor(CallerTenant);
 
-        (await repository.BulkDeleteAsync([], cascadeAdmins: true)).Should().Be(0);
+        (await repository.BulkDeleteAsync([], cascadeUsers: true)).Should().Be(0);
         (await repository.BulkUpdateStatusAsync([], isActive: false)).Should().Be(0);
     }
 
@@ -188,7 +188,7 @@ public class UserGroupBulkTenantFenceTests
         var (_, _, ownGroupId) = Seed();
         var repository = RepositoryFor(CallerTenant);
 
-        var act = async () => await repository.BulkDeleteAsync([ownGroupId], cascadeAdmins: false);
+        var act = async () => await repository.BulkDeleteAsync([ownGroupId], cascadeUsers: false);
 
         await act.Should()
             .ThrowAsync<InvalidOperationException>(
@@ -199,7 +199,7 @@ public class UserGroupBulkTenantFenceTests
     [Fact]
     public async Task APlatformOwnedGroup_IsNotReachableByATenantCaller()
     {
-        // Verified tenant isolation fix: platform rows (TenantId == null) are strictly platform-admin-only
+        // Verified tenant isolation fix: platform rows (TenantId == null) are strictly platform-user-only
         // and cannot be reached or acted upon by tenant callers.
         using var seeder = IdentityTestDbContextFactory.Create(null, _dbName);
         var platform = Group(null, "platform-only");
@@ -208,7 +208,7 @@ public class UserGroupBulkTenantFenceTests
 
         var repository = RepositoryFor(CallerTenant);
 
-        var deleted = await repository.BulkDeleteAsync([platform.Id], cascadeAdmins: false);
+        var deleted = await repository.BulkDeleteAsync([platform.Id], cascadeUsers: false);
 
         deleted.Should().Be(0);
     }

@@ -60,19 +60,19 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Rolling back a field type change requires a Super Admin."
+                "Rolling back a field type change requires a Super User."
             );
         }
 
         using var rlsScope =
             !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

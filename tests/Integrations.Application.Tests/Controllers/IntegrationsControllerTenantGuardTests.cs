@@ -14,7 +14,7 @@ namespace Integrations.Application.Tests.Controllers;
 ///
 /// Every ApiKey action used to resolve its tenant as `_currentUser.TenantId ?? Guid.Empty`,
 /// silently substituting a fake "empty" tenant for a caller with no tenant context (e.g. an
-/// unimpersonated platform Super Admin). ApiKey.TenantId is non-nullable and this module has no
+/// unimpersonated platform Super User). ApiKey.TenantId is non-nullable and this module has no
 /// global/system-row design for API keys, so that fake tenant meant Create would persist a
 /// data-integrity-junk row, and every other action would silently return not-found/empty against
 /// a nonexistent tenant with no signal to the caller about why. The shared TryGetTenantId helper

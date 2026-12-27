@@ -69,7 +69,7 @@ public sealed class DeleteBranchCommandHandler : IRequestHandler<DeleteBranchCom
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
@@ -105,7 +105,7 @@ public sealed class DeleteBranchCommandHandler : IRequestHandler<DeleteBranchCom
 
         // Raised BEFORE Delete and inside the same unit of work, so the "organization.branch
         // deleted" record reaches the outbox in the same transaction as the delete -- see
-        // Contacts.Domain.Entities.PartyPerson.RaiseDeletedEvent for the ordering rationale, and
+        // Contacts.Domain.Entities.ContactPerson.RaiseDeletedEvent for the ordering rationale, and
         // Branch.RaiseDeletedEvent for what this lets CustomFields clear.
         entity.RaiseDeletedEvent();
 

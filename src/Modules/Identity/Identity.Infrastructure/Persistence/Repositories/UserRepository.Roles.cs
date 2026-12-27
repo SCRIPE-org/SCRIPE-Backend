@@ -9,14 +9,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Direct role assignment, transfer, and expiring-role queries for <see cref="AdminRepository"/>.
+/// Direct role assignment, transfer, and expiring-role queries for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
-    /// Transfers administrator role assignments from a source role to a target role within matching tenants.
+    /// Transfers operator role assignments from a source role to a target role within matching tenants.
     /// </summary>
-    public async Task<int> TransferAdminsFromRoleToRoleAsync(
+    public async Task<int> TransferUsersFromRoleToRoleAsync(
         Guid fromRoleId,
         Guid toRoleId,
         CancellationToken ct = default
@@ -24,21 +24,21 @@ public partial class UserRepository
     {
         var context = (IdentityDbContext)Context;
 
-        var adminRoles = await context
+        var userRoles = await context
             .UserRoles.Where(new UserRoleByRoleSpec(fromRoleId))
             .ToListAsync(ct);
 
-        if (adminRoles.Count == 0)
+        if (userRoles.Count == 0)
             return 0;
 
         var transferred = 0;
-        foreach (var adminRole in adminRoles)
+        foreach (var userRole in userRoles)
         {
             var hasExisting = await context.UserRoles.AnyAsync(
                 ar =>
-                    ar.UserId == adminRole.UserId
+                    ar.UserId == userRole.UserId
                     && ar.RoleId == toRoleId
-                    && ar.TenantId == adminRole.TenantId,
+                    && ar.TenantId == userRole.TenantId,
                 ct
             );
 
@@ -48,15 +48,15 @@ public partial class UserRepository
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        UserId = adminRole.UserId,
+                        UserId = userRole.UserId,
                         RoleId = toRoleId,
-                        TenantId = adminRole.TenantId,
+                        TenantId = userRole.TenantId,
                     }
                 );
                 transferred++;
             }
 
-            context.UserRoles.Remove(adminRole);
+            context.UserRoles.Remove(userRole);
         }
 
         await context.SaveChangesAsync(ct);
@@ -64,40 +64,40 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Hard-deletes all role assignments for an administrator bypassing change tracking and tenant filters.
+    /// Hard-deletes all role assignments for an operator bypassing change tracking and tenant filters.
     /// </summary>
-    public async Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<int> RemoveAllRolesAsync(Guid userId, CancellationToken ct = default)
     {
         using var _ = BeginCrossTenantTransfer(nameof(RemoveAllRolesAsync));
         var context = (IdentityDbContext)Context;
 
         return await context
             .UserRoles.IgnoreQueryFilters()
-            .Where(new UserRoleByUserSpec(adminId))
+            .Where(new UserRoleByUserSpec(userId))
             .ExecuteDeleteAsync(ct);
     }
 
     /// <summary>
-    /// Hard-deletes all user-group memberships for an administrator bypassing change tracking and tenant filters.
+    /// Hard-deletes all user-group memberships for an operator bypassing change tracking and tenant filters.
     /// </summary>
-    public async Task<int> RemoveAllUserGroupsAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<int> RemoveAllUserGroupsAsync(Guid userId, CancellationToken ct = default)
     {
         using var _ = BeginCrossTenantTransfer(nameof(RemoveAllUserGroupsAsync));
         var context = (IdentityDbContext)Context;
 
         return await context
             .UserGroupMemberships.IgnoreQueryFilters()
-            .Where(aug => aug.UserId == adminId)
+            .Where(aug => aug.UserId == userId)
             .ExecuteDeleteAsync(ct);
     }
 
     /// <summary>
-    /// Updates an administrator's tenant placement, super-admin flag, and username directly in the database.
+    /// Updates an operator's tenant placement, super-user flag, and username directly in the database.
     /// </summary>
     public async Task<int> UpdateDirectAsync(
-        Guid adminId,
+        Guid userId,
         Guid? newTenantId,
-        bool isSuperAdmin,
+        bool isSuperUser,
         string newUsername,
         CancellationToken ct = default
     )
@@ -105,11 +105,11 @@ public partial class UserRepository
         using var _ = BeginCrossTenantTransfer(nameof(UpdateDirectAsync));
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new ByIdSpec<global::Identity.Domain.Entities.User>(adminId))
+            .Where(new ByIdSpec<global::Identity.Domain.Entities.User>(userId))
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(a => a.TenantId, newTenantId)
-                        .SetProperty(a => a.IsSuperAdmin, isSuperAdmin)
+                        .SetProperty(a => a.IsSuperUser, isSuperUser)
                         .SetProperty(a => a.Username, newUsername)
                         .SetProperty(a => a.ModifiedAt, DateTime.UtcNow),
                 ct
@@ -117,17 +117,17 @@ public partial class UserRepository
     }
 
     /// <inheritdoc />
-    public void AddAdminRole(UserRole adminRole)
+    public void AddUserRole(UserRole userRole)
     {
         var context = (IdentityDbContext)Context;
-        context.UserRoles.Add(adminRole);
+        context.UserRoles.Add(userRole);
     }
 
     /// <summary>
-    /// Directly inserts a single active role assignment for an administrator without loading the admin entity.
+    /// Directly inserts a single active role assignment for an operator without loading the user entity.
     /// </summary>
     public async Task AddRoleDirectAsync(
-        Guid adminId,
+        Guid userId,
         Guid roleId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -136,10 +136,10 @@ public partial class UserRepository
         using var _ = BeginCrossTenantTransfer(nameof(AddRoleDirectAsync));
         var context = (IdentityDbContext)Context;
 
-        var adminRole = new UserRole
+        var userRole = new UserRole
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             RoleId = roleId,
             TenantId = tenantId,
             CreatedAt = DateTime.UtcNow,
@@ -147,7 +147,7 @@ public partial class UserRepository
             InheritToChildren = true,
         };
 
-        context.UserRoles.Add(adminRole);
+        context.UserRoles.Add(userRole);
         await context.SaveChangesAsync(ct);
     }
 
@@ -165,17 +165,17 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Hard-deletes administrator role assignments belonging strictly to the specified tenant scope (or global when null).
+    /// Hard-deletes operator role assignments belonging strictly to the specified tenant scope (or global when null).
     /// </summary>
     public async Task<int> RemoveRolesByScopeAsync(
-        Guid adminId,
+        Guid userId,
         Guid? scopeTenantId,
         CancellationToken ct = default
     )
     {
         var context = (IdentityDbContext)Context;
 
-        var query = context.UserRoles.IgnoreQueryFilters().Where(new UserRoleByUserSpec(adminId));
+        var query = context.UserRoles.IgnoreQueryFilters().Where(new UserRoleByUserSpec(userId));
 
         query = scopeTenantId.HasValue
             ? query.Where(ar => ar.TenantId == scopeTenantId.Value)
@@ -185,23 +185,23 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves active role identifiers assigned to an administrator without loading entity graphs.
+    /// Retrieves active role identifiers assigned to an operator without loading entity graphs.
     /// </summary>
-    public async Task<List<Guid>> GetRoleIdsForAdminAsync(
-        Guid adminId,
+    public async Task<List<Guid>> GetRoleIdsForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         var context = (IdentityDbContext)Context;
         return await context
             .UserRoles.AsNoTracking()
-            .Where(ar => ar.UserId == adminId && !ar.IsDeleted)
+            .Where(ar => ar.UserId == userId && !ar.IsDeleted)
             .Select(ar => ar.RoleId)
             .ToListAsync(ct);
     }
 
     /// <summary>
-    /// Retrieves projected active administrator role assignments expiring within the specified UTC day window.
+    /// Retrieves projected active operator role assignments expiring within the specified UTC day window.
     /// </summary>
     public async Task<IReadOnlyList<ExpiringUserRoleProjection>> GetExpiringRoleAssignmentsAsync(
         IReadOnlyList<Guid>? accessibleTenantIds,
@@ -252,6 +252,6 @@ public partial class UserRepository
     private static IDisposable BeginCrossTenantTransfer(string operation) =>
         RlsElevationScope.BeginAmbient(
             RlsElevationReason.PlatformCrossTenant,
-            $"AdminRepository.{operation}"
+            $"UserRepository.{operation}"
         );
 }

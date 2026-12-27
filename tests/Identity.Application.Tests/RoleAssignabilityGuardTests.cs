@@ -45,9 +45,9 @@ public sealed class RoleAssignabilityGuardTests
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
@@ -55,7 +55,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
@@ -103,9 +103,9 @@ public sealed class RoleAssignabilityGuardTests
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
@@ -113,7 +113,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
@@ -150,9 +150,9 @@ public sealed class RoleAssignabilityGuardTests
         };
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
@@ -160,7 +160,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
@@ -172,7 +172,7 @@ public sealed class RoleAssignabilityGuardTests
     }
 
     [Fact]
-    public async Task MembershipMode_IsolatesPermissionsAndPriorityToTargetTenant_IgnoringHomeAdminRoles()
+    public async Task MembershipMode_IsolatesPermissionsAndPriorityToTargetTenant_IgnoringHomeUserRoles()
     {
         var homeTenant = Guid.NewGuid();
         var targetTenant = Guid.NewGuid();
@@ -227,7 +227,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.IsMembershipContext.Returns(true);
         currentUser.TenantId.Returns(targetTenant);
         currentUser.EffectiveTenantId.Returns(targetTenant);
@@ -235,8 +235,8 @@ public sealed class RoleAssignabilityGuardTests
         currentUser.Roles.Returns(["TENANT_OP"]);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
 
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -255,7 +255,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [requestedTargetRole],
             Substitute.For<ILocalizer>(),
@@ -264,7 +264,7 @@ public sealed class RoleAssignabilityGuardTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
-        await admins
+        await users
             .DidNotReceive()
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -285,14 +285,14 @@ public sealed class RoleAssignabilityGuardTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.IsMembershipContext.Returns(true);
         currentUser.TenantId.Returns(targetTenant);
         currentUser.EffectiveTenantId.Returns(targetTenant);
-        currentUser.Roles.Returns(["SUPER_ADMIN", "SYSTEM_SUPER_ADMIN", "PLATFORM_SUPER_ADMIN"]);
+        currentUser.Roles.Returns(["SUPER_USER", "SYSTEM_SUPER_USER", "PLATFORM_SUPER_USER"]);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(requestedRole.Id, Arg.Any<CancellationToken>())
@@ -300,7 +300,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [requestedRole],
             Substitute.For<ILocalizer>(),
@@ -349,13 +349,13 @@ public sealed class RoleAssignabilityGuardTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(caller.Id);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.IsMembershipContext.Returns(false);
         currentUser.IsPersonalAccessToken.Returns(true);
         currentUser.Permissions.Returns(["roles.view"]);
 
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
@@ -363,7 +363,7 @@ public sealed class RoleAssignabilityGuardTests
 
         var result = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             currentUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
@@ -375,7 +375,7 @@ public sealed class RoleAssignabilityGuardTests
     }
 
     [Fact]
-    public async Task SystemProtectedAdminFlag_IsIgnored_ForMembershipAndPersonalAccessTokenContexts()
+    public async Task SystemProtectedUserFlag_IsIgnored_ForMembershipAndPersonalAccessTokenContexts()
     {
         var permission = new Permission { Resource = "roles", Action = "delete" };
         var callerRole = new Role
@@ -397,32 +397,32 @@ public sealed class RoleAssignabilityGuardTests
             UserRoles = [new UserRole { IsActive = true, Role = callerRole }],
         };
 
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roles = Substitute.For<IRoleRepository>();
         roles
             .GetWithPermissionsAsync(targetRole.Id, Arg.Any<CancellationToken>())
             .Returns(targetRole);
         roles.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
 
-        // Baseline: native SystemProtectedAdmin (neither membership nor PAT) is allowed.
+        // Baseline: native SystemProtectedUser (neither membership nor PAT) is allowed.
         var nativeUser = Substitute.For<ICurrentUser>();
-        nativeUser.IsSystemProtectedAdmin.Returns(true);
+        nativeUser.IsSystemProtectedUser.Returns(true);
         nativeUser.IsMembershipContext.Returns(false);
         nativeUser.IsPersonalAccessToken.Returns(false);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(nativeUser).Should().BeTrue();
+        AccountScopePolicyHelper.IsSystemProtectedUser(nativeUser).Should().BeTrue();
 
-        // Membership context cannot ride SystemProtectedAdmin bypass.
+        // Membership context cannot ride SystemProtectedUser bypass.
         var membershipUser = Substitute.For<ICurrentUser>();
         membershipUser.Id.Returns(caller.Id);
-        membershipUser.IsSystemProtectedAdmin.Returns(true);
+        membershipUser.IsSystemProtectedUser.Returns(true);
         membershipUser.IsMembershipContext.Returns(true);
         membershipUser.IsPersonalAccessToken.Returns(false);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(membershipUser).Should().BeFalse();
+        AccountScopePolicyHelper.IsSystemProtectedUser(membershipUser).Should().BeFalse();
 
         var membershipResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             membershipUser,
             [targetRole],
             Substitute.For<ILocalizer>(),
@@ -437,17 +437,17 @@ public sealed class RoleAssignabilityGuardTests
             .Should()
             .BeTrue();
 
-        // Personal access token cannot ride SystemProtectedAdmin bypass.
+        // Personal access token cannot ride SystemProtectedUser bypass.
         var patUser = Substitute.For<ICurrentUser>();
         patUser.Id.Returns(caller.Id);
-        patUser.IsSystemProtectedAdmin.Returns(true);
+        patUser.IsSystemProtectedUser.Returns(true);
         patUser.IsMembershipContext.Returns(false);
         patUser.IsPersonalAccessToken.Returns(true);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(patUser).Should().BeFalse();
+        AccountScopePolicyHelper.IsSystemProtectedUser(patUser).Should().BeFalse();
 
         var patResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roles,
-            admins,
+            users,
             patUser,
             [targetRole],
             Substitute.For<ILocalizer>(),

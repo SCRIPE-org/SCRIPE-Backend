@@ -48,8 +48,8 @@ public static partial class PricingEvaluator
     {
         if (c.OfferingId != request.OfferingId)
             return $"Offering mismatch: this agreement rate is for offering {c.OfferingId}, the request is for {request.OfferingId}.";
-        if (c.PartyId != request.PartyId)
-            return $"Party mismatch: this agreement rate was negotiated with party {c.PartyId}, the request is for party {request.PartyId}.";
+        if (c.ContactId != request.ContactId)
+            return $"Contact mismatch: this agreement rate was negotiated with contact {c.ContactId}, the request is for contact {request.ContactId}.";
         if (!CurrencyMatches(c.CurrencyCode, request.CurrencyCode))
             return CurrencyMismatchReason(c.CurrencyCode, request.CurrencyCode);
         if (!EffectiveWindow.IsEffective(c.EffectiveFromUtc, c.EffectiveToUtc, request.AsOfUtc))

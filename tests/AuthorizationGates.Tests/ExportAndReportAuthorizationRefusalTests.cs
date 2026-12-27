@@ -54,9 +54,9 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         var perms = new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase);
         user.Id.Returns(ActorId);
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.IsMembershipContext.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.TenantId.Returns(tenantId);
         user.ClaimTenantId.Returns((Guid?)null);
         user.ContextTenantId.Returns(tenantId);
@@ -279,8 +279,8 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         var handler = new UpdateOpportunityCommandHandler(
             oppRepo,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             uow,
             Substitute.For<ICrmIdempotencyStore>(),
             caller,
@@ -344,8 +344,8 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         var handler = new UpdateOpportunityCommandHandler(
             oppRepo,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             uow,
             Substitute.For<ICrmIdempotencyStore>(),
             caller,
@@ -587,7 +587,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task GetComplianceReports_ShouldNotLeakGlobalOrCrossTenantReports_ToNonSuperAdminPlatformCaller()
+    public async Task GetComplianceReports_ShouldNotLeakGlobalOrCrossTenantReports_ToNonSuperUserPlatformCaller()
     {
         var reportRepo = Substitute.For<IComplianceReportRepository>();
         var caller = FakeCurrentUser.Authenticated().WithPermissions("compliance_reports.view");
@@ -838,15 +838,15 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         res1.Error.Type.Should().Be(ErrorType.Forbidden);
         res1.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var tenantASuperAdmin = FakeCurrentUser
-            .SuperAdmin()
+        var tenantASuperUser = FakeCurrentUser
+            .SuperUser()
             .ForTenant(TenantA)
             .WithPermissions("compliance_dsr.view");
         var crossTenantHandler = new GetDsrListQueryHandler(
             dsrRepo,
             new FakeIdEncryptionService(),
             Substitute.For<ITenantInfoResolver>(),
-            tenantASuperAdmin
+            tenantASuperUser
         );
         var res2 = await crossTenantHandler.Handle(
             new GetDsrListQuery(TenantB, null, null, 1, 20, null),
@@ -881,8 +881,8 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         res1.Error.Type.Should().Be(ErrorType.Forbidden);
         res1.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var tenantASuperAdmin = FakeCurrentUser
-            .SuperAdmin()
+        var tenantASuperUser = FakeCurrentUser
+            .SuperUser()
             .ForTenant(TenantA)
             .WithPermissions("compliance_dashboard.view");
         var crossTenantHandler = new GetComplianceDashboardQueryHandler(
@@ -891,7 +891,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
             Substitute.For<IRegulationProfileRepository>(),
             new FakeIdEncryptionService(),
             Substitute.For<ITenantInfoResolver>(),
-            tenantASuperAdmin
+            tenantASuperUser
         );
         var res2 = await crossTenantHandler.Handle(
             new GetComplianceDashboardQuery(TenantB),
@@ -934,14 +934,14 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         res1.Error.Type.Should().Be(ErrorType.Forbidden);
         res1.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var tenantASuperAdmin = FakeCurrentUser
-            .SuperAdmin()
+        var tenantASuperUser = FakeCurrentUser
+            .SuperUser()
             .ForTenant(TenantA)
             .WithPermissions("compliance_dashboard.export");
         var crossTenantHandler = new ExportComplianceDashboardQueryHandler(
             datasetBuilder,
             docGen,
-            tenantASuperAdmin
+            tenantASuperUser
         );
         var res2 = await crossTenantHandler.Handle(
             new ExportComplianceDashboardQuery(TenantB, "pdf"),
@@ -959,7 +959,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     public async Task GetAllSubscriptions_ShouldRefuse_WhenCallerLacksPermissionOrIsTenantScoped()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
-        var platformWithoutPerm = FakeCurrentUser.SuperAdmin();
+        var platformWithoutPerm = FakeCurrentUser.SuperUser();
         var missingPermHandler = new GetAllSubscriptionsQueryHandler(
             repo,
             Substitute.For<ITenantInfoResolver>(),
@@ -1002,7 +1002,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     {
         var repo = Substitute.For<ISubscriptionRepository>();
         var exportService = Substitute.For<IDocumentGenerationService>();
-        var platformWithoutPerm = FakeCurrentUser.SuperAdmin();
+        var platformWithoutPerm = FakeCurrentUser.SuperUser();
         var missingPermHandler = new ExportSubscriptionsQueryHandler(
             repo,
             Substitute.For<ITenantInfoResolver>(),

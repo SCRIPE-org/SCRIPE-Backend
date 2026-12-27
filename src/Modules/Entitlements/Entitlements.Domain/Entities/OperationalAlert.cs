@@ -15,7 +15,7 @@ namespace Entitlements.Domain.Entities;
 ///   PromoSyncFailed             — Stripe promo sync failed after retries
 ///   ReaperSkippedPaidSignup     — reaper found completed Stripe session — skipped, handed to sweep (R8)
 ///
-/// Admin panel: list + acknowledge/resolve, RecommendedAction shown inline (U17).
+/// User panel: list + acknowledge/resolve, RecommendedAction shown inline (U17).
 /// </summary>
 public class OperationalAlert : AuditableEntity<Guid>
 {
@@ -23,7 +23,7 @@ public class OperationalAlert : AuditableEntity<Guid>
 
     /// <summary>
     /// Alert type identifier (one of the v1 types listed in the summary).
-    /// Allows admin panel filtering and runbook lookup.
+    /// Allows user panel filtering and runbook lookup.
     /// </summary>
     [Required]
     [MaxLength(100)]
@@ -45,7 +45,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     public string? Detail { get; set; }
 
     /// <summary>
-    /// Runbook action shown inline in the admin panel (U17).
+    /// Runbook action shown inline in the user panel (U17).
     /// Should be actionable: "Review tenant X; promo Y was redeemed before by this email."
     /// </summary>
     [Core.Domain.Abstractions.AuditRedacted]
@@ -67,7 +67,7 @@ public class OperationalAlert : AuditableEntity<Guid>
     /// <summary>UTC timestamp when the alert was resolved. Null = not yet resolved.</summary>
     public DateTime? ResolvedAt { get; set; }
 
-    /// <summary>Username or admin ID of who resolved the alert. Null = not yet resolved.</summary>
+    /// <summary>Username or user ID of who resolved the alert. Null = not yet resolved.</summary>
     [Core.Domain.Abstractions.AuditRedacted]
     [MaxLength(256)]
     public string? ResolvedBy { get; set; }

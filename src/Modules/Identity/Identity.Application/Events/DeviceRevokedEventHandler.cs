@@ -31,13 +31,13 @@ public sealed class DeviceRevokedEventHandler : IDomainEventHandler<DeviceRevoke
     )
     {
         var @event = notification.Event;
-        var accountId = @event.AdminId ?? @event.UserId;
+        var accountId = @event.UserId ?? @event.CustomerAccountId;
 
         if (accountId.HasValue)
         {
-            if (@event.AdminId.HasValue)
+            if (@event.UserId.HasValue)
             {
-                _auditHubSubscriptions.RequestAdminRevocation(@event.AdminId.Value);
+                _auditHubSubscriptions.RequestUserRevocation(@event.UserId.Value);
             }
 
             await _revocationCache.MarkRevokedAsync(accountId.Value, ct);

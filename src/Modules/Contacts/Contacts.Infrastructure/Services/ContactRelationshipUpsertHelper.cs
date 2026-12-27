@@ -20,7 +20,7 @@ internal static class ContactRelationshipUpsertHelper
         CancellationToken cancellationToken
     )
     {
-        var expectedParties = sourceContactId == targetContactId ? 1 : 2;
+        var expectedContacts = sourceContactId == targetContactId ? 1 : 2;
         var ownedCount = await dbContext
             .Contacts.AsNoTracking()
             .CountAsync(
@@ -30,7 +30,7 @@ internal static class ContactRelationshipUpsertHelper
                     && (p.Id == sourceContactId || p.Id == targetContactId),
                 cancellationToken
             );
-        if (ownedCount != expectedParties)
+        if (ownedCount != expectedContacts)
             return;
 
         var relType = Enum.TryParse<ContactRelationshipType>(

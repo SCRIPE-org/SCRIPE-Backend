@@ -63,7 +63,7 @@ public class AuditService : IAuditService
             UserId = _currentUser.Id,
             TenantId = _currentUser.EffectiveTenantId,
             Username = _currentUser.Username,
-            IsAdmin = _currentUser.IsAdmin,
+            IsOperationalUser = _currentUser.IsOperationalUser,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             ModuleTag = DetectModuleFromEndpoint(endpoint),
@@ -76,7 +76,7 @@ public class AuditService : IAuditService
     public async Task LogLoginAttemptAsync(
         string username,
         bool isSuccess,
-        bool isAdmin,
+        bool isOperationalUser,
         string? errorMessage = null,
         CancellationToken ct = default
     )
@@ -87,7 +87,7 @@ public class AuditService : IAuditService
             EventType = isSuccess ? AuditEventTypes.Login : AuditEventTypes.LoginFailed,
             Username = username,
             TenantId = _currentUser.EffectiveTenantId,
-            IsAdmin = isAdmin,
+            IsOperationalUser = isOperationalUser,
             IsSuccess = isSuccess,
             ErrorMessage = errorMessage,
             IpAddress = _httpContextInfo.IpAddress,
@@ -122,7 +122,7 @@ public class AuditService : IAuditService
             UserId = _currentUser.Id,
             TenantId = _currentUser.EffectiveTenantId,
             Username = _currentUser.Username,
-            IsAdmin = _currentUser.IsAdmin,
+            IsOperationalUser = _currentUser.IsOperationalUser,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             CorrelationId = _httpContextInfo.CorrelationId,
@@ -221,7 +221,7 @@ public class AuditService : IAuditService
             UserId = _currentUser.Id,
             TenantId = _currentUser.EffectiveTenantId,
             Username = _currentUser.Username,
-            IsAdmin = _currentUser.IsAdmin,
+            IsOperationalUser = _currentUser.IsOperationalUser,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             CorrelationId = _httpContextInfo.CorrelationId,
@@ -250,7 +250,7 @@ public class AuditService : IAuditService
             UserId = _currentUser.Id,
             TenantId = _currentUser.EffectiveTenantId,
             Username = _currentUser.Username,
-            IsAdmin = _currentUser.IsAdmin,
+            IsOperationalUser = _currentUser.IsOperationalUser,
             IpAddress = _httpContextInfo.IpAddress,
             UserAgent = _httpContextInfo.UserAgent,
             ModuleTag = DetectModuleFromEndpoint(endpoint),
@@ -423,7 +423,7 @@ public class AuditService : IAuditService
                     .AuditEvent(dto);
             }
 
-            // Always send to global group (super admins)
+            // Always send to global group (super users)
             await _hubContext.Clients.Group(HubGroupNames.Global).AuditEvent(dto);
         }
         catch (Exception ex)
@@ -494,7 +494,7 @@ public class AuditService : IAuditService
 
     /// <summary>
     /// Detect the module from entity type name (used in entity change auditing).
-    /// "Admin" → "Identity", "Edition" → "Entitlements"
+    /// "User" → "Identity", "Edition" → "Entitlements"
     /// </summary>
     private static string? DetectModuleFromEntityType(string? entityType)
     {
@@ -503,14 +503,14 @@ public class AuditService : IAuditService
 
         return entityType switch
         {
-            "Admin"
+            "User"
             or "CustomerAccount"
-            or "User" // historical audit records
+            or "Admin" // Historical audit records only.
             or "Role"
             or "Permission"
             or "Tenant"
             or "RolePermission"
-            or "AdminRole"
+            or "UserRole"
             or "RefreshToken"
             or "OtpCode"
             or "MenuItem"

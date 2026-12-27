@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 /// </summary>
 public enum OverflowPolicy
 {
-    /// <summary>Block the edition change entirely — admin must manually remove excess resources first.</summary>
+    /// <summary>Block the edition change entirely — user must manually remove excess resources first.</summary>
     Block = 0,
 
     /// <summary>Allow the change but mark excess resources as frozen (read-only).</summary>

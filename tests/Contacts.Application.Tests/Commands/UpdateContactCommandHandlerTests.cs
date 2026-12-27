@@ -17,7 +17,7 @@ public sealed class UpdateContactCommandHandlerTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
-    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -28,7 +28,7 @@ public sealed class UpdateContactCommandHandlerTests
         _handler = new UpdateContactCommandHandler(
             _repository,
             _unitOfWork,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _l
         );
@@ -102,12 +102,12 @@ public sealed class UpdateContactCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAssignLinkedAdminId_WhenAdminExistsInSameTenant()
+    public async Task Handle_ShouldAssignLinkedUserId_WhenUserExistsInSameTenant()
     {
         // Arrange
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var existing = new Entity
         {
             Id = id,
@@ -117,60 +117,19 @@ public sealed class UpdateContactCommandHandlerTests
         };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader
-            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(userId, tenantId, "user1", "admin1@example.com"));
 
-        var command = new UpdateContactCommand(id, ContactType.Person, "New Name", adminId, null);
+        var command = new UpdateContactCommand(id, ContactType.Person, "New Name", userId, null);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        existing.LinkedUserId.Should().Be(adminId);
+        existing.LinkedUserId.Should().Be(userId);
         await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenLinkedAdminIdIsForeignOrNonExistent()
-    {
-        // Arrange
-        var id = Guid.NewGuid();
-        var tenantId = Guid.NewGuid();
-        var foreignAdminId = Guid.NewGuid();
-        var existing = new Entity
-        {
-            Id = id,
-            TenantId = tenantId,
-            Type = ContactType.Person,
-            DisplayName = "Old Name",
-        };
-
-        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _adminReader
-            .GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
-        _l.NotFound(Arg.Any<string>()).Returns("Not found");
-
-        var command = new UpdateContactCommand(
-            id,
-            ContactType.Organization,
-            "New Name",
-            foreignAdminId,
-            null
-        );
-
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.LinkedUserId.Should().BeNull();
-        await _unitOfWork
-            .DidNotReceive()
-            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -189,7 +148,7 @@ public sealed class UpdateContactCommandHandlerTests
         };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _customerAccountReader
+        _userReader
             .GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -198,8 +157,49 @@ public sealed class UpdateContactCommandHandlerTests
             id,
             ContactType.Organization,
             "New Name",
+            foreignUserId,
+            null
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.LinkedUserId.Should().BeNull();
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnNotFound_WhenLinkedCustomerAccountIdIsForeignOrNonExistent()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var foreignCustomerAccountId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            Type = ContactType.Person,
+            DisplayName = "Old Name",
+        };
+
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _customerAccountReader
+            .GetByIdAsync(tenantId, foreignCustomerAccountId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced customer account was not found."));
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+
+        var command = new UpdateContactCommand(
+            id,
+            ContactType.Organization,
+            "New Name",
             null,
-            foreignUserId
+            foreignCustomerAccountId
         );
 
         // Act
@@ -217,8 +217,8 @@ public sealed class UpdateContactCommandHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantAndLinkedIdentityIsRequested(
-        bool linkAdmin
+    public async Task Handle_ShouldReturnNotFound_WhenContactHasNoTenantAndLinkedIdentityIsRequested(
+        bool linkUser
     )
     {
         // The platform query scope can surface TenantId=null rows. The update
@@ -239,8 +239,8 @@ public sealed class UpdateContactCommandHandlerTests
             id,
             ContactType.Person,
             "New Name",
-            linkAdmin ? linkedId : null,
-            linkAdmin ? null : linkedId
+            linkUser ? linkedId : null,
+            linkUser ? null : linkedId
         );
 
         // Act
@@ -252,7 +252,7 @@ public sealed class UpdateContactCommandHandlerTests
         existing.DisplayName.Should().Be("Old Name");
         existing.LinkedUserId.Should().BeNull();
         existing.LinkedCustomerAccountId.Should().BeNull();
-        await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _customerAccountReader
             .DidNotReceiveWithAnyArgs()
             .GetByIdAsync(default, default, default);
@@ -262,7 +262,7 @@ public sealed class UpdateContactCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantEvenWithoutLinkedIdentities()
+    public async Task Handle_ShouldReturnNotFound_WhenContactHasNoTenantEvenWithoutLinkedIdentities()
     {
         var id = Guid.NewGuid();
         var existing = new Entity
@@ -289,7 +289,7 @@ public sealed class UpdateContactCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectTypeChange_WhenPartyAlreadyExists()
+    public async Task Handle_ShouldRejectTypeChange_WhenContactAlreadyExists()
     {
         var id = Guid.NewGuid();
         var tenantId = Guid.NewGuid();

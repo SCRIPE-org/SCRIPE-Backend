@@ -11,9 +11,9 @@ namespace Compliance.Application.Tests;
 /// <summary>
 /// ComplianceReportResponse previously had no field distinguishing which tenant (or
 /// "platform-level, no tenant") a row belonged to. GetComplianceReportsQueryHandler previously
-/// compared against a non-nullable TenantId (so a Super Admin's Guid.Empty-coalesced call, per
+/// compared against a non-nullable TenantId (so a Super User's Guid.Empty-coalesced call, per
 /// the old controller code, matched no report at all) and never resolved tenant names. The query
-/// now supports a genuinely cross-tenant view (null TenantId filter -- Super Admin sees every
+/// now supports a genuinely cross-tenant view (null TenantId filter -- Super User sees every
 /// tenant's reports, mirroring GetDsrListQueryHandler), and TenantName (resolved via
 /// ITenantInfoResolver, same pattern as Entitlements.GetInvoicesQueryHandler) makes that
 /// cross-tenant list usable.
@@ -35,8 +35,8 @@ public sealed class GetComplianceReportsQueryHandlerTests
     public GetComplianceReportsQueryHandlerTests()
     {
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _handler = new GetComplianceReportsQueryHandler(
             _reportRepo,
@@ -88,7 +88,7 @@ public sealed class GetComplianceReportsQueryHandlerTests
                 }
             );
 
-        // Cross-tenant list: no TenantId filter (Super Admin, per ComplianceReportsController.GetReports).
+        // Cross-tenant list: no TenantId filter (Super User, per ComplianceReportsController.GetReports).
         var result = await _handler.Handle(
             new GetComplianceReportsQuery(null, 1, 20),
             CancellationToken.None

@@ -10,12 +10,12 @@ namespace SportsCore.Infrastructure.Persistence.EntityConfigurations;
 public sealed class AthleteProfileConfiguration : IEntityTypeConfiguration<AthleteProfile>
 {
     /// <summary>
-    /// Configures table mapping, keys, and tenant-party uniqueness.
+    /// Configures table mapping, keys, and tenant-contact uniqueness.
     /// </summary>
     public void Configure(EntityTypeBuilder<AthleteProfile> builder)
     {
         builder.ToTable("AthleteProfiles");
         builder.HasKey(e => e.Id);
-        builder.HasIndex(e => new { e.TenantId, e.PartyId }).IsUnique();
+        builder.HasIndex(e => new { e.TenantId, e.ContactId }).IsUnique();
     }
 }

@@ -1,8 +1,8 @@
 namespace Identity.Application.DTOs.Account;
 
 /// <summary>
-/// A real, database-backed enterprise SSO provider the signed-in administrator may link to their account.
-/// Platform admins see active global admin-enabled providers; tenant admins see their tenant's providers plus
+/// A real, database-backed enterprise SSO provider the signed-in operator may link to their account.
+/// Platform users see active global user-enabled providers; tenant users see their tenant's providers plus
 /// inherited global providers according to the tenant's <c>identityProviderMode</c>.
 /// </summary>
 /// <param name="EncryptedId">Encrypted identity provider id (pass to <c>initiate-link</c>).</param>
@@ -14,7 +14,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="ButtonColor">Button CSS color.</param>
 /// <param name="ButtonLabel">Button label.</param>
 /// <param name="DisplayOrder">Sort order.</param>
-/// <param name="IsLinked">Whether this administrator already linked this provider.</param>
+/// <param name="IsLinked">Whether this operator already linked this provider.</param>
 /// <param name="LinkedEmail">Email reported by the provider at link time.</param>
 /// <param name="LinkedAtUtc">When the link was established (UTC).</param>
 public sealed record AvailableSsoProviderDto(

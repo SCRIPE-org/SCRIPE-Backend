@@ -169,7 +169,7 @@ public sealed class RbacAndMediaSecurityHardeningTests
         {
             var method = typeof(UploadsController).GetMethod(methodName);
             method.Should().NotBeNull();
-            method!.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+            method!.GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
             var perm = method.GetCustomAttribute<PermissionRequiredAttribute>();
             perm.Should().NotBeNull();
         }
@@ -229,7 +229,7 @@ public sealed class RbacAndMediaSecurityHardeningTests
     [Fact]
     public async Task PersonalAccessTokenAuthenticationHandler_StripsWildcardScopes()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var patId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var authenticator = Substitute.For<IPersonalAccessTokenAuthenticator>();
@@ -238,9 +238,9 @@ public sealed class RbacAndMediaSecurityHardeningTests
             .Returns(
                 new PersonalAccessTokenValidationResult(
                     IsValid: true,
-                    AdminId: adminId,
+                    UserId: userId,
                     PatId: patId,
-                    Username: "pat-admin",
+                    Username: "pat-user",
                     TenantId: tenantId,
                     EffectivePermissions: ["*", "bookings.*", "bookings.view", "venues.view"]
                 )

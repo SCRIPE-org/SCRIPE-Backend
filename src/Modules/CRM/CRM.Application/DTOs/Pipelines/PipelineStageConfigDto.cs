@@ -11,7 +11,7 @@ public record PipelineStageConfigDto(
     string? LabelAr,
     int? ProbabilityPercent,
     IReadOnlyList<string> RequiredExitFields,
-    bool RequiresVerifiedParty,
+    bool RequiresVerifiedContact,
     string RowVersion,
     string? StatusCategory = null,
     int? SlaTargetDays = null,

@@ -73,7 +73,7 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
             if (original.TenantId != _currentUser.TenantId)
                 return Error.NotFound("Original email not found.");
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound("Original email not found.");
         }
@@ -157,7 +157,7 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
         await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Email resent: NewId={NewId}, RootEmailId={RootEmailId}, RetryCount={RetryCount}, SentBy={AdminId}",
+            "Email resent: NewId={NewId}, RootEmailId={RootEmailId}, RetryCount={RetryCount}, SentBy={UserId}",
             newEntry.Id,
             rootEmailId,
             newEntry.RetryCount,

@@ -21,14 +21,14 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Verify2FACommandHandler
     : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IAuditService _auditService;
     private readonly SecurityOptions _securityOptions;
     private readonly ILocalizer _l;
@@ -52,14 +52,14 @@ public sealed partial class Verify2FACommandHandler
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
     /// </summary>
     public Verify2FACommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IJwtService jwtService,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IAuditService auditService,
         IOptions<SecurityOptions> securityOptions,
         ILocalizer localizer,
@@ -80,13 +80,13 @@ public sealed partial class Verify2FACommandHandler
         IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _jwtService = jwtService;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _auditService = auditService;
         _securityOptions = securityOptions.Value;
@@ -130,33 +130,33 @@ public sealed partial class Verify2FACommandHandler
             );
         }
 
-        var resolved = await ResolveAdminForVerificationAsync(request, ct);
+        var resolved = await ResolveUserForVerificationAsync(request, ct);
         if (resolved.Failure is not null)
             return resolved.Failure;
 
-        var admin = resolved.Admin;
-        if (admin is null)
+        var user = resolved.User;
+        if (user is null)
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-            "admin",
-            admin.Id,
+            "user",
+            user.Id,
             _distributedLock,
             ct
         );
-        var freshAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(admin.Id, ct);
-        if (freshAdmin is not null && !ReferenceEquals(freshAdmin, admin))
+        var freshUser = await _userRepository.GetByIdIgnoreFiltersAsync(user.Id, ct);
+        if (freshUser is not null && !ReferenceEquals(freshUser, user))
         {
-            admin.IsTwoFactorEnabled = freshAdmin.IsTwoFactorEnabled;
-            admin.TwoFactorSecret = freshAdmin.TwoFactorSecret;
-            admin.BackupCodesJson = freshAdmin.BackupCodesJson;
-            admin.LastTwoFactorCodeUsed = freshAdmin.LastTwoFactorCodeUsed;
-            admin.LastTwoFactorCodeUsedAt = freshAdmin.LastTwoFactorCodeUsedAt;
-            admin.FailedLoginAttempts = freshAdmin.FailedLoginAttempts;
-            admin.LockoutEnd = freshAdmin.LockoutEnd;
+            user.IsTwoFactorEnabled = freshUser.IsTwoFactorEnabled;
+            user.TwoFactorSecret = freshUser.TwoFactorSecret;
+            user.BackupCodesJson = freshUser.BackupCodesJson;
+            user.LastTwoFactorCodeUsed = freshUser.LastTwoFactorCodeUsed;
+            user.LastTwoFactorCodeUsedAt = freshUser.LastTwoFactorCodeUsedAt;
+            user.FailedLoginAttempts = freshUser.FailedLoginAttempts;
+            user.LockoutEnd = freshUser.LockoutEnd;
         }
 
-        var eligibilityError = await ValidateAdminEligibilityAsync(admin, ct);
+        var eligibilityError = await ValidateUserEligibilityAsync(user, ct);
         if (eligibilityError is not null)
             return eligibilityError;
 
@@ -164,7 +164,7 @@ public sealed partial class Verify2FACommandHandler
             request,
             resolved.IsPendingPath,
             resolved.Ticket,
-            admin,
+            user,
             ct
         );
         if (handoffOriginResult.IsFailure)
@@ -173,15 +173,15 @@ public sealed partial class Verify2FACommandHandler
 
         if (
             !resolved.IsPendingPath
-            && !_passwordHasher.Verify(request.Password!, admin.PasswordHash)
+            && !_passwordHasher.Verify(request.Password!, user.PasswordHash)
         )
         {
-            await RecordFailed2FAAttemptAsync(admin, "Invalid password during 2FA", ct);
+            await RecordFailed2FAAttemptAsync(user, "Invalid password during 2FA", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         var codeError = await VerifyTotpOrBackupCodeAsync(
-            admin,
+            user,
             request.TwoFactorCode,
             resolved.IsPendingPath ? request.TwoFactorPendingToken : null,
             ct
@@ -209,9 +209,9 @@ public sealed partial class Verify2FACommandHandler
 
         if (_sessionIssuerService is not null)
         {
-            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+            var session = await _sessionIssuerService.IssueUserSessionAsync(
                 new UserSessionIssueRequest(
-                    Admin: admin,
+                    User: user,
                     StaySignedIn: staySignedIn,
                     EnforceMfaChallenge: false,
                     TrustIdpMfa: true,
@@ -226,7 +226,7 @@ public sealed partial class Verify2FACommandHandler
             if (session.IsFailure)
                 return session.Error;
 
-            await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
+            await _auditService.LogLoginAttemptAsync(user.Username, true, true, null, ct);
             var issued = session.Value.Tokens;
             var issuedResult = new Verify2FAResult(
                 AccessToken: issued.AccessToken,
@@ -243,15 +243,15 @@ public sealed partial class Verify2FACommandHandler
             );
             return await FinalizeVerify2FAResultAsync(
                 issuedResult,
-                admin,
+                user,
                 resolved.Ticket,
                 handoffOrigin,
                 ct
             );
         }
 
-        var fallbackResult = await IssueFallbackAdmin2FASessionAsync(
-            admin,
+        var fallbackResult = await IssueFallbackUser2FASessionAsync(
+            user,
             staySignedIn,
             resolved.Ticket,
             handoffOrigin,

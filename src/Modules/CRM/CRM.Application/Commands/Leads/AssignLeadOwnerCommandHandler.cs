@@ -82,7 +82,7 @@ public sealed class AssignLeadOwnerCommandHandler
             );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.records.assign")
         )
             return Error.Forbidden("Forbidden", "You do not have permission to assign leads.");
@@ -207,7 +207,7 @@ public sealed class AssignLeadOwnerCommandHandler
             null,
             lead.Id,
             lead.AccountId,
-            lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
+            lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId,
             previousOwnerId,
             ownerUserId,
             previousTeamId,

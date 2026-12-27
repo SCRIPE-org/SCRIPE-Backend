@@ -195,18 +195,18 @@ public sealed record UpsertTenantPlanPriceRequest(
 );
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// USER SUBSCRIPTION DTOs (Enhanced)
+// CUSTOMER ACCOUNT SUBSCRIPTION DTOs (Enhanced)
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-/// <summary>Full detail response for a user subscription.</summary>
+/// <summary>Full detail response for a customer account subscription.</summary>
 /// <summary>
-/// Represents the UserSubscriptionResponse type.
+/// Represents the CustomerAccountSubscriptionResponse type.
 /// </summary>
-public sealed record UserSubscriptionResponse(
+public sealed record CustomerAccountSubscriptionResponse(
     string Id,
-    string UserId,
-    string? UserName,
-    string? UserEmail,
+    string CustomerAccountId,
+    string? CustomerAccountName,
+    string? CustomerAccountEmail,
     string TenantId,
     string TenantPlanId,
     string PlanName,
@@ -235,13 +235,13 @@ public sealed record UserSubscriptionResponse(
 
 /// <summary>Lightweight list item for the subscriber table.</summary>
 /// <summary>
-/// Represents the UserSubscriptionListResponse type.
+/// Represents the CustomerAccountSubscriptionListResponse type.
 /// </summary>
-public sealed record UserSubscriptionListResponse(
+public sealed record CustomerAccountSubscriptionListResponse(
     string Id,
-    string UserId,
-    string? UserName,
-    string? UserEmail,
+    string CustomerAccountId,
+    string? CustomerAccountName,
+    string? CustomerAccountEmail,
     string TenantPlanId,
     string PlanName,
     string Status,
@@ -255,12 +255,12 @@ public sealed record UserSubscriptionListResponse(
     DateTime CreatedAt
 );
 
-/// <summary>Request body for assigning a user to a plan.</summary>
+/// <summary>Request body for assigning a customer account to a plan.</summary>
 /// <summary>
-/// Represents the CreateUserSubscriptionRequest type.
+/// Represents the CreateCustomerAccountSubscriptionRequest type.
 /// </summary>
-public sealed record CreateUserSubscriptionRequest(
-    string UserId,
+public sealed record CreateCustomerAccountSubscriptionRequest(
+    string CustomerAccountId,
     string TenantPlanId,
     string BillingCycle = "Monthly",
     bool IsAutoRenew = true,
@@ -268,7 +268,7 @@ public sealed record CreateUserSubscriptionRequest(
     string? PromotionCode = null
 );
 
-/// <summary>Request body for end-user self-service subscription (Stripe Connect checkout flow).</summary>
+/// <summary>Request body for customer account self-service subscription (Stripe Connect checkout flow).</summary>
 /// <summary>
 /// Represents the SelfSubscribeRequest type.
 /// </summary>

@@ -13,7 +13,7 @@ public sealed record MoveLeadStageRequestDto(
     string? DisqualificationReasonCode = null,
     string ExpectedRowVersion = "",
     IReadOnlyDictionary<string, string>? CustomFields = null,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     decimal? EstimatedValue = null,
     string? Currency = null,

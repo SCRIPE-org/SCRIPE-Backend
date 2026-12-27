@@ -12,9 +12,9 @@ public sealed partial class CreateBookingDraftCommandHandler
     private async Task<Result<string>> CommitDraftWithOptionalIdempotencyAsync(
         Guid tenantId,
         Guid resourceId,
-        Guid customerPartyId,
-        Guid bookerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid bookerContactId,
+        Guid payerContactId,
         DateTime startUtc,
         DateTime endUtc,
         int quantity,
@@ -37,9 +37,9 @@ public sealed partial class CreateBookingDraftCommandHandler
             RequestedStartUtc = startUtc,
             RequestedEndUtc = endUtc,
             Quantity = quantity,
-            CustomerPartyId = customerPartyId,
-            BookerPartyId = bookerPartyId,
-            PayerPartyId = payerPartyId,
+            CustomerContactId = customerContactId,
+            BookerContactId = bookerContactId,
+            PayerContactId = payerContactId,
         };
 
         await _reservationRepository.AddAsync(reservation, ct);

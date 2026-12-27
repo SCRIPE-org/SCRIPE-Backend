@@ -152,7 +152,7 @@ public sealed class TenantHierarchyCacheIsolationTests
     }
 
     [Fact]
-    public async Task PlatformAdmin_ExactKeyInvalidation_TargetsPlatformScopeOnly_NotTenantEntries()
+    public async Task PlatformUser_ExactKeyInvalidation_TargetsPlatformScopeOnly_NotTenantEntries()
     {
         var cache = new RecordingScopedCacheService();
         var tenantA = Guid.NewGuid();
@@ -181,7 +181,7 @@ public sealed class TenantHierarchyCacheIsolationTests
     }
 
     [Fact]
-    public async Task IncludeChildTenants_AndAdminOrTenantPrefixedNavigationInvalidators_BumpScopedTenantStamps_NeverGlobalStamp()
+    public async Task IncludeChildTenants_AndUserOrTenantPrefixedNavigationInvalidators_BumpScopedTenantStamps_NeverGlobalStamp()
     {
         var cache = new RecordingScopedCacheService();
         var navStamp = Substitute.For<INavigationCacheStampService>();
@@ -197,17 +197,17 @@ public sealed class TenantHierarchyCacheIsolationTests
             .AddSingleton(hierarchy)
             .BuildServiceProvider();
 
-        var hierarchyAdmin = CreateTenantUser(parentTenant, Guid.NewGuid(), includeChildren: true);
+        var hierarchyUser = CreateTenantUser(parentTenant, Guid.NewGuid(), includeChildren: true);
         var behavior = new CachingBehavior<SamplePrefixMutatingCommand, Result>(
             cache,
-            hierarchyAdmin,
+            hierarchyUser,
             NullLogger<CachingBehavior<SamplePrefixMutatingCommand, Result>>.Instance,
             sp
         );
 
         await behavior.Handle(
             new SamplePrefixMutatingCommand(
-                "Admin:",
+                "User:",
                 "Roles:",
                 "Permissions:",
                 "AuthorizedNavigation:"
@@ -228,7 +228,7 @@ public sealed class TenantHierarchyCacheIsolationTests
     }
 
     [Fact]
-    public async Task RoleOrAdminInheritanceInvalidator_WithoutHierarchyHeader_BumpsDescendantNavStamps_NeverUnrelatedTenantsOrGlobal()
+    public async Task RoleOrUserInheritanceInvalidator_WithoutHierarchyHeader_BumpsDescendantNavStamps_NeverUnrelatedTenantsOrGlobal()
     {
         var cache = new RecordingScopedCacheService();
         var stampService = new NavigationCacheStampService(cache);
@@ -282,7 +282,7 @@ public sealed class TenantHierarchyCacheIsolationTests
             .Value.Should()
             .Be("unrelated-1");
 
-        // Parent writer omits X-Tenant-Scope: Hierarchy (includeChildren: false) when mutating Admin:/Roles:/Permissions:
+        // Parent writer omits X-Tenant-Scope: Hierarchy (includeChildren: false) when mutating User:/Roles:/Permissions:
         var parentWriter = CreateTenantUser(parentTenant, Guid.NewGuid(), includeChildren: false);
         var mutationBehavior = new CachingBehavior<SamplePrefixMutatingCommand, Result>(
             cache,
@@ -293,7 +293,7 @@ public sealed class TenantHierarchyCacheIsolationTests
 
         var mutationRes = await mutationBehavior.Handle(
             new SamplePrefixMutatingCommand(
-                "Admin:",
+                "User:",
                 "Roles:",
                 "Permissions:",
                 "AuthorizedNavigation:"
@@ -339,8 +339,8 @@ public sealed class TenantHierarchyCacheIsolationTests
     {
         var cache = new RecordingScopedCacheService();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var currentUser = CreateTenantUser(tenantId, adminId, includeChildren: false);
+        var userId = Guid.NewGuid();
+        var currentUser = CreateTenantUser(tenantId, userId, includeChildren: false);
 
         var behavior = new CachingBehavior<SampleNavQuery, Result<string>>(
             cache,
@@ -408,17 +408,17 @@ public sealed class TenantHierarchyCacheIsolationTests
 
     private static ICurrentUser CreateTenantUser(
         Guid? effectiveTenantId,
-        Guid adminId,
+        Guid userId,
         bool includeChildren
     )
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
-        user.Id.Returns(adminId);
+        user.Id.Returns(userId);
         user.EffectiveTenantId.Returns(effectiveTenantId);
         user.TenantId.Returns(effectiveTenantId);
         user.IncludeChildTenants.Returns(includeChildren);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.Roles.Returns(Array.Empty<string>());
         user.Permissions.Returns(Array.Empty<string>());
         user.PermissionScopes.Returns(new Dictionary<string, string>());

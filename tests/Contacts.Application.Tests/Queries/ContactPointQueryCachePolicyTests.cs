@@ -26,7 +26,7 @@ public sealed class ContactPointQueryCachePolicyTests
         var response = Result.Success(
             new ContactPointResponse(
                 "opaque-contact-id",
-                "opaque-party-id",
+                "opaque-contact-id",
                 "Email",
                 null,
                 false,

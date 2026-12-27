@@ -18,5 +18,5 @@ public sealed record ResendAccountSetupEmailCommand(string UserId)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a setup email is resent.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "Auth:"];
+    public string[] CachePrefixesToInvalidate => ["User:", "Auth:"];
 }

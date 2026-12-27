@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Legacy navigation item retirement helpers for PartyKernel and Venue workspaces.
+/// Legacy navigation item retirement helpers for Contacts and Venue workspaces.
 /// </summary>
 public static partial class MenuItemSeeder
 {
@@ -23,18 +23,18 @@ public static partial class MenuItemSeeder
         CancellationToken ct
     )
     {
-        var partyWorkspace = await context
+        var contactWorkspace = await context
             .Workspaces.AsNoTracking()
             .FirstOrDefaultAsync(w => w.Key.ToLower() == "contacts", ct);
 
-        if (partyWorkspace == null)
+        if (contactWorkspace == null)
             return;
 
         var overviewItem = await context
             .MenuItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 m =>
-                    m.WorkspaceId == partyWorkspace.Id
+                    m.WorkspaceId == contactWorkspace.Id
                     && m.Slug.ToLower() == "contacts-overview"
                     && !m.IsDeleted,
                 ct
@@ -44,7 +44,7 @@ public static partial class MenuItemSeeder
             .MenuItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 m =>
-                    m.WorkspaceId == partyWorkspace.Id
+                    m.WorkspaceId == contactWorkspace.Id
                     && m.Slug.ToLower() == "contacts-directory"
                     && !m.IsDeleted,
                 ct
@@ -63,7 +63,7 @@ public static partial class MenuItemSeeder
         var legacyItems = await context
             .MenuItems.IgnoreQueryFilters()
             .Where(m =>
-                m.WorkspaceId == partyWorkspace.Id
+                m.WorkspaceId == contactWorkspace.Id
                 && m.IsSystem
                 && retiredSlugs.Contains(m.Slug.ToLower())
                 && !m.IsDeleted
@@ -122,7 +122,7 @@ public static partial class MenuItemSeeder
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "PartyKernel menu reconciliation complete: retired {Count} raw join-table items.",
+                "Contacts menu reconciliation complete: retired {Count} raw join-table items.",
                 legacyItems.Count
             );
         }
@@ -195,7 +195,7 @@ public static partial class MenuItemSeeder
         );
 
     /// <summary>
-    /// Safely retires retired personal-account subscription/plan menu items in the admin workspace
+    /// Safely retires retired personal-account subscription/plan menu items in the user workspace
     /// and clears any persisted role landing targets referencing their slugs.
     /// </summary>
     /// <param name="context">The Identity database context.</param>

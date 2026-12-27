@@ -41,12 +41,12 @@ public sealed class MessageTemplateOwnershipGuardTests
     // ── UpdateMessageTemplateCommandHandler ──────────────────────────────────────
 
     [Fact]
-    public async Task Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var template = GlobalTemplate();
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         var handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
@@ -71,12 +71,12 @@ public sealed class MessageTemplateOwnershipGuardTests
     }
 
     [Fact]
-    public async Task Update_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task Update_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var template = GlobalTemplate();
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
@@ -102,12 +102,12 @@ public sealed class MessageTemplateOwnershipGuardTests
     // ── DeleteMessageTemplateCommandHandler ──────────────────────────────────────
 
     [Fact]
-    public async Task Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var template = GlobalTemplate();
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         var handler = new DeleteMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
@@ -124,12 +124,12 @@ public sealed class MessageTemplateOwnershipGuardTests
     }
 
     [Fact]
-    public async Task Delete_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task Delete_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var template = GlobalTemplate();
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var handler = new DeleteMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
@@ -145,13 +145,13 @@ public sealed class MessageTemplateOwnershipGuardTests
     // ── ResetMessageTemplateDesignCommandHandler ─────────────────────────────────
 
     [Fact]
-    public async Task ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var template = GlobalTemplate();
         template.DesignVariables = "custom";
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         var handler = new ResetMessageTemplateDesignCommandHandler(
             _repo,
             _idEncryption,
@@ -170,13 +170,13 @@ public sealed class MessageTemplateOwnershipGuardTests
     }
 
     [Fact]
-    public async Task ResetDesign_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task ResetDesign_ShouldSucceed_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var template = GlobalTemplate();
         template.DesignVariables = "custom";
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var handler = new ResetMessageTemplateDesignCommandHandler(
             _repo,
             _idEncryption,

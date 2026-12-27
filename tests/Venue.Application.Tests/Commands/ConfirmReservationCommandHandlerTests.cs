@@ -171,7 +171,7 @@ public sealed class ConfirmReservationCommandHandlerTests
             TenantId = tenantId ?? _tenantId,
             ResourceId = _resourceId,
             ReservationNumber = "RES-20260301-ABC123",
-            PayerPartyId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
             RequestedStartUtc = NowUtc.AddDays(1),
             RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
             Quantity = 1,

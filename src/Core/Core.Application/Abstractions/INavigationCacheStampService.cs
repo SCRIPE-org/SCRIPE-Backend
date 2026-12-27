@@ -3,7 +3,7 @@ namespace Core.Application.Abstractions;
 /// <summary>
 /// Manages per-user, per-tenant, and global navigation cache version stamps so personal
 /// mutations (pins, startup preferences, user menu overrides) invalidate only the acting
-/// admin's navigation cache without wiping caches globally across tenants and users.
+/// user's navigation cache without wiping caches globally across tenants and users.
 /// </summary>
 public interface INavigationCacheStampService
 {

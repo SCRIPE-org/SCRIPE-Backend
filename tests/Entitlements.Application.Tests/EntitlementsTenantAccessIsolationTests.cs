@@ -46,7 +46,7 @@ public sealed class EntitlementsTenantAccessIsolationTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.IsMembershipContext.Returns(false);
         user.TenantId.Returns(TenantA);
         user.ClaimTenantId.Returns(TenantA);
@@ -174,7 +174,7 @@ public sealed class EntitlementsTenantAccessIsolationTests
     }
 
     [Fact]
-    public async Task GetLtvByEdition_DeniesCrossTenantAndPlatformWideForTenantAdmin()
+    public async Task GetLtvByEdition_DeniesCrossTenantAndPlatformWideForTenantUser()
     {
         var (user, checker) = BuildTenantACaller();
         var subRepo = Substitute.For<ISubscriptionRepository>();

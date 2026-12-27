@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Create a new tenant with auto-created roles, admin user, and edition subscription.
+/// Create a new tenant with auto-created roles, operational user, and edition subscription.
 /// Permissions are sourced exclusively from the assigned edition's features — no manual selection.
 /// Edition is REQUIRED even for free tiers — a tenant with no edition has no permissions.
 /// </summary>
@@ -20,16 +20,16 @@ public sealed record CreateTenantCommand(
     string? Address,
     // NOTE: AvailablePermissionIds removed — permissions flow from edition features via SubscriptionChangedEvent.
 
-    // Step 2: Admin Setup
-    string AdminEmail, // Required — for account setup email
-    string? AdminUsername, // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
+    // Step 2: User Setup
+    string UserEmail, // Required — for account setup email
+    string? OperationalUsername, // null = auto-generate "{code}_admin", otherwise = "{code}_{input}"
     // Step 3: Edition & Billing (EditionId is REQUIRED — even for free editions)
     string EditionId, // Encrypted edition ID — REQUIRED
     string? SubscriptionType, // Monthly/Yearly/Lifetime/Trial (null = edition default)
     string? Currency, // USD, EUR, etc. (null = USD)
     string? PromotionId, // Encrypted promotion ID
     string? PromoCode, // Promo code string
-    bool SkipPayment = false, // Admin override — activates subscription without payment
+    bool SkipPayment = false, // User override — activates subscription without payment
     // Step 4: Custom Negotiated Price (enterprise/contact-sales deals)
     decimal? NegotiatedAmount = null, // Custom deal price; null = use standard edition price
     string? NegotiatedCurrency = null, // Currency for the negotiated amount; null = falls back to Currency
@@ -38,12 +38,12 @@ public sealed record CreateTenantCommand(
     string? TimeZone = null,
     // Step 6: Operational Archetype / Organization Category (Option B)
     string? OrganizationType = null,
-    // Step 7: Administrator Profile (Option A)
-    string? AdminFirstName = null,
-    string? AdminLastName = null,
-    string? AdminPhoneNumber = null,
-    // Step 8: Administrator Custom Field Values
-    Dictionary<string, object?>? AdminCustomFieldValues = null,
+    // Step 7: Operator Profile (Option A)
+    string? UserFirstName = null,
+    string? UserLastName = null,
+    string? UserPhoneNumber = null,
+    // Step 8: Operator Custom Field Values
+    Dictionary<string, object?>? UserCustomFieldValues = null,
     // Step 9: Orchestrate edition assignment + compensating rollback inside handler when requested
     bool AssignEditionOnCreate = false
 ) : ICommand<CreateTenantResult>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
@@ -52,7 +52,7 @@ public sealed record CreateTenantCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a tenant is created.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "Admin:", "Roles:", "Permissions:"];
+    public string[] CachePrefixesToInvalidate => ["Tenant:", "User:", "Roles:", "Permissions:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "tenant.created";

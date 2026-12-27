@@ -193,7 +193,7 @@ public sealed partial class AcademyOperationalReportDatasetProvider
             _ => ("academy-enrollments.view", "academy-enrollments"),
         };
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission(requiredPermission))
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission(requiredPermission))
         {
             return Result.Failure<ReportDocumentModel>(
                 Error.Forbidden(
@@ -202,7 +202,7 @@ public sealed partial class AcademyOperationalReportDatasetProvider
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver is null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver is null)
         {
             return Result.Failure<ReportDocumentModel>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -221,7 +221,7 @@ public sealed partial class AcademyOperationalReportDatasetProvider
         if (
             branchId.HasValue
             && branchId.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 branchId.Value,
@@ -261,7 +261,7 @@ public sealed partial class AcademyOperationalReportDatasetProvider
             : SessionAccessPolicy.ViewAll;
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && _assignmentScopeGuard is not null
             && _assignmentScopeGuard.IsAssignmentRestricted(
                 requiredPermission,
@@ -424,14 +424,14 @@ public sealed partial class AcademyOperationalReportDatasetProvider
         {
             if (!string.IsNullOrWhiteSpace(scopeSummaryAr))
                 return scopeSummaryAr;
-            return _currentUser.IsSystemProtectedAdmin
+            return _currentUser.IsSystemProtectedUser
                 ? "كافة فروع المستأجر"
                 : "نطاق الأكاديمية المحدد";
         }
 
         if (!string.IsNullOrWhiteSpace(scopeSummaryEn))
             return scopeSummaryEn;
-        return _currentUser.IsSystemProtectedAdmin
+        return _currentUser.IsSystemProtectedUser
             ? "All Tenant Branches"
             : "Scoped Academy Access";
     }

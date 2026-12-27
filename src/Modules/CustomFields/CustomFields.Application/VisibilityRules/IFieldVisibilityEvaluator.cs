@@ -92,7 +92,7 @@ public sealed record FieldVisibilityResult(
 ///
 /// Note this deliberately diverges from Tier 1's restriction resolver, which fails **open** on an
 /// unknown resource. That is right there because an unconfigured resource is a normal state. A
-/// malformed rule payload is never a normal state — an administrator explicitly authored it — so
+/// malformed rule payload is never a normal state — an operator explicitly authored it — so
 /// ignoring it would silently show a field they asked to hide.
 /// </summary>
 public interface IFieldVisibilityEvaluator

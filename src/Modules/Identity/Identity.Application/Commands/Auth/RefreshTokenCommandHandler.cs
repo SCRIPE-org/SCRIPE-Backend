@@ -21,12 +21,12 @@ public sealed partial class RefreshTokenCommandHandler
     : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
@@ -44,12 +44,12 @@ public sealed partial class RefreshTokenCommandHandler
     /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer,
@@ -64,11 +64,11 @@ public sealed partial class RefreshTokenCommandHandler
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
@@ -184,14 +184,14 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.UserId.HasValue)
         {
-            var adminSession = await BuildAdminRefreshSessionAsync(
+            var userSession = await BuildUserRefreshSessionAsync(
                 token.UserId.Value,
                 token.ImpersonatorUserId,
                 request.RequestOrigin,
                 ct
             );
-            if (adminSession.IsFailure)
-                return adminSession.Error;
+            if (userSession.IsFailure)
+                return userSession.Error;
 
             (
                 accessToken,
@@ -200,19 +200,19 @@ public sealed partial class RefreshTokenCommandHandler
                 gracePhase,
                 editionName,
                 userProfile
-            ) = adminSession.Value;
+            ) = userSession.Value;
         }
         else if (token.CustomerAccountId.HasValue)
         {
-            var userAccessToken = await BuildCustomerAccountRefreshSessionAsync(
+            var customerAccountAccessToken = await BuildCustomerAccountRefreshSessionAsync(
                 token.CustomerAccountId.Value,
                 request.RequestOrigin,
                 ct
             );
-            if (userAccessToken.IsFailure)
-                return userAccessToken.Error;
+            if (customerAccountAccessToken.IsFailure)
+                return customerAccountAccessToken.Error;
 
-            accessToken = userAccessToken.Value;
+            accessToken = customerAccountAccessToken.Value;
         }
         else
         {

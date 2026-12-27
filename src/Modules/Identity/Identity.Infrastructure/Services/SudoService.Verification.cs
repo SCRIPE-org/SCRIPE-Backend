@@ -17,7 +17,7 @@ public sealed partial class SudoService
 {
     /// <inheritdoc />
     public async Task<SudoVerifyResponseDto> IssueElevationTicketAsync(
-        Guid adminId,
+        Guid userId,
         string methodUsed,
         CancellationToken ct = default
     )
@@ -25,7 +25,7 @@ public sealed partial class SudoService
         if (_currentUser.IsImpersonating)
         {
             throw new InvalidOperationException(
-                "Sudo elevation tickets cannot be issued while impersonating another administrator."
+                "Sudo elevation tickets cannot be issued while impersonating another operator."
             );
         }
 
@@ -37,12 +37,12 @@ public sealed partial class SudoService
             );
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct)
-            ?? throw new InvalidOperationException($"Administrator '{adminId}' not found.");
-        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
+        var user = await _userRepository.GetWithRolesAsync(userId, ct)
+            ?? throw new InvalidOperationException($"Operator '{userId}' not found.");
+        var policyEval = await EvaluateFactorPolicyAsync(user, ct);
 
         return await IssueBoundTicketInternalAsync(
-            adminId,
+            userId,
             sessionHash,
             methodUsed,
             policyEval.MandatoryFactorPolicy,
@@ -52,7 +52,7 @@ public sealed partial class SudoService
 
     /// <inheritdoc />
     public async Task<Result<SudoVerifyResponseDto>> VerifyAndIssueAsync(
-        Guid adminId,
+        Guid userId,
         VerifySudoRequest request,
         CancellationToken ct = default
     )
@@ -63,7 +63,7 @@ public sealed partial class SudoService
                 ErrorCodes.ImpersonationWriteForbidden,
                 L(
                     "sudo.impersonationForbidden",
-                    "Sudo verification is not permitted while impersonating another administrator."
+                    "Sudo verification is not permitted while impersonating another operator."
                 )
             );
         }
@@ -80,22 +80,22 @@ public sealed partial class SudoService
             );
         }
 
-        var lockoutCheck = await EnsureNotLockedOutAsync(adminId, ct);
+        var lockoutCheck = await EnsureNotLockedOutAsync(userId, ct);
         if (lockoutCheck.IsFailure)
         {
             return lockoutCheck.Error;
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (IsAdminUnavailableForSudo(admin))
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (IsOperationalUserUnavailableForSudo(user))
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                L("sudo.adminAccountInactive", "Administrator account is inactive.")
+                L("sudo.userAccountInactive", "Operator account is inactive.")
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
+        var policyEval = await EvaluateFactorPolicyAsync(user!, ct);
         var method = request.Method?.Trim().ToLowerInvariant() ?? string.Empty;
 
         if (method is not ("passkey" or "totp" or "password"))
@@ -110,7 +110,7 @@ public sealed partial class SudoService
         {
             await _auditService.LogSecurityEventAsync(
                 "SudoPolicyDowngradeRefused",
-                $"AdminId={adminId}; RequestedMethod={method}; Policy={policyEval.MandatoryFactorPolicy}",
+                $"UserId={userId}; RequestedMethod={method}; Policy={policyEval.MandatoryFactorPolicy}",
                 ct
             );
 
@@ -154,36 +154,36 @@ public sealed partial class SudoService
         {
             verified =
                 !string.IsNullOrEmpty(request.Password)
-                && !string.IsNullOrEmpty(admin.PasswordHash)
-                && _passwordHasher.Verify(request.Password, admin.PasswordHash);
+                && !string.IsNullOrEmpty(user.PasswordHash)
+                && _passwordHasher.Verify(request.Password, user.PasswordHash);
         }
         else if (method == "totp")
         {
             var trimmedCode = request.TotpCode?.Trim();
-            if (!string.IsNullOrWhiteSpace(trimmedCode) && admin.IsTwoFactorEnabled)
+            if (!string.IsNullOrWhiteSpace(trimmedCode) && user.IsTwoFactorEnabled)
             {
-                // Serialize 2FA/backup-code state checks per admin using the shared lock key (MFA-04).
+                // Serialize 2FA/backup-code state checks per user using the shared lock key (MFA-04).
                 await using var verifyLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-                    "admin",
-                    adminId,
+                    "user",
+                    userId,
                     _distributedLock,
                     ct
                 );
 
-                var trackedAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-                    admin.Id,
+                var trackedUser = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    user.Id,
                     ct
                 );
-                var targetAdmin = trackedAdmin ?? admin;
+                var targetUser = trackedUser ?? user;
 
-                if (targetAdmin.VerifyAndConsumeBackupCode(trimmedCode, _tfaService.HashBackupCode))
+                if (targetUser.VerifyAndConsumeBackupCode(trimmedCode, _tfaService.HashBackupCode))
                 {
                     verified = true;
                 }
                 else
                 {
-                    var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                        targetAdmin,
+                    var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                        targetUser,
                         trimmedCode,
                         _tfaService,
                         _distributedCache,
@@ -197,13 +197,13 @@ public sealed partial class SudoService
                     {
                         await _auditService.LogSecurityEventAsync(
                             "SudoTotpReplayBlocked",
-                            $"AdminId={adminId}",
+                            $"UserId={userId}",
                             ct
                         );
                     }
                 }
 
-                if (verified && trackedAdmin is not null)
+                if (verified && trackedUser is not null)
                 {
                     await _unitOfWork.SaveChangesAsync(ct);
                 }
@@ -211,23 +211,23 @@ public sealed partial class SudoService
         }
         else
         {
-            verified = await VerifyPasskeyAssertionAsync(adminId, request.PasskeyAssertion, ct);
+            verified = await VerifyPasskeyAssertionAsync(userId, request.PasskeyAssertion, ct);
         }
 
         if (!verified)
         {
             var failureResult = await RecordFailedAttemptInternalAsync(
-                adminId,
-                admin.TenantId,
+                userId,
+                user.TenantId,
                 method,
                 ct
             );
             return failureResult.Error;
         }
 
-        await ResetFailedAttemptsAsync(adminId, ct);
+        await ResetFailedAttemptsAsync(userId, ct);
         var ticket = await IssueBoundTicketInternalAsync(
-            adminId,
+            userId,
             sessionHash,
             method,
             policyEval.MandatoryFactorPolicy,

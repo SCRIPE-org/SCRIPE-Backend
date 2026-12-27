@@ -212,7 +212,7 @@ public sealed class EntitlementsReportDatasetProvidersTests
             repo,
             tenantResolver,
             Substitute.For<ICurrencyExchangeService>(),
-            FakeCurrentUser.SystemProtectedAdmin()
+            FakeCurrentUser.SystemProtectedUser()
         );
 
         provider

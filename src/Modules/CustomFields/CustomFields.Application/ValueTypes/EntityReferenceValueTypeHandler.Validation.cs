@@ -76,7 +76,7 @@ public partial class EntityReferenceValueTypeHandler
             );
         }
 
-        // 4. Agrees with the DEFINITION's pin, when there is one. An admin who pinned this field to
+        // 4. Agrees with the DEFINITION's pin, when there is one. A user who pinned this field to
         //    Employee has said a Facility id is not a valid answer here, even though it is a perfectly
         //    valid EntityReference target in general -- so this is a tenant-owned policy check layered
         //    on top of step 3's code-owned one, and it comes before decryption for the same reason
@@ -91,13 +91,13 @@ public partial class EntityReferenceValueTypeHandler
         //    sides are normally canonical registry keys already (the pin is stored through
         //    NormalizeTargetEntityTypeKey; this key came out of the registry in step 2), so the
         //    leniency only bears on a pin written before that normalization existed -- where being
-        //    lenient is right, because the admin did choose this type and a casing difference is not
+        //    lenient is right, because the user did choose this type and a casing difference is not
         //    their error.
         //
         //    THE VALUE'S OWN KEY IS STILL WHAT GETS STORED, at the end of this method: entityType.Key,
         //    never the definition's pin. The two are equal at this instant precisely because of the
         //    check above, and writing the pin instead would silently rewrite the meaning of every
-        //    stored row the day an admin re-points the field -- destroying the one property that keeps
+        //    stored row the day a user re-points the field -- destroying the one property that keeps
         //    a historical reference readable, and the reason FieldVersionId exists at all.
         var pinnedTargetKey = definition.ReferenceTargetEntityTypeKey?.Trim();
         if (
@@ -142,7 +142,7 @@ public partial class EntityReferenceValueTypeHandler
     ///
     /// <para>
     /// WITHOUT THIS CHECK the feature would be an exfiltration primitive rather than a reference: a
-    /// caller who may edit an Admin record but may not read Employees could store an arbitrary
+    /// caller who may edit an User record but may not read Employees could store an arbitrary
     /// Employee id and then read the name back through the resolve endpoint. Storing a pointer to
     /// data is a read of that data, deferred.
     /// </para>
@@ -230,17 +230,17 @@ public partial class EntityReferenceValueTypeHandler
     /// DEFINITION-TIME half of the pin, and deliberately a NEAR-TWIN of steps 2 and 3 of
     /// <see cref="Validate"/> rather than a separate rule set: the same registry resolution, the same
     /// <see cref="IsAllowedTargetType"/> allowlist, the same canonical-key-not-client-casing outcome.
-    /// The two run at different times on different inputs -- an admin pinning a definition, and an
+    /// The two run at different times on different inputs -- a user pinning a definition, and an
     /// operator submitting a value -- and if they ever disagreed, a definition could be pinned to a
     /// target every value against it would then be refused for. They are separate methods rather than
     /// one shared helper only because their refusals must differ: this one names the VALUE TYPE
     /// ("a UserReference field can only target ..."), since there is no field key to blame at
-    /// configuration time and the admin's question is "what may I choose"; Validate names the FIELD
+    /// configuration time and the user's question is "what may I choose"; Validate names the FIELD
     /// KEY, since an operator's question is "which field did I get wrong".
     ///
     /// <para>
     /// UNPINNING IS ALWAYS LEGAL and returns success with null -- both for a field that was never
-    /// pinned and for one an admin deliberately widens back to "any allowed target". See
+    /// pinned and for one a user deliberately widens back to "any allowed target". See
     /// <see cref="IEntityTargetedValueTypeHandler.NormalizeTargetEntityTypeKey"/>.
     /// </para>
     /// </summary>
@@ -273,9 +273,9 @@ public partial class EntityReferenceValueTypeHandler
             );
         }
 
-        // The REGISTRY's key, never the admin's string -- so the pin a value is later compared against
+        // The REGISTRY's key, never the user's string -- so the pin a value is later compared against
         // is in the same canonical casing Validate resolves a submitted value's key into. Storing the
-        // raw input instead would leave that comparison dependent on whatever casing the admin's client
+        // raw input instead would leave that comparison dependent on whatever casing the user's client
         // happened to send the day the field was configured.
         return Result.Success<string?>(entityType.Key);
     }

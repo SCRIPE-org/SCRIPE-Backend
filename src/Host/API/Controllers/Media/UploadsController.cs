@@ -15,7 +15,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Consolidated file upload endpoints.
-/// Supports both single-request image/video uploads (AdminOnly)
+/// Supports both single-request image/video uploads (OperationalUserOnly)
 /// and multi-part chunked file uploads (session-based).
 ///
 /// <para>
@@ -146,7 +146,7 @@ public class UploadsController : ControllerBase
     /// </para>
     /// </summary>
     [HttpPost("image"), EnableRateLimiting("mutation-api")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
@@ -190,7 +190,7 @@ public class UploadsController : ControllerBase
         var url = await _fileService.SaveFileAsync(stream, file.FileName, "image", uniqueFileName);
 
         // Makes the upload discoverable via CanAccessFileQuery/DownloadsController.
-        // No tenant context (a system/global admin with no drill-down) means this
+        // No tenant context (a system/global user with no drill-down) means this
         // is genuinely tenant-global — e.g. a system-wide default logo — never a
         // guess at a specific tenant's ownership.
         //
@@ -234,7 +234,7 @@ public class UploadsController : ControllerBase
     /// </para>
     /// </summary>
     [HttpPost("video"), EnableRateLimiting("mutation-api")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(MediaUploadResult), StatusCodes.Status200OK)]
@@ -509,7 +509,7 @@ public class UploadsController : ControllerBase
     /// Initialize a new file upload session
     /// </summary>
     [HttpPost("init"), EnableRateLimiting("mutation-api")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("medias.create")]
     [RequestSizeLimit(10_000_000)]
     public async Task<IActionResult> InitializeUpload([FromBody] InitUploadRequest request)
@@ -540,7 +540,7 @@ public class UploadsController : ControllerBase
     /// Upload a file chunk
     /// </summary>
     [HttpPost("{uploadId}/chunk"), EnableRateLimiting("mutation-api")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(10_000_000)]
@@ -568,7 +568,7 @@ public class UploadsController : ControllerBase
     /// Get upload status
     /// </summary>
     [HttpGet("{uploadId}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("medias.create")]
     public async Task<IActionResult> GetStatus(string uploadId)
     {

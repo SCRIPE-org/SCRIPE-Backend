@@ -10,7 +10,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="SubscriptionStatus">Current subscription lifecycle status.</param>
 /// <param name="ContractRenewsAtUtc">UTC timestamp when the current contract term renews.</param>
 /// <param name="DaysRemainingInTerm">Whole days remaining in the current term.</param>
-/// <param name="AssignedSeatType">Seat classification assigned to the administrator.</param>
+/// <param name="AssignedSeatType">Seat classification assigned to the operator.</param>
 /// <param name="SlaTierLabel">Support SLA tier classification.</param>
 /// <param name="SupportVerificationPin">Rotating verification PIN for support escalation.</param>
 /// <param name="SupportPinExpiresAtUtc">UTC timestamp when the support PIN expires or rotates.</param>

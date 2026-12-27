@@ -33,7 +33,7 @@ public interface IAppSubmissionRepository : IRepository<AppSubmission, Guid>
 
     /// <summary>
     /// Returns a paginated list of submissions, optionally filtered by review status.
-    /// Used by the admin review queue dashboard.
+    /// Used by the user review queue dashboard.
     /// </summary>
     /// <param name="page">1-based page number.</param>
     /// <param name="pageSize">Maximum items per page.</param>

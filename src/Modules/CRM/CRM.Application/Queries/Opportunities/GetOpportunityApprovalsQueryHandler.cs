@@ -51,7 +51,7 @@ public sealed class GetOpportunityApprovalsQueryHandler
                 "An authenticated user context is required."
             );
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.read")
             && !_currentUser.HasPermission("crm.approvals.decide")
         )

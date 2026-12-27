@@ -19,7 +19,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     /// contend on the user aggregate's optimistic concurrency token.
     /// </summary>
     Task RecordSuccessfulSessionAsync(
-        Guid userId,
+        Guid customerAccountId,
         DateTime utcNow,
         bool recordLoginActivity,
         bool markPasswordExpired,
@@ -166,7 +166,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
 
     /// <summary>Lookup-only resolution constrained to the exact registry-authorized tenant set.</summary>
     Task<CustomerAccount?> GetLookupByIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default
     );

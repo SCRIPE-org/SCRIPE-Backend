@@ -114,7 +114,7 @@ public sealed class CrmTenantBackfillPaginationTests
             settingsCount.Should().Be(totalTenants);
             firstRunPipelineCount.Should().BeGreaterThanOrEqualTo(totalTenants);
 
-            // Customize one tenant's settings to prove re-seeding preserves admin customizations
+            // Customize one tenant's settings to prove re-seeding preserves user customizations
             var firstSettings = await verifyCtx.TenantSettings.IgnoreQueryFilters().FirstAsync();
             firstSettings.BaseCurrencyCode = "EUR";
             await verifyCtx.SaveChangesAsync();

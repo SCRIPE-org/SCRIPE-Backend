@@ -12,8 +12,8 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Handler for GetCurrentTenantChildrenQuery - get direct children of current user's tenant (with recursive tree).
 /// For /tenants page - shows current tenant's direct children and their descendants.
-/// Super Admins see all root tenants with full tree.
-/// Tenant Admins see their subtree (direct children with full descendants).
+/// Super Users see all root tenants with full tree.
+/// Tenant Users see their subtree (direct children with full descendants).
 /// Requires: tenants.view permission.
 /// </summary>
 public sealed class GetCurrentTenantChildrenQueryHandler
@@ -65,7 +65,7 @@ public sealed class GetCurrentTenantChildrenQueryHandler
     {
         if (
             !_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+            || (!_currentUser.IsSystemProtectedUser && !_currentUser.ClaimTenantId.HasValue)
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -76,8 +76,8 @@ public sealed class GetCurrentTenantChildrenQueryHandler
         var activeTenants = allTenants.Where(t => !t.IsDeleted && t.IsActive).ToList();
 
         // Determine the "root" for this query:
-        // - Super Admin (no tenant): sees ROOT tenants (ParentTenantId = null)
-        // - Tenant Admin: sees children of their tenant (Context or Home)
+        // - Super User (no tenant): sees ROOT tenants (ParentTenantId = null)
+        // - Tenant User: sees children of their tenant (Context or Home)
         // TenantId already returns ContextTenantId if set, otherwise ClaimTenantId
         var myTenantId = _currentUser.TenantId;
 
@@ -92,7 +92,7 @@ public sealed class GetCurrentTenantChildrenQueryHandler
 
         if (accessibleTenantIds == null)
         {
-            // null = all tenants accessible (super admin or all_tenants scope)
+            // null = all tenants accessible (super user or all_tenants scope)
             accessibleTenants = activeTenants;
         }
         else if (accessibleTenantIds.Count == 0)
@@ -117,7 +117,7 @@ public sealed class GetCurrentTenantChildrenQueryHandler
         var subscriptionStatuses =
             await _subscriptionStatusProvider.GetBatchSubscriptionStatusAsync(tenantGuids, ct);
 
-        // Get DIRECT children of the current context (or root tenants for Super Admin)
+        // Get DIRECT children of the current context (or root tenants for Super User)
         var directChildren = accessibleTenants
             .Where(t => t.ParentTenantId == myTenantId)
             .OrderBy(t => t.Name)

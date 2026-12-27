@@ -20,7 +20,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-groups")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyGroupsController : ControllerBase
 {

@@ -16,13 +16,13 @@ namespace API.Controllers;
 /// <summary>
 /// Dedicated controller for tenant authentication, password, MFA, lockout, and operational
 /// security policy configuration. Separated from general branding/customization settings under
-/// SCRIPE-805 (F-SEC-001) so branding administrators cannot silently weaken tenant security.
+/// SCRIPE-805 (F-SEC-001) so branding operators cannot silently weaken tenant security.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenant-settings")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("tenant_security_policy")]
 [Produces("application/json")]

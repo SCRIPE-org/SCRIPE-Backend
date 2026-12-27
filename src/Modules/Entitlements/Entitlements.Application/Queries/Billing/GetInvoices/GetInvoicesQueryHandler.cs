@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries.Billing.GetInvoices;
 
 /// <summary>
 /// Returns paginated invoices.
-/// Admin can filter by tenantId; super-admin can pass null to see all.
+/// User can filter by tenantId; super-user can pass null to see all.
 /// </summary>
 public sealed class GetInvoicesQueryHandler
     : IRequestHandler<GetInvoicesQuery, Result<PagedResult<InvoiceListResponse>>>

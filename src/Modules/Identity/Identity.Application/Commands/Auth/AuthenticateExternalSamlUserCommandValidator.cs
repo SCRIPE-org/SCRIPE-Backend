@@ -23,7 +23,7 @@ public sealed class AuthenticateExternalSamlUserCommandValidator
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
         RuleFor(v => v.IpAddress).MaximumLength(200).When(v => v.IpAddress != null);
         RuleFor(v => v.Purpose).Must(ExternalAuthPurposes.IsValid);
-        RuleFor(v => v.LinkAdminId)
+        RuleFor(v => v.LinkUserId)
             .NotNull()
             .NotEqual(Guid.Empty)
             .When(v => v.Purpose == ExternalAuthPurposes.Link);

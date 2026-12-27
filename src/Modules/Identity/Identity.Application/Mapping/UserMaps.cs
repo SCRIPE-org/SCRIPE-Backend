@@ -6,12 +6,12 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated detail mapper for <see cref="Admin"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated detail mapper for <see cref="User"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class UserMaps
 {
     /// <summary>
-    /// Maps an <see cref="UserMapModel"/> to an <see cref="AdminMapDto"/> at compile time.
+    /// Maps an <see cref="UserMapModel"/> to an <see cref="UserMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
     public static partial UserMapDto ToDto(this UserMapModel model);
@@ -51,7 +51,7 @@ public static partial class UserMaps
     ) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="UserMapModel"/>.
+    /// Converts a domain <see cref="User"/> entity into a flat <see cref="UserMapModel"/>.
     /// </summary>
     public static UserMapModel ToModel(
         this global::Identity.Domain.Entities.User entity,
@@ -90,7 +90,7 @@ public static partial class UserMaps
                 .ToList(),
             TenantId = ids.Encrypt(entity.TenantId),
             TenantName = entity.Tenant?.Name,
-            IsSuperAdmin = entity.IsSuperAdmin,
+            IsSuperUser = entity.IsSuperUser,
             IsProtected = entity.IsProtected,
             IsAccountActivated = entity.IsAccountActivated,
             IsTwoFactorEnabled = entity.IsTwoFactorEnabled,
@@ -108,12 +108,12 @@ public static partial class UserMaps
             EditionName = null,
             IsAvailableForOperations = entity.IsAvailableForOperations,
             SecurityScore = 0,
-            AdminSettingsJson = entity.AdminSettingsJson,
+            UserSettingsJson = entity.UserSettingsJson,
         };
     }
 
     /// <summary>
-    /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminResponse"/> via <see cref="ToDto"/>,
+    /// Maps a domain <see cref="User"/> entity to <see cref="UserResponse"/> via <see cref="ToDto"/>,
     /// explicitly hydrating sensitive credential-lifecycle metadata outside the generated mapper.
     /// </summary>
     public static UserResponse ToResponse(
@@ -156,7 +156,7 @@ public static partial class UserMaps
             dto.Permissions,
             dto.TenantId,
             dto.TenantName,
-            dto.IsSuperAdmin,
+            dto.IsSuperUser,
             dto.IsProtected,
             dto.IsAccountActivated,
             entity.MustChangePassword,
@@ -173,7 +173,7 @@ public static partial class UserMaps
             dto.EditionName,
             dto.IsAvailableForOperations,
             dto.SecurityScore,
-            dto.AdminSettingsJson
+            dto.UserSettingsJson
         );
     }
 }

@@ -10,7 +10,7 @@ namespace Identity.Application.Queries.User;
 
 /// <summary>
 /// Tenant-scope, hierarchy drill-down, and cross-tenant membership context resolution helpers
-/// for <see cref="GetAdminEffectiveLandingQueryHandler"/>.
+/// for <see cref="GetUserEffectiveLandingQueryHandler"/>.
 /// </summary>
 public sealed partial class GetUserEffectiveLandingQueryHandler
 {
@@ -19,14 +19,14 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     private sealed record TargetContextEvaluation(
         bool IsMembershipContext,
         IReadOnlyList<string> Permissions,
-        bool IsSuperAdmin,
-        bool IsSystemProtectedAdmin
+        bool IsSuperUser,
+        bool IsSystemProtectedUser
     );
 
     private async Task<
         Result<(Guid? EffectiveTenantId, IReadOnlyList<Guid>? AccessibleTenantIds)>
     > ResolveEffectiveTenantForCallerAsync(
-        DomainUser admin,
+        DomainUser user,
         GetUserEffectiveLandingQuery request,
         CancellationToken ct
     )
@@ -39,20 +39,20 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         if (accessibleTenantIds is not null)
         {
             if (accessibleTenantIds.Count == 0)
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-            var adminTenantIds = admin
+            var userTenantIds = user
                 .UserRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId!.Value)
                 .ToList();
-            if (admin.TenantId.HasValue && !adminTenantIds.Contains(admin.TenantId.Value))
-                adminTenantIds.Add(admin.TenantId.Value);
+            if (user.TenantId.HasValue && !userTenantIds.Contains(user.TenantId.Value))
+                userTenantIds.Add(user.TenantId.Value);
 
-            if (adminTenantIds.Count == 0 || !adminTenantIds.Any(accessibleTenantIds.Contains))
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            if (userTenantIds.Count == 0 || !userTenantIds.Any(accessibleTenantIds.Contains))
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        Guid? effectiveTenantId = admin.TenantId;
+        Guid? effectiveTenantId = user.TenantId;
         if (!string.IsNullOrWhiteSpace(request.TenantContextId))
         {
             var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantContextId);
@@ -69,7 +69,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 && !accessibleTenantIds.Contains(decryptedTenantId.Value)
             )
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
 
             effectiveTenantId = decryptedTenantId.Value;
@@ -83,8 +83,8 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         )
         {
             // Never expose another tenant's or platform-level diagnostic data when a tenant-scoped
-            // caller omits ?tenantContextId= on a multi-tenant or platform-homed admin.
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            // caller omits ?tenantContextId= on a multi-tenant or platform-homed user.
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         return (effectiveTenantId, accessibleTenantIds);
@@ -133,38 +133,38 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
     }
 
     private async Task<TargetContextEvaluation> ResolveTargetContextAsync(
-        DomainUser admin,
+        DomainUser user,
         Guid? effectiveTenantId,
         TokenGenerationModel tokenData,
         CancellationToken ct
     )
     {
-        if (!effectiveTenantId.HasValue || admin.TenantId == effectiveTenantId.Value)
+        if (!effectiveTenantId.HasValue || user.TenantId == effectiveTenantId.Value)
         {
             return new TargetContextEvaluation(
                 IsMembershipContext: false,
                 Permissions: tokenData.Permissions,
-                IsSuperAdmin: admin.IsSuperAdmin,
-                IsSystemProtectedAdmin: tokenData.IsSystemProtectedAdmin
+                IsSuperUser: user.IsSuperUser,
+                IsSystemProtectedUser: tokenData.IsSystemProtectedUser
             );
         }
 
-        if (!admin.TenantId.HasValue && (admin.IsSuperAdmin || tokenData.IsSystemProtectedAdmin))
+        if (!user.TenantId.HasValue && (user.IsSuperUser || tokenData.IsSystemProtectedUser))
         {
-            // Platform super admin / protected admin drilling down into a target tenant.
+            // Platform super user / protected user drilling down into a target tenant.
             return new TargetContextEvaluation(
                 IsMembershipContext: false,
                 Permissions: tokenData.Permissions,
-                IsSuperAdmin: admin.IsSuperAdmin,
-                IsSystemProtectedAdmin: tokenData.IsSystemProtectedAdmin
+                IsSuperUser: user.IsSuperUser,
+                IsSystemProtectedUser: tokenData.IsSystemProtectedUser
             );
         }
 
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var canDrillDown =
-                admin.IsSuperAdmin
-                || tokenData.IsSystemProtectedAdmin
+                user.IsSuperUser
+                || tokenData.IsSystemProtectedUser
                 || tokenData.Permissions.Contains(
                     DrillDownPermission,
                     StringComparer.OrdinalIgnoreCase
@@ -174,7 +174,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 canDrillDown
                 && _tenantHierarchyService is not null
                 && await _tenantHierarchyService.IsDescendantOrSameAsync(
-                    admin.TenantId.Value,
+                    user.TenantId.Value,
                     effectiveTenantId.Value,
                     ct
                 )
@@ -183,15 +183,15 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 return new TargetContextEvaluation(
                     IsMembershipContext: false,
                     Permissions: tokenData.Permissions,
-                    IsSuperAdmin: admin.IsSuperAdmin,
-                    IsSystemProtectedAdmin: tokenData.IsSystemProtectedAdmin
+                    IsSuperUser: user.IsSuperUser,
+                    IsSystemProtectedUser: tokenData.IsSystemProtectedUser
                 );
             }
         }
-        else if (!admin.IsSuperAdmin)
+        else if (!user.IsSuperUser)
         {
             var now = DateTime.UtcNow;
-            var matchingTenantRoles = admin
+            var matchingTenantRoles = user
                 .UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
@@ -204,7 +204,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
             if (matchingTenantRoles.Count > 0)
             {
                 var scopedPermissions = ExtractDirectTenantRolePermissions(
-                    admin,
+                    user,
                     effectiveTenantId.Value,
                     matchingTenantRoles,
                     tokenData
@@ -212,8 +212,8 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 return new TargetContextEvaluation(
                     IsMembershipContext: false,
                     Permissions: scopedPermissions,
-                    IsSuperAdmin: false,
-                    IsSystemProtectedAdmin: false
+                    IsSuperUser: false,
+                    IsSystemProtectedUser: false
                 );
             }
         }
@@ -221,7 +221,7 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         if (_membershipContextResolver is not null)
         {
             var membershipSecurity = await _membershipContextResolver.ResolveAsync(
-                admin.Id,
+                user.Id,
                 effectiveTenantId.Value,
                 ct
             );
@@ -230,30 +230,30 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
                 return new TargetContextEvaluation(
                     IsMembershipContext: true,
                     Permissions: membershipSecurity.Permissions.ToList(),
-                    IsSuperAdmin: false,
-                    IsSystemProtectedAdmin: false
+                    IsSuperUser: false,
+                    IsSystemProtectedUser: false
                 );
             }
 
             return new TargetContextEvaluation(
                 IsMembershipContext: false,
                 Permissions: Array.Empty<string>(),
-                IsSuperAdmin: false,
-                IsSystemProtectedAdmin: false
+                IsSuperUser: false,
+                IsSystemProtectedUser: false
             );
         }
 
         if (_membershipRepository is not null)
         {
-            var memberships = await _membershipRepository.GetActiveForAdminAsync(admin.Id, ct);
+            var memberships = await _membershipRepository.GetActiveForUserAsync(user.Id, ct);
             if (memberships.Any(m => m.MemberTenantId == effectiveTenantId.Value))
             {
                 // Fail-closed when resolver is absent so home-tenant permissions cannot leak.
                 return new TargetContextEvaluation(
                     IsMembershipContext: true,
                     Permissions: Array.Empty<string>(),
-                    IsSuperAdmin: false,
-                    IsSystemProtectedAdmin: false
+                    IsSuperUser: false,
+                    IsSystemProtectedUser: false
                 );
             }
         }
@@ -261,19 +261,19 @@ public sealed partial class GetUserEffectiveLandingQueryHandler
         return new TargetContextEvaluation(
             IsMembershipContext: false,
             Permissions: Array.Empty<string>(),
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: false
+            IsSuperUser: false,
+            IsSystemProtectedUser: false
         );
     }
 
     private static IReadOnlyList<string> ExtractDirectTenantRolePermissions(
-        DomainUser admin,
+        DomainUser user,
         Guid effectiveTenantId,
         List<Identity.Domain.Entities.UserRole> matchingTenantRoles,
         TokenGenerationModel tokenData
     )
     {
-        var hasForeignRolePermissions = admin.UserRoles.Any(ar =>
+        var hasForeignRolePermissions = user.UserRoles.Any(ar =>
             ar.TenantId.HasValue
             && ar.TenantId.Value != effectiveTenantId
             && ar.Role?.RolePermissions is { Count: > 0 }

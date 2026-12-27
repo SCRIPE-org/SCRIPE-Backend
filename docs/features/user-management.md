@@ -1,4 +1,4 @@
-# Admin Management
+# User Management
 
 > Full CRUD, bulk operations, role assignment, impersonation, transfer, and protection.
 
@@ -6,7 +6,7 @@
 
 ## Overview
 
-Admin management provides complete lifecycle control for admin users — creating, updating, deactivating, and soft-deleting admins. It includes role assignment, bulk operations (activate/deactivate/delete), impersonation for support, inter-tenant transfers, and a protection flag system that prevents accidental deletion of key accounts.
+User management controls the operational User lifecycle — creating, updating, deactivating, and soft-deleting users. It includes role assignment, bulk operations (activate/deactivate/delete), impersonation for support, inter-tenant transfers, and a protection flag system that prevents accidental deletion of key accounts.
 
 ---
 
@@ -14,35 +14,39 @@ Admin management provides complete lifecycle control for admin users — creatin
 
 ```mermaid
 flowchart TB
-    subgraph "AdminsController"
+    subgraph "UsersController"
         CRUD[CRUD Operations]
         BULK[Bulk Operations]
         ROLES[Role Assignment]
-        SPECIAL[Impersonate/Transfer]
+        SPECIAL[Transfer]
+    end
+    subgraph "UserAuthController"
+        Support[Impersonate]
     end
     
     subgraph "Command Handlers"
-        Create[CreateAdminCommandHandler]
-        Update[UpdateAdminCommandHandler]
-        Delete[DeleteAdminCommandHandler]
-        BulkStatus[BulkUpdateStatusHandler]
-        BulkDelete[BulkDeleteHandler]
-        AssignRole[AssignRoleHandler]
-        SyncRoles[SyncRolesHandler]
-        Impersonate[ImpersonateHandler]
-        Transfer[TransferHandler]
+        Create[CreateUserCommandHandler]
+        Update[UpdateUserCommandHandler]
+        Delete[DeleteUserCommandHandler]
+        BulkStatus[BulkUpdateUsersStatusCommandHandler]
+        BulkDelete[BulkDeleteUsersCommandHandler]
+        AssignRole[AssignRoleToUserCommandHandler]
+        SyncRoles[SyncUserRolesCommandHandler]
+        Impersonate[ImpersonateUserCommandHandler]
+        Transfer[TransferUserCommandHandler]
     end
     
     subgraph "Query Handlers"
-        GetAll[GetAdminsQueryHandler]
-        GetById[GetAdminByIdHandler]
-        GetRoles[GetAdminRolesHandler]
+        GetAll[GetUsersQueryHandler]
+        GetById[GetUserByIdQueryHandler]
+        GetRoles[GetUserRolesQueryHandler]
     end
     
     CRUD --> Create & Update & Delete
     BULK --> BulkStatus & BulkDelete
     ROLES --> AssignRole & SyncRoles
-    SPECIAL --> Impersonate & Transfer
+    SPECIAL --> Transfer
+    Support --> Impersonate
 ```
 
 ---
@@ -51,117 +55,81 @@ flowchart TB
 
 | Method | Route | Permission | Description |
 |--------|-------|------------|-------------|
-| `GET` | `/api/admins` | `admins.view` | List admins (paginated, filtered) |
-| `GET` | `/api/admins/tenant/{id}` | `admins.view` | Admins by tenant ID |
-| `GET` | `/api/admins/my-tenant` | `admins.view` | Admins in my tenant |
-| `GET` | `/api/admins/{id}` | `admins.view` | Get admin by ID |
-| `GET` | `/api/admins/{id}/roles` | `admins.view` | Get admin's roles |
-| `POST` | `/api/admins` | `admins.create` | Create admin (explicit tenant) |
-| `POST` | `/api/admins/my-tenant` | `admins.create` | Create admin in my tenant |
-| `PUT` | `/api/admins/{id}` | `admins.update` | Update admin |
-| `DELETE` | `/api/admins/{id}` | `admins.delete` | Soft-delete admin |
-| `POST` | `/api/admins/{id}/activate` | `admins.update` | Toggle active status |
-| `POST` | `/api/admins/change-password` | — | Change own password |
-| `POST` | `/api/admins/{id}/reset-password` | `admins.update` | Reset admin's password (super admin) |
-| `POST` | `/api/admins/{id}/roles` | `admins.assign_role` | Assign role |
-| `DELETE` | `/api/admins/{id}/roles/{roleId}` | `admins.remove_role` | Remove role |
-| `PUT` | `/api/admins/{id}/roles/sync` | `admins.assign_role` | Sync all roles (replace) |
-| `POST` | `/api/admins/bulk/activate` | `admins.update` | Bulk activate selected |
-| `POST` | `/api/admins/bulk/deactivate` | `admins.update` | Bulk deactivate selected |
-| `POST` | `/api/admins/bulk/delete` | `admins.delete` | Bulk soft-delete selected |
-| `POST` | `/api/admins/{id}/impersonate` | `admins.impersonate` | Impersonate admin |
-| `POST` | `/api/admins/{id}/transfer` | `admins.transfer` | Transfer to another tenant |
-| `POST` | `/api/admins/transfer-protection` | `admins.update` | Transfer protection flag |
+| `GET` | `/api/v1/users` | `users.view` | List users (paginated, filtered) |
+| `GET` | `/api/v1/users/byTenantId/{tenantId}` | `users.view` | Users by tenant ID |
+| `GET` | `/api/v1/users/current-tenant` | `users.view` | Users in my tenant |
+| `GET` | `/api/v1/users/{id}` | `users.view` | Get user by ID |
+| `GET` | `/api/v1/users/{id}/roles` | `users.view` | Get user's roles |
+| `POST` | `/api/v1/users` | `users.create` | Create user (explicit tenant) |
+| `POST` | `/api/v1/users/current-tenant` | `users.create` | Create user in my tenant |
+| `PUT` | `/api/v1/users/{id}` | `users.update` | Update user |
+| `DELETE` | `/api/v1/users/{id}` | `users.delete` | Soft-delete user |
+| `PATCH` | `/api/v1/users/{id}/active` | `users.update` | Toggle active status |
+| `POST` | `/api/v1/users/{id}/change-password` | — | Change own password |
+| `POST` | `/api/v1/users/{id}/reset-password` | `users.reset_password` | Reset a User’s password |
+| `POST` | `/api/v1/users/{id}/roles` | `users.assign_roles` | Assign role |
+| `DELETE` | `/api/v1/users/{id}/roles/{roleId}` | `users.assign_roles` | Remove role |
+| `POST` | `/api/v1/users/{id}/roles/sync` | `users.assign_roles` | Sync all roles (replace) |
+| `POST` | `/api/v1/users/bulk/activate` | `users.update` | Bulk activate selected |
+| `POST` | `/api/v1/users/bulk/deactivate` | `users.update` | Bulk deactivate selected |
+| `POST` | `/api/v1/users/bulk/delete` | `users.delete` | Bulk soft-delete selected |
+| `POST` | `/api/v1/auth/user/impersonate/{id}` | `users.impersonate` + Sudo | Impersonate user |
+| `POST` | `/api/v1/users/{id}/transfer` | `users.transfer` | Transfer to another tenant |
+| `POST` | `/api/v1/users/transfer-protection` | `users.update` | Transfer protection flag |
 
 ---
 
 ## Backend Implementation
 
-### Create Admin
+### Create User
 
 1. Validate input (username uniqueness, email format)
 2. Hash password via `IPasswordHasher`
-3. Set tenant ID (from JWT for "my-tenant" or from request for explicit)
-4. Create `Admin` entity with default values
+3. Set tenant ID (from JWT for "current-tenant" or from request for explicit)
+4. Create `User` entity with default values
 5. Persist + audit log
 
 ### Role Assignment Patterns
 
-**Assign Role**: Add a single `AdminRole` junction record  
-**Remove Role**: Remove the `AdminRole` junction record  
-**Sync Roles (Nuke & Pave)**: Remove ALL existing roles, add the provided list — prevents manual one-by-one management
+- Assign a role by adding a `UserRole` record.
+- Remove a role by deleting its `UserRole` record.
+- Sync roles to replace the User’s assignments with the supplied set.
 
 ### Bulk Operations
 
-Three variants for each operation:
+Bulk actions support two selection modes.
 1. **Selected**: Operates on a list of encrypted IDs
 2. **All Matching**: Operates on all records matching current filters (for "select all" across pages)
-3. Protected admins are always excluded from bulk operations
+
+Protected users are excluded from bulk operations.
 
 ### Impersonation
 
-1. Verify the requesting admin has `admins.impersonate` permission
-2. Generate a new JWT for the target admin (with their identity + permissions)
-3. The original admin's session remains valid — they can "return" to their own session
+1. Require `users.impersonate` and Sudo elevation.
+2. Issue an operational token for the target User with the acting User’s ID in `imp`.
+3. Call `POST /api/v1/auth/user/stop-impersonation` to request restoration of the original session, subject to revocation checks.
 
 ### Transfer
 
-1. Verify the target tenant exists and the requesting admin has access
-2. Update admin's `TenantId` to the new tenant
+1. Verify the target tenant exists and the requesting user has access
+2. Update user's `TenantId` to the new tenant
 3. Remove all existing roles (they belong to the old tenant)
-4. The admin will need new roles assigned in the new tenant
+4. The user will need new roles assigned in the new tenant
 
 ### Protection Flag
 
-Certain admins (e.g., the initial super admin) can be "protected" — they cannot be:
-- Deleted
-- Deactivated
-- Bulk-operated on
+Protected Users cannot be deleted, deactivated or included in bulk operations.
 
-Protection can be transferred from one admin to another within the same tenant.
+Protection can be transferred from one user to another within the same tenant.
 
 ---
 
 ## Frontend Integration
 
-### Module Structure
-
-```
-modules/system/admin/
-├── src/
-│   ├── domain/entities/        # Admin entity (Zod schema)
-│   ├── data/repositories/      # AdminRepository
-│   └── presentation/
-│       ├── viewmodels/
-│       │   ├── useAdminManagementViewModel.ts  # Orchestrator
-│       │   ├── useStatisticsViewModel.ts       # Stats cards
-│       │   └── useFilterViewModel.ts           # Filters
-│       ├── views/
-│       │   └── AdminManagementView.tsx         # Pure UI
-│       └── components/
-│           ├── StatisticsSection.tsx
-│           └── FilterSection.tsx
-```
-
-### CRUD View Pattern
-
-```typescript
-export function AdminManagementView() {
-    const vm = useAdminManagementViewModel();
-    return (
-        <div>
-            <StatisticsSection {...vm.statistics} />
-            <FilterSection {...vm.filters} />
-            <GenericCrudView crud={vm.table} columns={vm.columns} />
-        </div>
-    );
-}
-```
-
----
+The `src/modules/user/identity/users` frontend module serves the operational `/users` page and uses the `users.*` permissions. The `/customer-accounts` page uses `customer-accounts.*` and manages customer-facing accounts separately.
 
 ## Related Features
 
-- [Role Management](role-management.md) — Roles assigned to admins
-- [Permission System](permission-system.md) — Permissions checked for admin operations
-- [Tenant Management](tenant-management.md) — Admins belong to tenants
+- [Role Management](role-management.md) — Roles assigned to users
+- [Permission System](permission-system.md) — Permissions checked for user operations
+- [Tenant Management](tenant-management.md) — Users belong to tenants

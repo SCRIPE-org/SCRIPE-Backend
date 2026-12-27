@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Oracle PL/SQL trigger provisioning for guardian protection on roles, administrator assignments,
+/// Oracle PL/SQL trigger provisioning for guardian protection on roles, operator assignments,
 /// and internal workspaces.
 /// </summary>
 public static partial class GuardianTriggerSeeder
@@ -54,15 +54,15 @@ public static partial class GuardianTriggerSeeder
         return
         [
             $@"
-CREATE OR REPLACE TRIGGER {prefix}""TR_GUARDIAN_ADMIN_DELETE""
+CREATE OR REPLACE TRIGGER {prefix}""TR_GUARDIAN_USER_DELETE""
 BEFORE DELETE ON {prefix}""USERS""
 FOR EACH ROW
 BEGIN
     IF :OLD.""IS_PROTECTED"" = 1 THEN
-        RAISE_APPLICATION_ERROR(-20001, 'GUARDIAN_ERROR: Cannot delete protected super admin');
+        RAISE_APPLICATION_ERROR(-20001, 'GUARDIAN_ERROR: Cannot delete protected super user');
     END IF;
-    IF :OLD.""IS_LAST_SUPER_ADMIN_IN_TENANT"" = 1 THEN
-        RAISE_APPLICATION_ERROR(-20002, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant');
+    IF :OLD.""IS_LAST_SUPER_USER_IN_TENANT"" = 1 THEN
+        RAISE_APPLICATION_ERROR(-20002, 'GUARDIAN_ERROR: Cannot delete the last super user in tenant');
     END IF;
 END;",
             $@"
@@ -73,8 +73,8 @@ BEGIN
     IF :OLD.""IS_DELETABLE"" = 0 THEN
         RAISE_APPLICATION_ERROR(-20003, 'GUARDIAN_ERROR: This role is marked as non-deletable');
     END IF;
-    IF :OLD.""IS_TENANT_SUPER_ADMIN"" = 1 THEN
-        RAISE_APPLICATION_ERROR(-20004, 'GUARDIAN_ERROR: Cannot delete tenant super admin role');
+    IF :OLD.""IS_TENANT_SUPER_USER"" = 1 THEN
+        RAISE_APPLICATION_ERROR(-20004, 'GUARDIAN_ERROR: Cannot delete tenant super user role');
     END IF;
     IF :OLD.""IS_DEFAULT_ROLE"" = 1 THEN
         RAISE_APPLICATION_ERROR(-20005, 'GUARDIAN_ERROR: Cannot delete default role');

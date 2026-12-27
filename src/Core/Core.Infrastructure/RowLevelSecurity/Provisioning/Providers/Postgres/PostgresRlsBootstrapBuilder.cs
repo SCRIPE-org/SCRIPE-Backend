@@ -36,7 +36,7 @@ internal static class PostgresRlsBootstrapBuilder
             new(
                 Category: "Bootstrap",
                 TargetObject: "core.rls_home_tenant_id()",
-                Description: "Create search_path-hardened helper returning sovereign admin home tenant UUID",
+                Description: "Create search_path-hardened helper returning sovereign user home tenant UUID",
                 Sql: """
                 CREATE OR REPLACE FUNCTION "core".rls_home_tenant_id()
                 RETURNS pg_catalog.uuid

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Initiates an administrator password reset via 6-digit OTP or single-use magic-link reset token.
+/// Initiates an operator password reset via 6-digit OTP or single-use magic-link reset token.
 /// Persists multi-workspace / tenant-scoped recovery grants in <see cref="PasswordResetToken"/> without
 /// creating phantom OTP rows or revealing account existence / rate-limit state in HTTP status codes.
 /// </summary>
@@ -24,7 +24,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
 
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly ITenantUrlResolver _tenantUrlResolver;
     private readonly ISecurityPolicyService _securityPolicyService;
@@ -34,12 +34,12 @@ public sealed partial class UserRequestPasswordResetCommandHandler
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminRequestPasswordResetCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="UserRequestPasswordResetCommandHandler"/> class.
     /// </summary>
     public UserRequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IPasswordResetTokenRepository passwordResetTokenRepository,
         ITenantUrlResolver tenantUrlResolver,
         ISecurityPolicyService securityPolicyService,
@@ -51,7 +51,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
     {
         _otpService = otpService;
         _emailSender = emailSender;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passwordResetTokenRepository = passwordResetTokenRepository;
         _tenantUrlResolver = tenantUrlResolver;
         _securityPolicyService = securityPolicyService;
@@ -62,7 +62,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
     }
 
     /// <summary>
-    /// Handles <see cref="AdminRequestPasswordResetCommand"/> with uniform anti-enumeration semantics.
+    /// Handles <see cref="UserRequestPasswordResetCommand"/> with uniform anti-enumeration semantics.
     /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         UserRequestPasswordResetCommand request,
@@ -81,9 +81,9 @@ public sealed partial class UserRequestPasswordResetCommandHandler
             }
         }
 
-        var candidates = await _adminRepository.FindByEmailAcrossTenantsAsync(normalizedEmail, ct);
-        var eligibleAdmins = candidates
-            .Where(PasswordRecoveryHelpers.IsEligibleAdmin)
+        var candidates = await _userRepository.FindByEmailAcrossTenantsAsync(normalizedEmail, ct);
+        var eligibleUsers = candidates
+            .Where(PasswordRecoveryHelpers.IsEligibleUser)
             .Where(a =>
                 !scopedTenantId.HasValue
                 || (
@@ -94,14 +94,14 @@ public sealed partial class UserRequestPasswordResetCommandHandler
             )
             .ToList();
 
-        if (eligibleAdmins.Count == 0)
+        if (eligibleUsers.Count == 0)
         {
             return UniformAcceptedResponse;
         }
 
         // PWD-03: Exclude workspaces that enforce SsoOnly so local password recovery cannot bypass SSO.
-        var hybridEligibleAdmins = new List<Domain.Entities.User>(eligibleAdmins.Count);
-        foreach (var candidate in eligibleAdmins)
+        var hybridEligibleUsers = new List<Domain.Entities.User>(eligibleUsers.Count);
+        foreach (var candidate in eligibleUsers)
         {
             if (
                 !await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
@@ -113,20 +113,20 @@ public sealed partial class UserRequestPasswordResetCommandHandler
                 )
             )
             {
-                hybridEligibleAdmins.Add(candidate);
+                hybridEligibleUsers.Add(candidate);
             }
         }
-        eligibleAdmins = hybridEligibleAdmins;
-        if (eligibleAdmins.Count == 0)
+        eligibleUsers = hybridEligibleUsers;
+        if (eligibleUsers.Count == 0)
         {
             return UniformAcceptedResponse;
         }
 
-        var primaryAdmin = eligibleAdmins[0];
+        var primaryUser = eligibleUsers[0];
         var tokenScopeTenantId =
             scopedTenantId.HasValue && scopedTenantId.Value != Guid.Empty
                 ? scopedTenantId
-                : (eligibleAdmins.Count == 1 ? primaryAdmin.TenantId : null);
+                : (eligibleUsers.Count == 1 ? primaryUser.TenantId : null);
 
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(tokenScopeTenantId, ct);
         var verification = policy.Verification;
@@ -180,7 +180,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
         );
 
         var allowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds(
-            eligibleAdmins.Select(a => a.TenantId)
+            eligibleUsers.Select(a => a.TenantId)
         );
         var method = request.Method?.Trim().ToLowerInvariant() ?? "otp";
 
@@ -201,7 +201,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
             await _passwordResetTokenRepository.AddAsync(resetToken, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var baseResetUrl = await ResolveResetBaseUrlAsync(eligibleAdmins, scopedTenantId, ct);
+            var baseResetUrl = await ResolveResetBaseUrlAsync(eligibleUsers, scopedTenantId, ct);
             var resetLink =
                 $"{baseResetUrl}#token={rawToken}&email={Uri.EscapeDataString(normalizedEmail)}";
 
@@ -212,7 +212,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
                 {
                     { "ResetLink", resetLink },
                     { "ResetUrl", resetLink },
-                    { "UserName", primaryAdmin.FirstName ?? primaryAdmin.Username },
+                    { "UserName", primaryUser.FirstName ?? primaryUser.Username },
                     { "ExpiresInMinutes", ttlMinutes.ToString() },
                 },
                 "magic-link",
@@ -223,7 +223,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
         {
             var issued = await _otpService.GenerateOtpWithMetadataAsync(
                 null,
-                primaryAdmin.Id,
+                primaryUser.Id,
                 normalizedEmail,
                 null,
                 OtpPurpose.PasswordReset,
@@ -252,7 +252,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
                 new Dictionary<string, string>
                 {
                     { "Code", issued.Code },
-                    { "UserName", primaryAdmin.FirstName ?? primaryAdmin.Username },
+                    { "UserName", primaryUser.FirstName ?? primaryUser.Username },
                     { "ExpiresInMinutes", ttlMinutes.ToString() },
                 },
                 "OTP",

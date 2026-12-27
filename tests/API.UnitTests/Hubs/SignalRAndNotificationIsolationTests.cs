@@ -84,7 +84,7 @@ public sealed class SignalRAndNotificationIsolationTests
                     [
                         new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                         new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                        new Claim("admin", "true"),
+                        new Claim("operational_user", "true"),
                         new Claim("tenantId", tenantId.ToString()),
                     ],
                     "Bearer"
@@ -145,7 +145,7 @@ public sealed class SignalRAndNotificationIsolationTests
                     [
                         new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                         new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                        new Claim("admin", "true"),
+                        new Claim("operational_user", "true"),
                         new Claim("tenantId", tenantB.ToString()),
                     ],
                     "Bearer"
@@ -270,22 +270,22 @@ public sealed class SignalRAndNotificationIsolationTests
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                 new Claim(ClaimTypes.Name, "fixture"),
                 new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
                 new Claim("auth_method", "pat"),
                 new Claim("pat_id", Guid.NewGuid().ToString()),
                 new Claim("tenantId", tenantId.ToString()),
             },
-            // API keys pass the general AdminOnly policy but must not get personal stream access.
+            // API keys pass the general OperationalUserOnly policy but must not get personal stream access.
             new[]
             {
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
                 new Claim("auth_method", "api_key"),
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                 new Claim("tenantId", tenantId.ToString()),
             },
             new[]
             {
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             },
             new[] { new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User) },
@@ -293,20 +293,20 @@ public sealed class SignalRAndNotificationIsolationTests
             {
                 new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
                 new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.CustomerAccount),
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             },
             new[]
             {
                 new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                new Claim("admin", "true"),
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
+                new Claim("operational_user", "true"),
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             },
             new[]
             {
                 new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
                 new Claim("tenantId", tenantId.ToString()),
             },
         };
@@ -362,7 +362,7 @@ public sealed class SignalRAndNotificationIsolationTests
         Guid userId,
         Guid tenantId,
         string principalType,
-        string adminFlag
+        string userFlag
     ) =>
         CreateNotificationContext(
             connectionId,
@@ -372,7 +372,7 @@ public sealed class SignalRAndNotificationIsolationTests
                     {
                         new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                         new Claim(AccountPrincipalTypes.ClaimName, principalType),
-                        new Claim("admin", adminFlag),
+                        new Claim("operational_user", userFlag),
                         new Claim("tenantId", tenantId.ToString()),
                     },
                     "Bearer"
@@ -396,7 +396,7 @@ public sealed class SignalRAndNotificationIsolationTests
     public async Task NotificationService_SendAndUnreadCount_UsesTenantIsolatedGroupAndIdentityResolutionRlsScope()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
 
         var services = new ServiceCollection();
@@ -418,7 +418,7 @@ public sealed class SignalRAndNotificationIsolationTests
             db.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "notif.operator",
                     Email = "notif@scripe.test",
@@ -430,7 +430,7 @@ public sealed class SignalRAndNotificationIsolationTests
 
         var groupClient = Substitute.For<INotificationHubClient>();
         var hubClients = Substitute.For<IHubClients<INotificationHubClient>>();
-        var expectedGroup = HubGroupNames.ForNotificationUser(tenantId, adminId);
+        var expectedGroup = HubGroupNames.ForNotificationUser(tenantId, userId);
         hubClients.Group(expectedGroup).Returns(groupClient);
         var hubContext = Substitute.For<IHubContext<NotificationHub, INotificationHubClient>>();
         hubContext.Clients.Returns(hubClients);
@@ -450,7 +450,7 @@ public sealed class SignalRAndNotificationIsolationTests
             "Scoped alert",
             NotificationType.Info,
             NotificationTarget.User,
-            userId: adminId,
+            userId: userId,
             tenantId: tenantId
         );
 
@@ -458,7 +458,7 @@ public sealed class SignalRAndNotificationIsolationTests
         await groupClient.Received(1).ReceiveNotification(Arg.Any<NotificationPushDto>());
         await groupClient.Received(1).UnreadCountUpdated(1);
 
-        var unread = await service.GetUnreadCountAsync(adminId, tenantId, CancellationToken.None);
+        var unread = await service.GetUnreadCountAsync(userId, tenantId, CancellationToken.None);
         unread.Should().Be(1);
         rlsScope
             .Received(1)
@@ -469,7 +469,7 @@ public sealed class SignalRAndNotificationIsolationTests
     public async Task AuditHub_JoinTenantGroup_DecryptsEncryptedTenantIdAndRejectsRawGuidWhenEncryptionPresent()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var encryptedId = "enc-tenant-audit-1";
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -483,8 +483,8 @@ public sealed class SignalRAndNotificationIsolationTests
         features.Set<IHttpContextFeature>(new TestHttpContextFeature(httpContext));
 
         var user = Substitute.For<ICurrentUser>();
-        user.Id.Returns(adminId);
-        user.IsAdmin.Returns(true);
+        user.Id.Returns(userId);
+        user.IsOperationalUser.Returns(true);
         user.HasPermission("audit.view").Returns(true);
         user.CanAccessTenant(tenantId).Returns(true);
 

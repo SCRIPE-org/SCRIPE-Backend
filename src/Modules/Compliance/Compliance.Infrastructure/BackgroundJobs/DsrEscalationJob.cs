@@ -72,7 +72,7 @@ public class DsrEscalationJob(
                 await RecordEscalationAsync(
                     dsr,
                     "75%",
-                    $"WARNING: DSR {dsr.Id} has consumed 75% of its SLA deadline ({dsr.Deadline:u}). Escalating to assigned admin.",
+                    $"WARNING: DSR {dsr.Id} has consumed 75% of its SLA deadline ({dsr.Deadline:u}). Escalating to assigned user.",
                     ct
                 );
                 escalated++;

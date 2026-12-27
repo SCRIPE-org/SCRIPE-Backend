@@ -15,8 +15,8 @@ public class TrialSnapshot : AuditableEntity<Guid>
     /// <summary>The tenant this snapshot is for.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>Number of admins at trial start.</summary>
-    public int AdminCount { get; set; }
+    /// <summary>Number of users at trial start.</summary>
+    public int UserCount { get; set; }
 
     /// <summary>Number of roles at trial start.</summary>
     public int RoleCount { get; set; }

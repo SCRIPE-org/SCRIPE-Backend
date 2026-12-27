@@ -76,7 +76,7 @@ public sealed partial class AddTenantDomainCommandHandler
         var tenantId = tenantIdDecrypted.Value;
 
         // Tenant has no TenantId property, so it is never filtered by the ambient tenant
-        // filter regardless of the fetch below — without this explicit check, any admin
+        // filter regardless of the fetch below — without this explicit check, any user
         // holding the ordinary tenants.update permission could add a custom domain to ANY
         // OTHER tenant by changing the route id. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-11.
@@ -85,7 +85,7 @@ public sealed partial class AddTenantDomainCommandHandler
             if (tenantId != _currentUser.TenantId)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

@@ -9,16 +9,16 @@ namespace CRM.Application.Mapping;
 public class CrmAccountDtoProjection
 {
     public string Id { get; set; } = string.Empty;
-    public string PartyId { get; set; } = string.Empty;
+    public string CanonicalContactId { get; set; } = string.Empty;
 
     [AstraValueConverter(
         typeof(CrmAccountDtoMapper),
-        nameof(CrmAccountDtoMapper.IdentityPartyTypeSnapshot)
+        nameof(CrmAccountDtoMapper.IdentityContactTypeSnapshot)
     )]
-    public PartyTypeSnapshot PartyTypeSnapshot { get; set; }
+    public ContactTypeSnapshot ContactTypeSnapshot { get; set; }
 
-    public string PartyLegalNameEn { get; set; } = string.Empty;
-    public string? PartyLegalNameAr { get; set; }
+    public string ContactLegalNameEn { get; set; } = string.Empty;
+    public string? ContactLegalNameAr { get; set; }
     public string? CommercialTierCode { get; set; }
     public string? PreferredCurrencyCode { get; set; }
     public string? OwnerUserId { get; set; }

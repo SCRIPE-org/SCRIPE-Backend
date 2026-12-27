@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Filtered streaming query support for <see cref="AdminRepository"/>.
+/// Filtered streaming query support for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
@@ -13,7 +13,7 @@ public partial class UserRepository
     public async IAsyncEnumerable<global::Identity.Domain.Entities.User> StreamFilteredAsync(
         Guid? tenantId,
         bool? isActive,
-        bool? isSuperAdmin,
+        bool? isSuperUser,
         string? search,
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
@@ -22,7 +22,7 @@ public partial class UserRepository
             .Where(a => !a.IsDeleted)
             .Where(a => tenantId == null || a.TenantId == tenantId)
             .Where(a => isActive == null || a.IsActive == isActive)
-            .Where(a => isSuperAdmin == null || a.IsSuperAdmin == isSuperAdmin);
+            .Where(a => isSuperUser == null || a.IsSuperUser == isSuperUser);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -36,13 +36,13 @@ public partial class UserRepository
         }
 
         await foreach (
-            var admin in query
+            var user in query
                 .OrderBy(a => a.Username)
                 .AsAsyncEnumerable()
                 .WithCancellation(cancellationToken)
         )
         {
-            yield return admin;
+            yield return user;
         }
     }
 }

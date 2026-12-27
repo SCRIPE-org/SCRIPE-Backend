@@ -25,7 +25,7 @@ public sealed partial class RefreshTokenCommandHandler
                 {
                     if (token.UserId.HasValue)
                     {
-                        await _refreshTokenRepository.RevokeAllForAdminAsync(
+                        await _refreshTokenRepository.RevokeAllForUserAsync(
                             token.UserId.Value,
                             "Refresh token reuse detected",
                             transactionCt
@@ -56,8 +56,8 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.UserId.HasValue)
         {
-            _permissionCache.InvalidateAdmin(token.UserId.Value);
-            _auditHubSubscriptions?.RequestAdminRevocation(token.UserId.Value);
+            _permissionCache.InvalidateUser(token.UserId.Value);
+            _auditHubSubscriptions?.RequestUserRevocation(token.UserId.Value);
             if (_sudoService is not null)
                 await _sudoService.LockAsync(token.UserId.Value, ct);
         }

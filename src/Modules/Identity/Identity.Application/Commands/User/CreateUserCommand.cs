@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command to provision a new administrator using mandatory email invitation onboarding.
+/// Command to provision a new operator using mandatory email invitation onboarding.
 /// No caller-supplied password is accepted; the invitee sets their own credentials on activation.
 /// </summary>
 public sealed record CreateUserCommand(
@@ -25,8 +25,8 @@ public sealed record CreateUserCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator is created.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "UserGroup:"];
+    /// <summary>Gets the cache key prefixes invalidated when an operator is created.</summary>
+    public string[] CachePrefixesToInvalidate => ["User:", "UserGroup:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.Users.Enabled";

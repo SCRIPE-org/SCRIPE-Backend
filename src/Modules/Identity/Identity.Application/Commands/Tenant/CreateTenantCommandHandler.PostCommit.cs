@@ -13,8 +13,8 @@ public sealed partial class CreateTenantCommandHandler
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
         Guid? resolvedParentId,
-        Identity.Domain.Entities.User superAdminUser,
-        string adminUsername,
+        Identity.Domain.Entities.User superUser,
+        string operationalUsername,
         string rawToken,
         CancellationToken ct
     )
@@ -26,10 +26,10 @@ public sealed partial class CreateTenantCommandHandler
 
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "user", ct);
         await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct);
-        await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // SuperAdmin + Default roles.
+        await _quotaService.OnResourceCreatedAsync(tenant.Id, "role", ct); // SuperUser + Default roles.
 
         await TryProvisionTenantKeyAsync(tenant, ct);
-        await TrySaveAdminCustomFieldsAsync(request, tenant, superAdminUser, ct);
+        await TrySaveUserCustomFieldsAsync(request, tenant, superUser, ct);
 
         var encryptedTenantId = _idEncryption.Encrypt(tenant.Id);
         var subscriptionResult = await TryAssignEditionAsync(request, encryptedTenantId, ct);
@@ -46,14 +46,14 @@ public sealed partial class CreateTenantCommandHandler
             ct
         );
 
-        await TryQueueAccountSetupEmailAsync(request, tenant, adminUsername, accountSetupUrl, ct);
-        await TryLogCreationAuditAsync(tenant, adminUsername, ct);
+        await TryQueueAccountSetupEmailAsync(request, tenant, operationalUsername, accountSetupUrl, ct);
+        await TryLogCreationAuditAsync(tenant, operationalUsername, ct);
 
         return new CreateTenantResult(
             TenantId: encryptedTenantId,
-            UserId: _idEncryption.Encrypt(superAdminUser.Id),
-            AdminUsername: adminUsername,
-            AdminEmail: request.AdminEmail.Trim().ToLowerInvariant(),
+            UserId: _idEncryption.Encrypt(superUser.Id),
+            OperationalUsername: operationalUsername,
+            UserEmail: request.UserEmail.Trim().ToLowerInvariant(),
             AccountSetupUrl: accountSetupUrl,
             SubscriptionId: subscriptionResult.Value,
             EditionAssignmentError: null
@@ -96,14 +96,14 @@ public sealed partial class CreateTenantCommandHandler
         }
     }
 
-    private async Task TrySaveAdminCustomFieldsAsync(
+    private async Task TrySaveUserCustomFieldsAsync(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
-        Identity.Domain.Entities.User superAdminUser,
+        Identity.Domain.Entities.User superUser,
         CancellationToken ct
     )
     {
-        if (_customFieldService == null || request.AdminCustomFieldValues is not { Count: > 0 })
+        if (_customFieldService == null || request.UserCustomFieldValues is not { Count: > 0 })
         {
             return;
         }
@@ -112,16 +112,16 @@ public sealed partial class CreateTenantCommandHandler
         {
             var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
                 "identity.user",
-                superAdminUser.Id,
+                superUser.Id,
                 tenant.Id,
-                request.AdminCustomFieldValues,
+                request.UserCustomFieldValues,
                 ct
             );
             if (cfResult.IsFailure)
             {
                 _logger.LogWarning(
-                    "Failed to save administrator custom fields during tenant creation for admin {AdminId}: {Error}",
-                    superAdminUser.Id,
+                    "Failed to save operator custom fields during tenant creation for user {UserId}: {Error}",
+                    superUser.Id,
                     cfResult.Error.Message
                 );
             }
@@ -130,8 +130,8 @@ public sealed partial class CreateTenantCommandHandler
         {
             _logger.LogError(
                 cfEx,
-                "Unexpected error saving administrator custom fields during tenant creation for admin {AdminId}",
-                superAdminUser.Id
+                "Unexpected error saving operator custom fields during tenant creation for user {UserId}",
+                superUser.Id
             );
         }
     }
@@ -187,7 +187,7 @@ public sealed partial class CreateTenantCommandHandler
     private async Task TryQueueAccountSetupEmailAsync(
         CreateTenantCommand request,
         Identity.Domain.Entities.Tenant tenant,
-        string adminUsername,
+        string operationalUsername,
         string accountSetupUrl,
         CancellationToken ct
     )
@@ -196,14 +196,14 @@ public sealed partial class CreateTenantCommandHandler
         {
             await _emailQueue.QueueEmailAsync(
                 new EmailMessage(
-                    To: request.AdminEmail.Trim().ToLowerInvariant(),
-                    Subject: "Set up your SCRIPE admin account",
+                    To: request.UserEmail.Trim().ToLowerInvariant(),
+                    Subject: "Set up your SCRIPE user account",
                     Body: string.Empty,
                     TemplateName: "AccountSetup",
                     TemplateData: new Dictionary<string, string>
                     {
                         { "TenantName", tenant.Name },
-                        { "Username", adminUsername },
+                        { "Username", operationalUsername },
                         { "SetupUrl", accountSetupUrl },
                         { "ExpiryHours", "24" },
                     },
@@ -218,7 +218,7 @@ public sealed partial class CreateTenantCommandHandler
         {
             _logger.LogError(
                 emailEx,
-                "Failed to queue account setup email for tenant {TenantId}. Admin can trigger a resend from the tenant details page.",
+                "Failed to queue account setup email for tenant {TenantId}. User can trigger a resend from the tenant details page.",
                 tenant.Id
             );
         }
@@ -226,15 +226,15 @@ public sealed partial class CreateTenantCommandHandler
 
     private async Task TryLogCreationAuditAsync(
         Identity.Domain.Entities.Tenant tenant,
-        string adminUsername,
+        string operationalUsername,
         CancellationToken ct
     )
     {
         try
         {
             await _auditService.LogSecurityEventAsync(
-                "tenant.admin_created",
-                $"Tenant '{tenant.Name}' ({tenant.Code}) created by admin {_currentUser.Id}. AdminUser: {adminUsername}.",
+                "tenant.user_created",
+                $"Tenant '{tenant.Name}' ({tenant.Code}) created by user {_currentUser.Id}. OperationalUser: {operationalUsername}.",
                 ct
             );
         }

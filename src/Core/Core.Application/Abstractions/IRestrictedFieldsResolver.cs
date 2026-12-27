@@ -16,7 +16,7 @@ public interface IRestrictedFieldsResolver
     /// <summary>
     /// Field names restricted for <paramref name="resource"/> for the current caller, matched
     /// case-insensitively downstream by consumers. Empty (never null) when the caller is the
-    /// system-protected admin, or when no restriction is configured for this resource.
+    /// system-protected user, or when no restriction is configured for this resource.
     /// </summary>
     Task<HashSet<string>> GetRestrictedFieldsAsync(string resource, CancellationToken ct = default);
 }

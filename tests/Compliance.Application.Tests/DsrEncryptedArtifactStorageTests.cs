@@ -25,7 +25,7 @@ namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Verifies end-to-end encrypted DSR export artifact storage via <see cref="IArtifactStorageService"/>,
-/// dual authorization (admins with <c>compliance_dsr.view</c> AND verified self-service DSR submitters),
+/// dual authorization (users with <c>compliance_dsr.view</c> AND verified self-service DSR submitters),
 /// legacy <c>ExportDataJson</c> fallback read, and retention TTL cleanup in <see cref="DsrExportCleanupJob"/>.
 /// </summary>
 public sealed class DsrEncryptedArtifactStorageTests
@@ -202,29 +202,29 @@ public sealed class DsrEncryptedArtifactStorageTests
         rawStoredText.Should().NotContain("sensitive.athlete@club.test");
         rawStoredText.Should().NotContain("SECRET-NID-98765");
 
-        // Admin with compliance_dsr.view downloads and decrypts cleanly
-        var adminRepo = Substitute.For<IDataSubjectRequestRepository>();
-        adminRepo.GetByIdAsync(dsrId, Arg.Any<CancellationToken>()).Returns(dsr);
-        var adminUser = Substitute.For<ICurrentUser>();
-        adminUser.IsAuthenticated.Returns(true);
-        adminUser.IsAdmin.Returns(true);
-        adminUser.EffectiveTenantId.Returns(tenantId);
-        adminUser.ClaimTenantId.Returns(tenantId);
-        adminUser.TenantId.Returns(tenantId);
-        adminUser.HasPermission("compliance_dsr.view").Returns(true);
+        // User with compliance_dsr.view downloads and decrypts cleanly
+        var userRepo = Substitute.For<IDataSubjectRequestRepository>();
+        userRepo.GetByIdAsync(dsrId, Arg.Any<CancellationToken>()).Returns(dsr);
+        var operationalUser = Substitute.For<ICurrentUser>();
+        operationalUser.IsAuthenticated.Returns(true);
+        operationalUser.IsOperationalUser.Returns(true);
+        operationalUser.EffectiveTenantId.Returns(tenantId);
+        operationalUser.ClaimTenantId.Returns(tenantId);
+        operationalUser.TenantId.Returns(tenantId);
+        operationalUser.HasPermission("compliance_dsr.view").Returns(true);
 
-        var adminHandler = new GetDsrExportDownloadQueryHandler(
-            adminRepo,
-            adminUser,
+        var userHandler = new GetDsrExportDownloadQueryHandler(
+            userRepo,
+            operationalUser,
             idEncryption: idEncryption,
             artifactStorage: artifactStorage
         );
-        var adminDownload = await adminHandler.Handle(
+        var userDownload = await userHandler.Handle(
             new GetDsrExportDownloadQuery(dsrId, tenantId),
             CancellationToken.None
         );
-        adminDownload.IsSuccess.Should().BeTrue();
-        var decryptedJson = Encoding.UTF8.GetString(adminDownload.Value.Content);
+        userDownload.IsSuccess.Should().BeTrue();
+        var decryptedJson = Encoding.UTF8.GetString(userDownload.Value.Content);
         decryptedJson.Should().Contain("sensitive.athlete@club.test");
         decryptedJson.Should().Contain("SECRET-NID-98765");
     }
@@ -285,7 +285,7 @@ public sealed class DsrEncryptedArtifactStorageTests
         var ownerCaller = Substitute.For<ICurrentUser>();
         ownerCaller.IsAuthenticated.Returns(true);
         ownerCaller.Id.Returns(ownerUserId);
-        ownerCaller.IsAdmin.Returns(false);
+        ownerCaller.IsOperationalUser.Returns(false);
         ownerCaller.EffectiveTenantId.Returns(tenantId);
         ownerCaller.ClaimTenantId.Returns(tenantId);
         ownerCaller.TenantId.Returns(tenantId);
@@ -332,7 +332,7 @@ public sealed class DsrEncryptedArtifactStorageTests
         var otherCaller = Substitute.For<ICurrentUser>();
         otherCaller.IsAuthenticated.Returns(true);
         otherCaller.Id.Returns(attackerUserId);
-        otherCaller.IsAdmin.Returns(false);
+        otherCaller.IsOperationalUser.Returns(false);
         otherCaller.EffectiveTenantId.Returns(tenantId);
         otherCaller.ClaimTenantId.Returns(tenantId);
         otherCaller.TenantId.Returns(tenantId);

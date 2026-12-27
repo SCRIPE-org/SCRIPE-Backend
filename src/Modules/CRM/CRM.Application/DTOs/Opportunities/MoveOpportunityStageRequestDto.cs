@@ -9,7 +9,7 @@ public sealed record MoveOpportunityStageRequestDto(
     string TargetStageKey,
     string? Reason = null,
     string ExpectedRowVersion = "",
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     decimal? EstimatedAmount = null,
     DateTime? TargetCloseDate = null,

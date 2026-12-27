@@ -26,7 +26,7 @@ public sealed partial class AcademyOperationalReportDatasetProvider
             : await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct);
 
         List<ProgramOffering> accessible;
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             accessible = [.. allOfferings];
         }

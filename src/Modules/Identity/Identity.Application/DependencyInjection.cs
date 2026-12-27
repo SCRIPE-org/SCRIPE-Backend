@@ -70,8 +70,8 @@ public static class DependencyInjection
         // DbContext. See IdentityCustomerAccountLookupProvider for why identity.user-group is
         // deliberately NOT handled.
         services.AddScoped<IEntityLookupProvider, IdentityCustomerAccountLookupProvider>();
-        // Provides entity lookup for identity.admin, as a dedicated provider rather than a second key on the
-        // user provider above -- Admin's TenantId is nullable where User's is not, its paged repository call
+        // Provides entity lookup for identity.user, as a dedicated provider rather than a second key on the
+        // user provider above -- User's TenantId is nullable where User's is not, its paged repository call
         // deliberately ignores the ambient tenant filter where the user one does not, and the two
         // projections derive IsActive from different columns. Both are registered against the same
         // service type; EntityLookupRegistry resolves whichever declares the requested key.

@@ -79,9 +79,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("IP_ADDRESS");
 
-                    b.Property<bool>("IsAdmin")
+                    b.Property<bool>("IsOperationalUser")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_ADMIN");
+                        .HasColumnName("IS_OPERATIONAL_USER");
 
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("NUMBER(1)")
@@ -1056,13 +1056,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("DISPLAY_ORDER");
 
-                    b.Property<bool>("EnabledForAdmins")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ENABLED_FOR_ADMINS");
-
                     b.Property<bool>("EnabledForCustomerAccounts")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ENABLED_FOR_CUSTOMER_ACCOUNTS");
+
+                    b.Property<bool>("EnabledForOperationalUsers")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ENABLED_FOR_OPERATIONAL_USERS");
 
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
@@ -1158,9 +1158,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnabledForAdmins");
-
                     b.HasIndex("EnabledForCustomerAccounts");
+
+                    b.HasIndex("EnabledForOperationalUsers");
 
                     b.HasIndex("TenantId");
 
@@ -2414,9 +2414,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_SYSTEM");
 
-                    b.Property<bool>("IsTenantSuperAdmin")
+                    b.Property<bool>("IsTenantSuperUser")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_TENANT_SUPER_ADMIN");
+                        .HasColumnName("IS_TENANT_SUPER_USER");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -3608,10 +3608,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<bool>("AllowAdminThemeOverride")
-                        .HasColumnType("NUMBER(1)")
-                        .HasColumnName("ALLOW_ADMIN_THEME_OVERRIDE");
-
                     b.Property<bool>("AllowOwnerBreakGlassLocalLogin")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("NUMBER(1)")
@@ -3622,10 +3618,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("ALLOW_USER_PREFERENCE_OVERRIDE");
 
-                    b.Property<string>("AllowedAdminSettingsJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("CLOB")
-                        .HasColumnName("ALLOWED_ADMIN_SETTINGS_JSON");
+                    b.Property<bool>("AllowUserThemeOverride")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("ALLOW_USER_THEME_OVERRIDE");
 
                     b.Property<string>("AllowedLayoutsJson")
                         .HasMaxLength(5000)
@@ -3636,6 +3631,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(5000)
                         .HasColumnType("CLOB")
                         .HasColumnName("ALLOWED_USER_PREFERENCE_PATHS_JSON");
+
+                    b.Property<string>("AllowedUserSettingsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("ALLOWED_USER_SETTINGS_JSON");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("NUMBER(1)")
@@ -3778,10 +3778,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("LOGO_URL");
 
-                    b.Property<int>("MaxAdmins")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("MAX_ADMINS");
-
                     b.Property<int>("MaxRoles")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("MAX_ROLES");
@@ -3789,6 +3785,10 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.Property<int>("MaxSubTenants")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("MAX_SUB_TENANTS");
+
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("MAX_USERS");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -3922,11 +3922,6 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(150)")
                         .HasColumnName("ACTIVE_BRANCH_NAME");
 
-                    b.Property<string>("AdminSettingsJson")
-                        .HasMaxLength(10000)
-                        .HasColumnType("CLOB")
-                        .HasColumnName("ADMIN_SETTINGS_JSON");
-
                     b.Property<string>("BackupCodesJson")
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
@@ -3998,9 +3993,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
 
-                    b.Property<bool>("IsLastSuperAdminInTenant")
+                    b.Property<bool>("IsLastSuperUserInTenant")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_LAST_SUPER_ADMIN_IN_TENANT");
+                        .HasColumnName("IS_LAST_SUPER_USER_IN_TENANT");
 
                     b.Property<bool>("IsProcessingRestricted")
                         .HasColumnType("NUMBER(1)")
@@ -4010,9 +4005,9 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_PROTECTED");
 
-                    b.Property<bool>("IsSuperAdmin")
+                    b.Property<bool>("IsSuperUser")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("IS_SUPER_ADMIN");
+                        .HasColumnName("IS_SUPER_USER");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()
@@ -4120,6 +4115,11 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(512)
                         .HasColumnType("VARCHAR2(512)")
                         .HasColumnName("TWO_FACTOR_SECRET");
+
+                    b.Property<string>("UserSettingsJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("USER_SETTINGS_JSON");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -5476,7 +5476,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("NVARCHAR2(20)")
-                        .HasDefaultValue("Admin")
+                        .HasDefaultValue("User")
                         .HasColumnName("TYPE");
 
                     b.HasKey("Id");

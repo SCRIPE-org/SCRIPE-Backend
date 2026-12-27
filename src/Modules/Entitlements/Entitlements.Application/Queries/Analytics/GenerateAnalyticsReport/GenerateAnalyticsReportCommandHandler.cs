@@ -54,7 +54,7 @@ public sealed class GenerateAnalyticsReportCommandHandler
             return Result.Failure<byte[]>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }

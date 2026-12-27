@@ -152,12 +152,12 @@ public sealed class MaterializeReservationReceivableHandlerTests
                     TenantId = tenantId,
                     ReservationId = reservationId,
                     PriceSnapshotId = snapshotId,
-                    PayerPartyId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                     SchedulableResourceId = Guid.NewGuid(),
                     FacilityResourceProfileId = Guid.NewGuid(),
                     InvoiceNumber = "INV-1",
                     CurrencyCode = "USD",
-                    CustomerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
                 }
             );
         var existing = await invoices.GetByReservationIdForTenantAsync(
@@ -171,8 +171,8 @@ public sealed class MaterializeReservationReceivableHandlerTests
             snapshotId,
             existing!.SchedulableResourceId!.Value,
             existing.FacilityResourceProfileId!.Value,
-            existing.CustomerPartyId,
-            existing.PayerPartyId
+            existing.CustomerContactId,
+            existing.PayerContactId
         );
         var handler = new MaterializeReservationReceivableHandler(
             invoices,

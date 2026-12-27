@@ -80,7 +80,7 @@ public sealed class CreateOptionSetVersionCommandHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }
@@ -100,13 +100,13 @@ public sealed class CreateOptionSetVersionCommandHandler
 
         // Max INCLUDING soft-deleted versions: the (OptionSetId, VersionNumber) unique index has no
         // filter, so reissuing a soft-deleted version's number fails at SaveChanges -- and version
-        // numbers are quoted to admins, so two item lists must never answer to the same one.
+        // numbers are quoted to users, so two item lists must never answer to the same one.
         var nextNumber = await _versions.GetMaxVersionNumberAsync(set.Id, ct) + 1;
 
         var version = new OptionSetVersion
         {
             Id = Guid.NewGuid(),
-            // Denormalized from the parent set, never from the caller: a Super Admin creating a
+            // Denormalized from the parent set, never from the caller: a Super User creating a
             // version of a tenant's set must produce that tenant's rows, not platform rows.
             TenantId = set.TenantId,
             OptionSetId = set.Id,

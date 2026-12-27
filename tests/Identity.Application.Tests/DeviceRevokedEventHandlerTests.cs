@@ -21,27 +21,27 @@ public sealed class DeviceRevokedEventHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldMarkTheAdmin_WhenTheDeviceBelongsToAnAdmin()
+    public async Task Handle_ShouldMarkTheUser_WhenTheDeviceBelongsToAnUser()
     {
-        var adminId = Guid.NewGuid();
-        var @event = new DeviceRevokedEvent(Guid.NewGuid(), adminId, null);
+        var userId = Guid.NewGuid();
+        var @event = new DeviceRevokedEvent(Guid.NewGuid(), userId, null);
 
         await _handler.Handle(
             new DomainEventNotification<DeviceRevokedEvent>(@event),
             CancellationToken.None
         );
 
-        await _revocationCache.Received(1).MarkRevokedAsync(adminId);
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(adminId);
+        await _revocationCache.Received(1).MarkRevokedAsync(userId);
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(userId);
     }
 
     [Fact]
-    public async Task Handle_ShouldRevokeAdminAuditSubscriptions_WhenAccountCutoffCacheFails()
+    public async Task Handle_ShouldRevokeUserAuditSubscriptions_WhenAccountCutoffCacheFails()
     {
-        var adminId = Guid.NewGuid();
-        var @event = new DeviceRevokedEvent(Guid.NewGuid(), adminId, null);
+        var userId = Guid.NewGuid();
+        var @event = new DeviceRevokedEvent(Guid.NewGuid(), userId, null);
         _revocationCache
-            .MarkRevokedAsync(adminId, Arg.Any<CancellationToken>())
+            .MarkRevokedAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromException<DateTimeOffset>(
                     new InvalidOperationException("Cache unavailable")
@@ -55,26 +55,26 @@ public sealed class DeviceRevokedEventHandlerTests
             )
         );
 
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(adminId);
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(userId);
     }
 
     [Fact]
     public async Task Handle_ShouldMarkTheUser_WhenTheDeviceBelongsToAUser()
     {
-        var userId = Guid.NewGuid();
-        var @event = new DeviceRevokedEvent(Guid.NewGuid(), null, userId);
+        var customerAccountId = Guid.NewGuid();
+        var @event = new DeviceRevokedEvent(Guid.NewGuid(), null, customerAccountId);
 
         await _handler.Handle(
             new DomainEventNotification<DeviceRevokedEvent>(@event),
             CancellationToken.None
         );
 
-        await _revocationCache.Received(1).MarkRevokedAsync(userId);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        await _revocationCache.Received(1).MarkRevokedAsync(customerAccountId);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 
     [Fact]
-    public async Task Handle_ShouldNotThrow_WhenNeitherAdminNorUserIsSet()
+    public async Task Handle_ShouldNotThrow_WhenNeitherUserNorUserIsSet()
     {
         var @event = new DeviceRevokedEvent(Guid.NewGuid(), null, null);
 
@@ -86,6 +86,6 @@ public sealed class DeviceRevokedEventHandlerTests
 
         await act.Should().NotThrowAsync();
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 }

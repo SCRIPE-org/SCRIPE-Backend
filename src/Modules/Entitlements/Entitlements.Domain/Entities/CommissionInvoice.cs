@@ -99,9 +99,9 @@ public class CommissionInvoice : AuditableEntity<Guid>
     [ConcurrencyCheck]
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 
-    // â”€â”€ Admin Metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // â”€â”€ User Metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    /// <summary>Admin-only notes (never exposed to tenant).</summary>
+    /// <summary>User-only notes (never exposed to tenant).</summary>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 
@@ -124,6 +124,6 @@ public enum CommissionInvoiceTrigger
     /// <summary>Unbilled commission exceeded the configured threshold (e.g. $50).</summary>
     Threshold = 1,
 
-    /// <summary>Super admin manually triggered invoice generation.</summary>
+    /// <summary>Super user manually triggered invoice generation.</summary>
     Manual = 2,
 }

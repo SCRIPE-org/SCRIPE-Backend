@@ -104,7 +104,7 @@ internal static partial class CrmDataExchangeSecurityHelper
         CancellationToken ct
     )
     {
-        if (resolver is null || (currentUser?.IsSystemProtectedAdmin ?? false))
+        if (resolver is null || (currentUser?.IsSystemProtectedUser ?? false))
             return null;
 
         var raw = await resolver.GetRestrictedFieldsAsync(resource, ct);
@@ -275,19 +275,19 @@ internal static partial class CrmDataExchangeSecurityHelper
         return flsCol is not null ? CreateFieldRestrictedOutcome(row, flsCol, resource) : null;
     }
 
-    public static async Task<Dictionary<Guid, CrmAccountPartyRef>> LoadVisibleAccountMapAsync(
+    public static async Task<Dictionary<Guid, CrmAccountContactRef>> LoadVisibleAccountMapAsync(
         CRMDbContext db,
         Guid tenantId,
         IEnumerable<Guid> accountIds,
         CancellationToken ct
     )
     {
-        var map = new Dictionary<Guid, CrmAccountPartyRef>();
+        var map = new Dictionary<Guid, CrmAccountContactRef>();
         foreach (var chunk in accountIds.Where(id => id != Guid.Empty).Distinct().Chunk(200))
         {
             foreach (
                 var acc in await db
-                    .AccountPartyRefs.AsNoTracking()
+                    .AccountContactRefs.AsNoTracking()
                     .Where(a => a.TenantId == tenantId && !a.IsDeleted && chunk.Contains(a.Id))
                     .ToListAsync(ct)
             )

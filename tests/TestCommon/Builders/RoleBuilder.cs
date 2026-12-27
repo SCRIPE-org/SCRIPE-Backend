@@ -18,7 +18,7 @@ public class RoleBuilder
     private bool _isSystem;
     private bool _isDeletable = true;
     private bool _isPermissionLocked;
-    private bool _isTenantSuperAdmin;
+    private bool _isTenantSuperUser;
     private bool _isDefaultRole;
     private int _priority = 10;
 
@@ -73,9 +73,9 @@ public class RoleBuilder
         return this;
     }
 
-    public RoleBuilder AsTenantSuperAdmin()
+    public RoleBuilder AsTenantSuperUser()
     {
-        _isTenantSuperAdmin = true;
+        _isTenantSuperUser = true;
         _isPermissionLocked = true;
         return this;
     }
@@ -112,7 +112,7 @@ public class RoleBuilder
             IsSystem = _isSystem,
             IsDeletable = _isDeletable,
             IsPermissionLocked = _isPermissionLocked,
-            IsTenantSuperAdmin = _isTenantSuperAdmin,
+            IsTenantSuperUser = _isTenantSuperUser,
             IsDefaultRole = _isDefaultRole,
             Priority = _priority,
             IsActive = true,

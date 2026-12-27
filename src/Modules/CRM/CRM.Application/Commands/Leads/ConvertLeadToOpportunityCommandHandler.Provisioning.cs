@@ -6,17 +6,17 @@ using CRM.Domain.Enums;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Party auto-provisioning, stage-gate validation, and opportunity instantiation helpers for <see cref="ConvertLeadToOpportunityCommandHandler"/>.
+/// Contact auto-provisioning, stage-gate validation, and opportunity instantiation helpers for <see cref="ConvertLeadToOpportunityCommandHandler"/>.
 /// </summary>
 public sealed partial class ConvertLeadToOpportunityCommandHandler
 {
-    private async Task AutoProvisionPartiesForLeadAsync(CrmLead lead, CancellationToken ct)
+    private async Task AutoProvisionContactsForLeadAsync(CrmLead lead, CancellationToken ct)
     {
         if (
-            _partyWriteFacade == null
-            || lead.VerifiedPartyId.HasValue
-            || lead.OrganizationPartyId.HasValue
-            || lead.PersonPartyId.HasValue
+            _contactWriteFacade == null
+            || lead.VerifiedContactId.HasValue
+            || lead.OrganizationContactId.HasValue
+            || lead.PersonContactId.HasValue
         )
         {
             return;
@@ -36,42 +36,42 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 ? $"{lead.FirstName} {lead.LastName}".Trim()
             : null;
 
-        Guid? autoOrgPartyId = null;
-        Guid? autoPersonPartyId = null;
+        Guid? autoOrgContactId = null;
+        Guid? autoPersonContactId = null;
 
         if (!string.IsNullOrWhiteSpace(orgName))
         {
-            var createdOrgId = await _partyWriteFacade.EnsureOrganizationContactAsync(
+            var createdOrgId = await _contactWriteFacade.EnsureOrganizationContactAsync(
                 orgName,
                 null,
                 ct
             );
             if (createdOrgId != Guid.Empty)
             {
-                autoOrgPartyId = createdOrgId;
+                autoOrgContactId = createdOrgId;
             }
         }
 
         if (!string.IsNullOrWhiteSpace(personName))
         {
-            var createdPersonId = await _partyWriteFacade.EnsurePersonContactAsync(
+            var createdPersonId = await _contactWriteFacade.EnsurePersonContactAsync(
                 personName,
                 null,
                 ct
             );
             if (createdPersonId != Guid.Empty)
             {
-                autoPersonPartyId = createdPersonId;
+                autoPersonContactId = createdPersonId;
             }
         }
 
-        var targetPartyForContacts = autoOrgPartyId ?? autoPersonPartyId;
-        if (targetPartyForContacts.HasValue)
+        var targetContactForContacts = autoOrgContactId ?? autoPersonContactId;
+        if (targetContactForContacts.HasValue)
         {
             if (!string.IsNullOrWhiteSpace(lead.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    targetPartyForContacts.Value,
+                await _contactWriteFacade.EnsureContactPointAsync(
+                    targetContactForContacts.Value,
                     "Email",
                     lead.Email,
                     true,
@@ -80,8 +80,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             }
             if (!string.IsNullOrWhiteSpace(lead.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    targetPartyForContacts.Value,
+                await _contactWriteFacade.EnsureContactPointAsync(
+                    targetContactForContacts.Value,
                     "Phone",
                     lead.Phone,
                     false,
@@ -90,26 +90,26 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             }
         }
 
-        if (autoOrgPartyId.HasValue && autoPersonPartyId.HasValue)
+        if (autoOrgContactId.HasValue && autoPersonContactId.HasValue)
         {
-            await _partyWriteFacade.EnsureRelationshipAsync(
-                autoPersonPartyId.Value,
-                autoOrgPartyId.Value,
+            await _contactWriteFacade.EnsureRelationshipAsync(
+                autoPersonContactId.Value,
+                autoOrgContactId.Value,
                 "PrimaryContact",
                 ct
             );
         }
 
-        if (autoOrgPartyId.HasValue || autoPersonPartyId.HasValue)
+        if (autoOrgContactId.HasValue || autoPersonContactId.HasValue)
         {
-            lead.LinkParty(autoOrgPartyId, autoPersonPartyId, lead.AccountId);
+            lead.LinkContact(autoOrgContactId, autoPersonContactId, lead.AccountId);
         }
     }
 
     private static Error? ValidateConversionStageGates(
         CrmPipeline pipeline,
         CrmPipelineStage stage,
-        Guid? effectivePartyId,
+        Guid? effectiveContactId,
         ConvertLeadToOpportunityCommand request
     )
     {
@@ -117,11 +117,11 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         if (
             proposalStage != null
             && stage.SortOrder >= proposalStage.SortOrder
-            && !effectivePartyId.HasValue
+            && !effectiveContactId.HasValue
         )
         {
             return Error.Validation(
-                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                 "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
             );
         }
@@ -145,12 +145,12 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                     foreach (var field in exitFields)
                     {
                         if (
-                            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
-                            && !effectivePartyId.HasValue
+                            string.Equals(field, "canonicalContactId", StringComparison.OrdinalIgnoreCase)
+                            && !effectiveContactId.HasValue
                         )
                         {
                             return Error.Validation(
-                                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                                 $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'."
                             );
                         }
@@ -230,17 +230,17 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         return null;
     }
 
-    private async Task EnsureAccountAndContactPartyRefsAsync(
+    private async Task EnsureAccountAndPersonContactRefsAsync(
         CrmLead lead,
         Guid tenantId,
         Guid callerUserId,
         CancellationToken ct
     )
     {
-        if (!lead.AccountId.HasValue && lead.OrganizationPartyId.HasValue)
+        if (!lead.AccountId.HasValue && lead.OrganizationContactId.HasValue)
         {
-            var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(
-                lead.OrganizationPartyId.Value,
+            var existingAccount = await _accountContactRefRepository.GetByContactIdAsync(
+                lead.OrganizationContactId.Value,
                 ct
             );
             if (
@@ -253,24 +253,24 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             }
             else
             {
-                var newAccount = new CrmAccountPartyRef
+                var newAccount = new CrmAccountContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PartyId = lead.OrganizationPartyId.Value,
-                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                    CanonicalContactId = lead.OrganizationContactId.Value,
+                    ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
                     OwnerTeamId = lead.OwnerTeamId,
                 };
-                await _accountPartyRefRepository.AddAsync(newAccount, ct);
+                await _accountContactRefRepository.AddAsync(newAccount, ct);
                 lead.AccountId = newAccount.Id;
             }
         }
 
-        if (!lead.ConvertedContactId.HasValue && lead.PersonPartyId.HasValue)
+        if (!lead.ConvertedContactId.HasValue && lead.PersonContactId.HasValue)
         {
-            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
-                lead.PersonPartyId.Value,
+            var existingContact = await _personContactRefRepository.GetByPersonContactIdAsync(
+                lead.PersonContactId.Value,
                 ct
             );
             if (
@@ -283,17 +283,17 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             }
             else
             {
-                var newContact = new CrmContactPartyRef
+                var newContact = new CrmPersonContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PersonPartyId = lead.PersonPartyId.Value,
+                    PersonContactId = lead.PersonContactId.Value,
                     PrimaryAccountId = lead.AccountId,
                     JobTitleSnapshot = null,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
                     OwnerTeamId = lead.OwnerTeamId,
                 };
-                await _contactPartyRefRepository.AddAsync(newContact, ct);
+                await _personContactRefRepository.AddAsync(newContact, ct);
                 lead.ConvertedContactId = newContact.Id;
             }
         }

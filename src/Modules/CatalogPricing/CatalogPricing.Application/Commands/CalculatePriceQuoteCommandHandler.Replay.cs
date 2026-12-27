@@ -75,9 +75,9 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         if (!scoped.IsSuccess)
             return scoped.Error;
 
-        var party = await _parties.GetByIdAsync(tenantId, existing.PartyId, ct);
-        if (!party.IsSuccess)
-            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.partyNotFound"]);
+        var contact = await _contacts.GetByIdAsync(tenantId, existing.ContactId, ct);
+        if (!contact.IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.contactNotFound"]);
 
         var branchMismatch = parsed.BranchId.HasValue
             ? existing.BranchId != parsed.BranchId
@@ -89,7 +89,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         if (
             existing.OfferingId != parsed.OfferingId
             || existing.SchedulableResourceId != parsed.ResourceId
-            || existing.PartyId != parsed.PartyId
+            || existing.ContactId != parsed.ContactId
             || existing.Quantity != request.Quantity
             || existing.RequestedStartUtc != request.RequestedStartUtc
             || existing.RequestedEndUtc != request.RequestedEndUtc
@@ -218,7 +218,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
             quote.QuoteNumber,
             _ids.Encrypt(quote.OfferingId),
             EncryptOptional(quote.SchedulableResourceId),
-            _ids.Encrypt(quote.PartyId),
+            _ids.Encrypt(quote.ContactId),
             quote.Quantity,
             quote.RequestedStartUtc,
             quote.RequestedEndUtc,
@@ -252,7 +252,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
     private sealed record ParsedQuoteInputs(
         Guid OfferingId,
         Guid? ResourceId,
-        Guid PartyId,
+        Guid ContactId,
         string CurrencyCode,
         Guid? BranchId,
         Guid? SiteId,

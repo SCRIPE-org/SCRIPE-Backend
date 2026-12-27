@@ -125,7 +125,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         }
         else if (_currentUser.ClaimTenantId.HasValue)
         {
-            // Tenant admin creating root child - use their HOME tenant's permissions
+            // Tenant user creating root child - use their HOME tenant's permissions
             // (ClaimTenantId, not TenantId which could be drilled-down context)
             IReadOnlyList<Guid> currentTenantPermissionIds;
             using (
@@ -149,7 +149,7 @@ public sealed class GetAvailablePermissionsForTenantCreationQueryHandler
         }
         else
         {
-            // System admin creating root tenant - all permissions available
+            // System user creating root tenant - all permissions available
             availablePermissions = allPermissions.ToList();
         }
 

@@ -5,10 +5,10 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to link an external identity provider to an admin account.
+/// Command to link an external identity provider to a user account.
 /// </summary>
 public sealed record LinkUserExternalAccountCommand(
-    Guid AdminId,
+    Guid UserId,
     Guid IdentityProviderId,
     string ProviderName,
     string ProviderKey,
@@ -21,6 +21,6 @@ public sealed record LinkUserExternalAccountCommand(
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 
-    /// <summary>Gets the cache key prefixes invalidated when an admin external login is linked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when a user external login is linked.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

@@ -3,13 +3,13 @@ using FluentValidation;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for AdminVerifyResetOtpCommand.
+/// Validator for UserVerifyResetOtpCommand.
 /// </summary>
 public sealed class UserVerifyResetOtpCommandValidator
     : AbstractValidator<UserVerifyResetOtpCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminVerifyResetOtpCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="UserVerifyResetOtpCommandValidator"/> class.
     /// </summary>
     public UserVerifyResetOtpCommandValidator()
     {

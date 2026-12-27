@@ -25,7 +25,7 @@ public sealed partial class UpdateAccountCommandHandler
         }
 
         var accountRestrictedFields =
-            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                 ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                 : null;
 
@@ -44,11 +44,11 @@ public sealed partial class UpdateAccountCommandHandler
         var existingAccount = await _accountRepository.GetByIdWithTrackingAsync(targetId, ct);
         if (existingAccount is not null)
         {
-            CrmContactMaskedSummaryDto? partySummary = null;
+            CrmContactMaskedSummaryDto? contactSummary = null;
             try
             {
-                partySummary = await _partyReadService.GetContactSummaryAsync(
-                    existingAccount.PartyId,
+                contactSummary = await _contactReadService.GetContactSummaryAsync(
+                    existingAccount.CanonicalContactId,
                     ct
                 );
             }
@@ -61,7 +61,7 @@ public sealed partial class UpdateAccountCommandHandler
                 CrmAccountDtoMapper.MapToDto(
                     existingAccount,
                     _idEncryption,
-                    partySummary,
+                    contactSummary,
                     0,
                     0,
                     isReplay: true,

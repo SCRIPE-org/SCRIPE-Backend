@@ -5,22 +5,22 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Auth;
 
 /// <summary>
-/// Finds all admin workspaces for a given email.
+/// Finds all user workspaces for a given email.
 /// This endpoint is public (no auth) to support the pre-login discovery flow.
 /// Does NOT return passwords or sensitive data — only display information.
 /// </summary>
 public sealed class DiscoverWorkspacesQueryHandler
     : IRequestHandler<DiscoverWorkspacesQuery, Result<DiscoverWorkspacesResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DiscoverWorkspacesQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
-    public DiscoverWorkspacesQueryHandler(IUserRepository adminRepository)
+    /// <param name="userRepository">Repository for querying operator accounts and workspace memberships.</param>
+    public DiscoverWorkspacesQueryHandler(IUserRepository userRepository)
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
     }
 
     /// <summary>
@@ -38,9 +38,9 @@ public sealed class DiscoverWorkspacesQueryHandler
             return new DiscoverWorkspacesResponse([], false);
 
         var email = request.Email.Trim().ToLowerInvariant();
-        var admins = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
+        var users = await _userRepository.FindByEmailAcrossTenantsAsync(email, ct);
 
-        if (admins.Count == 0)
+        if (users.Count == 0)
         {
             // Return empty result — do NOT reveal whether email exists (prevent enumeration)
             return new DiscoverWorkspacesResponse([], false);
@@ -49,10 +49,10 @@ public sealed class DiscoverWorkspacesQueryHandler
         var workspaces = new List<WorkspaceInfo>();
         var hasPlatformAccess = false;
 
-        foreach (var admin in admins)
+        foreach (var user in users)
         {
-            // Platform admin (system) — no TenantId, is super admin
-            if (admin.TenantId == null && admin.IsSuperAdmin)
+            // Platform user (system) — no TenantId, is super user
+            if (user.TenantId == null && user.IsSuperUser)
             {
                 hasPlatformAccess = true;
                 workspaces.Add(
@@ -60,23 +60,23 @@ public sealed class DiscoverWorkspacesQueryHandler
                         TenantCode: "__platform__",
                         TenantName: "Platform",
                         LogoUrl: null,
-                        IsPlatformAdmin: true,
-                        IsActivated: admin.IsAccountActivated
+                        IsPlatformUser: true,
+                        IsActivated: user.IsAccountActivated
                     )
                 );
                 continue;
             }
 
-            // Tenant admin
-            if (admin.Tenant != null)
+            // Tenant user
+            if (user.Tenant != null)
             {
                 workspaces.Add(
                     new WorkspaceInfo(
-                        TenantCode: admin.Tenant.Code,
-                        TenantName: admin.Tenant.Name,
+                        TenantCode: user.Tenant.Code,
+                        TenantName: user.Tenant.Name,
                         LogoUrl: null, // Could add logo URL from TenantSettings if needed
-                        IsPlatformAdmin: false,
-                        IsActivated: admin.IsAccountActivated
+                        IsPlatformUser: false,
+                        IsActivated: user.IsAccountActivated
                     )
                 );
             }

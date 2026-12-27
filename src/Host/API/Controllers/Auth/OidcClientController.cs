@@ -78,7 +78,7 @@ public sealed partial class OidcClientController : ControllerBase
     )
     {
         var result = await _mediator.Send(
-            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: true, mode),
+            new GetEnabledIdentityProvidersQuery(tenantId, IsOperationalUserFlow: true, mode),
             ct
         );
         if (!result.IsSuccess)
@@ -103,7 +103,7 @@ public sealed partial class OidcClientController : ControllerBase
     )
     {
         var result = await _mediator.Send(
-            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: false, mode),
+            new GetEnabledIdentityProvidersQuery(tenantId, IsOperationalUserFlow: false, mode),
             ct
         );
         if (!result.IsSuccess)
@@ -179,8 +179,8 @@ public sealed partial class OidcClientController : ControllerBase
 
     /// <summary>
     /// Handle SSO callback — consumes the server-side state ticket, exchanges the auth code for user information,
-    /// finds or links the admin/user, and generates a JWT session (or a pending second-factor ticket).
-    /// Link-purpose tickets (Sudo-gated) attach the identity to the admin recorded in the ticket and issue no tokens.
+    /// finds or links the user or customer account, and generates a JWT session (or a pending second-factor ticket).
+    /// Link-purpose tickets (Sudo-gated) attach the identity to the user recorded in the ticket and issue no tokens.
     /// </summary>
     [HttpPost("callback")]
     [AllowAnonymous]

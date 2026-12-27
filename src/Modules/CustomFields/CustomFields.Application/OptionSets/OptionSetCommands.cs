@@ -32,7 +32,7 @@ public sealed record OptionSetItemInput(
 ///
 /// <para>
 /// <b>There is no IsSystemManaged parameter, deliberately.</b> That flag means "not editable through
-/// this API by anyone, Super Admin included", so a create request that could set it would let a
+/// this API by anyone, Super User included", so a create request that could set it would let a
 /// caller mint a set nobody can subsequently fix -- with no API path back. It is set by seed data and
 /// migrations only.
 /// </para>
@@ -40,7 +40,7 @@ public sealed record OptionSetItemInput(
 /// <para>
 /// <c>IsGlobal</c> is the same shape as <c>CreateFieldGroupCommand.IsGlobal</c>: an explicit override
 /// forcing <c>TenantId = null</c> (platform-owned, inherited by every tenant). The handler
-/// independently re-checks <c>IsSuperAdmin</c> before honouring it -- it arrives from the client and
+/// independently re-checks <c>IsSuperUser</c> before honouring it -- it arrives from the client and
 /// is never trusted on its own.
 /// </para>
 /// </summary>
@@ -141,7 +141,7 @@ public sealed record UpdateOptionSetVersionCommand(
 ///
 /// <para>
 /// <b>Publishing does NOT move fields already bound to an earlier version.</b> They stay pinned until
-/// an admin explicitly rebinds them. Auto-following the newest version would reintroduce exactly the
+/// a user explicitly rebinds them. Auto-following the newest version would reintroduce exactly the
 /// retroactive-meaning-change the version chain exists to prevent, so it is not offered -- see
 /// <c>OptionSetVersion</c>'s own doc comment.
 /// </para>

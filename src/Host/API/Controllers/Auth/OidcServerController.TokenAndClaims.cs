@@ -54,7 +54,7 @@ public sealed partial class OidcServerController
                 );
             }
 
-            if (!AccountPrincipalTypes.TryReadSessionPrincipal(result.Principal, out var isAdmin))
+            if (!AccountPrincipalTypes.TryReadSessionPrincipal(result.Principal, out var isOperationalUser))
             {
                 return ForbidOidcError(
                     OpenIddictConstants.Errors.InvalidGrant,
@@ -63,7 +63,7 @@ public sealed partial class OidcServerController
             }
 
             var principalCheck = await _mediator.Send(
-                new ValidateOidcTokenPrincipalQuery(subjectId, isAdmin, request.ClientId),
+                new ValidateOidcTokenPrincipalQuery(subjectId, isOperationalUser, request.ClientId),
                 HttpContext.RequestAborted
             );
 
@@ -174,12 +174,12 @@ public sealed partial class OidcServerController
         var username =
             sourcePrincipal.FindFirst(ClaimTypes.Name)?.Value
             ?? sourcePrincipal.FindFirst("username")?.Value;
-        if (!AccountPrincipalTypes.TryReadSessionPrincipal(sourcePrincipal, out var isAdmin))
+        if (!AccountPrincipalTypes.TryReadSessionPrincipal(sourcePrincipal, out var isOperationalUser))
         {
             return null;
         }
 
-        var principalFamily = isAdmin
+        var principalFamily = isOperationalUser
             ? AccountPrincipalTypes.User
             : AccountPrincipalTypes.CustomerAccount;
         var tenantId = sourcePrincipal.FindFirst("tenantId")?.Value;
@@ -193,7 +193,7 @@ public sealed partial class OidcServerController
         }
 
         claims.Add(new Claim(AccountPrincipalTypes.ClaimName, principalFamily));
-        claims.Add(new Claim("admin", isAdmin ? "true" : "false"));
+        claims.Add(new Claim("operational_user", isOperationalUser ? "true" : "false"));
         if (tenantId != null)
             claims.Add(new Claim("tenantId", tenantId));
 
@@ -205,7 +205,7 @@ public sealed partial class OidcServerController
         }
 
         var profileResult = await _mediator.Send(
-            new GetOidcProfileClaimsQuery(userGuid, isAdmin, requestedScopes),
+            new GetOidcProfileClaimsQuery(userGuid, isOperationalUser, requestedScopes),
             HttpContext.RequestAborted
         );
 
@@ -266,7 +266,7 @@ public sealed partial class OidcServerController
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,
                     ],
-                    AccountPrincipalTypes.ClaimName or "admin" or "tenantId" =>
+                    AccountPrincipalTypes.ClaimName or "operational_user" or "tenantId" =>
                     [
                         OpenIddictConstants.Destinations.AccessToken,
                         OpenIddictConstants.Destinations.IdentityToken,

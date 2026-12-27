@@ -48,14 +48,14 @@ public sealed class GetProgramOfferingsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<ProgramOfferingDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -84,7 +84,7 @@ public sealed class GetProgramOfferingsQueryHandler
         {
             query = query.Where(o => o.BranchId == request.BranchId.Value);
         }
-        else if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        else if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = offerings.Select(o => o.BranchId).Distinct().ToList();
             var accessibleBranches =

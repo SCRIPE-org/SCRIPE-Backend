@@ -28,11 +28,11 @@ public sealed partial class MenuAccessEvaluator
         }
 
         // FeatureCheckBehavior parity:
-        // - IsSystemProtectedAdmin always bypasses tenant feature gates.
-        // - Tenantless IsSuperAdmin (!EffectiveTenantId.HasValue) bypasses feature gates.
-        // - When EffectiveTenantId.HasValue, BOTH regular admins AND non-protected IsSuperAdmin
+        // - IsSystemProtectedUser always bypasses tenant feature gates.
+        // - Tenantless IsSuperUser (!EffectiveTenantId.HasValue) bypasses feature gates.
+        // - When EffectiveTenantId.HasValue, BOTH regular users AND non-protected IsSuperUser
         //   must pass IFeatureChecker for every required feature flag.
-        if (context.IsSystemProtectedAdmin)
+        if (context.IsSystemProtectedUser)
         {
             unlocked.UnionWith(allFlags);
             return unlocked;
@@ -40,7 +40,7 @@ public sealed partial class MenuAccessEvaluator
 
         if (!context.EffectiveTenantId.HasValue)
         {
-            if (context.IsSuperAdmin)
+            if (context.IsSuperUser)
             {
                 unlocked.UnionWith(allFlags);
             }
@@ -80,12 +80,12 @@ public sealed partial class MenuAccessEvaluator
     {
         var hasTenantContext = context.EffectiveTenantId.HasValue;
         var hasPlatformBypass =
-            context.IsSystemProtectedAdmin || (!hasTenantContext && context.IsSuperAdmin);
+            context.IsSystemProtectedUser || (!hasTenantContext && context.IsSuperUser);
         var filteredPermissions = GetEffectivePermissions(context);
 
         var canManageSubscriptions =
-            context.IsSystemProtectedAdmin
-            || context.IsSuperAdmin
+            context.IsSystemProtectedUser
+            || context.IsSuperUser
             || filteredPermissions.Any(p => SubscriptionManagementPermissions.Contains(p));
 
         var results = new List<EvaluatedWorkspace>(context.EnabledWorkspaces.Count);
@@ -195,10 +195,10 @@ public sealed partial class MenuAccessEvaluator
         {
             if (
                 context.ClaimTenantId.HasValue
-                && !context.IsSystemProtectedAdmin
+                && !context.IsSystemProtectedUser
                 && RequiresPlatformOnlyPermission(
                     ws.RequiredPermission,
-                    context.AdminPermissions,
+                    context.UserPermissions,
                     effectivePermissions,
                     context.PlatformOnlyPermissions
                 )
@@ -208,8 +208,8 @@ public sealed partial class MenuAccessEvaluator
             }
 
             if (
-                !context.IsSuperAdmin
-                && !context.IsSystemProtectedAdmin
+                !context.IsSuperUser
+                && !context.IsSystemProtectedUser
                 && !MenuPermissionEvaluator.HasResourceViewPermission(
                     ws.RequiredPermission,
                     effectivePermissions
@@ -222,8 +222,8 @@ public sealed partial class MenuAccessEvaluator
 
         if (
             !isLocked
-            && !context.IsSuperAdmin
-            && !context.IsSystemProtectedAdmin
+            && !context.IsSuperUser
+            && !context.IsSystemProtectedUser
             && !hasPlatformBypass
             && accessibleVisibleCount == 0
         )

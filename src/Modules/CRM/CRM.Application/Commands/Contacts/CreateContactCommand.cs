@@ -10,7 +10,7 @@ namespace CRM.Application.Commands.Contacts;
 /// Command to create a new commercial contact reference.
 /// </summary>
 public sealed record CreateContactCommand(
-    string? PersonPartyId,
+    string? PersonContactId,
     string? PrimaryAccountId = null,
     string? JobTitleSnapshot = null,
     string? DepartmentName = null,

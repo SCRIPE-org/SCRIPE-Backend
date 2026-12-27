@@ -203,14 +203,14 @@ public sealed class GetTrialsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<TrialDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -277,7 +277,7 @@ public sealed class GetTrialsQueryHandler
         }
 
         HashSet<Guid>? accessibleBranches = null;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = offerings.Values.Select(o => o.BranchId).Distinct().ToList();
             accessibleBranches =
@@ -363,7 +363,7 @@ public sealed class GetTrialsQueryHandler
                     t.TechnicalScore,
                     t.TechnicalNotes,
                     t.EvaluatedAt,
-                    t.AdminDecisionNotes,
+                    t.UserDecisionNotes,
                     t.DecidedBy,
                     t.DecidedAt,
                     athlete?.DateOfBirth,
@@ -437,7 +437,7 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<TrialDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -456,7 +456,7 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -527,7 +527,7 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             trial.TechnicalScore,
             trial.TechnicalNotes,
             trial.EvaluatedAt,
-            trial.AdminDecisionNotes,
+            trial.UserDecisionNotes,
             trial.DecidedBy,
             trial.DecidedAt,
             athlete?.DateOfBirth,

@@ -51,7 +51,7 @@ public class AcademyExportSecurityTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.HasPermission("academy-athletes.view").Returns(true);
         _currentUser.HasPermission("academy-enrollments.view").Returns(true);
 
@@ -300,9 +300,9 @@ public class AcademyExportSecurityTests
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
         branchRestrictedUser.TenantId.Returns(_tenantId);
         branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
-        branchRestrictedUser.IsAdmin.Returns(false);
-        branchRestrictedUser.IsSuperAdmin.Returns(false);
-        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.IsOperationalUser.Returns(false);
+        branchRestrictedUser.IsSuperUser.Returns(false);
+        branchRestrictedUser.IsSystemProtectedUser.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission("academy-enrollments.view").Returns(true);

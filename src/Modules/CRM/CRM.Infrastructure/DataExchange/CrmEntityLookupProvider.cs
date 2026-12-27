@@ -16,7 +16,7 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed class CrmEntityLookupProvider(
     CRMDbContext db,
-    ICrmContactDirectoryReadService partyReadService,
+    ICrmContactDirectoryReadService contactReadService,
     IRestrictedFieldsResolver restrictedFields,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null
@@ -35,7 +35,7 @@ public sealed class CrmEntityLookupProvider(
     ) =>
         CrmEntityLookupSearchHandler.SearchAsync(
             db,
-            partyReadService,
+            contactReadService,
             restrictedFields,
             currentUser,
             visibilityPolicy,
@@ -92,7 +92,7 @@ public sealed class CrmEntityLookupProvider(
             case "crm.account":
             {
                 var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-                    db.AccountPartyRefs.AsNoTracking()
+                    db.AccountContactRefs.AsNoTracking()
                         .Where(x => !x.IsDeleted && x.Id == entityId && x.TenantId != null),
                     scope,
                     CrmGrantEntityType.Account,
@@ -111,7 +111,7 @@ public sealed class CrmEntityLookupProvider(
                 var canName =
                     !fls.Contains("OrganizationNameEn") && !fls.Contains("OrganizationNameAr");
                 var canTier = !fls.Contains("CommercialTierCode");
-                var summary = await partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
+                var summary = await contactReadService.GetContactSummaryAsync(acc.CanonicalContactId, ct);
                 return new EntityLookupRow(
                     new EntityLookupItem(
                         acc.Id,
@@ -125,7 +125,7 @@ public sealed class CrmEntityLookupProvider(
             case "crm.contact":
             {
                 var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-                    db.ContactPartyRefs.AsNoTracking()
+                    db.PersonContactRefs.AsNoTracking()
                         .Where(x => !x.IsDeleted && x.Id == entityId && x.TenantId != null),
                     scope,
                     CrmGrantEntityType.Contact,
@@ -143,8 +143,8 @@ public sealed class CrmEntityLookupProvider(
                 );
                 var canName = !fls.Contains("FullNameEn") && !fls.Contains("FullNameAr");
                 var canTitle = !fls.Contains("JobTitleSnapshot");
-                var summary = await partyReadService.GetContactSummaryAsync(
-                    contact.PersonPartyId,
+                var summary = await contactReadService.GetContactSummaryAsync(
+                    contact.PersonContactId,
                     ct
                 );
                 return new EntityLookupRow(
@@ -277,7 +277,7 @@ public sealed class CrmEntityLookupProvider(
             case "crm.account":
                 await CrmAccountAndContactLookupResolver.ResolveAccountsAsync(
                     db,
-                    partyReadService,
+                    contactReadService,
                     restrictedFields,
                     currentUser,
                     visibilityPolicy,
@@ -290,7 +290,7 @@ public sealed class CrmEntityLookupProvider(
             case "crm.contact":
                 await CrmAccountAndContactLookupResolver.ResolveContactsAsync(
                     db,
-                    partyReadService,
+                    contactReadService,
                     restrictedFields,
                     currentUser,
                     visibilityPolicy,

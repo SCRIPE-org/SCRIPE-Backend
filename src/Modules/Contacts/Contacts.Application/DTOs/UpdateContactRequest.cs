@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Contacts.Application.DTOs;
 
 /// <summary>
-/// Update party request DTO
+/// Update contact request DTO
 /// </summary>
 public sealed class UpdateContactRequest
 {
@@ -14,7 +14,7 @@ public sealed class UpdateContactRequest
     [MaxLength(300)]
     public string DisplayName { get; set; } = null!;
 
-    /// <summary>Opaque encrypted identifier of the linked Admin, when assigned.</summary>
+    /// <summary>Opaque encrypted identifier of the linked User, when assigned.</summary>
     [MaxLength(128)]
     public string? LinkedUserId { get; set; }
 

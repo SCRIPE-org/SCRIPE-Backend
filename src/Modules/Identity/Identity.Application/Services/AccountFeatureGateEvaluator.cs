@@ -29,18 +29,18 @@ internal static partial class AccountFeatureGateEvaluator
     }
 
     internal static async Task<AccountFeatureFlagsDto> ResolveAccountFeatureFlagsAsync(
-        bool isPlatformAdmin,
+        bool isPlatformUser,
         Guid? tenantId,
         IFeatureChecker? featureChecker,
         CancellationToken ct
     )
     {
-        if (isPlatformAdmin)
+        if (isPlatformUser)
         {
             return new AccountFeatureFlagsDto(
                 IntegrationsEnabled: true,
                 TwoFactorEnabled: true,
-                // Platform admins are not edition-gated and the SSO section must NEVER be hidden just
+                // Platform users are not edition-gated and the SSO section must NEVER be hidden just
                 // because nothing is linked yet (Catch-22): the real provider list / empty state is
                 // delivered via AccountSecurityDto.AvailableSsoProviders.
                 ExternalSsoEnabled: true,
@@ -83,14 +83,14 @@ internal static partial class AccountFeatureGateEvaluator
         bool IsSsoFeatureEnabled,
         bool IsSecurityPageEnabled
     )> ResolveSecurityFeatureFlagsAsync(
-        bool isPlatformAdmin,
+        bool isPlatformUser,
         Guid? tenantId,
         IFeatureChecker? featureChecker,
         CancellationToken ct
     )
     {
         if (
-            isPlatformAdmin
+            isPlatformUser
             || featureChecker is null
             || tenantId is not Guid tid
             || tid == Guid.Empty
@@ -153,7 +153,7 @@ internal static partial class AccountFeatureGateEvaluator
     )
     {
         if (
-            capability.IsPlatformAdmin
+            capability.IsPlatformUser
             || featureChecker is null
             || tenantId is not Guid tid
             || tid == Guid.Empty

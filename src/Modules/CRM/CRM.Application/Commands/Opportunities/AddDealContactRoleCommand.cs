@@ -17,7 +17,7 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed record AddDealContactRoleCommand(
     string OpportunityId,
-    string? ContactPartyId,
+    string? CanonicalContactId,
     string StakeholderRole = "DecisionMaker",
     bool IsPrimary = false,
     string? Notes = null,

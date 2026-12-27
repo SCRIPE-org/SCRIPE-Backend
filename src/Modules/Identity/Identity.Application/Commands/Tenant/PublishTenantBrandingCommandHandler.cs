@@ -56,18 +56,18 @@ public sealed class PublishTenantBrandingCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Tenant or system branding cannot be published while impersonating another administrator."
+                "Tenant or system branding cannot be published while impersonating another operator."
             );
         }
 
         var tenantId = _currentUser.TenantId;
 
-        // ── System Admin → publish system-level branding ──
+        // ── System User → publish system-level branding ──
         if (!tenantId.HasValue)
         {
             if (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
             )
             {
@@ -173,7 +173,7 @@ public sealed class PublishTenantBrandingCommandHandler
     }
 
     /// <summary>
-    /// System admin publish: DraftBrandingJson → LoginBrandingJson on SystemSettings.
+    /// System user publish: DraftBrandingJson → LoginBrandingJson on SystemSettings.
     /// </summary>
     private async Task<Result> HandleSystemPublish(
         PublishTenantBrandingCommand request,

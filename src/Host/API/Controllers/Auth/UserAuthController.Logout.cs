@@ -12,7 +12,7 @@ namespace API.Controllers;
 public sealed partial class UserAuthController
 {
     /// <summary>
-    /// Admin logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
+    /// User logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
@@ -34,8 +34,8 @@ public sealed partial class UserAuthController
         }
         if (
             User?.Identity?.IsAuthenticated == true
-            && AccountPrincipalTypes.TryReadSessionPrincipal(User, out var isAdmin)
-            && isAdmin
+            && AccountPrincipalTypes.TryReadSessionPrincipal(User, out var isOperationalUser)
+            && isOperationalUser
         )
         {
             var jtiClaims = User.FindAll(
@@ -61,12 +61,12 @@ public sealed partial class UserAuthController
                     HttpContext?.RequestServices?.GetService<global::Identity.Application.Abstractions.ISudoService>();
                 if (
                     sudoService is not null
-                    && User.FindAll(ClaimTypes.NameIdentifier).ToArray() is [var adminIdClaim]
-                    && Guid.TryParse(adminIdClaim.Value, out var adminId)
-                    && adminId != Guid.Empty
+                    && User.FindAll(ClaimTypes.NameIdentifier).ToArray() is [var userIdClaim]
+                    && Guid.TryParse(userIdClaim.Value, out var userId)
+                    && userId != Guid.Empty
                 )
                 {
-                    await sudoService.LockSessionAsync(adminId, jti, HttpContext.RequestAborted);
+                    await sudoService.LockSessionAsync(userId, jti, HttpContext.RequestAborted);
                 }
             }
         }

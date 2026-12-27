@@ -7,19 +7,19 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Pre-validates Contact rows and batch-resolves PartyKernel Person entities before writes.
+/// Pre-validates Contact rows and batch-resolves Contacts Person entities before writes.
 /// </summary>
 internal static partial class CrmContactImportPreValidator
 {
     public static async Task<(
-        Dictionary<Guid, CrmContactPartyRef> ExistingByContactId,
-        Dictionary<Guid, CrmContactPartyRef> PreExistingByPersonId,
+        Dictionary<Guid, CrmPersonContactRef> ExistingByContactId,
+        Dictionary<Guid, CrmPersonContactRef> PreExistingByPersonId,
         Dictionary<int, PreValidatedContactRow> PreValidated,
         HashSet<int> FailedRows,
         List<BatchContactEnsureRequestItem> BatchItems
     )> PrepareChunkAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,
@@ -126,7 +126,7 @@ internal static partial class CrmContactImportPreValidator
                 parsedIsActive = activeVal;
             }
 
-            CrmContactPartyRef? directMatch = null;
+            CrmPersonContactRef? directMatch = null;
             if (context.Mode != DataExchangeImportMode.Insert)
             {
                 if (
@@ -173,9 +173,9 @@ internal static partial class CrmContactImportPreValidator
             );
         }
 
-        var (preExistingByPersonId, batchItems) = await ResolveContactPartyBatchItemsAsync(
+        var (preExistingByPersonId, batchItems) = await ResolveContactContactBatchItemsAsync(
             db,
-            partyReadService,
+            contactReadService,
             rows,
             context,
             entityKey,

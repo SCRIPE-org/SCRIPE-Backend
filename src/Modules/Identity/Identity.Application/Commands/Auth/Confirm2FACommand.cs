@@ -6,9 +6,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to confirm two-factor authentication setup for an administrator.
+/// Command payload record used to confirm two-factor authentication setup for an operator.
 /// </summary>
-public sealed record Confirm2FACommand(Guid AdminId, string Code)
+public sealed record Confirm2FACommand(Guid UserId, string Code)
     : ICommand<bool>,
         IInvalidatesCache,
         IIdempotentCommand
@@ -16,6 +16,6 @@ public sealed record Confirm2FACommand(Guid AdminId, string Code)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when admin 2FA is confirmed.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when user 2FA is confirmed.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

@@ -25,7 +25,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_IDENTITY_SQLSERVER_TEST";
 
     [IdentitySqlServerFact]
-    public async Task User_and_admin_lookup_match_unicode_queries_and_apply_email_field_restrictions()
+    public async Task Customer_account_and_user_lookup_match_unicode_queries_and_apply_email_field_restrictions()
     {
         var connectionString = RequireApprovedConnection(
             Environment.GetEnvironmentVariable(ConnectionVariable)
@@ -47,20 +47,20 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             HierarchyLevel = 0,
             CreatedAt = DateTime.UtcNow,
         };
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = $"sf-user-{suffix}",
+            Username = $"sf-customerAccount-{suffix}",
             Email = $"sf-search-{suffix}@xn--bcher-kva.test",
             PasswordHash = "synthetic-test-hash",
             FirstName = "Synthetic Search",
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = $"sf-admin-{suffix}",
+            Username = $"sf-operationalUser-{suffix}",
             Email = $"sf-search-{suffix}@xn--bcher-kva.test",
             PasswordHash = "synthetic-test-hash",
         };
@@ -73,7 +73,13 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             // Create fails if the catalog already exists. Never roll back an existing database.
             await migrationContext.GetService<IRelationalDatabaseCreator>().CreateAsync();
-            await VerifyContactsGrantsAsync(migrationContext, tenant, user, admin, groupId);
+            await VerifyContactsGrantsAsync(
+                migrationContext,
+                tenant,
+                customerAccount,
+                operationalUser,
+                groupId
+            );
             await migrationContext.Database.OpenConnectionAsync();
             output.WriteLine(
                 $"Provider={migrationContext.Database.ProviderName}; "
@@ -86,18 +92,18 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             await using (var context = CreateContext(connectionString, currentUser))
             {
-                var userProvider = new IdentityCustomerAccountLookupProvider(
+                var customerAccountProvider = new IdentityCustomerAccountLookupProvider(
                     new CustomerAccountRepository(context),
                     restrictions
                 );
-                var adminProvider = new IdentityUserLookupProvider(
+                var userProvider = new IdentityUserLookupProvider(
                     new UserRepository(context, currentUser),
                     restrictions
                 );
                 var scope = EntityLookupScope.ForTenants([tenantId]);
                 var query = $"sf-search-{suffix}@bücher.test";
 
-                var userPage = await userProvider.SearchAsync(
+                var customerAccountPage = await customerAccountProvider.SearchAsync(
                     new EntityLookupRequest(
                         IdentityCustomerAccountLookupProvider.CustomerAccountKey,
                         query,
@@ -107,16 +113,16 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     scope,
                     default
                 );
-                var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
+                var userPage = await userProvider.SearchAsync(
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
                     scope,
                     default
                 );
 
+                Assert.Equal(1, customerAccountPage.TotalCount);
+                Assert.Equal(customerAccount.Id, Assert.Single(customerAccountPage.Items).Item.Id);
                 Assert.Equal(1, userPage.TotalCount);
-                Assert.Equal(user.Id, Assert.Single(userPage.Items).Item.Id);
-                Assert.Equal(1, adminPage.TotalCount);
-                Assert.Equal(admin.Id, Assert.Single(adminPage.Items).Item.Id);
+                Assert.Equal(operationalUser.Id, Assert.Single(userPage.Items).Item.Id);
 
                 restrictions
                     .GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
@@ -139,7 +145,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                         )
                     );
 
-                var hiddenUserPage = await userProvider.SearchAsync(
+                var hiddenCustomerAccountPage = await customerAccountProvider.SearchAsync(
                     new EntityLookupRequest(
                         IdentityCustomerAccountLookupProvider.CustomerAccountKey,
                         query,
@@ -149,50 +155,50 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     scope,
                     default
                 );
-                var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityUserLookupProvider.AdminKey, query, 1, 10),
+                var hiddenUserPage = await userProvider.SearchAsync(
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
                     scope,
                     default
                 );
+                Assert.Empty(hiddenCustomerAccountPage.Items);
+                Assert.Equal(0, hiddenCustomerAccountPage.TotalCount);
                 Assert.Empty(hiddenUserPage.Items);
                 Assert.Equal(0, hiddenUserPage.TotalCount);
-                Assert.Empty(hiddenAdminPage.Items);
-                Assert.Equal(0, hiddenAdminPage.TotalCount);
 
-                var resolvedCustomer = await userProvider.ResolveAsync(
+                var resolvedCustomer = await customerAccountProvider.ResolveAsync(
                     IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                    user.Id,
+                    customerAccount.Id,
                     scope,
                     default
                 );
-                var resolvedUser = await adminProvider.ResolveAsync(
-                    IdentityUserLookupProvider.AdminKey,
-                    admin.Id,
+                var resolvedUser = await userProvider.ResolveAsync(
+                    IdentityUserLookupProvider.UserKey,
+                    operationalUser.Id,
                     scope,
                     default
                 );
-                Assert.Equal(user.Id, resolvedCustomer?.Item.Id);
-                Assert.Equal(user.Username, resolvedCustomer?.Item.Secondary);
-                Assert.Equal(admin.Id, resolvedUser?.Item.Id);
-                Assert.Equal(admin.Username, resolvedUser?.Item.Secondary);
+                Assert.Equal(customerAccount.Id, resolvedCustomer?.Item.Id);
+                Assert.Equal(customerAccount.Username, resolvedCustomer?.Item.Secondary);
+                Assert.Equal(operationalUser.Id, resolvedUser?.Item.Id);
+                Assert.Equal(operationalUser.Username, resolvedUser?.Item.Secondary);
             }
 
             await using (var verificationContext = CreateContext(connectionString, currentUser))
             {
-                var persistedUser = await verificationContext
+                var persistedCustomerAccount = await verificationContext
                     .CustomerAccounts.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .SingleAsync(row => row.Id == user.Id);
-                var persistedAdmin = await verificationContext
+                    .SingleAsync(row => row.Id == customerAccount.Id);
+                var persistedUser = await verificationContext
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .SingleAsync(row => row.Id == admin.Id);
+                    .SingleAsync(row => row.Id == operationalUser.Id);
+                Assert.False(persistedCustomerAccount.IsDeleted);
                 Assert.False(persistedUser.IsDeleted);
-                Assert.False(persistedAdmin.IsDeleted);
+                Assert.Equal(tenantId, persistedCustomerAccount.TenantId);
                 Assert.Equal(tenantId, persistedUser.TenantId);
-                Assert.Equal(tenantId, persistedAdmin.TenantId);
-                Assert.Equal(user.Email, persistedUser.Email);
-                Assert.Equal(admin.Email, persistedAdmin.Email);
+                Assert.Equal(customerAccount.Email, persistedCustomerAccount.Email);
+                Assert.Equal(operationalUser.Email, persistedUser.Email);
             }
         }
         finally
@@ -200,11 +206,11 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             await using var cleanup = CreateContext(connectionString, currentUser);
             await cleanup
                 .CustomerAccounts.IgnoreQueryFilters()
-                .Where(row => row.Id == user.Id)
+                .Where(row => row.Id == customerAccount.Id)
                 .ExecuteDeleteAsync();
             await cleanup
                 .Users.IgnoreQueryFilters()
-                .Where(row => row.Id == admin.Id)
+                .Where(row => row.Id == operationalUser.Id)
                 .ExecuteDeleteAsync();
             // Group restrictions cascade from the group, whose tenant FK restricts deletion.
             await cleanup

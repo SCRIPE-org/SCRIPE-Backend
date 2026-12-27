@@ -56,14 +56,14 @@ public sealed class DeleteWorkItemCommandHandler : IRequestHandler<DeleteWorkIte
         }
 
         // Ownership & "own" data-scope guard: the global tenant filter admits system-level
-        // (TenantId=null) rows to every tenant, so a tenant-scoped admin can resolve a
+        // (TenantId=null) rows to every tenant, so a tenant-scoped user can resolve a
         // shared/global task by id. A tenant principal must only mutate its OWN tenant's rows,
         // and when work-items.delete is scoped to "own", must be creator or assignee.
         // Treat as NotFound to avoid leaking existence.
         if (
             !WorkItemAccessGuard.CanAccessTenant(
                 _currentUser.TenantId,
-                _currentUser.IsSuperAdmin,
+                _currentUser.IsSuperUser,
                 entity
             )
             || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.delete", entity)

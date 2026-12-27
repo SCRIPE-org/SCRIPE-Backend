@@ -7,7 +7,7 @@ using Entitlements.Application.Queries.Analytics.GetReportPreference;
 namespace Entitlements.Application.Queries.Analytics.GetReportPreference;
 
 /// <summary>
-/// Get admin's report preference.
+/// Get user's report preference.
 /// </summary>
 public sealed record GetReportPreferenceQuery()
     : IQuery<Result<ReportPreferenceResponse>>,

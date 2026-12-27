@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implementation of ITenantActivityResolver using Identity's database context.
-/// Queries AuditLog for login events and User table for user counts.
+/// Counts tenant login events and registered customer accounts.
 ///
 /// Same cross-module pattern as TenantInfoResolver: Identity.Infrastructure owns the data,
 /// Core.Application defines the abstraction, Entitlements consumes it.
@@ -57,22 +57,7 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
 
         var result = new Dictionary<Guid, TenantActivityInfo>();
 
-        // ── Admin login counts (per tenant) ──
-        var adminLogins = await _db
-            .AuditLogs.AsNoTracking()
-            .Where(a =>
-                a.TenantId.HasValue
-                && ids.Contains(a.TenantId.Value)
-                && a.Timestamp >= from
-                && a.Timestamp < endDate
-                && a.EventType == "Login"
-                && a.IsAdmin
-            )
-            .GroupBy(a => a.TenantId!.Value)
-            .Select(g => new { TenantId = g.Key, Count = g.Count() })
-            .ToListAsync(cancellationToken);
-
-        // ── User login counts (per tenant) ──
+        // ── Operational user login counts (per tenant) ──
         var userLogins = await _db
             .AuditLogs.AsNoTracking()
             .Where(a =>
@@ -81,14 +66,29 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
                 && a.Timestamp >= from
                 && a.Timestamp < endDate
                 && a.EventType == "Login"
-                && !a.IsAdmin
+                && a.IsOperationalUser
             )
             .GroupBy(a => a.TenantId!.Value)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        // ── Distinct active users (per tenant) ──
-        var activeUsers = await _db
+        // ── Customer account login counts (per tenant) ──
+        var customerLogins = await _db
+            .AuditLogs.AsNoTracking()
+            .Where(a =>
+                a.TenantId.HasValue
+                && ids.Contains(a.TenantId.Value)
+                && a.Timestamp >= from
+                && a.Timestamp < endDate
+                && a.EventType == "Login"
+                && !a.IsOperationalUser
+            )
+            .GroupBy(a => a.TenantId!.Value)
+            .Select(g => new { TenantId = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        // ── Distinct login IDs across both account families (per tenant) ──
+        var activeLoginIds = await _db
             .AuditLogs.AsNoTracking()
             .Where(a =>
                 a.TenantId.HasValue
@@ -106,8 +106,8 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
             })
             .ToListAsync(cancellationToken);
 
-        // ── Total users per tenant ──
-        var totalUsers = await _db
+        // ── Registered customer accounts per tenant ──
+        var totalCustomerAccounts = await _db
             .CustomerAccounts.AsNoTracking()
             .Where(u => !u.IsDeleted && ids.Contains(u.TenantId))
             .GroupBy(u => u.TenantId)
@@ -129,17 +129,17 @@ public sealed class TenantActivityResolver : ITenantActivityResolver
             .ToListAsync(cancellationToken);
 
         // ── Merge into result ──
-        var adminMap = adminLogins.ToDictionary(x => x.TenantId, x => x.Count);
         var userMap = userLogins.ToDictionary(x => x.TenantId, x => x.Count);
-        var activeMap = activeUsers.ToDictionary(x => x.TenantId, x => x.Count);
-        var totalMap = totalUsers.ToDictionary(x => x.TenantId, x => x.Count);
+        var customerMap = customerLogins.ToDictionary(x => x.TenantId, x => x.Count);
+        var activeMap = activeLoginIds.ToDictionary(x => x.TenantId, x => x.Count);
+        var totalMap = totalCustomerAccounts.ToDictionary(x => x.TenantId, x => x.Count);
         var apiMap = apiCalls.ToDictionary(x => x.TenantId, x => x.Count);
 
         foreach (var id in ids)
         {
             result[id] = new TenantActivityInfo(
-                AdminLoginCount: adminMap.GetValueOrDefault(id, 0),
                 UserLoginCount: userMap.GetValueOrDefault(id, 0),
+                CustomerAccountLoginCount: customerMap.GetValueOrDefault(id, 0),
                 ActiveUserCount: activeMap.GetValueOrDefault(id, 0),
                 TotalUserCount: totalMap.GetValueOrDefault(id, 0),
                 ApiCallCount: apiMap.GetValueOrDefault(id, 0)

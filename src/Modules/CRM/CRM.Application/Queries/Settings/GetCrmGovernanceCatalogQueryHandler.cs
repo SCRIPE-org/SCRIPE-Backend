@@ -47,7 +47,7 @@ public sealed class GetCrmGovernanceCatalogQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.overview.read")
             && !_currentUser.HasPermission("crm.settings.manage")
         )

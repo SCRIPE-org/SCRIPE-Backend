@@ -60,8 +60,8 @@ public sealed class ReservationsGuestAccessAuthorizationTests
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
-        permissionCache.GetIsSystemProtectedAdminAsync(userId).Returns(false);
+        var permissionCache = Substitute.For<IUserPermissionCache>();
+        permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
         permissionCache
             .GetPermissionsAsync(userId)
@@ -107,8 +107,8 @@ public sealed class ReservationsGuestAccessAuthorizationTests
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
-        permissionCache.GetIsSystemProtectedAdminAsync(userId).Returns(false);
+        var permissionCache = Substitute.For<IUserPermissionCache>();
+        permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
         permissionCache
             .GetPermissionsAsync(userId)
@@ -157,7 +157,7 @@ public sealed class ReservationsGuestAccessAuthorizationTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],
                 "Bearer"

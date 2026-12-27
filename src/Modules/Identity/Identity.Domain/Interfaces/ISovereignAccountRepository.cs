@@ -4,27 +4,27 @@ namespace Identity.Domain.Interfaces;
 
 /// <summary>
 /// Repository interface for the B2B Enterprise Account Console bounded entities
-/// (<see cref="AdminSecurityProfile"/>, <see cref="AdminPreference"/>, <see cref="AdminDelegation"/>,
+/// (<see cref="UserSecurityProfile"/>, <see cref="UserPreference"/>, <see cref="UserDelegation"/>,
 /// and <see cref="PersonalAccessToken"/>) and related database projections.
 /// </summary>
 public interface ISovereignAccountRepository
 {
-    /// <summary>Retrieves or creates the administrator's security profile record.</summary>
+    /// <summary>Retrieves or creates the operator's security profile record.</summary>
     Task<UserSecurityProfile> GetOrCreateSecurityProfileAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
-    /// <summary>Retrieves the administrator's security profile without change tracking.</summary>
+    /// <summary>Retrieves the operator's security profile without change tracking.</summary>
     Task<UserSecurityProfile?> GetSecurityProfileReadOnlyAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 
-    /// <summary>Retrieves or creates the administrator's UI and notification preference record.</summary>
+    /// <summary>Retrieves or creates the operator's UI and notification preference record.</summary>
     Task<UserPreference> GetOrCreatePreferenceAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
@@ -34,17 +34,17 @@ public interface ISovereignAccountRepository
     /// returning whether the record already existed in storage.
     /// </summary>
     Task<(UserPreference Preference, bool AlreadyExisted)> GetOrCreatePreferenceTrackedAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
-    /// <summary>Retrieves the administrator's preferences without change tracking.</summary>
-    Task<UserPreference?> GetPreferenceReadOnlyAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Retrieves the operator's preferences without change tracking.</summary>
+    Task<UserPreference?> GetPreferenceReadOnlyAsync(Guid userId, CancellationToken ct = default);
 
-    /// <summary>Lists delegations granted by or targeting the administrator.</summary>
+    /// <summary>Lists delegations granted by or targeting the operator.</summary>
     Task<IReadOnlyList<UserDelegation>> GetDelegationsAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
@@ -55,16 +55,16 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
-    /// <summary>Revokes an administrator's delegation record if present and authorized.</summary>
+    /// <summary>Revokes an operator's delegation record if present and authorized.</summary>
     Task<bool> RevokeDelegationAsync(
-        Guid adminId,
+        Guid userId,
         Guid delegationId,
         CancellationToken ct = default
     );
 
-    /// <summary>Lists personal access tokens owned by the administrator.</summary>
+    /// <summary>Lists personal access tokens owned by the operator.</summary>
     Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 
@@ -74,16 +74,16 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
-    /// <summary>Revokes an administrator's personal access token if present and owned by the actor.</summary>
+    /// <summary>Revokes an operator's personal access token if present and owned by the actor.</summary>
     Task<bool> RevokePersonalAccessTokenAsync(
-        Guid adminId,
+        Guid userId,
         Guid patId,
         CancellationToken ct = default
     );
 
-    /// <summary>Projects the administrator's tenant and branch memberships.</summary>
+    /// <summary>Projects the operator's tenant and branch memberships.</summary>
     Task<IReadOnlyList<UserClubMembershipReadModel>> GetClubMembershipsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 
@@ -93,22 +93,22 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
-    /// <summary>Projects enterprise identity providers annotated with the administrator's link status.</summary>
+    /// <summary>Projects enterprise identity providers annotated with the operator's link status.</summary>
     Task<IReadOnlyList<UserIdentityProviderLinkReadModel>> GetIdentityProvidersWithLinksAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>Computes aggregate active resource usage counts for the current tenant or platform.</summary>
     Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
-    /// <summary>Resolves an administrator's display name by identifier.</summary>
-    Task<string?> ResolveAdminDisplayNameAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Resolves an operator's display name by identifier.</summary>
+    Task<string?> ResolveUserDisplayNameAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Retrieves a tracked Personal Access Token by identifier.</summary>
     Task<PersonalAccessToken?> GetPersonalAccessTokenByIdAsync(
@@ -116,17 +116,17 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
-    /// <summary>Counts active, non-deleted Platform Sovereign super administrators.</summary>
-    Task<int> CountActivePlatformSuperAdminsAsync(CancellationToken ct = default);
+    /// <summary>Counts active, non-deleted Platform Sovereign super users.</summary>
+    Task<int> CountActivePlatformSuperUsersAsync(CancellationToken ct = default);
 
-    /// <summary>Counts active, non-deleted super administrators belonging to a tenant.</summary>
-    Task<int> CountActiveTenantSuperAdminsAsync(Guid tenantId, CancellationToken ct = default);
+    /// <summary>Counts active, non-deleted super users belonging to a tenant.</summary>
+    Task<int> CountActiveTenantSuperUsersAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>Searches active colleagues strictly scoped to caller's tenancy or platform control plane.</summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> SearchColleaguesAsync(
         Guid? tenantId,
         bool platformScope,
-        Guid excludeAdminId,
+        Guid excludeUserId,
         string? search,
         int limit,
         CancellationToken ct = default
@@ -136,8 +136,8 @@ public interface ISovereignAccountRepository
     Task<global::Identity.Domain.Entities.User?> ResolveDelegationTargetAsync(
         Guid? tenantId,
         bool platformScope,
-        Guid callerAdminId,
-        Guid? targetAdminId,
+        Guid callerUserId,
+        Guid? targetUserId,
         string? identifier,
         CancellationToken ct = default
     );

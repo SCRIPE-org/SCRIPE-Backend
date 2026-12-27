@@ -24,15 +24,15 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
     : IRequestHandler<VerifyPasskeyAuthenticationCommand, Result<TokenResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
     private readonly IJwtService _jwtService;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IAuditService _auditService;
     private readonly IMapper _mapper;
@@ -50,15 +50,15 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     /// Initializes a new instance of the <see cref="VerifyPasskeyAuthenticationHandler"/> class.
     /// </summary>
     public VerifyPasskeyAuthenticationHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
         IJwtService jwtService,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         IAuditService auditService,
         IMapper mapper,
@@ -73,14 +73,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         ISecurityPolicyService? securityPolicyService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passkeyRepository = passkeyRepository;
         _challengeRepository = challengeRepository;
         _unitOfWork = unitOfWork;
         _webAuthnService = webAuthnService;
         _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _auditService = auditService;
@@ -97,7 +97,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
     }
 
     /// <summary>
-    /// Verifies a WebAuthn passkey assertion and issues a JWT session for the authenticated admin.
+    /// Verifies a WebAuthn passkey assertion and issues a JWT session for the authenticated user.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         VerifyPasskeyAuthenticationCommand request,
@@ -109,7 +109,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             _challengeRepository,
             request.ClientDataJsonBase64,
             "authentication",
-            expectedAdminId: null,
+            expectedUserId: null,
             challengeToken: request.ChallengeToken,
             _distributedCache,
             _cache,
@@ -156,7 +156,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             if (userHandleBytes.Length != 16)
             {
                 _logger.LogWarning(
-                    "Passkey authentication rejected for passkey {PasskeyId} (admin {AdminId}): unexpected userHandle byte length {Length}.",
+                    "Passkey authentication rejected for passkey {PasskeyId} (user {UserId}): unexpected userHandle byte length {Length}.",
                     passkey.Id,
                     passkey.UserId,
                     userHandleBytes.Length
@@ -167,13 +167,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 );
             }
 
-            var claimedAdminId = new Guid(userHandleBytes);
-            if (passkey.UserId != claimedAdminId)
+            var claimedUserId = new Guid(userHandleBytes);
+            if (passkey.UserId != claimedUserId)
             {
                 _logger.LogWarning(
-                    "Passkey authentication rejected for passkey {PasskeyId}: claimed userHandle admin {ClaimedAdminId} does not match passkey owner {OwnerAdminId}.",
+                    "Passkey authentication rejected for passkey {PasskeyId}: claimed userHandle user {ClaimedUserId} does not match passkey owner {OwnerUserId}.",
                     passkey.Id,
-                    claimedAdminId,
+                    claimedUserId,
                     passkey.UserId
                 );
                 return Error.Unauthorized(
@@ -186,7 +186,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (consumedChallenge.UserId.HasValue && consumedChallenge.UserId.Value != passkey.UserId)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to admin {ChallengeAdminId} does not match passkey owner {OwnerAdminId}.",
+                "Passkey authentication rejected for passkey {PasskeyId}: challenge bound to user {ChallengeUserId} does not match passkey owner {OwnerUserId}.",
                 passkey.Id,
                 consumedChallenge.UserId.Value,
                 passkey.UserId
@@ -204,13 +204,13 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         if (verificationResult.IsFailure)
             return verificationResult.Error;
 
-        var (verifiedAdmin, adminWithRoles, mfaSatisfied) = verificationResult.Value;
+        var (verifiedUser, userWithRoles, mfaSatisfied) = verificationResult.Value;
         return await IssuePasskeyTokenResponseAsync(
-            verifiedAdmin,
+            verifiedUser,
             mfaSatisfied,
             request,
             ct,
-            adminWithRoles
+            userWithRoles
         );
     }
 

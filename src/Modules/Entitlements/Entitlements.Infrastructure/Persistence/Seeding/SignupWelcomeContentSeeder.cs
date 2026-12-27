@@ -11,7 +11,7 @@ namespace Entitlements.Infrastructure.Persistence.Seeding;
 ///   • one SignupWelcomeContent row (Key "default") — headline, subcopy, CTA
 ///
 /// Trust marks and customer logos are NOT seeded — they require real certification
-/// data and real customer approvals. The infrastructure (entities, API, admin UI)
+/// data and real customer approvals. The infrastructure (entities, API, user UI)
 /// remains in place so they can be added when available.
 ///
 /// Safe to run multiple times (idempotent). Upsert strategy:
@@ -81,7 +81,7 @@ public static class SignupWelcomeContentSeeder
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
 
         // NOTE: Trust marks and customer logos are intentionally NOT seeded.
-        // Add them via the admin UI once real certifications/customer approvals are obtained.
+        // Add them via the user UI once real certifications/customer approvals are obtained.
         // The entities (SignupTrustMark, SignupCustomerLogo) and their APIs remain functional.
 
         logger.LogInformation(

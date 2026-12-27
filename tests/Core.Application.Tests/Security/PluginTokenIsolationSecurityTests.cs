@@ -13,7 +13,7 @@ public sealed class PluginTokenIsolationSecurityTests
         Guid? installationId = null,
         Guid? pluginId = null,
         Guid? tenantId = null,
-        string adminValue = "false",
+        string userValue = "false",
         string scope = "plugin-api"
     )
     {
@@ -30,7 +30,7 @@ public sealed class PluginTokenIsolationSecurityTests
                     new Claim("plugin_id", plug.ToString()),
                     new Claim("tenantId", tenant.ToString()),
                     new Claim("tenant_id", tenant.ToString()),
-                    new Claim("admin", adminValue),
+                    new Claim("operational_user", userValue),
                     new Claim("plugin_token", "true"),
                     new Claim("scope", scope),
                 },
@@ -60,12 +60,12 @@ public sealed class PluginTokenIsolationSecurityTests
     }
 
     [Fact]
-    public void IsRequestAllowed_RejectsAdminOrMismatchedPluginClaims()
+    public void IsRequestAllowed_RejectsUserOrMismatchedPluginClaims()
     {
-        var adminPlugin = BuildPluginPrincipal(adminValue: "true");
+        var userPlugin = BuildPluginPrincipal(userValue: "true");
         Assert.False(
             PluginTokenValidationGuard.IsRequestAllowed(
-                adminPlugin,
+                userPlugin,
                 "/plugin-api/v1/data/a/ns",
                 out _
             )
@@ -79,7 +79,7 @@ public sealed class PluginTokenIsolationSecurityTests
                     new Claim("installation_id", Guid.NewGuid().ToString()),
                     new Claim("plugin_id", Guid.NewGuid().ToString()),
                     new Claim("tenantId", Guid.NewGuid().ToString()),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                     new Claim("plugin_token", "true"),
                 },
                 authenticationType: "Bearer"
@@ -128,7 +128,7 @@ public sealed class PluginTokenIsolationSecurityTests
                 new[]
                 {
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                 },
                 authenticationType: "Bearer"
             )
@@ -150,7 +150,7 @@ public sealed class PluginTokenIsolationSecurityTests
                 {
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 },
                 authenticationType: "Bearer"
             )

@@ -7,30 +7,30 @@ using Identity.Application.Services;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Admin session completion for <see cref="ProcessOidcCallbackCommandHandler"/>.
+/// User session completion for <see cref="ProcessOidcCallbackCommandHandler"/>.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
     /// <summary>
-    /// Finishes an admin login through the shared <see cref="IExternalUserSessionService"/>
+    /// Finishes a user login through the shared <see cref="IExternalUserSessionService"/>
     /// (lockout, suspension, hybrid IdP MFA trust, token issuance).
     /// </summary>
-    private async Task<Result<OidcAuthResult>> CompleteAdminLoginAsync(
-        Guid adminId,
+    private async Task<Result<OidcAuthResult>> CompleteUserLoginAsync(
+        Guid userId,
         OidcUserInfo userInfo,
         bool staySignedIn,
         string? ipAddress,
         CancellationToken ct,
-        Identity.Domain.Entities.User? preloadedAdmin = null
+        Identity.Domain.Entities.User? preloadedUser = null
     )
     {
-        var admin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var user = preloadedUser ?? await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
         if (
-            admin is not null
+            user is not null
             && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                 userInfo.TenantId,
-                admin.TenantId,
-                admin.Tenant,
+                user.TenantId,
+                user.Tenant,
                 _tenantRepository,
                 ct,
                 userInfo.ProviderName,
@@ -43,8 +43,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        var outcome = await _adminSessionService.CompleteLoginAsync(
-            adminId,
+        var outcome = await _userSessionService.CompleteLoginAsync(
+            userId,
             source: "oidc",
             trustIdpMfa: userInfo.TrustIdpMfa,
             mfaSatisfied: userInfo.MfaSatisfied,
@@ -55,11 +55,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (!outcome.IsSuccess)
             return Result.Failure<OidcAuthResult>(outcome.Error);
 
-        var targetTenantCode = admin is null
+        var targetTenantCode = user is null
             ? null
             : await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-                admin.TenantId,
-                admin.Tenant,
+                user.TenantId,
+                user.Tenant,
                 _tenantRepository,
                 ct
             );
@@ -70,7 +70,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.Email
         ) with
         {
-            TargetTenantId = admin?.TenantId,
+            TargetTenantId = user?.TenantId,
             TargetTenantCode = targetTenantCode,
         };
     }

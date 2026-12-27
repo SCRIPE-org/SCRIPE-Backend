@@ -74,13 +74,13 @@ public sealed class CustomDomainOriginHardeningTests
             Name = "Club B",
             IsActive = true,
         };
-        var adminB = new global::Identity.Domain.Entities.User
+        var userB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = clubB.Id,
             Tenant = clubB,
             Email = "admin@example.org",
-            Username = "admin.b",
+            Username = "user.b",
             IsActive = true,
             IsAccountActivated = true,
             IsTwoFactorEnabled = true,
@@ -96,8 +96,8 @@ public sealed class CustomDomainOriginHardeningTests
                 ProviderId = providerId.ToString("D"),
                 ProviderName = "Google",
                 ProviderKey = "sub-123",
-                Email = adminB.Email,
-                AdminIds = [adminB.Id],
+                Email = userB.Email,
+                UserIds = [userB.Id],
                 Protocol = "oidc",
                 StaySignedIn = true,
                 ReturnOrigin = "https://portal.cluba.com",
@@ -106,14 +106,14 @@ public sealed class CustomDomainOriginHardeningTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([adminB]);
+            .Returns([userB]);
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
         extLoginRepo
-            .GetByAdminAndIdentityProviderAsync(
-                adminB.Id,
+            .GetByUserAndIdentityProviderAsync(
+                userB.Id,
                 providerId,
                 "Google",
                 Arg.Any<CancellationToken>()
@@ -122,17 +122,17 @@ public sealed class CustomDomainOriginHardeningTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminB.Id,
+                    UserId = userB.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
-                    Email = adminB.Email,
+                    Email = userB.Email,
                 }
             );
         var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
-                adminB.Id,
+                userB.Id,
                 "oidc",
                 false,
                 false,
@@ -170,7 +170,7 @@ public sealed class CustomDomainOriginHardeningTests
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             CreateIdEncryption(),
-            adminRepo,
+            userRepo,
             extLoginRepo,
             extSession,
             CreateLocalizer(),
@@ -217,25 +217,25 @@ public sealed class CustomDomainOriginHardeningTests
             Name = "Club A",
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = clubA.Id,
             Tenant = clubA,
             Email = "admin@cluba.org",
-            Username = "admin.cluba",
+            Username = "user.cluba",
             IsActive = true,
             IsAccountActivated = true,
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "$tfa1$plain",
         };
-        var pendingToken = await pendingTickets.IssueAsync(admin.Id, "oidc", staySignedIn: false);
+        var pendingToken = await pendingTickets.IssueAsync(user.Id, "oidc", staySignedIn: false);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>())
+            .Returns(user);
+        userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
         redirectValidator
@@ -243,14 +243,14 @@ public sealed class CustomDomainOriginHardeningTests
             .Returns(true);
 
         var handler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),

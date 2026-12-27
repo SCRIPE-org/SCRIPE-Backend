@@ -40,7 +40,7 @@ public sealed class CrmLeadDtoModel
     public string? ConvertedContactId { get; set; }
     public string? ConvertedOpportunityId { get; set; }
     public DateTime? ConvertedAtUtc { get; set; }
-    public string? VerifiedPartyId { get; set; }
+    public string? VerifiedContactId { get; set; }
     public string OwnerUserId { get; set; } = string.Empty;
     public string? OwnerTeamId { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -48,15 +48,15 @@ public sealed class CrmLeadDtoModel
     public string RowVersion { get; set; } = string.Empty;
     public IReadOnlyList<string> MaskedFieldKeys { get; set; } = [];
     public bool IsReplay { get; set; }
-    public string? OrganizationPartyId { get; set; }
-    public string? PersonPartyId { get; set; }
+    public string? OrganizationContactId { get; set; }
+    public string? PersonContactId { get; set; }
     public string? AccountId { get; set; }
     public CRM.Domain.Enums.QualificationDecision? QualificationDecision { get; set; }
     public string StageKey { get; set; } = string.Empty;
     public string StageLabelEnSnapshot { get; set; } = string.Empty;
     public string? StageLabelArSnapshot { get; set; }
     public DateTime? EnteredStageAtUtc { get; set; }
-    public string? PartyDisplayName { get; set; }
+    public string? CanonicalContactDisplayName { get; set; }
     public string? AccountDisplayName { get; set; }
     public string? PrimaryContactName { get; set; }
     public string? OwnerDisplayName { get; set; }

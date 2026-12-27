@@ -38,11 +38,11 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
 
     public IReadOnlySet<string> GetRestrictedKeys(string permissionResource)
     {
-        // Mirrors FieldProjectionMiddleware's own first check: the system-protected admin
+        // Mirrors FieldProjectionMiddleware's own first check: the system-protected user
         // is the one principal never subject to field restriction. Deliberately the same
         // exemption, not a new policy -- if that exemption is ever revisited it must be
         // revisited in both places, and this comment is the pointer between them.
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             return Empty;
         }
@@ -157,7 +157,7 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
         CancellationToken ct = default
     )
     {
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             return (true, Empty);
         }

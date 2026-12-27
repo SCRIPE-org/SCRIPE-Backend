@@ -98,7 +98,7 @@ public sealed class PluginsPermissionProvider : IModulePermissionProvider
             new(
                 Resource: "plugins_definition",
                 Action: "view",
-                DescriptionEn: "View plugin definitions (admin registry)",
+                DescriptionEn: "View plugin definitions (user registry)",
                 DescriptionAr: "عرض تعريفات الإضافات",
                 NameEn: "View Plugin Definitions",
                 NameAr: "عرض تعريفات الإضافات",
@@ -109,7 +109,7 @@ public sealed class PluginsPermissionProvider : IModulePermissionProvider
             new(
                 Resource: "plugins_definition",
                 Action: "create",
-                DescriptionEn: "Register a new plugin definition (admin only)",
+                DescriptionEn: "Register a new plugin definition (user only)",
                 DescriptionAr: "تسجيل تعريف إضافة جديدة",
                 NameEn: "Register Plugin",
                 NameAr: "تسجيل إضافة",

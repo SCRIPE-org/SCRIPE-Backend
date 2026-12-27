@@ -6,7 +6,7 @@ namespace Identity.Application.Commands.Passkey;
 /// Cached WebAuthn challenge representation for low-latency zero-padding mismatch handshakes.
 /// </summary>
 public sealed record CachedWebAuthnChallenge(
-    Guid? AdminId,
+    Guid? UserId,
     [property: AstraSensitive] byte[] ChallengeBytes,
     string CeremonyType,
     DateTime ExpiresAt,

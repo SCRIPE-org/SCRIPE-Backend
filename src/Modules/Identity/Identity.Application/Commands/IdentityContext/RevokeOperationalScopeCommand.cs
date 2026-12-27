@@ -17,5 +17,5 @@ public sealed record RevokeOperationalScopeCommand(string GrantId)
 
     /// <summary>Gets the cache key prefixes invalidated when an operational scope is revoked.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["OperationalScopes:", "Admin:", "AuthorizedNavigation:"];
+        ["OperationalScopes:", "User:", "AuthorizedNavigation:"];
 }

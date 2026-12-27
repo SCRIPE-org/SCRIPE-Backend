@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Finance")]
 [API.Filters.Resource("finance.payments")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class RecordedPaymentsController : ControllerBase
 {
@@ -37,7 +37,7 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? reservationId = null,
-        [FromQuery] string? payerPartyId = null,
+        [FromQuery] string? payerContactId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
         [FromQuery] string? branchId = null,
@@ -52,7 +52,7 @@ public sealed class RecordedPaymentsController : ControllerBase
                 page,
                 pageSize,
                 reservationId,
-                payerPartyId,
+                payerContactId,
                 sortBy,
                 sortDirection,
                 branchId,
@@ -96,7 +96,7 @@ public sealed class RecordedPaymentsController : ControllerBase
     {
         var result = await _mediator.Send(
             new RecordExternalPaymentCommand(
-                request.PayerPartyId,
+                request.PayerContactId,
                 request.ReservationId,
                 request.SchedulableResourceId,
                 request.FacilityResourceProfileId,

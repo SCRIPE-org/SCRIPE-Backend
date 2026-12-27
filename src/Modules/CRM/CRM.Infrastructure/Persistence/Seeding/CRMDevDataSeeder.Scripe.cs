@@ -14,7 +14,7 @@ public partial class CRMDevDataSeeder
     private static async Task SeedScripeCrmDataAsync(
         CRMDbContext context,
         Guid tenantId,
-        Guid adminUserId,
+        Guid userId,
         ILogger logger,
         CancellationToken ct
     )
@@ -77,7 +77,7 @@ public partial class CRMDevDataSeeder
         var accounts = await SeedScripeAccountsAsync(
             context,
             tenantId,
-            adminUserId,
+            userId,
             currency,
             utcNow,
             ct
@@ -85,7 +85,7 @@ public partial class CRMDevDataSeeder
         var (directorContactId, opsLeadContactId) = await SeedScripeContactsAsync(
             context,
             tenantId,
-            adminUserId,
+            userId,
             accounts.ClubAccountId,
             accounts.FederationAccountId,
             utcNow,
@@ -99,7 +99,7 @@ public partial class CRMDevDataSeeder
         await SeedScripeLeadsAsync(
             context,
             tenantId,
-            adminUserId,
+            userId,
             currency,
             utcNow,
             accounts.ClubAccountId,
@@ -113,7 +113,7 @@ public partial class CRMDevDataSeeder
         var oppIds = await SeedScripeOpportunitiesAsync(
             context,
             tenantId,
-            adminUserId,
+            userId,
             currency,
             utcNow,
             pipeline,
@@ -127,7 +127,7 @@ public partial class CRMDevDataSeeder
         await SeedScripeSalesActivitiesAsync(
             context,
             tenantId,
-            adminUserId,
+            userId,
             utcNow,
             accounts,
             leadNewId,

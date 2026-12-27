@@ -13,7 +13,7 @@ namespace Identity.Application.Tests;
 public sealed class TenantQuotaServiceUnlimitedTests
 {
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserGroupRepository _userGroupRepository =
         Substitute.For<IUserGroupRepository>();
@@ -36,7 +36,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
 
         _sut = new TenantQuotaService(
             _tenantRepository,
-            _adminRepository,
+            _userRepository,
             _roleRepository,
             _userGroupRepository,
             _idpRepository,
@@ -50,7 +50,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     }
 
     [Fact]
-    public async Task CanCreateAdminAsync_WhenLimitIsUnlimitedMinusOne_ReturnsSuccessWithoutAcquiringRowLock()
+    public async Task CanCreateUserAsync_WhenLimitIsUnlimitedMinusOne_ReturnsSuccessWithoutAcquiringRowLock()
     {
         var tenantId = Guid.NewGuid();
         _featureChecker
@@ -62,17 +62,17 @@ public sealed class TenantQuotaServiceUnlimitedTests
                 new Tenant
                 {
                     Id = tenantId,
-                    Settings = new TenantSettings { TenantId = tenantId, MaxAdmins = -1 },
+                    Settings = new TenantSettings { TenantId = tenantId, MaxUsers = -1 },
                 }
             );
 
-        var result = await _sut.CanCreateAdminAsync(tenantId);
+        var result = await _sut.CanCreateUserAsync(tenantId);
 
         result.IsSuccess.Should().BeTrue();
         await _tenantRepository
             .DidNotReceive()
             .LockTenantForQuotaAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .CountByTenantIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -109,7 +109,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
     [InlineData(5, 2, true)]
     [InlineData(5, 5, false)]
     [InlineData(0, 0, false)]
-    public async Task CanCreateAdminAsync_WhenFiniteLimitConfigured_AcquiresRowLockAndEnforcesLimit(
+    public async Task CanCreateUserAsync_WhenFiniteLimitConfigured_AcquiresRowLockAndEnforcesLimit(
         int maxLimit,
         int currentCount,
         bool expectedSuccess
@@ -119,11 +119,11 @@ public sealed class TenantQuotaServiceUnlimitedTests
         _featureChecker
             .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(maxLimit);
-        _adminRepository
+        _userRepository
             .CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(currentCount);
 
-        var result = await _sut.CanCreateAdminAsync(tenantId);
+        var result = await _sut.CanCreateUserAsync(tenantId);
 
         await _tenantRepository
             .Received(1)
@@ -173,7 +173,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
 
         var sutWithDist = new TenantQuotaService(
             _tenantRepository,
-            _adminRepository,
+            _userRepository,
             _roleRepository,
             _userGroupRepository,
             _idpRepository,
@@ -196,7 +196,7 @@ public sealed class TenantQuotaServiceUnlimitedTests
                 Arg.Any<CancellationToken>()
             );
 
-        await sutWithDist.OnResourceCreatedAsync(tenantId, "admin");
+        await sutWithDist.OnResourceCreatedAsync(tenantId, "user");
         await distCache
             .Received(1)
             .RemoveAsync($"Tenant:quota_status:{tenantId:N}", Arg.Any<CancellationToken>());

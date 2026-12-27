@@ -55,24 +55,24 @@ public sealed class WaiveCommissionInvoiceCommandHandler
 
         if (
             _currentUser is { IsAuthenticated: true }
-            && (!_currentUser.IsAdmin || !_currentUser.HasPermission("commissions.waive"))
+            && (!_currentUser.IsOperationalUser || !_currentUser.HasPermission("commissions.waive"))
         )
         {
             return Result.Failure(
                 Error.Forbidden(
                     "Invoice.Forbidden",
-                    "Admin permission is required to waive commission invoices."
+                    "User permission is required to waive commission invoices."
                 )
             );
         }
 
-        // Cross-tenant elevation is authorized strictly for verified platform admins (no home tenant)
+        // Cross-tenant elevation is authorized strictly for verified platform users (no home tenant)
         // holding the commissions.waive permission; tenant-scoped callers remain fenced by RLS.
-        var isAuthorizedPlatformAdmin =
-            _currentUser is { IsAuthenticated: true, IsAdmin: true, ClaimTenantId: null }
+        var isAuthorizedPlatformUser =
+            _currentUser is { IsAuthenticated: true, IsOperationalUser: true, ClaimTenantId: null }
             && _currentUser.HasPermission("commissions.waive");
 
-        using var _ = isAuthorizedPlatformAdmin
+        using var _ = isAuthorizedPlatformUser
             ? _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
                 "WaiveCommissionInvoiceCommandHandler.Handle"

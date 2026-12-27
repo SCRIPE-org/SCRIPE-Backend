@@ -47,7 +47,7 @@ public sealed class GetRevenueForecastQueryHandler
             return Result.Failure<RevenueForecastResponse>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }

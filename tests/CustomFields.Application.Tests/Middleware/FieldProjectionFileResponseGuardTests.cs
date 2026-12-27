@@ -51,7 +51,7 @@ public sealed class FieldProjectionFileResponseGuardTests
         );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>
             {
@@ -84,7 +84,7 @@ public sealed class FieldProjectionFileResponseGuardTests
     private static ICurrentUser PlainUser()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         // Empty: restrictions are supplied through HttpContext.Items below instead, which is the
         // middleware's OTHER documented source and the one that does not depend on the request path
         // resolving to a particular resource name.
@@ -202,7 +202,7 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         // JSON is handled by the projection itself. (The body here is not valid JSON, which the
         // middleware tolerates by passing it through — that path is pre-existing behaviour.)
-        var ex = await RunAsync("/api/v1/admins", "application/json", new[] { "salary" });
+        var ex = await RunAsync("/api/v1/users", "application/json", new[] { "salary" });
 
         ex.Should().BeNull();
     }
@@ -211,7 +211,7 @@ public sealed class FieldProjectionFileResponseGuardTests
     public async Task ACallerWithNoRestrictedFields_ShouldNotTripTheGuard()
     {
         // Nothing to enforce, so nothing was bypassed. Firing here would break every export for every
-        // unrestricted admin, which is most of them.
+        // unrestricted user, which is most of them.
         var ex = await RunAsync("/api/v1/widgets/export", "text/csv", Array.Empty<string>());
 
         ex.Should().BeNull();

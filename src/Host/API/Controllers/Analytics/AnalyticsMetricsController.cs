@@ -24,7 +24,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/analytics")]
 [BelongsToModule("Analytics")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class AnalyticsMetricsController : ControllerBase
 {

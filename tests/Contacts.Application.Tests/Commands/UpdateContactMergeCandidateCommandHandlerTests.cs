@@ -17,7 +17,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 {
     private readonly IMergeCandidateRepository _repository =
         Substitute.For<IMergeCandidateRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -29,7 +29,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         _handler = new UpdateMergeCandidateCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -64,10 +64,10 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = primaryContactId, TenantId = _tenantId });
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = duplicateContactId, TenantId = _tenantId });
 
@@ -131,21 +131,21 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_ShouldNotUpdate_WhenPartyReferenceBelongsToAnotherTenant()
+    public async Task Handle_ShouldNotUpdate_WhenContactReferenceBelongsToAnotherTenant()
     {
         var id = Guid.NewGuid();
         var primaryContactId = Guid.NewGuid();
         var duplicateContactId = Guid.NewGuid();
         var candidate = new Entity { Id = id, TenantId = _tenantId };
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(candidate);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = primaryContactId, TenantId = Guid.NewGuid() });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -164,7 +164,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -217,7 +217,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPrimaryPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenPrimaryContactDoesNotExist()
     {
         // Arrange -- recovery: PrimaryContactId/DuplicateContactId were previously assigned with
         // zero existence/tenant check.
@@ -235,7 +235,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.PrimaryContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -249,7 +249,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenDuplicatePartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenDuplicateContactDoesNotExist()
     {
         // Arrange
         var decryptedGuid = Guid.NewGuid();
@@ -266,10 +266,10 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.PrimaryContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = command.PrimaryContactId, TenantId = _tenantId });
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.DuplicateContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -283,9 +283,9 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenPrimaryAndDuplicateAreTheSameParty()
+    public async Task Handle_ShouldReturnValidationError_WhenPrimaryAndDuplicateAreTheSameContact()
     {
-        // Gap: nothing previously stopped a party from being recorded as its own merge
+        // Gap: nothing previously stopped a contact from being recorded as its own merge
         // duplicate.
         var contactId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
@@ -307,7 +307,7 @@ public sealed class UpdateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());

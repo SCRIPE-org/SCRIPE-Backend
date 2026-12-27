@@ -74,18 +74,18 @@ public static class RoleTemplateCatalog
         ),
         new(
             Key: "crm_ops_admin",
-            DefaultCode: "CRM_OPS_ADMIN",
+            DefaultCode: "CRM_OPS_USER",
             Category: "CRM",
             RequiredFeatureName: "CRM.Enabled",
-            NameEn: "CRM Operations Administrator",
+            NameEn: "CRM Operations Operator",
             NameAr: "مدير عمليات وإعدادات CRM",
             DescriptionEn: "Full tenant-wide commercial governance across all CRM records, pipelines, workflow roles, settings, manager delegation grants, and restricted pipeline oversight.",
             DescriptionAr: "حوكمة تجارية شاملة على مستوى المنشأة لكافة سجلات CRM وخطوط البيع وأدوار مسارات العمل والإعدادات ومنح التفويض.",
             ReadScopeSummary: RecordScopeNames.TenantAll,
             WriteScopeSummary: RecordScopeNames.TenantAll,
-            RecommendedForEn: "Revenue operations leads and CRM administrators managing tenant-wide pipelines, rules, and data hygiene",
+            RecommendedForEn: "Revenue operations leads and CRM operators managing tenant-wide pipelines, rules, and data hygiene",
             RecommendedForAr: "مسؤولو عمليات الإيرادات ومديرو نظام CRM لإدارة خطوط البيع والقواعد وجودة البيانات",
-            ResolvePermission: ResolveCrmOpsAdmin
+            ResolvePermission: ResolveCrmOpsUser
         ),
     ];
 
@@ -208,6 +208,6 @@ public static class RoleTemplateCatalog
         return isAllowedAction ? (true, RecordScopeNames.TenantAll) : (false, null);
     }
 
-    private static (bool Included, string? RecordScope) ResolveCrmOpsAdmin(Permission p) =>
+    private static (bool Included, string? RecordScope) ResolveCrmOpsUser(Permission p) =>
         IsCrmOrWorkspacePermission(p) ? (true, RecordScopeNames.TenantAll) : (false, null);
 }

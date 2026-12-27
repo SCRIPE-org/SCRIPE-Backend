@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Checks feature access for an end-user (Tier 2) based on their active UserSubscription.
+/// Checks feature access for an end-user (Tier 2) based on their active CustomerAccountSubscription.
 ///
 /// This interface lives in Core so Identity module can reference it via DI
 /// without creating a dependency on Entitlements.Application.

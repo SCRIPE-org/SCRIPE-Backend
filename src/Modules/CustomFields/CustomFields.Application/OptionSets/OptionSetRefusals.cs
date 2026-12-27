@@ -27,12 +27,12 @@ internal static class OptionSetRefusals
     public const string FieldVersionEntity = "fieldVersion";
 
     /// <summary>
-    /// A system-managed set is not editable through this API by anyone, Super Admin included.
+    /// A system-managed set is not editable through this API by anyone, Super User included.
     ///
     /// <para>
     /// Forbidden rather than NotFound: the set is meant to be visible and bindable -- an ISO country
     /// list is useless hidden -- it just may not be edited, because editing it would put the
-    /// deployment out of sync with the code that maps its keys. Hiding it would send an admin looking
+    /// deployment out of sync with the code that maps its keys. Hiding it would send a user looking
     /// for a set that is plainly listed everywhere else.
     /// </para>
     /// </summary>

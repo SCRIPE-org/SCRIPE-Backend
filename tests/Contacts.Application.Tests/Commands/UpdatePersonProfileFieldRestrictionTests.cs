@@ -35,7 +35,7 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -49,7 +49,7 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
     private const string OriginalFirstName = "Omar";
     private const string OriginalLastName = "Fahmy";
     private static readonly DateTime OriginalDateOfBirth = new(2010, 4, 3);
@@ -64,20 +64,20 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
         _entity = new Entity
         {
             Id = _id,
-            ContactId = _partyId,
+            ContactId = _contactId,
             FirstName = OriginalFirstName,
             LastName = OriginalLastName,
             DateOfBirth = OriginalDateOfBirth,
             IsMinor = OriginalIsMinor,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _partyId, Type = ContactType.Person });
+        _contactRepository
+            .GetByIdAsync(_contactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _contactId, Type = ContactType.Person });
 
         _handler = new UpdatePersonProfileCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _localizer
         );
@@ -111,7 +111,7 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
     ) =>
         new(
             _id,
-            _partyId,
+            _contactId,
             firstName ?? OriginalFirstName,
             lastName ?? OriginalLastName,
             dateOfBirth ?? OriginalDateOfBirth,
@@ -223,7 +223,7 @@ public sealed class UpdatePersonProfileFieldRestrictionTests
         // there means "use the original value".
         var command = new UpdatePersonProfileCommand(
             _id,
-            _partyId,
+            _contactId,
             OriginalFirstName,
             OriginalLastName,
             null,

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Passkey Repository component within the identity, billing, or system layers.
+/// Defines utility methods and parameters for the User Passkey Repository component within the identity, billing, or system layers.
 /// </summary>
 public class UserPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskeyRepository
 {
@@ -50,14 +50,14 @@ public class UserPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskey
     }
 
     /// <inheritdoc />
-    public async Task<List<UserPasskey>> GetByAdminIdAsync(
-        Guid adminId,
+    public async Task<List<UserPasskey>> GetByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && !p.IsDeleted)
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync(ct);
     }
@@ -118,24 +118,24 @@ public class UserPasskeyRepository : Repository<UserPasskey, Guid>, IUserPasskey
     }
 
     /// <inheritdoc />
-    public async Task<List<UserPasskey>> GetByAdminUserHandleAsync(
-        Guid adminId,
+    public async Task<List<UserPasskey>> GetByOperationalUserHandleAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuth(nameof(GetByAdminUserHandleAsync));
+        using var _ = BeginPreAuth(nameof(GetByOperationalUserHandleAsync));
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && !p.IsDeleted)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .CountAsync(p => p.UserId == adminId && !p.IsDeleted, ct);
+            .CountAsync(p => p.UserId == userId && !p.IsDeleted, ct);
     }
 
     private static IDisposable BeginPreAuth(string operation) =>

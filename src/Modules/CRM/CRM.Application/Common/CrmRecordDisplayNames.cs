@@ -4,7 +4,7 @@ namespace CRM.Application.Common;
 /// Resolved human-readable display metadata for a CRM Lead or Opportunity record.
 /// </summary>
 public sealed record CrmRecordDisplayNames(
-    string? PartyDisplayName,
+    string? CanonicalContactDisplayName,
     string? AccountDisplayName,
     string? PrimaryContactName,
     string? OwnerDisplayName

@@ -16,11 +16,11 @@ public static class TotpVerificationGuard
     private static readonly TimeSpan StepRetention = TimeSpan.FromSeconds(180);
 
     /// <summary>
-    /// Verifies an administrator TOTP code and enforces both distributed monotonic time-step progression
+    /// Verifies an operator TOTP code and enforces both distributed monotonic time-step progression
     /// and persisted code-hash replay checks without overwriting replay state on rejected codes.
     /// </summary>
-    public static Task<TotpVerificationStatus> VerifyAndTrackAdminTotpAsync(
-        Identity.Domain.Entities.User admin,
+    public static Task<TotpVerificationStatus> VerifyAndTrackUserTotpAsync(
+        Identity.Domain.Entities.User user,
         string? code,
         ITfaService tfaService,
         IDistributedCache? distributedCache,
@@ -28,13 +28,13 @@ public static class TotpVerificationGuard
         bool requireEnabled = true
     ) =>
         VerifyAndTrackAsync(
-            scope: "admin",
-            principalId: admin.Id,
-            isTwoFactorEnabled: admin.IsTwoFactorEnabled,
-            secret: admin.TwoFactorSecret,
+            scope: "user",
+            principalId: user.Id,
+            isTwoFactorEnabled: user.IsTwoFactorEnabled,
+            secret: user.TwoFactorSecret,
             code: code,
             requireEnabled: requireEnabled,
-            checkAndTrackEntityReplay: c => admin.CheckAndTrackTotpReplay(c, tfaService.HashCode),
+            checkAndTrackEntityReplay: c => user.CheckAndTrackTotpReplay(c, tfaService.HashCode),
             tfaService: tfaService,
             distributedCache: distributedCache,
             ct: ct

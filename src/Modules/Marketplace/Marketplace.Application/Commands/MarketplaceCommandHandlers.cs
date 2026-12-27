@@ -96,7 +96,7 @@ public sealed class UpdateDeveloperProfileCommandHandler(
 }
 
 /// <summary>
-/// Admin-only handler that marks a developer profile as verified.
+/// User-only handler that marks a developer profile as verified.
 /// Prevents redundant verification attempts.
 /// </summary>
 public sealed class VerifyDeveloperCommandHandler(
@@ -105,14 +105,14 @@ public sealed class VerifyDeveloperCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<VerifyDeveloperCommand, Result<bool>>
 {
-    /// <summary>Sets IsVerified = true if caller is a platform-protected admin and profile is not yet verified.</summary>
+    /// <summary>Sets IsVerified = true if caller is a platform-protected user and profile is not yet verified.</summary>
     public async Task<Result<bool>> Handle(VerifyDeveloperCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can verify developer profiles."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can verify developer profiles."
                 )
             );
 
@@ -476,14 +476,14 @@ public sealed class CreateAppCategoryCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<CreateAppCategoryCommand, Result<Guid>>
 {
-    /// <summary>Requires platform-protected admin, validates slug uniqueness, then creates and persists the category.</summary>
+    /// <summary>Requires platform-protected user, validates slug uniqueness, then creates and persists the category.</summary>
     public async Task<Result<Guid>> Handle(CreateAppCategoryCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<Guid>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can manage marketplace categories."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
                 )
             );
 
@@ -519,14 +519,14 @@ public sealed class UpdateAppCategoryCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UpdateAppCategoryCommand, Result<bool>>
 {
-    /// <summary>Requires platform-protected admin, loads the category by ID, applies updates, and persists.</summary>
+    /// <summary>Requires platform-protected user, loads the category by ID, applies updates, and persists.</summary>
     public async Task<Result<bool>> Handle(UpdateAppCategoryCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can manage marketplace categories."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
                 )
             );
 
@@ -567,14 +567,14 @@ public sealed class DeleteAppCategoryCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppCategoryCommand, Result<bool>>
 {
-    /// <summary>Requires platform-protected admin, then marks the category as deleted via soft-delete pattern.</summary>
+    /// <summary>Requires platform-protected user, then marks the category as deleted via soft-delete pattern.</summary>
     public async Task<Result<bool>> Handle(DeleteAppCategoryCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can manage marketplace categories."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
                 )
             );
 
@@ -593,8 +593,8 @@ public sealed class DeleteAppCategoryCommandHandler(
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Submits a specific plugin version for marketplace admin review.
-/// Creates both a submission record and a review task for admin assignment.
+/// Submits a specific plugin version for marketplace user review.
+/// Creates both a submission record and a review task for user assignment.
 /// Prevents duplicate pending submissions for the same listing.
 /// </summary>
 public sealed class SubmitAppForReviewCommandHandler(
@@ -676,7 +676,7 @@ public sealed class SubmitAppForReviewCommandHandler(
 }
 
 /// <summary>
-/// Admin approves a pending submission, auto-publishing the associated listing.
+/// User approves a pending submission, auto-publishing the associated listing.
 /// Updates both the submission status and the review task with feedback.
 /// </summary>
 public sealed class ApproveSubmissionCommandHandler(
@@ -688,14 +688,14 @@ public sealed class ApproveSubmissionCommandHandler(
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<ApproveSubmissionCommand, Result<bool>>
 {
-    /// <summary>Requires platform-protected admin, approves submission, marks review task, and auto-publishes listing.</summary>
+    /// <summary>Requires platform-protected user, approves submission, marks review task, and auto-publishes listing.</summary>
     public async Task<Result<bool>> Handle(ApproveSubmissionCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can review app submissions."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
                 )
             );
 
@@ -736,7 +736,7 @@ public sealed class ApproveSubmissionCommandHandler(
 }
 
 /// <summary>
-/// Admin rejects a submission with feedback. Developer must fix issues and resubmit.
+/// User rejects a submission with feedback. Developer must fix issues and resubmit.
 /// </summary>
 public sealed class RejectSubmissionCommandHandler(
     IAppSubmissionRepository submissionRepo,
@@ -746,14 +746,14 @@ public sealed class RejectSubmissionCommandHandler(
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<RejectSubmissionCommand, Result<bool>>
 {
-    /// <summary>Requires platform-protected admin, marks submission as rejected, and records reviewer feedback.</summary>
+    /// <summary>Requires platform-protected user, marks submission as rejected, and records reviewer feedback.</summary>
     public async Task<Result<bool>> Handle(RejectSubmissionCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can review app submissions."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
                 )
             );
 
@@ -791,7 +791,7 @@ public sealed class RejectSubmissionCommandHandler(
 }
 
 /// <summary>
-/// Admin requests specific revisions before re-evaluating the submission.
+/// User requests specific revisions before re-evaluating the submission.
 /// The submission transitions to RevisionsRequested status.
 /// </summary>
 public sealed class RequestRevisionsCommandHandler(
@@ -801,14 +801,14 @@ public sealed class RequestRevisionsCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<RequestRevisionsCommand, Result<bool>>
 {
-    /// <summary>Requires platform-protected admin and sets submission status to RevisionsRequested with revision notes.</summary>
+    /// <summary>Requires platform-protected user and sets submission status to RevisionsRequested with revision notes.</summary>
     public async Task<Result<bool>> Handle(RequestRevisionsCommand request, CancellationToken ct)
     {
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
             return Result.Failure<bool>(
                 Error.Forbidden(
-                    "Marketplace.PlatformAdminRequired",
-                    "Only platform administrators can review app submissions."
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
                 )
             );
 
@@ -916,7 +916,7 @@ public sealed class CreateAppReviewCommandHandler(
 }
 
 /// <summary>
-/// Admin-moderates an app review by soft-deleting it.
+/// User-moderates an app review by soft-deleting it.
 /// Automatically recalculates the listing's average rating after removal.
 /// </summary>
 public sealed class DeleteAppReviewCommandHandler(
@@ -926,7 +926,7 @@ public sealed class DeleteAppReviewCommandHandler(
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppReviewCommand, Result<bool>>
 {
-    /// <summary>Soft-deletes the review after verifying owning tenant or platform admin (D4 NotFound), then recalculates rating aggregates.</summary>
+    /// <summary>Soft-deletes the review after verifying owning tenant or platform user (D4 NotFound), then recalculates rating aggregates.</summary>
     public async Task<Result<bool>> Handle(DeleteAppReviewCommand request, CancellationToken ct)
     {
         var review = await reviewRepo.GetByIdAsync(request.Id, ct);

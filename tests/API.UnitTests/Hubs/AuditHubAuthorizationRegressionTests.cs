@@ -18,7 +18,7 @@ public sealed class AuditHubAuthorizationRegressionTests
     private static readonly Guid TenantB = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     [Fact]
-    public async Task JoinTenantGroup_AllowsOrdinaryTenantAdminWithinFiniteScope()
+    public async Task JoinTenantGroup_AllowsOrdinaryTenantUserWithinFiniteScope()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("audit.view").Returns(true);
@@ -63,14 +63,14 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task JoinTenantGroup_RejectsNonAdminPrincipal()
+    public async Task JoinTenantGroup_RejectsNonUserPrincipal()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("audit.view").Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         var groups = CreateGroups();
         var hub = CreateHub(currentUser, dataScope, groups);
-        currentUser.IsAdmin.Returns(false);
+        currentUser.IsOperationalUser.Returns(false);
 
         await Assert.ThrowsAsync<HubException>(() => hub.JoinTenantGroup(TenantA.ToString()));
 
@@ -105,11 +105,11 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task JoinTenantGroup_RejectsTenantlessNonProtectedAdminWithoutTenantAccess()
+    public async Task JoinTenantGroup_RejectsTenantlessNonProtectedUserWithoutTenantAccess()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("audit.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.ClaimTenantId.Returns((Guid?)null);
         currentUser.CanAccessTenant(TenantA).Returns(false);
@@ -172,11 +172,11 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task JoinTenantGroup_RejectsProtectedAdminWithoutTenantContext()
+    public async Task JoinTenantGroup_RejectsProtectedUserWithoutTenantContext()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("audit.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.ContextTenantId.Returns((Guid?)null);
         currentUser.CanAccessTenant(TenantA).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
@@ -194,10 +194,10 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task JoinGlobalGroup_RejectsProtectedAdminWithoutGlobalAuditPermission()
+    public async Task JoinGlobalGroup_RejectsProtectedUserWithoutGlobalAuditPermission()
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("audit.view", null).Returns(false);
         var groups = CreateGroups();
         var hub = CreateHub(currentUser, Substitute.For<IDataScopeService>(), groups);
@@ -210,10 +210,10 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task JoinGlobalGroup_AllowsProtectedAdminWithGlobalAuditPermission()
+    public async Task JoinGlobalGroup_AllowsProtectedUserWithGlobalAuditPermission()
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("audit.view", null).Returns(true);
         var groups = CreateGroups();
         var hub = CreateHub(currentUser, Substitute.For<IDataScopeService>(), groups);
@@ -229,12 +229,12 @@ public sealed class AuditHubAuthorizationRegressionTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     public async Task LeaveGlobalGroup_RejectsPrincipalMissingEitherGlobalAuthorization(
-        bool isProtectedAdmin,
+        bool isProtectedUser,
         bool hasGlobalAuditPermission
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(isProtectedAdmin);
+        currentUser.IsSystemProtectedUser.Returns(isProtectedUser);
         currentUser.HasPermissionForTenant("audit.view", null).Returns(hasGlobalAuditPermission);
         var groups = CreateGroups();
         var hub = CreateHub(currentUser, Substitute.For<IDataScopeService>(), groups);
@@ -251,10 +251,10 @@ public sealed class AuditHubAuthorizationRegressionTests
     }
 
     [Fact]
-    public async Task LeaveGlobalGroup_RemovesMembershipForProtectedAdminWithGlobalAuditPermission()
+    public async Task LeaveGlobalGroup_RemovesMembershipForProtectedUserWithGlobalAuditPermission()
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("audit.view", null).Returns(true);
         var groups = CreateGroups();
         var hub = CreateHub(currentUser, Substitute.For<IDataScopeService>(), groups);
@@ -292,7 +292,7 @@ public sealed class AuditHubAuthorizationRegressionTests
         IGroupManager groups
     )
     {
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.Id.Returns(Guid.NewGuid());
         var hubContext = Substitute.For<IHubContext<AuditHub, IAuditHubClient>>();
         hubContext.Groups.Returns(groups);

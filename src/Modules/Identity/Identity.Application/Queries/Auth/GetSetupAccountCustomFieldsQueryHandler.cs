@@ -17,23 +17,23 @@ namespace Identity.Application.Queries.Auth;
 public sealed class GetSetupAccountCustomFieldsQueryHandler
     : IRequestHandler<GetSetupAccountCustomFieldsQuery, Result<IReadOnlyList<SetupCustomFieldDto>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISetupAccountCustomFieldService _customFieldService;
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetSetupAccountCustomFieldsQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="customFieldService">Service for retrieving account setup custom field definitions.</param>
     /// <param name="tenantRepository">Optional repository for checking tenant active/suspension state.</param>
     public GetSetupAccountCustomFieldsQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ISetupAccountCustomFieldService customFieldService,
         ITenantRepository? tenantRepository = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customFieldService = customFieldService;
         _tenantRepository = tenantRepository;
     }
@@ -57,16 +57,16 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         }
 
         var tokenHash = HashToken(request.Token);
-        var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
+        var user = await _userRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
         if (
-            admin == null
-            || admin.IsAccountActivated
-            || admin.IsDeleted
-            || !admin.IsActive
-            || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+            user == null
+            || user.IsAccountActivated
+            || user.IsDeleted
+            || !user.IsActive
+            || user.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
             || await AccountSetupSecurityHelper.IsTenantUnavailableAsync(
-                admin,
+                user,
                 _tenantRepository,
                 ct
             )
@@ -78,8 +78,8 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
         }
 
         if (
-            admin.AccountSetupTokenExpiry.HasValue
-            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+            user.AccountSetupTokenExpiry.HasValue
+            && user.AccountSetupTokenExpiry.Value < DateTime.UtcNow
         )
         {
             return Result.Success<IReadOnlyList<SetupCustomFieldDto>>(
@@ -89,8 +89,8 @@ public sealed class GetSetupAccountCustomFieldsQueryHandler
 
         var fields = await _customFieldService.GetFieldsForSetupAsync(
             "identity.user",
-            admin.Id,
-            admin.TenantId,
+            user.Id,
+            user.TenantId,
             ct
         );
 

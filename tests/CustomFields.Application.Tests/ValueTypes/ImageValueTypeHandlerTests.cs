@@ -51,7 +51,7 @@ public sealed class ImageValueTypeHandlerTests
         // Pinned for the same reason File's is: the stored integer is the only durable record of what a
         // value meant when it was written. It is asserted NOT to be File as well, because these two
         // types are near-identical siblings and a copy-paste that left the wrong member would produce
-        // rows that claim to hold arbitrary files in a field the admin declared image-only.
+        // rows that claim to hold arbitrary files in a field the user declared image-only.
         Handler().Type.Should().Be(CustomFieldValueType.Image);
         Handler().Type.Should().NotBe(CustomFieldValueType.File);
     }

@@ -19,7 +19,7 @@ public sealed partial class CloneRoleCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly ITenantQuotaService? _quotaService;
     private readonly IDataScopeService? _dataScopeService;
     private readonly LandingTargetValidator? _landingTargetValidator;
@@ -33,7 +33,7 @@ public sealed partial class CloneRoleCommandHandler
         IRoleRepository roleRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         ITenantQuotaService? quotaService = null,
         IDataScopeService? dataScopeService = null,
         LandingTargetValidator? landingTargetValidator = null,
@@ -44,7 +44,7 @@ public sealed partial class CloneRoleCommandHandler
         _roleRepository = roleRepository;
         _currentUser = currentUser;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
         _landingTargetValidator = landingTargetValidator;
@@ -83,7 +83,7 @@ public sealed partial class CloneRoleCommandHandler
             }
         }
 
-        var isSystemProtected = _currentUser.IsSystemProtectedAdmin;
+        var isSystemProtected = _currentUser.IsSystemProtectedUser;
         if (sourceRole.IsSystem && !sourceRole.TenantId.HasValue && !isSystemProtected)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
@@ -94,7 +94,7 @@ public sealed partial class CloneRoleCommandHandler
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             );
@@ -153,7 +153,7 @@ public sealed partial class CloneRoleCommandHandler
         string? clonedLandingTarget = null;
         var clonedLandingEnforced = false;
         if (
-            !sourceRole.IsTenantSuperAdmin
+            !sourceRole.IsTenantSuperUser
             && !string.IsNullOrWhiteSpace(sourceRole.DefaultLandingTarget)
         )
         {
@@ -191,7 +191,7 @@ public sealed partial class CloneRoleCommandHandler
             IsSystem = false,
             IsDeletable = true,
             IsPermissionLocked = false,
-            IsTenantSuperAdmin = false,
+            IsTenantSuperUser = false,
             IsDefaultRole = false,
             Priority = targetPriority,
             DefaultLandingTarget = clonedLandingTarget,

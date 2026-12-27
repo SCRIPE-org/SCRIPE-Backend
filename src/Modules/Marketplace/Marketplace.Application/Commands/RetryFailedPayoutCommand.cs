@@ -6,7 +6,7 @@ namespace Marketplace.Application.Commands;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  PAYOUT RETRY COMMAND
-//  Platform-admin operation (AdminOnly) — mirrors ProcessPayoutCommand's conventions.
+//  Platform-user operation (OperationalUserOnly) — mirrors ProcessPayoutCommand's conventions.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
@@ -20,7 +20,7 @@ namespace Marketplace.Application.Commands;
 /// Re-enters the same concurrency-safe Processing → Paid/Failed transition that
 /// <see cref="ProcessPayoutCommand"/> uses (see <see cref="PayoutSettlementExecutor"/>),
 /// just starting from Failed instead of Pending.
-/// This is a platform-admin action — not exposed to developer self-service.
+/// This is a platform-user action — not exposed to developer self-service.
 /// </summary>
 public sealed record RetryFailedPayoutCommand(
     /// <summary>The unique identifier of the Failed DeveloperPayout to retry.</summary>
@@ -44,7 +44,7 @@ public sealed record RetryFailedPayoutCommand(
     /// Exposes <see cref="ExternalReference"/> under the domain/read-DTO field name
     /// (<see cref="Marketplace.Domain.Entities.DeveloperPayout.StripeTransferId"/>) so
     /// <see cref="Core.Application.Behaviors.FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>'s
-    /// per-property reflection can see this write under the same name an admin would configure a
+    /// per-property reflection can see this write under the same name a user would configure a
     /// restriction against. Purely additive -- see <see cref="ProcessPayoutCommand.StripeTransferId"/>
     /// for the identical rationale; <see cref="PayoutSettlementExecutor"/>'s own guard is shared but
     /// untouched by either command's marker wiring.

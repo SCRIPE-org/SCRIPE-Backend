@@ -46,7 +46,7 @@ public sealed class CrossModuleReaderFailClosedTests
     }
 
     [Fact]
-    public void IPartyReader_HasExactlyOneImplementationAndItIsNotANoOp()
+    public void IContactReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IContactReader>(
             typeof(Contacts.Infrastructure.Services.ContactReader)

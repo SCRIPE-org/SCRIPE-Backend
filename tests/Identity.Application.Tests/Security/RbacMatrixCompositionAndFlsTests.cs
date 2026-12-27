@@ -133,7 +133,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
             Action = "read",
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -170,7 +170,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         var caps = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             currentUser,
             permRepo,
             tenantPermRepo,

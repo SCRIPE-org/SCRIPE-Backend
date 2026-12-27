@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
 /// Handler for <see cref="UnlockCustomerAccountCommand"/> — clears lockout counters within tenant data scope,
-/// records a security audit trail entry, and notifies the unlocked user.
+/// records a security audit trail entry, and emails the unlocked customer account.
 /// </summary>
 public sealed class UnlockCustomerAccountCommandHandler
     : IRequestHandler<UnlockCustomerAccountCommand, Result>
@@ -26,7 +26,6 @@ public sealed class UnlockCustomerAccountCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
     private readonly IAuditService? _auditService;
-    private readonly INotificationService? _notificationService;
     private readonly IEmailSender? _emailSender;
     private readonly ILogger<UnlockCustomerAccountCommandHandler>? _logger;
 
@@ -41,7 +40,6 @@ public sealed class UnlockCustomerAccountCommandHandler
         ILocalizer localizer,
         ICurrentUser? currentUser = null,
         IAuditService? auditService = null,
-        INotificationService? notificationService = null,
         IEmailSender? emailSender = null,
         ILogger<UnlockCustomerAccountCommandHandler>? logger = null
     )
@@ -53,13 +51,12 @@ public sealed class UnlockCustomerAccountCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _auditService = auditService;
-        _notificationService = notificationService;
         _emailSender = emailSender;
         _logger = logger;
     }
 
     /// <summary>
-    /// Handles the unlock user operation.
+    /// Handles the customer account unlock operation.
     /// </summary>
     public async Task<Result> Handle(UnlockCustomerAccountCommand request, CancellationToken ct)
     {
@@ -81,8 +78,8 @@ public sealed class UnlockCustomerAccountCommandHandler
         }
         var id = idDecrypted.Value;
 
-        var user = await _customerAccountRepository.GetByIdAsync(id, ct);
-        if (user == null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(id, ct);
+        if (customerAccount == null || customerAccount.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
@@ -92,7 +89,7 @@ public sealed class UnlockCustomerAccountCommandHandler
             "customer-accounts.unlock",
             ct
         );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(user.TenantId))
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(customerAccount.TenantId))
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
@@ -101,20 +98,20 @@ public sealed class UnlockCustomerAccountCommandHandler
             ? null
             : request.Reason.Trim();
 
-        user.LockoutEnd = null;
-        user.FailedLoginAttempts = 0;
+        customerAccount.LockoutEnd = null;
+        customerAccount.FailedLoginAttempts = 0;
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_auditService is not null)
         {
             await _auditService.LogSecurityEventAsync(
-                AuditEventTypes.UserUnlockedByAdmin,
+                AuditEventTypes.CustomerAccountUnlockedByUser,
                 JsonSerializer.Serialize(
                     new
                     {
-                        TargetUserId = user.Id,
-                        TargetTenantId = user.TenantId,
-                        ActorAdminId = _currentUser?.Id,
+                        TargetCustomerAccountId = customerAccount.Id,
+                        TargetTenantId = customerAccount.TenantId,
+                        ActorUserId = _currentUser?.Id,
                         Reason = normalizedReason,
                     }
                 ),
@@ -122,42 +119,18 @@ public sealed class UnlockCustomerAccountCommandHandler
             );
         }
 
-        if (_notificationService is not null)
-        {
-            try
-            {
-                await _notificationService.SendAsync(
-                    "Account Unlocked",
-                    "Your account lockout was cleared by an administrator.",
-                    NotificationType.Info,
-                    NotificationTarget.User,
-                    userId: user.Id,
-                    tenantId: user.TenantId,
-                    category: NotificationCategory.Security,
-                    actionUrl: "/account/security",
-                    ct: ct
-                );
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger?.LogWarning(
-                    ex,
-                    "Failed to dispatch unlock notification for user {UserId}.",
-                    user.Id
-                );
-            }
-        }
-
-        if (_emailSender is not null && !string.IsNullOrWhiteSpace(user.Email))
+        // Personal in-app notifications resolve operational user IDs. A customer ID may
+        // match an unrelated user in the same tenant. Use the customer email directly.
+        if (_emailSender is not null && !string.IsNullOrWhiteSpace(customerAccount.Email))
         {
             try
             {
                 await _emailSender
                     .ForRole(EmailSenderRole.Security)
                     .SendEmailAsync(
-                        user.Email,
+                        customerAccount.Email,
                         "Your SCRIPE account lockout has been lifted",
-                        "<p>An administrator has unlocked your SCRIPE account. If you did not request this action, please contact your workspace administrator immediately.</p>",
+                        "<p>An operator has unlocked your SCRIPE account. If you did not request this action, please contact your workspace operator immediately.</p>",
                         ct
                     );
             }
@@ -165,8 +138,8 @@ public sealed class UnlockCustomerAccountCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Failed to dispatch unlock email for user {UserId}.",
-                    user.Id
+                    "Failed to dispatch unlock email for customer account {CustomerAccountId}.",
+                    customerAccount.Id
                 );
             }
         }

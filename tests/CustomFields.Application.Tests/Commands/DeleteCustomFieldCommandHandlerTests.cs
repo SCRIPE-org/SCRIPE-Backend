@@ -141,7 +141,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenTenantPrincipalTriesToDeleteSystemLevelField()
     {
-        // P1 ownership guard: a tenant admin must not be able to delete TenantId=null
+        // P1 ownership guard: a tenant user must not be able to delete TenantId=null
         // (system-level) fields that the global query filter exposes to every tenant.
         var tenantId = Guid.NewGuid();
         var command = new DeleteCustomFieldCommand("encrypted-id");
@@ -173,7 +173,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemField);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         GrantDefinitionPermissions();
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -394,10 +394,10 @@ public sealed class DeleteCustomFieldCommandHandlerTests
         // THE CASE THAT MAKES THIS GATE WORTH HAVING. A platform-owned field's VALUES belong to
         // tenants while the definition belongs to nobody, so a caller-scoped count returns roughly
         // zero while thousands of rows exist -- and the gate would wave through the most destructive
-        // delete the product offers. Reachable only by a Super Admin: the ownership guard above
+        // delete the product offers. Reachable only by a Super User: the ownership guard above
         // refuses any tenant principal on a field it does not own.
         var entity = ArrangeOwnedField(fieldTenantId: null, callerTenantId: null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _usage
             .ProbePlatformWideAsync(entity, Arg.Any<CancellationToken>())
             .Returns(UsedSnapshot(platformWide: true));
@@ -427,7 +427,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldNotProbe_WhenTheOwnershipGuardAlreadyRefused()
     {
-        // Order matters for disclosure, not just for cost: probing first would let a tenant admin
+        // Order matters for disclosure, not just for cost: probing first would let a tenant user
         // learn the value count of another tenant's field before being told it does not exist.
         ArrangeOwnedField(fieldTenantId: Guid.NewGuid(), callerTenantId: _tenantId);
 
@@ -449,7 +449,7 @@ public sealed class DeleteCustomFieldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldQuoteBothTablesInTheRefusalMessage()
     {
-        // The number in the message is what an admin decides on. Reporting only the new table's count
+        // The number in the message is what a user decides on. Reporting only the new table's count
         // for a field whose rows are split across both would understate what the force is about to
         // destroy.
         var entity = ArrangeOwnedField(_tenantId, _tenantId);

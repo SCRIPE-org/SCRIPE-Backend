@@ -12,7 +12,7 @@ namespace Identity.Application.Tests;
 
 public sealed class RequestMagicLinkLoginCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ITenantUrlResolver _tenantUrlResolver = Substitute.For<ITenantUrlResolver>();
@@ -23,7 +23,7 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
 
         _handler = new RequestMagicLinkLoginCommandHandler(
-            _adminRepository,
+            _userRepository,
             _emailSender,
             _idEncryption,
             _tenantUrlResolver,
@@ -32,10 +32,10 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldUseTenantUrlResolver_WhenSingleAdminBelongsToTenant()
+    public async Task Handle_ShouldUseTenantUrlResolver_WhenSingleUserBelongsToTenant()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "coach",
@@ -53,13 +53,13 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt("enc-acme").Returns(tenantId);
-        _adminRepository
+        _userRepository
             .GetByEmailForPasswordResetAsync(
                 "coach@acme.test",
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(admin);
+            .Returns(user);
         _tenantUrlResolver
             .GetTenantUrlAsync(
                 tenantId,
@@ -95,9 +95,9 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldUsePlatformUrl_ForPlatformAdmin()
+    public async Task Handle_ShouldUsePlatformUrl_ForPlatformUser()
     {
-        var platformAdmin = new global::Identity.Domain.Entities.User
+        var platformUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "root",
@@ -107,9 +107,9 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
             IsAccountActivated = true,
         };
 
-        _adminRepository
+        _userRepository
             .FindByEmailAcrossTenantsAsync("root@scripe.test", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { platformAdmin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { platformUser });
         _tenantUrlResolver
             .GetPlatformUrl(
                 Arg.Is<string>(p => p.StartsWith("magic-link?token=", StringComparison.Ordinal))
@@ -157,7 +157,7 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
         await _emailSender
             .DidNotReceiveWithAnyArgs()
             .SendTemplatedEmailAsync(default!, default!, default!, default);
-        await _adminRepository
+        await _userRepository
             .DidNotReceiveWithAnyArgs()
             .UpdateMagicLinkTokenAsync(default!, default!, default, default);
     }
@@ -165,7 +165,7 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldSuppressEmail_WithinResendCooldown()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "fast-clicker",
@@ -178,9 +178,9 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
                 RequestMagicLinkLoginCommandHandler.TokenTtl - TimeSpan.FromSeconds(10)
             ),
         };
-        _adminRepository
+        _userRepository
             .FindByEmailAcrossTenantsAsync("fast@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
 
         var result = await _handler.Handle(
             new RequestMagicLinkLoginCommand("fast@example.test"),
@@ -192,7 +192,7 @@ public sealed class RequestMagicLinkLoginCommandHandlerTests
         await _emailSender
             .DidNotReceiveWithAnyArgs()
             .SendTemplatedEmailAsync(default!, default!, default!, default);
-        await _adminRepository
+        await _userRepository
             .DidNotReceiveWithAnyArgs()
             .UpdateMagicLinkTokenAsync(default!, default!, default, default);
     }

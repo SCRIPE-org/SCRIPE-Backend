@@ -21,7 +21,7 @@ public sealed class SendInvoiceEmailCommandHandler
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
-    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUserEmailResolver _contactResolver;
     private readonly IEmailSender _emailSender;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISender _mediator;
@@ -32,7 +32,7 @@ public sealed class SendInvoiceEmailCommandHandler
     public SendInvoiceEmailCommandHandler(
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         IEmailSender emailSender,
         IIdEncryptionService idEncryption,
         ISender mediator,
@@ -81,8 +81,8 @@ public sealed class SendInvoiceEmailCommandHandler
             var contact = await _contactResolver.ResolveAsync(invoice.TenantId, ct);
             if (contact == null || string.IsNullOrWhiteSpace(contact.Email))
                 return Error.Validation(
-                    "Invoice.NoAdminEmail",
-                    "No protected admin email found for this tenant. Please provide an override email."
+                    "Invoice.NoUserEmail",
+                    "No protected user email found for this tenant. Please provide an override email."
                 );
 
             recipientEmail = contact.Email;

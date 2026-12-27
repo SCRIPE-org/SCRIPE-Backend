@@ -12,7 +12,7 @@ namespace Hrms.Application.Tests.Security;
 
 /// <summary>
 /// Verifies fail-closed branch operational scope enforcement across <see cref="HrmsBranchScopeHelper"/>
-/// and OrganizationCore department queries, including removal of blanket SuperAdmin branch-scope bypasses.
+/// and OrganizationCore department queries, including removal of blanket SuperUser branch-scope bypasses.
 /// </summary>
 public sealed class HrmsBranchScopeFailClosedTests
 {
@@ -70,31 +70,31 @@ public sealed class HrmsBranchScopeFailClosedTests
     }
 
     private ICurrentUser CreateUser(
-        bool isSuperAdmin = false,
-        bool isSystemProtectedAdmin = false,
+        bool isSuperUser = false,
+        bool isSystemProtectedUser = false,
         bool hasOverridePermission = false
     )
     {
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(_tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSuperAdmin.Returns(isSuperAdmin);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsSuperUser.Returns(isSuperUser);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         user.HasPermission(HrmsBranchScopeHelper.BranchOverridePermission)
             .Returns(hasOverridePermission);
         return user;
     }
 
     [Fact]
-    public async Task CanAccessExplicitBranchAsync_WhenScopeResolverIsNull_FailsClosedEvenForSuperAdminOrProtectedAdmin()
+    public async Task CanAccessExplicitBranchAsync_WhenScopeResolverIsNull_FailsClosedEvenForSuperUserOrProtectedUser()
     {
-        var superAdmin = CreateUser(isSuperAdmin: true);
-        var protectedAdmin = CreateUser(isSuperAdmin: true, isSystemProtectedAdmin: true);
+        var superUser = CreateUser(isSuperUser: true);
+        var protectedUser = CreateUser(isSuperUser: true, isSystemProtectedUser: true);
 
         Assert.False(
             await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
                 null,
-                superAdmin,
+                superUser,
                 _allowedBranchId,
                 CancellationToken.None
             )
@@ -102,7 +102,7 @@ public sealed class HrmsBranchScopeFailClosedTests
         Assert.False(
             await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
                 null,
-                protectedAdmin,
+                protectedUser,
                 _allowedBranchId,
                 CancellationToken.None
             )
@@ -120,11 +120,11 @@ public sealed class HrmsBranchScopeFailClosedTests
     [Fact]
     public async Task ResolveAccessibleBranchesAndListFilter_WhenScopeResolverIsNull_FailClosed()
     {
-        var superAdmin = CreateUser(isSuperAdmin: true);
+        var superUser = CreateUser(isSuperUser: true);
 
         var branches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
             null,
-            superAdmin,
+            superUser,
             new[] { _allowedBranchId, _forbiddenBranchId },
             CancellationToken.None
         );
@@ -134,7 +134,7 @@ public sealed class HrmsBranchScopeFailClosedTests
         var (shortCircuitEmpty, allowedIds, postFilterFallback) =
             await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
                 null,
-                superAdmin,
+                superUser,
                 _ => Task.FromResult<IReadOnlyList<Guid>?>(new[] { _allowedBranchId }),
                 CancellationToken.None
             );
@@ -145,15 +145,15 @@ public sealed class HrmsBranchScopeFailClosedTests
     }
 
     [Fact]
-    public async Task SuperAdmin_WithoutOverrideOrGrant_DoesNotBypassBranchScope()
+    public async Task SuperUser_WithoutOverrideOrGrant_DoesNotBypassBranchScope()
     {
-        var superAdmin = CreateUser(isSuperAdmin: true, isSystemProtectedAdmin: false);
+        var superUser = CreateUser(isSuperUser: true, isSystemProtectedUser: false);
 
-        Assert.False(HrmsBranchScopeHelper.IsTenantWideBypass(superAdmin));
+        Assert.False(HrmsBranchScopeHelper.IsTenantWideBypass(superUser));
         Assert.False(
             await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
                 _scopeResolver,
-                superAdmin,
+                superUser,
                 _forbiddenBranchId,
                 CancellationToken.None
             )
@@ -161,7 +161,7 @@ public sealed class HrmsBranchScopeFailClosedTests
         Assert.True(
             await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
                 _scopeResolver,
-                superAdmin,
+                superUser,
                 _allowedBranchId,
                 CancellationToken.None
             )
@@ -169,7 +169,7 @@ public sealed class HrmsBranchScopeFailClosedTests
 
         var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
             _scopeResolver,
-            superAdmin,
+            superUser,
             new[] { _allowedBranchId, _forbiddenBranchId },
             CancellationToken.None
         );
@@ -180,15 +180,15 @@ public sealed class HrmsBranchScopeFailClosedTests
     }
 
     [Fact]
-    public async Task SystemProtectedAdmin_WithActiveScopeResolver_RetainsUnrestrictedScope()
+    public async Task SystemProtectedUser_WithActiveScopeResolver_RetainsUnrestrictedScope()
     {
-        var protectedAdmin = CreateUser(isSuperAdmin: true, isSystemProtectedAdmin: true);
+        var protectedUser = CreateUser(isSuperUser: true, isSystemProtectedUser: true);
 
-        Assert.True(HrmsBranchScopeHelper.IsTenantWideBypass(protectedAdmin));
+        Assert.True(HrmsBranchScopeHelper.IsTenantWideBypass(protectedUser));
         Assert.True(
             await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(
                 _scopeResolver,
-                protectedAdmin,
+                protectedUser,
                 _forbiddenBranchId,
                 CancellationToken.None
             )
@@ -196,7 +196,7 @@ public sealed class HrmsBranchScopeFailClosedTests
         Assert.Null(
             await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(
                 _scopeResolver,
-                protectedAdmin,
+                protectedUser,
                 new[] { _allowedBranchId, _forbiddenBranchId },
                 CancellationToken.None
             )

@@ -16,12 +16,12 @@ namespace API.Controllers;
 /// <summary>
 /// Permissions controller - READ ONLY
 /// Permissions are seeded at startup and managed via database migrations.
-/// Per RBAC design, admins can only view permissions (not create/update/delete).
+/// Per RBAC design, users can only view permissions (not create/update/delete).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("permissions")]
 [EnableRateLimiting("per-user")]
@@ -29,13 +29,13 @@ public sealed class PermissionsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IPermissionReader _permissionReader;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
 
     /// <summary>Initializes a new instance of <see cref="PermissionsController"/>.</summary>
     public PermissionsController(
         ISender mediator,
         IPermissionReader permissionReader,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         _mediator = mediator;
@@ -202,7 +202,7 @@ public sealed class PermissionsController : ControllerBase
     [ApiExplorerSettings(IgnoreApi = true)]
     public async Task<IActionResult> GetUserIsSystemProtected(Guid userId, CancellationToken ct)
     {
-        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(userId, ct);
+        var isProtected = await _permissionCache.GetIsSystemProtectedUserAsync(userId, ct);
         return Ok(isProtected);
     }
 

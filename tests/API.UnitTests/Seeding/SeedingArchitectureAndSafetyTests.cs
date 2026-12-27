@@ -254,7 +254,7 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             configValues: new Dictionary<string, string?>
             {
                 ["SeedDatabase:Enabled"] = "false",
-                ["SeedDatabase:SuperAdminInitialPassword"] = "ProdSecure!2026",
+                ["SeedDatabase:SuperUserInitialPassword"] = "ProdSecure!2026",
             },
             moduleSeeders: [new RecordingModuleSeeder("Venue", 100, executedProd)],
             devSeeders: [new RecordingDevSeeder("Identity", 10, executedDev)]
@@ -425,7 +425,7 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             new Dictionary<string, string?>
             {
                 ["SeedDatabase:Enabled"] = "false",
-                ["SeedDatabase:SuperAdminInitialPassword"] = "ProdSecure!2026",
+                ["SeedDatabase:SuperUserInitialPassword"] = "ProdSecure!2026",
             }
         );
 
@@ -457,7 +457,7 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             new Dictionary<string, string?>
             {
                 ["SeedDatabase:Enabled"] = "false",
-                ["SeedDatabase:SuperAdminInitialPassword"] = "ProdSecure!2026",
+                ["SeedDatabase:SuperUserInitialPassword"] = "ProdSecure!2026",
             }
         );
         var failingApp2 = builder3.Build();

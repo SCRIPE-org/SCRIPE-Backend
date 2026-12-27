@@ -171,7 +171,7 @@ public class PipelinesController : ControllerBase
 
     /// <summary>
     /// Updates the tenant's default commercial pipeline labels, stage properties, and ordering.
-    /// Enforces RowVersion concurrency, Reorder Party Protection, and durable idempotency.
+    /// Enforces RowVersion concurrency, Reorder Contact Protection, and durable idempotency.
     /// </summary>
     [HttpPut("default")]
     [PermissionRequired("crm.pipelines.manage")]

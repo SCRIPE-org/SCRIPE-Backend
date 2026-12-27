@@ -19,9 +19,9 @@ public sealed class BulkDeleteRolesCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     ITenantGuardianService? guardianService = null,
-    IUserRepository? adminRepository = null,
+    IUserRepository? userRepository = null,
     IDataScopeService? dataScopeService = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserPermissionCache? permissionCache = null,
     IRoleAuditService? roleAuditService = null,
     ITenantQuotaService? quotaService = null,
     INavigationCacheStampService? navCacheStampService = null,
@@ -73,11 +73,11 @@ public sealed class BulkDeleteRolesCommandHandler(
                 : null;
 
         int? callerMinPriority = null;
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
         {
             callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 repository,
                 cancellationToken
             );
@@ -123,7 +123,7 @@ public sealed class BulkDeleteRolesCommandHandler(
                 if (guardianResult.IsFailure)
                     return guardianResult.Error;
             }
-            else if (!role.IsDeletable || role.IsTenantSuperAdmin || role.IsDefaultRole)
+            else if (!role.IsDeletable || role.IsTenantSuperUser || role.IsDefaultRole)
             {
                 return Error.Forbidden(
                     "GUARDIAN_PROTECTED_ROLE",
@@ -131,12 +131,12 @@ public sealed class BulkDeleteRolesCommandHandler(
                 );
             }
 
-            var adminCount = await repository.CountAdminsWithRoleAsync(role.Id, cancellationToken);
-            if (adminCount > 0)
+            var userCount = await repository.CountUsersWithRoleAsync(role.Id, cancellationToken);
+            if (userCount > 0)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    localizer["role.cannotDeleteWithAdmins", new { count = adminCount }]
+                    localizer["role.cannotDeleteWithUsers", new { count = userCount }]
                 );
             }
 

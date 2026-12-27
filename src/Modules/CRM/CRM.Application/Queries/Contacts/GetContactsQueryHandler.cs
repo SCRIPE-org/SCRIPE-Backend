@@ -19,21 +19,21 @@ namespace CRM.Application.Queries.Contacts;
 public sealed class GetContactsQueryHandler
     : IRequestHandler<GetContactsQuery, Result<PagedResult<CrmContactDto>>>
 {
-    private readonly ICrmContactPartyRefRepository _contactRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetContactsQueryHandler(
-        ICrmContactPartyRefRepository contactRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -42,7 +42,7 @@ public sealed class GetContactsQueryHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -70,7 +70,7 @@ public sealed class GetContactsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.contacts.read")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.contacts.read")
         )
         {
             return Error.Forbidden(
@@ -122,7 +122,7 @@ public sealed class GetContactsQueryHandler
             }
         }
 
-        var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+        var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmPersonContactRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
@@ -164,12 +164,12 @@ public sealed class GetContactsQueryHandler
             restrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
-        IReadOnlyCollection<Guid>? matchedPartyIds = null;
-        if (!string.IsNullOrWhiteSpace(request.Search) && _partyReadService is not null)
+        IReadOnlyCollection<Guid>? matchedContactIds = null;
+        if (!string.IsNullOrWhiteSpace(request.Search) && _contactReadService is not null)
         {
             try
             {
-                matchedPartyIds = await _partyReadService.SearchContactIdsAsync(
+                matchedContactIds = await _contactReadService.SearchContactIdsAsync(
                     request.Search.Trim(),
                     "Person",
                     includeDisplayName: true,
@@ -181,7 +181,7 @@ public sealed class GetContactsQueryHandler
             }
             catch
             {
-                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+                // Graceful fallback to CRM attribute search if Contacts lookup fails
             }
         }
 
@@ -192,15 +192,15 @@ public sealed class GetContactsQueryHandler
                 ? null
                 : request.SortBy;
 
-        var (items, totalCount) = await CrmPartyNameSortingHelper.FetchContactsPageAsync(
+        var (items, totalCount) = await CrmContactNameSortingHelper.FetchContactsPageAsync(
             _contactRepository,
-            _partyReadService,
+            _contactReadService,
             page,
             pageSize,
             visibilityPredicate,
             request.Search,
             primaryAccountId,
-            matchedPartyIds,
+            matchedContactIds,
             effectiveSortBy,
             request.SortDirection,
             ct
@@ -212,7 +212,7 @@ public sealed class GetContactsQueryHandler
             .Distinct()
             .ToList();
 
-        var accountsById = new Dictionary<Guid, CrmAccountPartyRef>();
+        var accountsById = new Dictionary<Guid, CrmAccountContactRef>();
         if (accountIds.Count > 0)
         {
             var batchAccounts = await _accountRepository.GetByIdsAsync(accountIds, ct);
@@ -241,63 +241,63 @@ public sealed class GetContactsQueryHandler
             }
         }
 
-        var personPartyIds = items
-            .Where(c => c.PersonPartyId != Guid.Empty)
-            .Select(c => c.PersonPartyId)
+        var personContactIds = items
+            .Where(c => c.PersonContactId != Guid.Empty)
+            .Select(c => c.PersonContactId)
             .Distinct()
             .ToList();
 
-        var allPartyIds = new HashSet<Guid>(personPartyIds);
+        var allContactIds = new HashSet<Guid>(personContactIds);
         foreach (var acc in accountsById.Values)
         {
-            if (acc.PartyId != Guid.Empty)
+            if (acc.CanonicalContactId != Guid.Empty)
             {
-                allPartyIds.Add(acc.PartyId);
+                allContactIds.Add(acc.CanonicalContactId);
             }
         }
 
-        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> partySummaries =
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> contactSummaries =
             new Dictionary<Guid, CrmContactMaskedSummaryDto>();
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> contactPointsByParty =
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> contactPointsByContact =
             new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         try
         {
-            partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                _partyReadService,
-                allPartyIds,
+            contactSummaries = await CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+                _contactReadService,
+                allContactIds,
                 ct
             );
-            if (!(isEmailRestricted && isPhoneRestricted) && personPartyIds.Count > 0)
+            if (!(isEmailRestricted && isPhoneRestricted) && personContactIds.Count > 0)
             {
-                contactPointsByParty =
+                contactPointsByContact =
                     await CrmDisplayNameResolutionHelper.BatchResolveContactPointsAsync(
-                        _partyReadService,
-                        personPartyIds,
+                        _contactReadService,
+                        personContactIds,
                         ct
                     );
             }
         }
         catch
         {
-            // Graceful fallback if PartyKernel service is unavailable
+            // Graceful fallback if Contacts service is unavailable
         }
 
         var dtos = new List<CrmContactDto>(items.Count);
         foreach (var contact in items)
         {
-            partySummaries.TryGetValue(contact.PersonPartyId, out var personSummary);
+            contactSummaries.TryGetValue(contact.PersonContactId, out var personSummary);
             CrmContactMaskedSummaryDto? accountSummary = null;
             if (
                 contact.PrimaryAccountId.HasValue
                 && accountsById.TryGetValue(contact.PrimaryAccountId.Value, out var acc)
             )
             {
-                partySummaries.TryGetValue(acc.PartyId, out accountSummary);
+                contactSummaries.TryGetValue(acc.CanonicalContactId, out accountSummary);
             }
 
             string? email = null;
             string? phone = null;
-            if (contactPointsByParty.TryGetValue(contact.PersonPartyId, out var cps))
+            if (contactPointsByContact.TryGetValue(contact.PersonContactId, out var cps))
             {
                 if (!isEmailRestricted)
                 {

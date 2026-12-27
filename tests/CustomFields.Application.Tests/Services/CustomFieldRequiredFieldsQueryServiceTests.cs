@@ -28,7 +28,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
 
     private CustomFieldRequiredFieldsQueryService Build() => new(_entityTypes, _repository);
 
-    private static EntityTypeItem PartyPerson(string resource = Resource) =>
+    private static EntityTypeItem ContactPerson(string resource = Resource) =>
         new("contacts.person", "Contacts", "Person", "شخص", resource);
 
     private static Entity Field(string key, bool required) =>
@@ -46,7 +46,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
     [Fact]
     public async Task GetRequiredFieldKeysAsync_ShouldReturnOnlyTheRequiredKeys()
     {
-        _entityTypes.GetAll().Returns(new[] { PartyPerson() });
+        _entityTypes.GetAll().Returns(new[] { ContactPerson() });
         _repository
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(
@@ -65,7 +65,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
     [Fact]
     public async Task GetRequiredFieldKeysAsync_ShouldBeEmpty_WhenNothingIsRequired()
     {
-        _entityTypes.GetAll().Returns(new[] { PartyPerson() });
+        _entityTypes.GetAll().Returns(new[] { ContactPerson() });
         _repository
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Field("nickname", required: false) });
@@ -78,7 +78,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
     [Fact]
     public async Task GetRequiredFieldKeysAsync_ShouldBeEmpty_WhenTheResourceHasNoRegisteredEntityType()
     {
-        _entityTypes.GetAll().Returns(new[] { PartyPerson("admins") });
+        _entityTypes.GetAll().Returns(new[] { ContactPerson("users") });
 
         var result = await Build().GetRequiredFieldKeysAsync(Resource, CancellationToken.None);
 
@@ -101,7 +101,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
     [Fact]
     public async Task GetRequiredFieldKeysAsync_ShouldMatchTheResourceCaseInsensitively()
     {
-        _entityTypes.GetAll().Returns(new[] { PartyPerson("Person-Profiles") });
+        _entityTypes.GetAll().Returns(new[] { ContactPerson("Person-Profiles") });
         _repository
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Field("salary", required: true) });
@@ -125,9 +125,9 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
             .Returns(
                 new[]
                 {
-                    PartyPerson(),
+                    ContactPerson(),
                     new EntityTypeItem(
-                        "party.contact",
+                        "contact.contact",
                         "Contacts",
                         "Contact",
                         "جهة اتصال",
@@ -139,7 +139,7 @@ public sealed class CustomFieldRequiredFieldsQueryServiceTests
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Field("salary", required: true) });
         _repository
-            .GetActiveByEntityTypeAsync("party.contact", Arg.Any<CancellationToken>())
+            .GetActiveByEntityTypeAsync("contact.contact", Arg.Any<CancellationToken>())
             .Returns(new List<Entity> { Field("taxId", required: true) });
 
         var result = await Build().GetRequiredFieldKeysAsync(Resource, CancellationToken.None);

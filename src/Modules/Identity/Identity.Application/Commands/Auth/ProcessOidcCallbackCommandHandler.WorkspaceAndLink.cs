@@ -18,7 +18,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     private const int WorkspaceTicketMinutes = 15;
 
     private async Task<Result<OidcAuthResult>> CreateWorkspaceSelectionResultAsync(
-        List<Identity.Domain.Entities.User> admins,
+        List<Identity.Domain.Entities.User> users,
         OidcUserInfo userInfo,
         string encryptedProviderId,
         bool staySignedIn,
@@ -37,7 +37,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 ProviderKey = userInfo.Subject,
                 ProviderId = encryptedProviderId,
                 IdentityProviderId = userInfo.IdentityProviderId,
-                AdminIds = admins.Select(a => a.Id).ToList(),
+                UserIds = users.Select(a => a.Id).ToList(),
                 TrustIdpMfa = userInfo.TrustIdpMfa,
                 MfaSatisfied = userInfo.MfaSatisfied,
                 StaySignedIn = staySignedIn,
@@ -51,14 +51,14 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             ct
         );
 
-        var workspaces = admins
+        var workspaces = users
             .Select(a => new OidcWorkspaceDto(
                 TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
                 TenantCode: a.Tenant?.Code ?? "",
                 TenantName: a.Tenant?.Name
-                    ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                    ?? (a.TenantId == null ? _l["auth.platformManagement"] : "Unknown"),
                 LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                IsPlatformAdmin: a.TenantId == null,
+                IsPlatformUser: a.TenantId == null,
                 IsActivated: a.IsAccountActivated,
                 IsDisabled: false,
                 IsPasswordVerified: true
@@ -79,8 +79,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     }
 
     /// <summary>
-    /// Completes a Sudo-gated account link. The target admin comes exclusively from the server-side state ticket
-    /// (<c>LinkAdminId</c>/<c>LinkTenantId</c>) — never from the callback request — and no tokens are issued.
+    /// Completes a Sudo-gated account link. The target user comes exclusively from the server-side state ticket
+    /// (<c>LinkUserId</c>/<c>LinkTenantId</c>) — never from the callback request — and no tokens are issued.
     /// </summary>
     private async Task<Result<OidcAuthResult>> LinkExternalIdentityAsync(
         OidcUserInfo userInfo,
@@ -91,19 +91,19 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         Result<OidcAuthResult> Failure(string key) =>
             Result.Failure<OidcAuthResult>(Error.Validation(ErrorCodes.ValidationFailed, _l[key]));
 
-        if (!userInfo.EnabledForAdmins)
+        if (!userInfo.EnabledForOperationalUsers)
             return Result.Failure<OidcAuthResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
             );
 
-        if (userInfo.LinkAdminId is not { } adminId)
+        if (userInfo.LinkUserId is not { } userId)
             return Failure("sso.linkTargetUnavailable");
 
         if (
             request.RequireAuthenticatedLinkCaller
             && (
                 !request.AuthenticatedCallerId.HasValue
-                || request.AuthenticatedCallerId.Value != adminId
+                || request.AuthenticatedCallerId.Value != userId
             )
         )
         {
@@ -112,15 +112,15 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
         if (
-            admin is null
-            || admin.IsDeleted
-            || !admin.IsActive
-            || !admin.IsAccountActivated
-            || admin.TenantId != userInfo.LinkTenantId
-            // A tenant-registered IdP may only be linked to admins of that same tenant.
-            || (userInfo.TenantId.HasValue && userInfo.TenantId != admin.TenantId)
+            user is null
+            || user.IsDeleted
+            || !user.IsActive
+            || !user.IsAccountActivated
+            || user.TenantId != userInfo.LinkTenantId
+            // A tenant-registered IdP may only be linked to users of that same tenant.
+            || (userInfo.TenantId.HasValue && userInfo.TenantId != user.TenantId)
         )
         {
             return Failure("sso.linkTargetUnavailable");
@@ -129,8 +129,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (
             !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                 userInfo.TenantId,
-                admin.TenantId,
-                admin.Tenant,
+                user.TenantId,
+                user.Tenant,
                 _tenantRepository,
                 ct,
                 userInfo.ProviderName,
@@ -148,7 +148,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.Subject,
             ct
         );
-        if (bySubject.Any(l => l.UserId != admin.Id))
+        if (bySubject.Any(l => l.UserId != user.Id))
             return Failure("sso.identityLinkedElsewhere");
 
         var legacySubject = await _externalLoginRepository.ListLegacyBySlugAndKeyAsync(
@@ -156,11 +156,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             userInfo.Subject,
             ct
         );
-        if (legacySubject.Any(l => l.UserId != admin.Id))
+        if (legacySubject.Any(l => l.UserId != user.Id))
             return Failure("sso.identityLinkedElsewhere");
 
-        var mine = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-            admin.Id,
+        var mine = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+            user.Id,
             userInfo.IdentityProviderId,
             userInfo.ProviderName,
             ct
@@ -176,7 +176,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
                 {
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     ProviderName = userInfo.ProviderName,
                     IdentityProviderId = userInfo.IdentityProviderId,
                     ProviderKey = userInfo.Subject,
@@ -190,8 +190,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         var targetTenantCode = await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-            admin.TenantId,
-            admin.Tenant,
+            user.TenantId,
+            user.Tenant,
             _tenantRepository,
             ct
         );
@@ -203,9 +203,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             Email: userInfo.Email,
             Name: userInfo.Name,
             Linked: true,
-            TargetTenantId: admin.TenantId,
+            TargetTenantId: user.TenantId,
             TargetTenantCode: targetTenantCode,
-            ExpectedLinkAdminId: admin.Id,
+            ExpectedLinkUserId: user.Id,
             DeferExternalLinkCommit: request.DeferLinkCommit && mine is null,
             RawIdentityProviderId: userInfo.IdentityProviderId
         );

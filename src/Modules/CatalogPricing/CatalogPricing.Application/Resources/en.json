@@ -25,7 +25,7 @@
     "quoteInputInvalid": "The quote inputs must contain valid identifiers, UTC times, quantity, and a future explicit expiry.",
     "currencyInvalid": "Currency must be a three-letter ISO code.",
     "offeringNotFound": "The published rental offering or resource was not found.",
-    "partyNotFound": "The pricing party was not found.",
+    "contactNotFound": "The pricing contact was not found.",
     "rentalDurationInvalid": "The requested interval does not meet the rental duration rules.",
     "conditionalRulesUnsupported": "This offering has conditional pricing rules that the current deterministic calculator cannot evaluate.",
     "noApplicablePrice": "No active price applies to this quote.",

@@ -10,7 +10,7 @@ using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
-/// <summary>Suspend a subscription (admin action). UseFallback=true auto-downgrades to fallback edition.</summary>
+/// <summary>Suspend a subscription (user action). UseFallback=true auto-downgrades to fallback edition.</summary>
 /// <remarks>
 /// Same reasoning as <c>CancelSubscriptionCommand</c>: the only FLS restriction candidate is
 /// <c>CustomRefundAmount</c>, read by the handler (and the shared <c>IFallbackDowngradeService</c>

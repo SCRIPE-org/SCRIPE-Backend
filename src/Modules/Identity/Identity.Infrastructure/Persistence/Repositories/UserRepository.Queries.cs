@@ -6,12 +6,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Paginated listing, lookup queries, counts, and protected-admin lookups for <see cref="AdminRepository"/>.
+/// Paginated listing, lookup queries, counts, and protected-user lookups for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
-    /// Retrieves a paginated list of administrators filtered by tenant scope, search text, and status.
+    /// Retrieves a paginated list of operators filtered by tenant scope, search text, and status.
     /// </summary>
     public async Task<(
         IReadOnlyList<global::Identity.Domain.Entities.User> Items,
@@ -22,7 +22,7 @@ public partial class UserRepository
         string? search = null,
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        bool systemAdminsOnly = false,
+        bool systemUsersOnly = false,
         CancellationToken ct = default,
         IReadOnlyList<string>? emailSearchAliases = null
     )
@@ -38,9 +38,9 @@ public partial class UserRepository
                 .ThenInclude(aug => aug.UserGroup)
             .AsQueryable();
 
-        if (systemAdminsOnly)
+        if (systemUsersOnly)
         {
-            query = query.Where(new SystemAdminSpec());
+            query = query.Where(new SystemUserSpec());
         }
         else if (accessibleTenantIds != null)
         {
@@ -72,10 +72,10 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves an administrator by ID within the resolved accessible tenant scope without tracking.
+    /// Retrieves an operator by ID within the resolved accessible tenant scope without tracking.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetLookupByIdAsync(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default
     )
@@ -90,11 +90,11 @@ public partial class UserRepository
             return null;
         }
 
-        return await query.FirstOrDefaultAsync(admin => admin.Id == adminId, ct);
+        return await query.FirstOrDefaultAsync(user => user.Id == userId, ct);
     }
 
     /// <summary>
-    /// Resolves administrators matching any supplied email or username natural keys within accessible tenants.
+    /// Resolves operators matching any supplied email or username natural keys within accessible tenants.
     /// </summary>
     public async Task<
         IReadOnlyList<global::Identity.Domain.Entities.User>
@@ -127,15 +127,15 @@ public partial class UserRepository
         }
 
         return await query
-            .Where(admin =>
-                lowered.Contains(admin.Email.ToLower())
-                || lowered.Contains(admin.Username.ToLower())
+            .Where(user =>
+                lowered.Contains(user.Email.ToLower())
+                || lowered.Contains(user.Username.ToLower())
             )
             .ToListAsync(ct);
     }
 
     /// <summary>
-    /// Searches active administrators by username within the current caller's strict tenant or platform boundary.
+    /// Searches active operators by username within the current caller's strict tenant or platform boundary.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> SearchByUsernameAsync(
         string query,
@@ -160,20 +160,20 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Counts administrators matching the optional status and tenant-scope filters without loading entities.
+    /// Counts operators matching the optional status and tenant-scope filters without loading entities.
     /// </summary>
     public async Task<int> CountAsync(
         bool? isActive = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null,
-        bool systemAdminsOnly = false,
+        bool systemUsersOnly = false,
         CancellationToken ct = default
     )
     {
         var query = AsNoTrackingIgnoreFilters();
 
-        if (systemAdminsOnly)
+        if (systemUsersOnly)
         {
-            query = query.Where(new SystemAdminSpec());
+            query = query.Where(new SystemUserSpec());
         }
         else if (accessibleTenantIds != null)
         {
@@ -193,7 +193,7 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Counts active administrators belonging to a specific tenant bypassing ambient filters.
+    /// Counts active operators belonging to a specific tenant bypassing ambient filters.
     /// </summary>
     public async Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
@@ -205,21 +205,21 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Counts platform super-administrators bypassing ambient tenant filters.
+    /// Counts platform super-useristrators bypassing ambient tenant filters.
     /// </summary>
-    public async Task<int> CountSystemAdminsAsync(CancellationToken ct = default)
+    public async Task<int> CountSystemUsersAsync(CancellationToken ct = default)
     {
         return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(new SystemAdminSpec())
+            .Where(new SystemUserSpec())
             .CountAsync(ct);
     }
 
     /// <summary>
-    /// Retrieves the single protected guardian administrator for a tenant scope (or platform when null).
+    /// Retrieves the single protected guardian operator for a tenant scope (or platform when null).
     /// </summary>
-    public async Task<global::Identity.Domain.Entities.User?> GetProtectedAdminAsync(
+    public async Task<global::Identity.Domain.Entities.User?> GetProtectedUserAsync(
         Guid? tenantId,
         CancellationToken ct = default
     )
@@ -237,7 +237,7 @@ public partial class UserRepository
         if (accessibleTenantIds is null)
         {
             isEmpty = false;
-            return query.Where(admin => admin.TenantId == null);
+            return query.Where(user => user.TenantId == null);
         }
 
         if (accessibleTenantIds.Count == 0)

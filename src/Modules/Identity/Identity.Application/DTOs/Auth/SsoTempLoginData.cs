@@ -20,8 +20,8 @@ public class SsoTempLoginData
     /// <summary>Gets or sets the decrypted identity provider id that authenticated the user.</summary>
     public Guid IdentityProviderId { get; set; }
 
-    /// <summary>Gets or sets the admin ids offered in the workspace picker. Only these may be completed with this ticket.</summary>
-    public List<Guid> AdminIds { get; set; } = [];
+    /// <summary>Gets or sets the user ids offered in the workspace picker. Only these may be completed with this ticket.</summary>
+    public List<Guid> UserIds { get; set; } = [];
 
     /// <summary>Gets or sets whether the provider is trusted as an MFA source (<c>IdentityProvider.TrustIdpMfa</c>).</summary>
     public bool TrustIdpMfa { get; set; }

@@ -172,7 +172,7 @@ public sealed class ExportCustomFieldDefinitionsQueryHandler
         }
 
         // Re-sorted after grouping: GroupBy's output order follows first appearance, so without this
-        // the workbook's row order would depend on the repository's paging order in a way an admin
+        // the workbook's row order would depend on the repository's paging order in a way a user
         // diffing two exports would see as spurious churn.
         return visible
             .OrderBy(d => d.EntityTypeKey, StringComparer.Ordinal)

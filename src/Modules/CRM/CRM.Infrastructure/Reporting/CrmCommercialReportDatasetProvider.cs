@@ -129,11 +129,11 @@ public sealed partial class CrmCommercialReportDatasetProvider : IReportDatasetP
         {
             if (!string.IsNullOrWhiteSpace(context.ScopeSummaryAr))
                 return context.ScopeSummaryAr;
-            return _currentUser.IsSystemProtectedAdmin ? "كافة سجلات المستأجر" : "نطاق CRM المحدد";
+            return _currentUser.IsSystemProtectedUser ? "كافة سجلات المستأجر" : "نطاق CRM المحدد";
         }
         if (!string.IsNullOrWhiteSpace(context.ScopeSummaryEn))
             return context.ScopeSummaryEn;
-        return _currentUser.IsSystemProtectedAdmin ? "All Tenant Records" : "Scoped CRM Access";
+        return _currentUser.IsSystemProtectedUser ? "All Tenant Records" : "Scoped CRM Access";
     }
 
     private static IReadOnlyList<ReportKpiCard> BuildKpiCards(

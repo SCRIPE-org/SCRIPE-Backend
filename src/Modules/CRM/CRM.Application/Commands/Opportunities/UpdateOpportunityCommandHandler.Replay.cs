@@ -109,7 +109,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         CrmPipelineStage? currentStage,
         UpdateOpportunityCommand request,
         Guid? newAccountId,
-        Guid? newPartyId,
+        Guid? newContactId,
         bool isTargetCloseDateRestricted = false
     )
     {
@@ -176,7 +176,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         }
 
         var canBypassLock =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("crm.opportunities.stage.override")
             || _currentUser.HasRole("pipe_role:finance_gatekeeper")
             || _currentUser.HasRole("finance_gatekeeper")
@@ -268,11 +268,11 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        if (lockedSet.Contains("partyId") && newPartyId != opportunity.PartyId)
+        if (lockedSet.Contains("canonicalContactId") && newContactId != opportunity.CanonicalContactId)
         {
             return Error.Forbidden(
                 "CRM_STAGE_FIELD_LOCKED",
-                $"Field 'partyId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
+                $"Field 'canonicalContactId' is locked in stage '{currentStage.LabelEn}' unless authorized by Finance Gatekeeper or Stage Override."
             );
         }
 
@@ -290,7 +290,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             request.TargetCloseDate,
             DealKind = request.DealKind?.ToString(),
             request.AccountId,
-            request.PartyId,
+            request.CanonicalContactId,
         };
         var json = JsonSerializer.Serialize(canonical);
         return CrmIdempotencyHelper.ComputeSha256(json);

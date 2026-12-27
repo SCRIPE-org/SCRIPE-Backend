@@ -16,7 +16,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Seeding;
 
 /// <summary>
-/// Verifies development seeding for the SCRIPE internal tenant, scoped platform admin lookup,
+/// Verifies development seeding for the SCRIPE internal tenant, scoped platform user lookup,
 /// development password rotation unlock, and idempotent internal team provisioning.
 /// </summary>
 [Collection("SeedingEnvironment")]
@@ -46,9 +46,9 @@ public sealed class ScripeInternalDevDataSeederTests
             DevSeedConstants.GetScripeDemoArenaFacilityId(runtimeScripeId),
             DevSeedConstants.GetScripeDemoPitchResourceId(runtimeScripeId),
             DevSeedConstants.GetScripeDemoPadelResourceId(runtimeScripeId),
-            DevSeedConstants.GetScripeCrmManagerAdminId(runtimeScripeId),
-            DevSeedConstants.GetScripeCrmSalesRepAdminId(runtimeScripeId),
-            DevSeedConstants.GetScripeVenueOpsAdminId(runtimeScripeId),
+            DevSeedConstants.GetScripeCrmManagerUserId(runtimeScripeId),
+            DevSeedConstants.GetScripeCrmSalesRepUserId(runtimeScripeId),
+            DevSeedConstants.GetScripeVenueOpsUserId(runtimeScripeId),
         ];
 
         distinctIds.Should().OnlyContain(id => id != Guid.Empty && id != runtimeScripeId);
@@ -56,15 +56,15 @@ public sealed class ScripeInternalDevDataSeederTests
     }
 
     /// <summary>
-    /// Verifies that <see cref="IdentityDevDataSeeder"/> scopes platform super-admin matching
-    /// strictly to <c>TenantId == null</c> so tenant-scoped admins never collide with Platform Root.
+    /// Verifies that <see cref="IdentityDevDataSeeder"/> scopes platform super-user matching
+    /// strictly to <c>TenantId == null</c> so tenant-scoped users never collide with Platform Root.
     /// </summary>
     /// <returns>A task representing the asynchronous verification test.</returns>
     [Fact]
-    public async Task SeedDevAsync_WhenTenantAdminSharesPlatformEmail_ScopesLookupToPlatformRoot()
+    public async Task SeedDevAsync_WhenTenantUserSharesPlatformEmail_ScopesLookupToPlatformRoot()
     {
         var dbName = $"ScripeDevScope_{Guid.NewGuid():N}";
-        var tenantCopyAdminId = Guid.NewGuid();
+        var tenantCopyUserId = Guid.NewGuid();
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
@@ -85,14 +85,14 @@ public sealed class ScripeInternalDevDataSeederTests
             await setupCtx.Users.AddAsync(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = tenantCopyAdminId,
+                    Id = tenantCopyUserId,
                     TenantId = DevSeedConstants.AhlyTenantId,
                     Username = "ahly_platform_lookalike",
-                    Email = InternalTenantConstants.PlatformSuperAdminEmail,
+                    Email = InternalTenantConstants.PlatformSuperUserEmail,
                     FirstName = "Lookalike",
-                    LastName = "TenantAdmin",
+                    LastName = "TenantUser",
                     PasswordHash = "preserve-tenant-hash",
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     IsProtected = false,
                     IsActive = true,
                     IsAccountActivated = true,
@@ -116,9 +116,9 @@ public sealed class ScripeInternalDevDataSeederTests
         var tenantLookalike = await verifyCtx
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstAsync(a => a.Id == tenantCopyAdminId);
+            .FirstAsync(a => a.Id == tenantCopyUserId);
         tenantLookalike.PasswordHash.Should().Be("preserve-tenant-hash");
-        tenantLookalike.IsSuperAdmin.Should().BeFalse();
+        tenantLookalike.IsSuperUser.Should().BeFalse();
         tenantLookalike.IsProtected.Should().BeFalse();
         tenantLookalike.MustChangePassword.Should().BeTrue();
 
@@ -130,31 +130,31 @@ public sealed class ScripeInternalDevDataSeederTests
         platformSuper!.PasswordHash.Should().Be(hasher.Hash(DevSeedConstants.DefaultPassword));
         platformSuper.MustChangePassword.Should().BeFalse();
         platformSuper.IsProtected.Should().BeTrue();
-        platformSuper.IsSuperAdmin.Should().BeTrue();
+        platformSuper.IsSuperUser.Should().BeTrue();
     }
 
     /// <summary>
     /// Verifies that production bootstrap preserves <c>MustChangePassword = true</c>, whereas
     /// development data seeding clears <c>MustChangePassword = false</c> and resets deterministic
-    /// development passwords for both <c>superadmin</c> and <c>scripeadmin</c>.
+    /// development passwords for both <c>superadmin</c> and <c>scripe_admin</c>.
     /// </summary>
     /// <returns>A task representing the asynchronous password unlock verification.</returns>
     [Fact]
-    public async Task SeedDevAsync_UnlocksMustChangePasswordForSuperAdminAndScripeAdmin_WhileProductionRemainsLocked()
+    public async Task SeedDevAsync_UnlocksMustChangePasswordForSuperUserAndScripeUser_WhileProductionRemainsLocked()
     {
         var priorSuperPass = Environment.GetEnvironmentVariable(
-            "SCRIPE_SUPERADMIN_INITIAL_PASSWORD"
+            "SCRIPE_SUPERUSER_INITIAL_PASSWORD"
         );
         var priorTenantPass = Environment.GetEnvironmentVariable(
-            "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD"
+            "SCRIPE_TENANT_USER_INITIAL_PASSWORD"
         );
-        var priorTenantEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL");
+        var priorTenantEmail = Environment.GetEnvironmentVariable("SCRIPE_TENANT_USER_EMAIL");
 
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
-            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD", null);
-            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_USER_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_USER_EMAIL", null);
 
             var dbName = $"ScripeDevUnlock_{Guid.NewGuid():N}";
             var prodConfig = new ConfigurationBuilder()
@@ -162,8 +162,8 @@ public sealed class ScripeInternalDevDataSeederTests
                     new Dictionary<string, string?>
                     {
                         ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                        ["SeedDatabase:SuperAdminInitialPassword"] = "ProdRoot!Secret2026#",
-                        ["SeedDatabase:ScripeTenantAdminInitialPassword"] =
+                        ["SeedDatabase:SuperUserInitialPassword"] = "ProdRoot!Secret2026#",
+                        ["SeedDatabase:ScripeTenantUserInitialPassword"] =
                             "ProdScripe!Secret2026#",
                     }
                 )
@@ -179,7 +179,7 @@ public sealed class ScripeInternalDevDataSeederTests
                     null,
                     NullLogger.Instance
                 );
-                await RoleAndAdminSeeder.SyncAsync(
+                await RoleAndUserSeeder.SyncAsync(
                     prodCtx,
                     hasher,
                     [],
@@ -202,7 +202,7 @@ public sealed class ScripeInternalDevDataSeederTests
                     .AsNoTracking()
                     .FirstAsync(a =>
                         a.TenantId == prodScripeTenant.Id
-                        && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                        && a.Username == InternalTenantConstants.ScripeTenantUsername
                     );
 
                 prodSuper.MustChangePassword.Should().BeTrue();
@@ -231,7 +231,7 @@ public sealed class ScripeInternalDevDataSeederTests
                 .AsNoTracking()
                 .FirstAsync(a =>
                     a.TenantId == devScripeTenant.Id
-                    && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                    && a.Username == InternalTenantConstants.ScripeTenantUsername
                 );
 
             devSuper.MustChangePassword.Should().BeFalse();
@@ -239,25 +239,25 @@ public sealed class ScripeInternalDevDataSeederTests
             devScripe.MustChangePassword.Should().BeFalse();
             devScripe.PasswordHash.Should().Be(hasher.Hash(DevSeedConstants.DefaultPassword));
             devScripe.IsProtected.Should().BeTrue();
-            devScripe.IsLastSuperAdminInTenant.Should().BeTrue();
+            devScripe.IsLastSuperUserInTenant.Should().BeTrue();
         }
         finally
         {
             Environment.SetEnvironmentVariable(
-                "SCRIPE_SUPERADMIN_INITIAL_PASSWORD",
+                "SCRIPE_SUPERUSER_INITIAL_PASSWORD",
                 priorSuperPass
             );
             Environment.SetEnvironmentVariable(
-                "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD",
+                "SCRIPE_TENANT_USER_INITIAL_PASSWORD",
                 priorTenantPass
             );
-            Environment.SetEnvironmentVariable("SCRIPE_TENANT_ADMIN_EMAIL", priorTenantEmail);
+            Environment.SetEnvironmentVariable("SCRIPE_TENANT_USER_EMAIL", priorTenantEmail);
         }
     }
 
     /// <summary>
     /// Verifies that <see cref="IdentityDevDataSeeder"/> seeds SCRIPE internal roles, staff
-    /// admins, user groups, and non-platform tenant permissions idempotently on repeated runs.
+    /// users, user groups, and non-platform tenant permissions idempotently on repeated runs.
     /// </summary>
     /// <returns>A task representing the asynchronous idempotency and permission verification.</returns>
     [Fact]
@@ -348,19 +348,19 @@ public sealed class ScripeInternalDevDataSeederTests
         var scripeId = scripeTenant.Id;
         scripeId.Should().NotBe(Guid.Empty);
 
-        var scripeAdmins = await verifyCtx
+        var scripeUsers = await verifyCtx
             .Users.IgnoreQueryFilters()
             .Where(a => a.TenantId == scripeId && !a.IsDeleted)
             .ToListAsync();
-        scripeAdmins.Should().HaveCount(21);
-        scripeAdmins
+        scripeUsers.Should().HaveCount(21);
+        scripeUsers
             .Select(a => a.Username)
             .OrderBy(x => x, StringComparer.Ordinal)
             .Should()
             .BeEquivalentTo(
                 new[]
                 {
-                    InternalTenantConstants.ScripeTenantAdminUsername,
+                    InternalTenantConstants.ScripeTenantUsername,
                     "scripe_exec_lead",
                     "scripe_it_security",
                     "scripe_dpo",
@@ -385,7 +385,7 @@ public sealed class ScripeInternalDevDataSeederTests
                     .OrderBy(x => x, StringComparer.Ordinal)
                     .ToArray()
             );
-        scripeAdmins
+        scripeUsers
             .Should()
             .OnlyContain(a => !a.MustChangePassword && a.IsActive && a.IsAccountActivated);
 
@@ -401,7 +401,7 @@ public sealed class ScripeInternalDevDataSeederTests
             .BeEquivalentTo(
                 new[]
                 {
-                    InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                    InternalTenantConstants.ScripeTenantSuperUserRoleCode,
                     "T_SCRIPE_EXEC_LEAD",
                     "T_SCRIPE_IT_SEC",
                     "T_SCRIPE_COMPLIANCE_DPO",
@@ -423,7 +423,7 @@ public sealed class ScripeInternalDevDataSeederTests
             );
 
         var saRole = scripeRoles.Single(r =>
-            r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+            r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode
         );
         saRole.IsPermissionLocked.Should().BeTrue();
         saRole.Priority.Should().Be(0);

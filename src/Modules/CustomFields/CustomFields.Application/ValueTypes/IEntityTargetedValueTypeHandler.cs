@@ -41,7 +41,7 @@ public interface IEntityTargetedValueTypeHandler
     /// <summary>
     /// DEFINITION-TIME gate. Validates a submitted target entity-type key against the registry and
     /// this type's own allowlist, and returns the value to PERSIST on success — the registry's own
-    /// canonical casing, so a definition never stores whatever casing the admin's client happened to
+    /// canonical casing, so a definition never stores whatever casing the user's client happened to
     /// send, exactly as <c>EntityReferenceValueTypeHandler.Validate</c> already does for a value's key.
     ///
     /// <para>

@@ -26,7 +26,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
     private readonly IFinanceUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IContactReader _parties;
+    private readonly IContactReader _contacts;
     private readonly IPriceSnapshotFinanceReader? _priceSnapshots;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ILocalizer _l;
@@ -43,7 +43,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<IssueCustomerInvoiceCommandHandler> logger,
@@ -59,7 +59,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _priceSnapshots = priceSnapshots;
         _scope = scope;
         _l = localizer;
@@ -79,22 +79,22 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
         if (!tenant.IsSuccess)
             return tenant.Error;
 
-        var customer = await FinanceHandlerSupport.ResolvePartyAsync(
+        var customer = await FinanceHandlerSupport.ResolveContactAsync(
             tenant.Value,
-            request.CustomerPartyId,
+            request.CustomerContactId,
             _ids,
-            _parties,
+            _contacts,
             _l,
             ct
         );
         if (!customer.IsSuccess)
             return customer.Error;
 
-        var payer = await FinanceHandlerSupport.ResolvePartyAsync(
+        var payer = await FinanceHandlerSupport.ResolveContactAsync(
             tenant.Value,
-            request.PayerPartyId,
+            request.PayerContactId,
             _ids,
-            _parties,
+            _contacts,
             _l,
             ct
         );
@@ -210,7 +210,7 @@ public sealed partial class IssueCustomerInvoiceCommandHandler
             );
             if (
                 !snapshot.IsSuccess
-                || snapshot.Value.PayerPartyId != payer.Value
+                || snapshot.Value.PayerContactId != payer.Value
                 || snapshot.Value.CurrencyCode != currency.Value
                 || snapshot.Value.GrandTotal != totals.Total
                 || (

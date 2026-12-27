@@ -12,26 +12,26 @@ public sealed class UserGroupMembershipTenantAccessTests
 {
     private static readonly Guid GroupId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
     private static readonly Guid TenantId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-    private static readonly Guid AdminId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+    private static readonly Guid UserId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
 
     [Fact]
     public async Task AddMembers_DeniesNonProtectedCallerForSystemGroup()
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(null));
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("user_groups.update", (Guid?)null).Returns(false);
         var handler = new AddMembersToGroupCommandHandler(
             groups,
-            admins,
+            users,
             currentUser,
             CreateEncryption(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new AddMembersToGroupCommand("group", ["admin"]),
+            new AddMembersToGroupCommand("group", ["user"]),
             CancellationToken.None
         );
 
@@ -46,12 +46,12 @@ public sealed class UserGroupMembershipTenantAccessTests
     }
 
     [Fact]
-    public async Task AddMembers_RejectsAdminFromAnotherTenant()
+    public async Task AddMembers_RejectsUserFromAnotherTenant()
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IUserRepository>();
-        admins
+        var users = Substitute.For<IUserRepository>();
+        users
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 TenantId,
@@ -61,14 +61,14 @@ public sealed class UserGroupMembershipTenantAccessTests
         var currentUser = AuthorizedForTenant();
         var handler = new AddMembersToGroupCommandHandler(
             groups,
-            admins,
+            users,
             currentUser,
             CreateEncryption(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new AddMembersToGroupCommand("group", ["admin"]),
+            new AddMembersToGroupCommand("group", ["user"]),
             CancellationToken.None
         );
 
@@ -83,28 +83,28 @@ public sealed class UserGroupMembershipTenantAccessTests
     }
 
     [Fact]
-    public async Task AddMembers_AllowsAdminFromSameTenant()
+    public async Task AddMembers_AllowsUserFromSameTenant()
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IUserRepository>();
-        admins
+        var users = Substitute.For<IUserRepository>();
+        users
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 TenantId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns((IReadOnlyList<Guid>)[AdminId]);
+            .Returns((IReadOnlyList<Guid>)[UserId]);
         var handler = new AddMembersToGroupCommandHandler(
             groups,
-            admins,
+            users,
             AuthorizedForTenant(),
             CreateEncryption(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new AddMembersToGroupCommand("group", ["admin"]),
+            new AddMembersToGroupCommand("group", ["user"]),
             CancellationToken.None
         );
 
@@ -113,7 +113,7 @@ public sealed class UserGroupMembershipTenantAccessTests
             .Received(1)
             .AddMembersAsync(
                 GroupId,
-                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(AdminId)),
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(UserId)),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -132,7 +132,7 @@ public sealed class UserGroupMembershipTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new RemoveMemberFromGroupCommand("group", "admin"),
+            new RemoveMemberFromGroupCommand("group", "user"),
             CancellationToken.None
         );
 
@@ -143,12 +143,12 @@ public sealed class UserGroupMembershipTenantAccessTests
     }
 
     [Fact]
-    public async Task RemoveMember_RejectsAdminFromAnotherTenant()
+    public async Task RemoveMember_RejectsUserFromAnotherTenant()
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        var admins = Substitute.For<IUserRepository>();
-        admins
+        var users = Substitute.For<IUserRepository>();
+        users
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 TenantId,
@@ -157,14 +157,14 @@ public sealed class UserGroupMembershipTenantAccessTests
             .Returns(Array.Empty<Guid>());
         var handler = new RemoveMemberFromGroupCommandHandler(
             groups,
-            admins,
+            users,
             AuthorizedForTenant(),
             CreateEncryption(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new RemoveMemberFromGroupCommand("group", "admin"),
+            new RemoveMemberFromGroupCommand("group", "user"),
             CancellationToken.None
         );
 
@@ -175,34 +175,34 @@ public sealed class UserGroupMembershipTenantAccessTests
     }
 
     [Fact]
-    public async Task RemoveMember_AllowsAdminFromSameTenant()
+    public async Task RemoveMember_AllowsUserFromSameTenant()
     {
         var groups = Substitute.For<IUserGroupRepository>();
         groups.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup(TenantId));
-        groups.RemoveMemberAsync(GroupId, AdminId, Arg.Any<CancellationToken>()).Returns(true);
-        var admins = Substitute.For<IUserRepository>();
-        admins
+        groups.RemoveMemberAsync(GroupId, UserId, Arg.Any<CancellationToken>()).Returns(true);
+        var users = Substitute.For<IUserRepository>();
+        users
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 TenantId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns((IReadOnlyList<Guid>)[AdminId]);
+            .Returns((IReadOnlyList<Guid>)[UserId]);
         var handler = new RemoveMemberFromGroupCommandHandler(
             groups,
-            admins,
+            users,
             AuthorizedForTenant(),
             CreateEncryption(),
             CreateLocalizer()
         );
 
         var result = await handler.Handle(
-            new RemoveMemberFromGroupCommand("group", "admin"),
+            new RemoveMemberFromGroupCommand("group", "user"),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
-        await groups.Received(1).RemoveMemberAsync(GroupId, AdminId, Arg.Any<CancellationToken>());
+        await groups.Received(1).RemoveMemberAsync(GroupId, UserId, Arg.Any<CancellationToken>());
     }
 
     private static UserGroup CreateGroup(Guid? tenantId) =>
@@ -226,7 +226,7 @@ public sealed class UserGroupMembershipTenantAccessTests
     {
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("group").Returns(GroupId);
-        encryption.TryDecrypt("admin").Returns(AdminId);
+        encryption.TryDecrypt("user").Returns(UserId);
         return encryption;
     }
 

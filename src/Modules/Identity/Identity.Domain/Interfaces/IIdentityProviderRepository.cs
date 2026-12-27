@@ -28,12 +28,12 @@ public interface IIdentityProviderRepository : IRepository<IdentityProvider, Gui
     );
 
     /// <summary>
-    /// Get all providers enabled for Admin login for a given tenant.
+    /// Get all providers enabled for User login for a given tenant.
     /// Mode "inherit": Returns global + tenant-specific. Tenant shadows global by slug.
     /// Mode "custom": Returns ONLY tenant-specific providers.
-    /// Used to populate the admin login page.
+    /// Used to populate the user login page.
     /// </summary>
-    Task<IReadOnlyList<IdentityProvider>> GetEnabledForAdminsAsync(
+    Task<IReadOnlyList<IdentityProvider>> GetEnabledForOperationalUsersAsync(
         Guid? tenantId,
         string mode = "inherit",
         CancellationToken ct = default

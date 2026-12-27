@@ -22,7 +22,7 @@ public sealed record PriceCalculation
 
     public Guid OfferingId { get; }
 
-    public Guid PartyId { get; }
+    public Guid ContactId { get; }
 
     public string? CurrencyCode { get; }
 
@@ -66,7 +66,7 @@ public sealed record PriceCalculation
     private PriceCalculation(
         bool isPriced,
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         string? currencyCode,
         decimal? subtotal,
         decimal? discountTotal,
@@ -81,7 +81,7 @@ public sealed record PriceCalculation
     {
         IsPriced = isPriced;
         OfferingId = offeringId;
-        PartyId = partyId;
+        ContactId = contactId;
         CurrencyCode = currencyCode;
         Subtotal = subtotal;
         DiscountTotal = discountTotal;
@@ -96,7 +96,7 @@ public sealed record PriceCalculation
 
     public static PriceCalculation Priced(
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         string currencyCode,
         decimal subtotal,
         decimal discountTotal,
@@ -111,7 +111,7 @@ public sealed record PriceCalculation
         return new PriceCalculation(
             isPriced: true,
             offeringId,
-            partyId,
+            contactId,
             currencyCode,
             subtotal,
             discountTotal,
@@ -127,7 +127,7 @@ public sealed record PriceCalculation
 
     public static PriceCalculation Unpriceable(
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         PricingRejectionReason rejectionReason,
         string explanation,
         IReadOnlyList<PricingTraceEntry> trace
@@ -135,7 +135,7 @@ public sealed record PriceCalculation
         new(
             isPriced: false,
             offeringId,
-            partyId,
+            contactId,
             currencyCode: null,
             subtotal: null,
             discountTotal: null,

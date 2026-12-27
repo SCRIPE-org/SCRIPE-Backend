@@ -51,7 +51,7 @@ namespace API.IntegrationTests.CustomFields;
 ///    reachable in this environment) -- see this task's own report for that standing gap.
 /// 3. MultiSelect's child rows (<see cref="EntityFieldValueOption"/>) round-trip with the
 ///    correct SortOrder/OptionLabelSnapshot, in SELECTION order (not FieldOption's own
-///    admin-authored SortOrder), and the parent <see cref="EntityFieldValue"/> stays exactly
+///    user-authored SortOrder), and the parent <see cref="EntityFieldValue"/> stays exactly
 ///    ONE row per (owner, definition) -- ruling R2, the retained unique index.
 /// 4. MultiSelect's dual-write is byte-identical: <c>ValueText</c> on CustomFieldValue and on
 ///    EntityFieldValue is asserted equal via raw <c>==</c>/<c>Should().Be</c> directly (never
@@ -78,7 +78,7 @@ namespace API.IntegrationTests.CustomFields;
 /// <c>RealHandlerSender</c> idiom (a hand-written <see cref="ISender"/> that forwards straight
 /// into the real, Postgres-backed <see cref="SaveEntityCustomFieldValuesCommandHandler"/>) for
 /// exactly the reason that file's own doc comment gives: CustomFieldValuesController is
-/// [Authorize][AdminOnly]-gated and TestWebApplicationFactory does not currently offer an
+/// [Authorize][OperationalUserOnly]-gated and TestWebApplicationFactory does not currently offer an
 /// authenticated-HttpClient bypass for it, so invoking the controller action directly is what
 /// exercises the real production HTTP-status-mapping code without changes to shared test
 /// infrastructure outside this task's one-file ownership boundary.
@@ -968,10 +968,10 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
-            // The reconcile handler is gated on IsSuperAdmin; PlatformMaintenanceUser is the
+            // The reconcile handler is gated on IsSuperUser; PlatformMaintenanceUser is the
             // one caller in this file that holds the role, so these tests keep exercising the
             // reconciliation report rather than the gate. The gate itself is covered by
-            // Authorization/CustomFieldsSuperAdminGateTests.
+            // Authorization/CustomFieldsSuperUserGateTests.
             PlatformMaintenanceUser(null),
             new PassthroughLocalizer()
         );
@@ -1014,12 +1014,12 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
 
     /// <summary>
     /// The elevated caller the reconciliation handler is constructed with.
-    /// ReconcileEntityFieldValuesQueryHandler refuses a non-Super-Admin outright, and it is
+    /// ReconcileEntityFieldValuesQueryHandler refuses a non-Super-User outright, and it is
     /// the only thing in this file that requires the role.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
         FakeCurrentUser
-            .SuperAdmin()
+            .SuperUser()
             .WithUsername("new-value-types-integration-test")
             .ForTenant(tenantId);
 
@@ -1096,10 +1096,10 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
             "Contacts",
-            "Party Person",
+            "Contact Person",
             "الشخص",
             "person-profiles"
         );
@@ -1117,11 +1117,11 @@ public sealed class NewValueTypesIntegrationTests : BaseIntegrationTest
             // calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

@@ -43,8 +43,8 @@ public sealed class RequestLoggingMiddlewareAuditScopeTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
         currentUser.Id.Returns(actorId);
-        currentUser.Username.Returns("platform-admin");
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Username.Returns("platform-user");
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.EffectiveTenantId.Returns(switchedTenantId);
 
         var bgServices = new ServiceCollection();
@@ -75,7 +75,7 @@ public sealed class RequestLoggingMiddlewareAuditScopeTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, actorId.ToString()),
                     new Claim("tenantId", claimTenantId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )

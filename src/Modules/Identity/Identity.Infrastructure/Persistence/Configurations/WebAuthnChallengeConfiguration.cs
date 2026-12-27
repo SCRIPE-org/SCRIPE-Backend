@@ -21,7 +21,7 @@ public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnC
         builder.Property(c => c.ChallengeToken).HasMaxLength(128);
         builder.Property(c => c.OptionsJson).HasMaxLength(50000);
 
-        // Index for lookups by admin + ceremony type
+        // Index for lookups by user + ceremony type
         builder.HasIndex(c => new { c.UserId, c.CeremonyType });
 
         // Index for atomic challenge token / challenge lookups

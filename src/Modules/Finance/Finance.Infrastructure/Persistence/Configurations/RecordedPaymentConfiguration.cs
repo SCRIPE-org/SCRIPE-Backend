@@ -17,7 +17,7 @@ public sealed class RecordedPaymentConfiguration : IEntityTypeConfiguration<Reco
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.PaymentNumber }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
-        builder.HasIndex(e => new { e.TenantId, e.PayerPartyId });
+        builder.HasIndex(e => new { e.TenantId, e.PayerContactId });
         builder.HasIndex(e => new { e.TenantId, e.ReservationId });
         builder.HasIndex(e => new { e.TenantId, e.SchedulableResourceId });
         builder.HasIndex(e => new { e.TenantId, e.BranchId });
@@ -42,7 +42,7 @@ public sealed class RecordedPaymentConfiguration : IEntityTypeConfiguration<Reco
         builder.Property(e => e.Amount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.AllocatedAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(1L);
-        builder.Property(e => e.PayerPartyId).IsRequired();
+        builder.Property(e => e.PayerContactId).IsRequired();
         builder.Property(e => e.RecordedAtUtc).IsRequired();
         builder.Property(e => e.RecordedByActorId).IsRequired();
         builder.Property(e => e.IdempotencyKey).IsRequired().HasMaxLength(120);

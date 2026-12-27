@@ -800,9 +800,9 @@ public sealed class ReservationLifecycleActionCommandHandlerTests
                 RequestedStartUtc = BucketStartUtc,
                 RequestedEndUtc = BucketStartUtc.AddHours(1),
                 Quantity = Quantity,
-                CustomerPartyId = Guid.NewGuid(),
-                BookerPartyId = Guid.NewGuid(),
-                PayerPartyId = Guid.NewGuid(),
+                CustomerContactId = Guid.NewGuid(),
+                BookerContactId = Guid.NewGuid(),
+                PayerContactId = Guid.NewGuid(),
             };
 
             foreach (

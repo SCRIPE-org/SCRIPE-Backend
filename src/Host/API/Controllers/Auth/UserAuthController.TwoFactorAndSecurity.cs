@@ -22,15 +22,15 @@ public sealed partial class UserAuthController
     /// Enable 2FA — returns QR code and backup codes.
     /// </summary>
     [HttpPost("2fa/enable")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Enable2FA()
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var command = new Enable2FACommand(id);
@@ -43,7 +43,7 @@ public sealed partial class UserAuthController
     /// Confirm 2FA setup by verifying code from authenticator app.
     /// </summary>
     [HttpPost("2fa/confirm")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -51,8 +51,8 @@ public sealed partial class UserAuthController
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var command = new Confirm2FACommand(id, request.Code);
@@ -103,7 +103,7 @@ public sealed partial class UserAuthController
     /// Disable 2FA for account.
     /// </summary>
     [HttpPost("2fa/disable")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -111,8 +111,8 @@ public sealed partial class UserAuthController
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var command = new Disable2FACommand(id, request.Password, request.TwoFactorCode);
@@ -128,7 +128,7 @@ public sealed partial class UserAuthController
     /// Regenerate 2FA backup codes (requires valid 2FA code).
     /// </summary>
     [HttpPost("2fa/backup-codes/regenerate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -137,8 +137,8 @@ public sealed partial class UserAuthController
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RegenerateBackupCodes([FromBody] Confirm2FARequest request)
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var command = new RegenerateBackupCodesCommand(id, request.Code);
@@ -155,10 +155,10 @@ public sealed partial class UserAuthController
     #region Security Activity Log
 
     /// <summary>
-    /// Get security activity log for the current admin.
+    /// Get security activity log for the current user.
     /// </summary>
     [HttpGet("security-log")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityLogEntry>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSecurityLog(
@@ -166,8 +166,8 @@ public sealed partial class UserAuthController
         [FromQuery] int pageSize = 50
     )
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         page = Math.Max(1, page);
@@ -183,12 +183,12 @@ public sealed partial class UserAuthController
     #region Impersonation
 
     /// <summary>
-    /// Impersonate an admin.
+    /// Impersonate a user.
     /// Returns TokenResponse so CookieAuthMiddleware sets the httpOnly refresh token cookie.
-    /// This replaces the old /api/v1/Admins/{id}/impersonate endpoint that was outside the auth prefix.
+    /// This replaces the old /api/v1/Users/{id}/impersonate endpoint that was outside the auth prefix.
     /// </summary>
     [HttpPost("impersonate/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("users.impersonate")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
@@ -210,12 +210,12 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Stop impersonation and restore the original admin session.
-    /// The current refresh token's ImpersonatorUserId is used to identify the original admin.
-    /// Returns new TokenResponse for the original admin.
+    /// Stop impersonation and restore the original user session.
+    /// The current refresh token's ImpersonatorUserId is used to identify the original user.
+    /// Returns new TokenResponse for the original user.
     /// </summary>
     [HttpPost("stop-impersonation")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

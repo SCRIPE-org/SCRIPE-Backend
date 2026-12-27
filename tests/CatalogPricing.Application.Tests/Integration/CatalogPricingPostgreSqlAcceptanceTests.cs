@@ -602,7 +602,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                     seededContext
                 ).GetByOfferingIdAsync(seed.OfferingId);
                 Assert.NotNull(seededQuote);
-                Assert.Equal(seed.PayerPartyId, seededQuote.PartyId);
+                Assert.Equal(seed.PayerContactId, seededQuote.ContactId);
                 Assert.Equal(1, seededQuote.Quantity);
                 Assert.Equal(seed.StartUtc, seededQuote.RequestedStartUtc);
                 Assert.Equal(seed.EndUtc, seededQuote.RequestedEndUtc);
@@ -655,7 +655,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
                 var changedIntent = seed.Request(normalizedKey) with
                 {
-                    PayerPartyId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 var conflict = await BuildService(replayContext).CapturePendingAsync(changedIntent);
                 Assert.True(conflict.IsFailure);
@@ -789,12 +789,12 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("offering").Returns(graph.OfferingId);
         ids.TryDecrypt("resource").Returns(graph.ResourceId);
-        ids.TryDecrypt("party").Returns(graph.PayerPartyId);
+        ids.TryDecrypt("contact").Returns(graph.PayerContactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
-        var parties = Substitute.For<IContactReader>();
-        parties
-            .GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
-            .Returns(new ContactSummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
+        var contacts = Substitute.For<IContactReader>();
+        contacts
+            .GetByIdAsync(graph.TenantId, graph.PayerContactId, Arg.Any<CancellationToken>())
+            .Returns(new ContactSummary(graph.PayerContactId, graph.TenantId, "Synthetic customer"));
         var resources = Substitute.For<ISchedulableResourceReader>();
         resources
             .GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())
@@ -848,7 +848,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             new CatalogPricingUnitOfWork(context),
             currentUser,
             ids,
-            parties,
+            contacts,
             resources,
             new CatalogPricingOperationalScopeGuard(currentUser, profiles, scopeResolver),
             clock,
@@ -903,7 +903,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         new(
             "offering",
             "resource",
-            "party",
+            "contact",
             quantity,
             graph.StartUtc,
             graph.EndUtc,
@@ -1224,7 +1224,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         public Guid ProfileId { get; } = Guid.NewGuid();
         public Guid FacilityId { get; } = Guid.NewGuid();
         public Guid SiteId { get; } = Guid.NewGuid();
-        public Guid PayerPartyId { get; } = Guid.NewGuid();
+        public Guid PayerContactId { get; } = Guid.NewGuid();
         public DateTime StartUtc { get; } =
             new(DateTime.UtcNow.AddDays(2).Ticks / 10 * 10, DateTimeKind.Utc);
         public DateTime EndUtc => StartUtc.AddHours(1);
@@ -1268,7 +1268,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 QuoteNumber = $"Q-{Guid.NewGuid():N}"[..25],
                 OfferingId = OfferingId,
                 SchedulableResourceId = ResourceId,
-                PartyId = PayerPartyId,
+                ContactId = PayerContactId,
                 Quantity = 1,
                 RequestedStartUtc = StartUtc,
                 RequestedEndUtc = EndUtc,
@@ -1298,7 +1298,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 QuoteId,
                 ReservationId,
                 ResourceId,
-                PayerPartyId,
+                PayerContactId,
                 1,
                 StartUtc,
                 EndUtc,

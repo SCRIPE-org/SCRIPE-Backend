@@ -18,13 +18,13 @@ internal static class MarketplaceTenantScope
         var callerTenantId = ResolveCallerTenantId(currentUser);
         return callerTenantId.HasValue
             ? callerTenantId.Value == ownerTenantId
-            : currentUser.IsSystemProtectedAdmin;
+            : currentUser.IsSystemProtectedUser;
     }
 
     /// <summary>
     /// Projects <see cref="DeveloperProfile.StripeConnectAccountId"/> only when the caller is
     /// not FLS-restricted on <c>developerprofile.StripeConnectAccountId</c> AND is either a
-    /// platform-protected admin or the owning tenant holding <c>developerpayouts.view</c>.
+    /// platform-protected user or the owning tenant holding <c>developerpayouts.view</c>.
     /// </summary>
     public static string? ProjectStripeConnectAccountId(
         DeveloperProfile profile,
@@ -44,7 +44,7 @@ internal static class MarketplaceTenantScope
 
         var callerTenantId = ResolveCallerTenantId(currentUser);
         var authorized =
-            currentUser.IsSystemProtectedAdmin
+            currentUser.IsSystemProtectedUser
             || (
                 callerTenantId.HasValue
                 && callerTenantId.Value == profile.TenantId

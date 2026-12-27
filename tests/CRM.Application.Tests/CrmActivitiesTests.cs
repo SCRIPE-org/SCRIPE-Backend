@@ -33,7 +33,7 @@ public class CrmActivitiesTests
 
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
 
     public CrmActivitiesTests()
@@ -67,7 +67,7 @@ public class CrmActivitiesTests
 
         _activityRepository = Substitute.For<ICrmSalesActivityRepository>();
         _leadRepository = Substitute.For<ICrmLeadRepository>();
-        _accountRepository = Substitute.For<ICrmAccountPartyRefRepository>();
+        _accountRepository = Substitute.For<ICrmAccountContactRefRepository>();
         _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
     }
 
@@ -76,11 +76,11 @@ public class CrmActivitiesTests
     {
         // Arrange
         var accountId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };
@@ -243,11 +243,11 @@ public class CrmActivitiesTests
     {
         // Arrange
         var accountId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };
@@ -422,11 +422,11 @@ public class CrmActivitiesTests
         var existingWorkItemId = Guid.NewGuid();
         var existingFollowUpActivityId = Guid.NewGuid();
 
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };
@@ -537,11 +537,11 @@ public class CrmActivitiesTests
         var activityId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
 
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = Guid.NewGuid(),
             IsDeleted = false,
         };
@@ -683,11 +683,11 @@ public class CrmActivitiesTests
         var accountId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
 
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };
@@ -786,11 +786,11 @@ public class CrmActivitiesTests
     public async Task CreateActivity_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
     {
         var accountId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };
@@ -868,11 +868,11 @@ public class CrmActivitiesTests
     public async Task CreateActivity_WhenIdempotencyReplayButParentVisibilityRevoked_ReturnsForbiddenWithoutUpdatingReplayCount()
     {
         var accountId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _userId,
             IsDeleted = false,
         };

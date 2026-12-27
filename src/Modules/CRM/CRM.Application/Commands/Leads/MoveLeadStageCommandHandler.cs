@@ -33,12 +33,12 @@ public sealed partial class MoveLeadStageCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly IWorkflowEngine _workflowEngine;
-    private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
-    private readonly ICrmContactDirectoryReadService? _partyReadService;
+    private readonly ICrmAccountContactRefRepository? _accountContactRefRepository;
+    private readonly ICrmContactDirectoryReadService? _contactReadService;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
-    private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
+    private readonly ICrmPersonContactRefRepository? _personContactRefRepository;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _tenantUserLookupReader;
-    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryWriteFacade? _partyWriteFacade;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryWriteFacade? _contactWriteFacade;
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly ICrmSettingsRepository? _settingsRepository;
     private readonly IStaffReader? _staffReader;
@@ -57,10 +57,10 @@ public sealed partial class MoveLeadStageCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         IWorkflowEngine? workflowEngine = null,
         ICrmOpportunityRepository? opportunityRepository = null,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
-        ICrmContactDirectoryReadService? partyReadService = null,
+        ICrmAccountContactRefRepository? accountContactRefRepository = null,
+        ICrmContactDirectoryReadService? contactReadService = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmContactPartyRefRepository? contactPartyRefRepository = null,
+        ICrmPersonContactRefRepository? personContactRefRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? tenantUserLookupReader = null,
         ICrmSalesActivityRepository? activityRepository = null,
         CrmStageGovernanceDependencies? governanceDependencies = null
@@ -74,12 +74,12 @@ public sealed partial class MoveLeadStageCommandHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
         _opportunityRepository = opportunityRepository;
-        _accountPartyRefRepository = accountPartyRefRepository;
-        _partyReadService = partyReadService;
+        _accountContactRefRepository = accountContactRefRepository;
+        _contactReadService = contactReadService;
         _visibilityPolicy = visibilityPolicy;
-        _contactPartyRefRepository = contactPartyRefRepository;
+        _personContactRefRepository = personContactRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
-        _partyWriteFacade = governanceDependencies?.PartyWriteFacade;
+        _contactWriteFacade = governanceDependencies?.ContactWriteFacade;
         _activityRepository = activityRepository;
         _settingsRepository = governanceDependencies?.SettingsRepository;
         _staffReader = governanceDependencies?.StaffReader;
@@ -100,7 +100,7 @@ public sealed partial class MoveLeadStageCommandHandler
             );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.leads.update")
             && !_currentUser.HasPermission("crm.leads.qualify")
         )
@@ -172,7 +172,7 @@ public sealed partial class MoveLeadStageCommandHandler
             }
         }
 
-        var inputError = await ApplyDynamicInputsAndVerifyPartiesAsync(
+        var inputError = await ApplyDynamicInputsAndVerifyContactsAsync(
             lead,
             request,
             tenantId.Value,

@@ -27,13 +27,13 @@ public static partial class CrmAccountMaps
     public static partial AccountListResponse ToListResponse(this CrmAccountModel model);
 
     /// <summary>
-    /// Extension method to convert domain entity <see cref="CrmAccountPartyRef"/> into <see cref="CrmAccountModel"/>
+    /// Extension method to convert domain entity <see cref="CrmAccountContactRef"/> into <see cref="CrmAccountModel"/>
     /// for zero-allocation compile-time generated mapping.
     /// </summary>
     public static CrmAccountModel ToModel(
-        this CrmAccountPartyRef account,
+        this CrmAccountContactRef account,
         IIdEncryptionService idEncryption,
-        CrmContactMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? contactSummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     )
@@ -44,11 +44,11 @@ public static partial class CrmAccountMaps
         return new CrmAccountModel
         {
             Id = idEncryption.Encrypt(account.Id),
-            PartyId = idEncryption.Encrypt(account.PartyId),
-            PartyTypeSnapshot = account.PartyTypeSnapshot.ToString(),
-            PartyLegalNameEn = partySummary?.LegalNameEn
+            CanonicalContactId = idEncryption.Encrypt(account.CanonicalContactId),
+            ContactTypeSnapshot = account.ContactTypeSnapshot.ToString(),
+            ContactLegalNameEn = contactSummary?.LegalNameEn
                 ?? $"Account #{account.Id.ToString()[..8]}",
-            PartyLegalNameAr = partySummary?.LegalNameAr,
+            ContactLegalNameAr = contactSummary?.LegalNameAr,
             CommercialTierCode = account.CommercialTierCode,
             PreferredCurrencyCode = account.PreferredCurrencyCode ?? "SAR",
             OwnerUserId = account.OwnerUserId.HasValue
@@ -68,30 +68,30 @@ public static partial class CrmAccountMaps
     }
 
     /// <summary>
-    /// Maps a <see cref="CrmAccountPartyRef"/> directly to an <see cref="AccountResponse"/> via <see cref="ToModel"/>.
+    /// Maps a <see cref="CrmAccountContactRef"/> directly to an <see cref="AccountResponse"/> via <see cref="ToModel"/>.
     /// </summary>
     public static AccountResponse ToAccountResponse(
-        this CrmAccountPartyRef account,
+        this CrmAccountContactRef account,
         IIdEncryptionService idEncryption,
-        CrmContactMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? contactSummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     ) =>
         account
-            .ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount)
+            .ToModel(idEncryption, contactSummary, linkedContactsCount, activeOpportunitiesCount)
             .ToResponse();
 
     /// <summary>
-    /// Maps a <see cref="CrmAccountPartyRef"/> directly to an <see cref="AccountListResponse"/> via <see cref="ToModel"/>.
+    /// Maps a <see cref="CrmAccountContactRef"/> directly to an <see cref="AccountListResponse"/> via <see cref="ToModel"/>.
     /// </summary>
     public static AccountListResponse ToAccountListResponse(
-        this CrmAccountPartyRef account,
+        this CrmAccountContactRef account,
         IIdEncryptionService idEncryption,
-        CrmContactMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? contactSummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0
     ) =>
         account
-            .ToModel(idEncryption, partySummary, linkedContactsCount, activeOpportunitiesCount)
+            .ToModel(idEncryption, contactSummary, linkedContactsCount, activeOpportunitiesCount)
             .ToListResponse();
 }

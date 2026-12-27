@@ -11,9 +11,9 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class RoleRepository
 {
     /// <summary>
-    /// Counts how many administrator assignments reference the specified role.
+    /// Counts how many operator assignments reference the specified role.
     /// </summary>
-    public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)
+    public async Task<int> CountUsersWithRoleAsync(Guid roleId, CancellationToken ct = default)
     {
         var context = (IdentityDbContext)Context;
         return await context.UserRoles.Where(new UserRoleByRoleSpec(roleId)).CountAsync(ct);
@@ -48,9 +48,9 @@ public partial class RoleRepository
     }
 
     /// <summary>
-    /// Retrieves the distinct administrator IDs assigned to the specified role.
+    /// Retrieves the distinct operator IDs assigned to the specified role.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(
+    public async Task<IReadOnlyList<Guid>> GetUserIdsByRoleIdAsync(
         Guid roleId,
         CancellationToken ct = default
     )
@@ -136,7 +136,7 @@ public partial class RoleRepository
                 && roleIdList.Contains(r.Id)
                 && !r.IsSystem
                 && r.IsDeletable
-                && !r.IsTenantSuperAdmin
+                && !r.IsTenantSuperUser
                 && !r.IsDefaultRole
                 && !context.UserRoles.Any(ar => ar.RoleId == r.Id && ar.IsActive && !ar.IsDeleted)
             )

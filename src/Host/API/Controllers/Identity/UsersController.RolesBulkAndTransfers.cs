@@ -15,7 +15,7 @@ namespace API.Controllers;
 public sealed partial class UsersController
 {
     /// <summary>
-    /// Assign role to admin
+    /// Assign role to user
     /// </summary>
     [HttpPost("{id}/roles")]
     [PermissionRequired("users.assign_roles")]
@@ -43,7 +43,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Remove role from admin
+    /// Remove role from user
     /// </summary>
     [HttpDelete("{id}/roles/{roleId}")]
     [PermissionRequired("users.assign_roles")]
@@ -62,7 +62,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Sync all roles for an admin (Nuke &amp; Pave pattern).
+    /// Sync all roles for a user (Nuke &amp; Pave pattern).
     /// Replaces ALL existing roles with the provided list.
     /// </summary>
     [HttpPost("{id}/roles/sync")]
@@ -92,7 +92,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Activate selected admins
+    /// Activate selected users
     /// </summary>
     [HttpPost("bulk/activate")]
     [PermissionRequired("users.update")]
@@ -101,7 +101,7 @@ public sealed partial class UsersController
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
             return this.ErrorResult(
-                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+                Error.Validation(ErrorCodes.InvalidId, "Invalid user identifier.")
             );
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
@@ -109,7 +109,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Deactivate selected admins
+    /// Deactivate selected users
     /// </summary>
     [HttpPost("bulk/deactivate")]
     [PermissionRequired("users.update")]
@@ -118,7 +118,7 @@ public sealed partial class UsersController
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
             return this.ErrorResult(
-                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+                Error.Validation(ErrorCodes.InvalidId, "Invalid user identifier.")
             );
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
@@ -126,7 +126,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Delete selected admins (Soft Delete)
+    /// Delete selected users (Soft Delete)
     /// </summary>
     [HttpPost("bulk/delete")]
     [PermissionRequired("users.delete")]
@@ -135,7 +135,7 @@ public sealed partial class UsersController
     {
         if (!TryDecryptIds(ids, out var decryptedIds))
             return this.ErrorResult(
-                Error.Validation(ErrorCodes.InvalidId, "Invalid admin identifier.")
+                Error.Validation(ErrorCodes.InvalidId, "Invalid user identifier.")
             );
         var command = new BulkDeleteUsersCommand(Ids: decryptedIds);
         var result = await _mediator.Send(command);
@@ -171,7 +171,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Activate ALL matching admins
+    /// Activate ALL matching users
     /// </summary>
     [HttpPost("bulk/activate-all")]
     [PermissionRequired("users.update")]
@@ -184,7 +184,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Deactivate ALL matching admins
+    /// Deactivate ALL matching users
     /// </summary>
     [HttpPost("bulk/deactivate-all")]
     [PermissionRequired("users.update")]
@@ -197,7 +197,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Delete ALL matching admins
+    /// Delete ALL matching users
     /// </summary>
     [HttpPost("bulk/delete-all")]
     [PermissionRequired("users.delete")]
@@ -215,7 +215,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Transfer admin to another tenant
+    /// Transfer user to another tenant
     /// </summary>
     [HttpPost("{id}/transfer")]
     [PermissionRequired("users.transfer")]
@@ -228,7 +228,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Transfer protection flag from the currently protected admin to another admin within the same tenant
+    /// Transfer protection flag from the currently protected user to another user within the same tenant
     /// </summary>
     [HttpPost("transfer-protection")]
     [PermissionRequired("users.update")]

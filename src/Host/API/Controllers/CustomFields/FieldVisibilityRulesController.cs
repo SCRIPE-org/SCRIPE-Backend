@@ -27,7 +27,7 @@ namespace API.Controllers;
 ///
 /// THESE RULES ARE PRESENTATION, NOT SECURITY
 /// -----------------------------------------
-/// Its own permission resource, deliberately separate from <c>custom-fields</c>: administering which
+/// Its own permission resource, deliberately separate from <c>custom-fields</c>: useristering which
 /// fields apply to which records is a different job from defining the fields themselves. It is also NOT
 /// the resource that governs who may SEE a field — that is field-level security on the role or group,
 /// and the create endpoint refuses role-shaped rules with a message saying so.
@@ -38,7 +38,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-field-visibility-rules")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class FieldVisibilityRulesController : ControllerBase
 {
@@ -60,7 +60,7 @@ public class FieldVisibilityRulesController : ControllerBase
     [HttpGet]
     [PermissionRequired("custom-field-visibility-rules.view")]
     [ProducesResponseType(
-        typeof(IReadOnlyList<FieldVisibilityRuleAdminResponse>),
+        typeof(IReadOnlyList<FieldVisibilityRuleUserResponse>),
         StatusCodes.Status200OK
     )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

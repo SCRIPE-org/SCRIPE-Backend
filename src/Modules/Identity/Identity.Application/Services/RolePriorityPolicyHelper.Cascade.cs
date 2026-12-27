@@ -8,15 +8,15 @@ namespace Identity.Application.Services;
 internal static partial class RolePriorityPolicyHelper
 {
     /// <summary>
-    /// Validates cascade-admin deletion/deactivation across user-group memberships: blocks protected admins,
+    /// Validates cascade-user deletion/deactivation across user-group memberships: blocks protected users,
     /// fails closed when caller priority is unverifiable, and refuses cascading peers or superiors.
     /// </summary>
     internal static async Task<Result> ValidateCascadeUsersAsync(
         ICollection<UserGroupMembership> memberships,
         int? callerMinPriority,
-        IUserRepository? adminRepository,
+        IUserRepository? userRepository,
         ILocalizer localizer,
-        HashSet<Guid>? checkedAdminIds,
+        HashSet<Guid>? checkedUserIds,
         CancellationToken ct
     )
     {
@@ -29,7 +29,7 @@ internal static partial class RolePriorityPolicyHelper
         if (
             !callerMinPriority.HasValue
             || callerMinPriority.Value == int.MaxValue
-            || adminRepository is null
+            || userRepository is null
         )
             return AccountScopePolicyHelper.Forbidden(
                 localizer,
@@ -40,10 +40,10 @@ internal static partial class RolePriorityPolicyHelper
         var now = DateTime.UtcNow;
         foreach (var memberId in memberships.Select(static m => m.UserId).Distinct())
         {
-            if (checkedAdminIds is not null && !checkedAdminIds.Add(memberId))
+            if (checkedUserIds is not null && !checkedUserIds.Add(memberId))
                 continue;
 
-            var memberWithRoles = await adminRepository.GetWithRolesAsync(memberId, ct);
+            var memberWithRoles = await userRepository.GetWithRolesAsync(memberId, ct);
             if (memberWithRoles is { IsProtected: true })
                 return AccountScopePolicyHelper.Forbidden(localizer);
 

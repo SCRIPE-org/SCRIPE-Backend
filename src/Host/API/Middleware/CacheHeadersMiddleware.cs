@@ -132,7 +132,7 @@ public sealed partial class CacheHeadersMiddleware
         || path.StartsWith("/plugin-api/", StringComparison.OrdinalIgnoreCase)
         || string.Equals(path, "/plugin-api", StringComparison.OrdinalIgnoreCase)
         || AuthAccountOrGuestApiRegex().IsMatch(path)
-        || AdminChangePasswordPathRegex().IsMatch(path);
+        || UserChangePasswordPathRegex().IsMatch(path);
 
     private static bool IsPrivateMediaOrDownloadPath(string path) =>
         Array.Exists(
@@ -165,7 +165,7 @@ public sealed partial class CacheHeadersMiddleware
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
-    private static partial Regex AdminChangePasswordPathRegex();
+    private static partial Regex UserChangePasswordPathRegex();
 
     [GeneratedRegex(
         @"^/api/(?:v\d+/)?downloads(?:/|$)",

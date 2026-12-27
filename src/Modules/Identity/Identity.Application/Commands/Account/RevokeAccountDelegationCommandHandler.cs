@@ -20,7 +20,7 @@ public sealed class RevokeAccountDelegationCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="RevokeAccountDelegationCommandHandler"/>.
@@ -32,7 +32,7 @@ public sealed class RevokeAccountDelegationCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _currentUser = currentUser;
@@ -45,11 +45,11 @@ public sealed class RevokeAccountDelegationCommandHandler
     }
 
     /// <summary>
-    /// Revokes an active authority delegation created by the current administrator.
+    /// Revokes an active authority delegation created by the current operator.
     /// </summary>
     public async Task<Result> Handle(RevokeAccountDelegationCommand request, CancellationToken ct)
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_idEncryption.TryDecrypt(request.EncryptedDelegationId) is not Guid delegationId)
@@ -58,25 +58,25 @@ public sealed class RevokeAccountDelegationCommandHandler
         var callerTenantId = _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
         var delegations = await _sovereignRepository.GetDelegationsAsync(
-            adminId,
+            userId,
             callerTenantId,
             ct
         );
-        var delegateAdminId = delegations
-            ?.FirstOrDefault(d => d.Id == delegationId && d.PrincipalUserId == adminId)
+        var delegateUserId = delegations
+            ?.FirstOrDefault(d => d.Id == delegationId && d.PrincipalUserId == userId)
             ?.DelegateUserId;
 
-        var revoked = await _sovereignRepository.RevokeDelegationAsync(adminId, delegationId, ct);
+        var revoked = await _sovereignRepository.RevokeDelegationAsync(userId, delegationId, ct);
         if (!revoked)
             return Error.NotFound(ErrorCodes.NotFound, "Delegation not found.");
 
         await _unitOfWork.SaveChangesAsync(ct);
-        if (delegateAdminId.HasValue)
-            _permissionCache?.InvalidateAdmin(delegateAdminId.Value);
+        if (delegateUserId.HasValue)
+            _permissionCache?.InvalidateUser(delegateUserId.Value);
 
         await _auditService.LogSecurityEventAsync(
             "Account.DelegationRevoked",
-            JsonSerializer.Serialize(new { AdminId = adminId, DelegationId = delegationId }),
+            JsonSerializer.Serialize(new { UserId = userId, DelegationId = delegationId }),
             ct
         );
 

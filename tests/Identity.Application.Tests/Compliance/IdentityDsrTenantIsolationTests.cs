@@ -14,7 +14,7 @@ namespace Identity.Application.Tests.Compliance;
 
 /// <summary>
 /// Verifies Identity DSR ownership verification, background-job tenant scoping,
-/// guest-membership non-ownership, and protected-administrator erasure/restriction blocks.
+/// guest-membership non-ownership, and protected-operator erasure/restriction blocks.
 /// </summary>
 public sealed class IdentityDsrTenantIsolationTests
 {
@@ -33,14 +33,14 @@ public sealed class IdentityDsrTenantIsolationTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var protectedId = Guid.NewGuid();
 
         using var db = CreateBackgroundDb();
         db.Users.AddRange(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = tenantA,
                 Email = "home-a@example.test",
                 Username = "home_a",
@@ -54,7 +54,7 @@ public sealed class IdentityDsrTenantIsolationTests
                 Email = "root@scripe.org",
                 Username = "root_admin",
                 PasswordHash = "hash",
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = true,
             }
         );
@@ -62,7 +62,7 @@ public sealed class IdentityDsrTenantIsolationTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = tenantB,
                 IsActive = true,
             }
@@ -70,30 +70,30 @@ public sealed class IdentityDsrTenantIsolationTests
         await db.SaveChangesAsync();
 
         var verifier = new IdentityDsrSubjectOwnershipVerifier(db);
-        var adminResult = await verifier.VerifySubjectAsync(adminId, SubjectType.User);
+        var userResult = await verifier.VerifySubjectAsync(userId, SubjectType.User);
         var protectedResult = await verifier.VerifySubjectAsync(protectedId, SubjectType.User);
 
-        adminResult.Exists.Should().BeTrue();
-        adminResult.HomeTenantId.Should().Be(tenantA);
-        adminResult.IsProtectedAdmin.Should().BeFalse();
+        userResult.Exists.Should().BeTrue();
+        userResult.HomeTenantId.Should().Be(tenantA);
+        userResult.IsProtectedUser.Should().BeFalse();
 
         protectedResult.Exists.Should().BeTrue();
         protectedResult.HomeTenantId.Should().BeNull();
-        protectedResult.IsProtectedAdmin.Should().BeTrue();
+        protectedResult.IsProtectedUser.Should().BeTrue();
     }
 
     [Fact]
-    public async Task ExportUserData_InBackgroundScope_ShouldExportHomeTenantAdmin_AndExcludeOtherTenantAndPlatform()
+    public async Task ExportUserData_InBackgroundScope_ShouldExportHomeTenantUser_AndExcludeOtherTenantAndPlatform()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var adminAId = Guid.NewGuid();
-        var platformAdminId = Guid.NewGuid();
+        var userAId = Guid.NewGuid();
+        var platformUserId = Guid.NewGuid();
 
         using var db = CreateBackgroundDb();
-        var adminA = new global::Identity.Domain.Entities.User
+        var userA = new global::Identity.Domain.Entities.User
         {
-            Id = adminAId,
+            Id = userAId,
             TenantId = tenantA,
             FirstName = "Alice",
             LastName = "TenantA",
@@ -101,24 +101,24 @@ public sealed class IdentityDsrTenantIsolationTests
             Username = "alice_a",
             PasswordHash = "hash",
         };
-        var platformAdmin = new global::Identity.Domain.Entities.User
+        var platformUser = new global::Identity.Domain.Entities.User
         {
-            Id = platformAdminId,
+            Id = platformUserId,
             TenantId = null,
             FirstName = "Root",
             LastName = "Platform",
             Email = "root@scripe.org",
             Username = "root",
             PasswordHash = "hash",
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsProtected = true,
         };
-        db.Users.AddRange(adminA, platformAdmin);
+        db.Users.AddRange(userA, platformUser);
         db.RefreshTokens.AddRange(
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                UserId = adminAId,
+                UserId = userAId,
                 Token = "tok-a",
                 IpAddress = "198.51.100.10",
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -126,7 +126,7 @@ public sealed class IdentityDsrTenantIsolationTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                UserId = platformAdminId,
+                UserId = platformUserId,
                 Token = "tok-root",
                 IpAddress = "198.51.100.99",
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -139,22 +139,22 @@ public sealed class IdentityDsrTenantIsolationTests
             NullLogger<IdentityUserDataProvider>.Instance
         );
 
-        // Tenant A exporting its own admin works even when ambient CurrentTenantId is null
-        var ownExport = await provider.ExportUserDataAsync(adminAId, SubjectType.User, tenantA);
+        // Tenant A exporting its own user works even when ambient CurrentTenantId is null
+        var ownExport = await provider.ExportUserDataAsync(userAId, SubjectType.User, tenantA);
         var ownJson = JsonSerializer.Serialize(ownExport.Data);
         ownJson.Should().Contain("alice@a.test");
         ownJson.Should().Contain("198.51.100.10");
 
-        // Tenant B attempting to export Tenant A admin or Platform Admin receives empty data (no tokens/logins leaked)
+        // Tenant B attempting to export Tenant A user or Platform User receives empty data (no tokens/logins leaked)
         var crossTenantExport = await provider.ExportUserDataAsync(
-            adminAId,
+            userAId,
             SubjectType.User,
             tenantB
         );
         crossTenantExport.Data.Should().BeEmpty();
 
         var platformProbe = await provider.ExportUserDataAsync(
-            platformAdminId,
+            platformUserId,
             SubjectType.User,
             tenantA
         );
@@ -162,7 +162,7 @@ public sealed class IdentityDsrTenantIsolationTests
     }
 
     [Fact]
-    public async Task AnonymizerAndRestrictor_ShouldRefuseProtectedAdmin_EvenInGlobalScope()
+    public async Task AnonymizerAndRestrictor_ShouldRefuseProtectedUser_EvenInGlobalScope()
     {
         var protectedId = Guid.NewGuid();
         using var db = CreateBackgroundDb();
@@ -176,7 +176,7 @@ public sealed class IdentityDsrTenantIsolationTests
                 Email = "root@scripe.org",
                 Username = "root",
                 PasswordHash = "hash",
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = true,
             }
         );
@@ -201,8 +201,8 @@ public sealed class IdentityDsrTenantIsolationTests
         );
 
         anonResult.Success.Should().BeFalse();
-        anonResult.Error.Should().Contain("Protected administrators");
+        anonResult.Error.Should().Contain("Protected operators");
         restrictResult.Success.Should().BeFalse();
-        restrictResult.Error.Should().Contain("Protected administrators");
+        restrictResult.Error.Should().Contain("Protected operators");
     }
 }

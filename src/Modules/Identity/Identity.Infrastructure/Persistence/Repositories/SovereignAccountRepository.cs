@@ -25,7 +25,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<UserSecurityProfile> GetOrCreateSecurityProfileAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
@@ -33,7 +33,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         using var _ = BeginSovereignScope(nameof(GetOrCreateSecurityProfileAsync));
         var existing = await _db
             .UserSecurityProfiles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == userId && !x.IsDeleted, ct);
 
         if (existing is not null)
         {
@@ -63,7 +63,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         var created = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             AllowedCidrsJson = "[\"0.0.0.0/0\"]",
             SupportVerificationPin = tenantId.HasValue ? GenerateSupportPin() : null,
@@ -76,7 +76,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<UserSecurityProfile?> GetSecurityProfileReadOnlyAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -84,22 +84,22 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return await _db
             .UserSecurityProfiles.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == userId && !x.IsDeleted, ct);
     }
 
     /// <inheritdoc />
     public async Task<UserPreference> GetOrCreatePreferenceAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
-    ) => (await GetOrCreatePreferenceTrackedAsync(adminId, tenantId, ct)).Preference;
+    ) => (await GetOrCreatePreferenceTrackedAsync(userId, tenantId, ct)).Preference;
 
     /// <inheritdoc />
     public async Task<(
         UserPreference Preference,
         bool AlreadyExisted
     )> GetOrCreatePreferenceTrackedAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
@@ -107,7 +107,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         using var _ = BeginSovereignScope(nameof(GetOrCreatePreferenceTrackedAsync));
         var existing = await _db
             .UserPreferences.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == userId && !x.IsDeleted, ct);
 
         if (existing is not null)
             return (existing, true);
@@ -115,7 +115,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         var created = new UserPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             SchemaVersion = 5,
             ThemeMode = "dark",
@@ -144,7 +144,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<UserPreference?> GetPreferenceReadOnlyAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -152,12 +152,12 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return await _db
             .UserPreferences.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.UserId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.UserId == userId && !x.IsDeleted, ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<UserDelegation>> GetDelegationsAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
@@ -167,7 +167,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
             .UserDelegations.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(x =>
-                (x.PrincipalUserId == adminId || x.DelegateUserId == adminId)
+                (x.PrincipalUserId == userId || x.DelegateUserId == userId)
                 && !x.IsDeleted
                 && x.TenantId == tenantId
             )
@@ -188,7 +188,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<bool> RevokeDelegationAsync(
-        Guid adminId,
+        Guid userId,
         Guid delegationId,
         CancellationToken ct = default
     )
@@ -197,7 +197,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         var item = await _db
             .UserDelegations.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                x => x.Id == delegationId && x.PrincipalUserId == adminId && !x.IsDeleted,
+                x => x.Id == delegationId && x.PrincipalUserId == userId && !x.IsDeleted,
                 ct
             );
         if (item is null)
@@ -209,7 +209,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -217,7 +217,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         return await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(x => x.UserId == adminId && !x.IsDeleted && x.RevokedAtUtc == null)
+            .Where(x => x.UserId == userId && !x.IsDeleted && x.RevokedAtUtc == null)
             .OrderByDescending(x => x.CreatedAt)
             .Take(50)
             .ToListAsync(ct);
@@ -235,7 +235,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
 
     /// <inheritdoc />
     public async Task<bool> RevokePersonalAccessTokenAsync(
-        Guid adminId,
+        Guid userId,
         Guid patId,
         CancellationToken ct = default
     )
@@ -243,7 +243,7 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
         using var _ = BeginSovereignScope(nameof(RevokePersonalAccessTokenAsync));
         var item = await _db
             .PersonalAccessTokens.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(x => x.Id == patId && x.UserId == adminId && !x.IsDeleted, ct);
+            .FirstOrDefaultAsync(x => x.Id == patId && x.UserId == userId && !x.IsDeleted, ct);
         if (item is null)
             return false;
 

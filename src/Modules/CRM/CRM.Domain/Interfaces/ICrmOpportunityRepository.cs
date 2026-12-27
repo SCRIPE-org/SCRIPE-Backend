@@ -77,11 +77,11 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     void AddStageHistory(CrmOpportunityStageHistory history);
 
     /// <summary>
-    /// Retrieves open opportunities currently lacking a verified PartyId link.
+    /// Retrieves open opportunities currently lacking a verified CanonicalContactId link.
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of open unverified opportunities.</returns>
-    Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutContactAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Retrieves Buying Committee stakeholder contact roles for the specified opportunity (`SCRIPE-765`).
@@ -117,13 +117,13 @@ public interface ICrmOpportunityRepository : IRepository<CrmOpportunity, Guid>
     ) => Task.FromResult<IReadOnlyList<CrmDealContactRole>>(Array.Empty<CrmDealContactRole>());
 
     /// <summary>
-    /// Finds a Buying Committee role for a given tenant, opportunity, and contact party including soft-deleted rows,
+    /// Finds a Buying Committee role for a given tenant, opportunity, and contact contact including soft-deleted rows,
     /// allowing safe reactivation instead of tripping unique index constraint violations.
     /// </summary>
     Task<CrmDealContactRole?> FindContactRoleIncludingDeletedAsync(
         Guid tenantId,
         Guid opportunityId,
-        Guid contactPartyId,
+        Guid canonicalContactId,
         CancellationToken ct = default
     ) => Task.FromResult<CrmDealContactRole?>(null);
 

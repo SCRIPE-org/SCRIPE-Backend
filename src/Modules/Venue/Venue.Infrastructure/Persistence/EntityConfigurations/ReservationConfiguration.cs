@@ -52,12 +52,12 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
 
         builder.Property(e => e.Quantity).IsRequired();
 
-        // Party ids are cross-module (PartyKernel) references — indexed for lookup, never FK'd
+        // Contact ids are cross-module (Contacts) references — indexed for lookup, never FK'd
         // (AGENTS.md §6.1: no cross-module EF navigation/FK).
-        builder.Property(e => e.CustomerPartyId).IsRequired();
-        builder.HasIndex(e => e.CustomerPartyId);
-        builder.Property(e => e.BookerPartyId).IsRequired();
-        builder.Property(e => e.PayerPartyId).IsRequired();
+        builder.Property(e => e.CustomerContactId).IsRequired();
+        builder.HasIndex(e => e.CustomerContactId);
+        builder.Property(e => e.BookerContactId).IsRequired();
+        builder.Property(e => e.PayerContactId).IsRequired();
 
         // Deliberately unwired D-23 slot — cross-module CatalogPricing id, no FK, nullable.
         builder.Property(e => e.PriceSnapshotId).IsRequired(false);

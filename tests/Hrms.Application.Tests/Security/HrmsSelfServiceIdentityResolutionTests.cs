@@ -154,7 +154,7 @@ public sealed class HrmsSelfServiceIdentityResolutionTests
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(principalType == AccountPrincipalTypes.User);
+        currentUser.IsOperationalUser.Returns(principalType == AccountPrincipalTypes.User);
         currentUser.IsPersonalAccessToken.Returns(isPersonalAccessToken);
         currentUser.Id.Returns(Guid.NewGuid());
         currentUser.GetClaim(AccountPrincipalTypes.ClaimName).Returns(principalType);
@@ -166,7 +166,7 @@ public sealed class HrmsSelfServiceIdentityResolutionTests
     private static void SetOperationalUserPrincipal(ICurrentUser currentUser)
     {
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.GetClaim(AccountPrincipalTypes.ClaimName).Returns(AccountPrincipalTypes.User);
     }
 }

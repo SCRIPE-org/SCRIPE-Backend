@@ -31,24 +31,24 @@ public sealed class ContactReaderTests
     public async Task GetByIdAsync_MatchingTenant_ReturnsSummary()
     {
         var tenantId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             DisplayName = "Acme FC",
         };
-        _repository.GetByIdAsync(party.Id, Arg.Any<CancellationToken>()).Returns(party);
+        _repository.GetByIdAsync(contact.Id, Arg.Any<CancellationToken>()).Returns(contact);
 
-        var result = await _reader.GetByIdAsync(tenantId, party.Id, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(tenantId, contact.Id, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.ContactId.Should().Be(party.Id);
+        result.Value.ContactId.Should().Be(contact.Id);
         result.Value.TenantId.Should().Be(tenantId);
         result.Value.DisplayName.Should().Be("Acme FC");
     }
 
     [Fact]
-    public async Task GetByIdAsync_NonExistentParty_ReturnsNotFound()
+    public async Task GetByIdAsync_NonExistentContact_ReturnsNotFound()
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
@@ -61,18 +61,18 @@ public sealed class ContactReaderTests
     }
 
     [Fact]
-    public async Task GetByIdAsync_PartyBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
+    public async Task GetByIdAsync_ContactBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
     {
         var callerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var foreignParty = new Contact
+        var foreignContact = new Contact
         {
             Id = contactId,
             TenantId = foreignTenantId,
             DisplayName = "Someone Else's Contact",
         };
-        _repository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(foreignParty);
+        _repository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(foreignContact);
         _repository.GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>()).Returns((Contact?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
@@ -91,7 +91,7 @@ public sealed class ContactReaderTests
             .Error.Should()
             .Be(
                 absentResult.Error,
-                "a foreign party and a non-existent party must be enumeration-safe: identical to the caller"
+                "a foreign contact and a non-existent contact must be enumeration-safe: identical to the caller"
             );
     }
 
@@ -127,21 +127,21 @@ public sealed class ContactReaderTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var partyA1 = new Contact
+        var contactA1 = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA,
             Type = ContactType.Organization,
             DisplayName = "Al-Ahly Sporting Club",
         };
-        var partyA2 = new Contact
+        var contactA2 = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA,
             Type = ContactType.Person,
             DisplayName = "Nour El-Sherbini",
         };
-        var deletedPartyA = new Contact
+        var deletedContactA = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA,
@@ -149,24 +149,24 @@ public sealed class ContactReaderTests
             DisplayName = "Deleted Member",
             IsDeleted = true,
         };
-        var foreignPartyB = new Contact
+        var foreignContactB = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantB,
             Type = ContactType.Organization,
             DisplayName = "Foreign Tenant Club",
         };
-        var missingPartyId = Guid.NewGuid();
+        var missingContactId = Guid.NewGuid();
 
         await using var db = new ContactReaderRelationalDatabase();
         await using (var seedA = db.CreateContext(tenantA))
         {
-            seedA.Contacts.AddRange(partyA1, partyA2, deletedPartyA);
+            seedA.Contacts.AddRange(contactA1, contactA2, deletedContactA);
             await seedA.SaveChangesAsync();
         }
         await using (var seedB = db.CreateContext(tenantB))
         {
-            seedB.Contacts.Add(foreignPartyB);
+            seedB.Contacts.Add(foreignContactB);
             await seedB.SaveChangesAsync();
         }
 
@@ -178,13 +178,13 @@ public sealed class ContactReaderTests
         var result = await readerA.GetDisplayNamesByIdsAsync(
             tenantA,
             [
-                partyA1.Id,
-                partyA2.Id,
-                partyA1.Id,
+                contactA1.Id,
+                contactA2.Id,
+                contactA1.Id,
                 Guid.Empty,
-                deletedPartyA.Id,
-                foreignPartyB.Id,
-                missingPartyId,
+                deletedContactA.Id,
+                foreignContactB.Id,
+                missingContactId,
             ],
             CancellationToken.None
         );
@@ -192,11 +192,11 @@ public sealed class ContactReaderTests
         counter.ExecutedReaderCount.Should().Be(1);
         readContextA.ChangeTracker.Entries<Contact>().Should().BeEmpty();
         result.Should().HaveCount(2);
-        result[partyA1.Id].Should().Be("Al-Ahly Sporting Club");
-        result[partyA2.Id].Should().Be("Nour El-Sherbini");
-        result.ContainsKey(deletedPartyA.Id).Should().BeFalse();
-        result.ContainsKey(foreignPartyB.Id).Should().BeFalse();
-        result.ContainsKey(missingPartyId).Should().BeFalse();
+        result[contactA1.Id].Should().Be("Al-Ahly Sporting Club");
+        result[contactA2.Id].Should().Be("Nour El-Sherbini");
+        result.ContainsKey(deletedContactA.Id).Should().BeFalse();
+        result.ContainsKey(foreignContactB.Id).Should().BeFalse();
+        result.ContainsKey(missingContactId).Should().BeFalse();
         result.ContainsKey(Guid.Empty).Should().BeFalse();
 
         // Defense-in-depth: even if ambient DbContext tenant is tenantB, querying for tenantA returns empty.
@@ -204,7 +204,7 @@ public sealed class ContactReaderTests
         var readerB = new ContactReader(new ContactRepository(readContextB));
         var crossTenantAttempt = await readerB.GetDisplayNamesByIdsAsync(
             tenantA,
-            [foreignPartyB.Id, partyA1.Id],
+            [foreignContactB.Id, contactA1.Id],
             CancellationToken.None
         );
         crossTenantAttempt.Should().BeEmpty();
@@ -278,7 +278,7 @@ public sealed class ContactReaderTests
         public ContactReaderRelationalDatabase()
         {
             _connectionString =
-                $"Data Source=file:party-reader-{Guid.NewGuid():N}?mode=memory&cache=shared";
+                $"Data Source=file:contact-reader-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _connection = new SqliteConnection(_connectionString);
             _connection.Open();
             using var context = CreateContext(Guid.Empty);

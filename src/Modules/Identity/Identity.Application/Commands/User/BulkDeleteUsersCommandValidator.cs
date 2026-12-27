@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Validator for BulkDeleteAdminsCommand.
+/// Validator for BulkDeleteUsersCommand.
 /// </summary>
 public sealed class BulkDeleteUsersCommandValidator : AbstractValidator<BulkDeleteUsersCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BulkDeleteAdminsCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="BulkDeleteUsersCommandValidator"/> class.
     /// </summary>
     public BulkDeleteUsersCommandValidator()
     {

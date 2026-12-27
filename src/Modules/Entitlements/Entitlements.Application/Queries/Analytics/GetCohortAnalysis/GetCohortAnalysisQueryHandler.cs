@@ -37,14 +37,14 @@ public sealed class GetCohortAnalysisQueryHandler
     )
     {
         // This query has no tenant-scoping option at all — a cross-tenant retention matrix is
-        // inherently platform-wide. Platform-admin only. See
+        // inherently platform-wide. Platform-user only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<CohortAnalysisResponse>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }

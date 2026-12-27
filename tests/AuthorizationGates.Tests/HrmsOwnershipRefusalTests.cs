@@ -25,9 +25,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdateStaffMemberCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a staff member unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a staff member unless they are a Super User"
     )]
-    public async Task UpdateStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UpdateStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
@@ -50,7 +50,7 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateStaffMember_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task UpdateStaffMember_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember
@@ -59,7 +59,7 @@ public sealed class HrmsOwnershipRefusalTests
             TenantId = Guid.NewGuid(),
             HireDate = DateTime.UtcNow,
         };
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildUpdateHandler(caller, entity)
             .Handle(
@@ -79,9 +79,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(DeleteStaffMemberCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a staff member unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a staff member unless they are a Super User"
     )]
-    public async Task DeleteStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task DeleteStaffMember_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
@@ -95,11 +95,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteStaffMember_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task DeleteStaffMember_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildDeleteHandler(caller, entity)
             .Handle(new DeleteStaffMemberCommand(staffId.ToString()), CancellationToken.None);
@@ -110,9 +110,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetStaffMemberByIdQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a staff member unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a staff member unless they are a Super User"
     )]
-    public async Task GetStaffMemberById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetStaffMemberById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
@@ -126,7 +126,7 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetStaffMemberById_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task GetStaffMemberById_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var staffId = Guid.NewGuid();
         var entity = new StaffMember
@@ -135,7 +135,7 @@ public sealed class HrmsOwnershipRefusalTests
             TenantId = Guid.NewGuid(),
             HireDate = DateTime.UtcNow,
         };
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildGetByIdHandler(caller, entity)
             .Handle(new GetStaffMemberByIdQuery(staffId.ToString()), CancellationToken.None);
@@ -192,9 +192,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetCandidateByIdQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a candidate unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller reading a candidate unless they are a Super User"
     )]
-    public async Task GetCandidateById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetCandidateById_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -207,10 +207,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetCandidateById_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task GetCandidateById_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildGetCandidateByIdHandler(caller, candidate)
             .Handle(new GetCandidateByIdQuery(candidate.Id.ToString()), CancellationToken.None);
@@ -221,9 +221,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdateCandidateCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a candidate unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller updating a candidate unless they are a Super User"
     )]
-    public async Task UpdateCandidate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UpdateCandidate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -239,10 +239,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateCandidate_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task UpdateCandidate_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildUpdateCandidateHandler(caller, candidate)
             .Handle(
@@ -256,9 +256,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(DeleteCandidateCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a candidate unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a candidate unless they are a Super User"
     )]
-    public async Task DeleteCandidate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task DeleteCandidate_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -271,10 +271,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteCandidate_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task DeleteCandidate_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildDeleteCandidateHandler(caller, candidate)
             .Handle(new DeleteCandidateCommand(candidate.Id.ToString()), CancellationToken.None);
@@ -285,9 +285,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ChangeCandidateStatusCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller changing candidate status unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller changing candidate status unless they are a Super User"
     )]
-    public async Task ChangeCandidateStatus_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task ChangeCandidateStatus_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -306,10 +306,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ChangeCandidateStatus_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task ChangeCandidateStatus_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildChangeStatusHandler(caller, candidate)
             .Handle(
@@ -326,9 +326,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ScheduleCandidateInterviewCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller scheduling an interview unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller scheduling an interview unless they are a Super User"
     )]
-    public async Task ScheduleCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task ScheduleCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -350,10 +350,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ScheduleCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task ScheduleCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildScheduleInterviewHandler(caller, candidate)
             .Handle(
@@ -373,9 +373,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RescheduleCandidateInterviewCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller rescheduling an interview unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller rescheduling an interview unless they are a Super User"
     )]
-    public async Task RescheduleCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task RescheduleCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
@@ -397,11 +397,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task RescheduleCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task RescheduleCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildRescheduleInterviewHandler(caller, candidate, interviewId)
             .Handle(
@@ -420,9 +420,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CancelCandidateInterviewCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller cancelling an interview unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller cancelling an interview unless they are a Super User"
     )]
-    public async Task CancelCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task CancelCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
@@ -443,11 +443,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task CancelCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task CancelCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildCancelInterviewHandler(caller, candidate, interviewId)
             .Handle(
@@ -465,9 +465,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(EvaluateCandidateInterviewCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller evaluating an interview unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller evaluating an interview unless they are a Super User"
     )]
-    public async Task EvaluateCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task EvaluateCandidateInterview_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
@@ -489,11 +489,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task EvaluateCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task EvaluateCandidateInterview_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var interviewId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildEvaluateInterviewHandler(caller, candidate, interviewId)
             .Handle(
@@ -512,9 +512,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UploadCandidateDocumentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller uploading a candidate document unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller uploading a candidate document unless they are a Super User"
     )]
-    public async Task UploadCandidateDocument_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task UploadCandidateDocument_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var caller = FakeCurrentUser.Authenticated();
@@ -531,10 +531,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UploadCandidateDocument_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task UploadCandidateDocument_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
         await using var stream = new MemoryStream([1, 2, 3]);
 
         var result = await BuildUploadDocumentHandler(caller, candidate)
@@ -549,9 +549,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CreateCandidateDocumentDownloadSessionCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller creating a document download session unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller creating a document download session unless they are a Super User"
     )]
-    public async Task CreateCandidateDocumentDownloadSession_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task CreateCandidateDocumentDownloadSession_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
@@ -571,11 +571,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task CreateCandidateDocumentDownloadSession_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task CreateCandidateDocumentDownloadSession_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildDownloadSessionHandler(caller, candidate, docId)
             .Handle(
@@ -592,9 +592,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetCandidateDocumentFileQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller downloading a candidate document unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller downloading a candidate document unless they are a Super User"
     )]
-    public async Task GetCandidateDocumentFile_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task GetCandidateDocumentFile_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
@@ -611,11 +611,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetCandidateDocumentFile_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task GetCandidateDocumentFile_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildDownloadFileHandler(caller, candidate, docId)
             .Handle(
@@ -629,9 +629,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(DeleteCandidateDocumentCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a candidate document unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller deleting a candidate document unless they are a Super User"
     )]
-    public async Task DeleteCandidateDocument_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task DeleteCandidateDocument_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
@@ -648,11 +648,11 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteCandidateDocument_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task DeleteCandidateDocument_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate();
         var docId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildDeleteDocumentHandler(caller, candidate, docId)
             .Handle(
@@ -666,9 +666,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ConvertCandidateToEmployeeCommandHandler),
-        "TENANT_ACCESS_DENIED refuses a null-tenant caller converting a candidate to an employee unless they are a Super Admin"
+        "TENANT_ACCESS_DENIED refuses a null-tenant caller converting a candidate to an employee unless they are a Super User"
     )]
-    public async Task ConvertCandidateToEmployee_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task ConvertCandidateToEmployee_ShouldRefuse_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         var candidate = NewCandidate(CandidateStatus.Accepted);
         var caller = FakeCurrentUser.Authenticated();
@@ -684,10 +684,10 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ConvertCandidateToEmployee_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task ConvertCandidateToEmployee_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var candidate = NewCandidate(CandidateStatus.New);
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var result = await BuildConvertHandler(caller, candidate)
             .Handle(
@@ -701,9 +701,9 @@ public sealed class HrmsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CalculateLeaveWorkingDaysQueryHandler),
-        "TENANT_ACCESS_DENIED refuses a caller calculating working days for a foreign or null-tenant staff member unless Super Admin"
+        "TENANT_ACCESS_DENIED refuses a caller calculating working days for a foreign or null-tenant staff member unless Super User"
     )]
-    public async Task CalculateLeaveWorkingDays_ShouldRefuse_WhenCallerIsForeignTenantOrNotSuperAdmin()
+    public async Task CalculateLeaveWorkingDays_ShouldRefuse_WhenCallerIsForeignTenantOrNotSuperUser()
     {
         var staffId = Guid.NewGuid();
         var staff = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
@@ -732,13 +732,13 @@ public sealed class HrmsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task CalculateLeaveWorkingDays_ShouldNotRefuseTenant_WhenCallerIsSuperAdmin()
+    public async Task CalculateLeaveWorkingDays_ShouldNotRefuseTenant_WhenCallerIsSuperUser()
     {
         var staffId = Guid.NewGuid();
         var staff = new StaffMember { Id = staffId, TenantId = Guid.NewGuid() };
         var staffRepo = Substitute.For<IStaffMemberRepository>();
         staffRepo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(staff);
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
 
         var handler = new CalculateLeaveWorkingDaysQueryHandler(
             Substitute.For<IScheduleAwareLeaveCalculator>(),

@@ -16,7 +16,7 @@ namespace Identity.Infrastructure.Services;
 public partial class TenantQuotaService : ITenantQuotaService
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly IIdentityProviderRepository _identityProviderRepository;
@@ -36,7 +36,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     /// </summary>
     public TenantQuotaService(
         ITenantRepository tenantRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         IUserGroupRepository userGroupRepository,
         IIdentityProviderRepository identityProviderRepository,
@@ -51,7 +51,7 @@ public partial class TenantQuotaService : ITenantQuotaService
     )
     {
         _tenantRepository = tenantRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _userGroupRepository = userGroupRepository;
         _identityProviderRepository = identityProviderRepository;
@@ -66,13 +66,13 @@ public partial class TenantQuotaService : ITenantQuotaService
     }
 
     /// <inheritdoc />
-    public Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default) =>
+    public Task<Result> CanCreateUserAsync(Guid tenantId, CancellationToken ct = default) =>
         CheckQuotaAsync(
             tenantId,
             "Identity.Users.MaxPerTenant",
-            s => s?.MaxAdmins ?? -1,
-            token => _adminRepository.CountByTenantIdAsync(tenantId, token),
-            _l.Entity("admin"),
+            s => s?.MaxUsers ?? -1,
+            token => _userRepository.CountByTenantIdAsync(tenantId, token),
+            _l.Entity("user"),
             ct
         );
 

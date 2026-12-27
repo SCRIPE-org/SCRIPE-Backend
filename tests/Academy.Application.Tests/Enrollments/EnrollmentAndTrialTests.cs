@@ -50,7 +50,7 @@ public class EnrollmentAndTrialTests
     public EnrollmentAndTrialTests()
     {
         _currentUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
         _currentUser.HasPermission("academy-programs.create").Returns(true);
@@ -334,19 +334,19 @@ public class EnrollmentAndTrialTests
     }
 
     [Fact]
-    public async Task DecideTrial_ByAdmin_AcceptsTrial()
+    public async Task DecideTrial_ByUser_AcceptsTrial()
     {
         // Arrange
         var tenantId = Guid.NewGuid();
         var trialId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
         var athleteId = Guid.NewGuid();
         var coachId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
 
         _currentUser.TenantId.Returns(tenantId);
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
 
         var trial = new AcademyTrial
         {
@@ -384,7 +384,7 @@ public class EnrollmentAndTrialTests
             TrialId: trialId,
             Approved: true,
             Waitlisted: false,
-            AdminDecisionNotes: "Approved for full term intake"
+            UserDecisionNotes: "Approved for full term intake"
         );
 
         // Act
@@ -393,7 +393,7 @@ public class EnrollmentAndTrialTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Status.Should().Be("Accepted");
-        result.Value.DecidedBy.Should().Be(adminId);
+        result.Value.DecidedBy.Should().Be(userId);
         _trialRepository.Received(1).Update(trial);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -401,15 +401,15 @@ public class EnrollmentAndTrialTests
     [Fact]
     public async Task DecideTrial_WithoutPriorEvaluation_FailsWithEvaluationRequired()
     {
-        // Arrange: Attempting administrative approval without prior coach evaluation (P1-01 Two-Key Invariant)
+        // Arrange: Attempting operational approval without prior coach evaluation (P1-01 Two-Key Invariant)
         var tenantId = Guid.NewGuid();
         var trialId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
 
         _currentUser.TenantId.Returns(tenantId);
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
 
         var unevaluatedTrial = new AcademyTrial
         {
@@ -440,7 +440,7 @@ public class EnrollmentAndTrialTests
             TrialId: trialId,
             Approved: true,
             Waitlisted: false,
-            AdminDecisionNotes: "Premature approval attempt"
+            UserDecisionNotes: "Premature approval attempt"
         );
 
         // Act
@@ -864,8 +864,8 @@ public class EnrollmentAndTrialTests
         var athleteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var athletePartyId = Guid.NewGuid();
-        var guardianPartyId = Guid.NewGuid();
+        var athleteContactId = Guid.NewGuid();
+        var guardianContactId = Guid.NewGuid();
 
         _currentUser.TenantId.Returns(tenantId);
 
@@ -875,8 +875,8 @@ public class EnrollmentAndTrialTests
             TenantId = tenantId,
             FirstNameEn = "Leo",
             LastNameEn = "Messi",
-            PartyId = athletePartyId,
-            GuardianPartyId = guardianPartyId,
+            ContactId = athleteContactId,
+            GuardianContactId = guardianContactId,
             Status = "Active",
         };
 
@@ -912,8 +912,8 @@ public class EnrollmentAndTrialTests
             .CreateEnrollmentInvoiceAsync(
                 tenantId,
                 enrollmentId,
-                athletePartyId,
-                guardianPartyId,
+                athleteContactId,
+                guardianContactId,
                 1500m,
                 "SAR",
                 "Academy Enrollment - Football Junior Academy",
@@ -928,8 +928,8 @@ public class EnrollmentAndTrialTests
                         "Issued",
                         1500m,
                         "SAR",
-                        athletePartyId,
-                        guardianPartyId,
+                        athleteContactId,
+                        guardianContactId,
                         $"ACADEMY-ENROLL-{enrollmentId:N}",
                         DateTime.UtcNow
                     )
@@ -954,8 +954,8 @@ public class EnrollmentAndTrialTests
             .CreateEnrollmentInvoiceAsync(
                 Arg.Is<Guid>(g => g == tenantId),
                 Arg.Is<Guid>(g => g == enrollmentId),
-                Arg.Is<Guid>(g => g == athletePartyId),
-                Arg.Is<Guid>(g => g == guardianPartyId),
+                Arg.Is<Guid>(g => g == athleteContactId),
+                Arg.Is<Guid>(g => g == guardianContactId),
                 Arg.Is<decimal>(d => d == 1500m),
                 Arg.Is<string>(s => s == "SAR"),
                 Arg.Any<string>(),
@@ -1338,8 +1338,8 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.HasRole("TenantUser").Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         // Stripping managerial permissions so branch evaluator checks specific branch grants
         _currentUser.HasPermission("academy-overview.view").Returns(false);
         _currentUser.HasPermission("academy-programs.manage").Returns(false);
@@ -1373,8 +1373,8 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.HasRole("TenantUser").Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         // Stripping managerial permissions
         _currentUser.HasPermission("academy-overview.view").Returns(false);
         _currentUser.HasPermission("academy-programs.manage").Returns(false);

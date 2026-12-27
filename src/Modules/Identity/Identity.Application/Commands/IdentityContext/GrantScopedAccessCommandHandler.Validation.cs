@@ -28,7 +28,7 @@ public sealed partial class GrantScopedAccessCommandHandler
             );
         }
 
-        if (!isProtected && !_currentUser.IsSuperAdmin)
+        if (!isProtected && !_currentUser.IsSuperUser)
         {
             if (
                 !_currentUser.PermissionRecordScopes.TryGetValue(

@@ -7,7 +7,7 @@ namespace API.UnitTests.Security;
 public sealed class UserLogoutRateLimitTests
 {
     [Fact]
-    public void AdminLogout_UsesTokenRefreshRateLimit()
+    public void UserLogout_UsesTokenRefreshRateLimit()
     {
         var method = typeof(UserAuthController).GetMethod(nameof(UserAuthController.Logout));
 

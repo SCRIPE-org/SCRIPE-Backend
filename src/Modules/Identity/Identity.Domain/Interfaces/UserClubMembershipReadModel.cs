@@ -1,7 +1,7 @@
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Read-only projection of an Administrator's Tenant/Branch membership.
+/// Read-only projection of an Operator's Tenant/Branch membership.
 /// </summary>
 public sealed record UserClubMembershipReadModel(
     Guid MembershipId,

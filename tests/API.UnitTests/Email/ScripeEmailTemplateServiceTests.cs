@@ -75,7 +75,7 @@ public sealed class ScripeEmailTemplateServiceTests
     {
         var data = new Dictionary<string, string>
         {
-            ["AdminName"] = "Tariq",
+            ["UserName"] = "Tariq",
             ["TenantName"] = "Nile\r\nClub",
             ["EditionName"] = "Enterprise\r\nBcc: evil@attacker.example",
             ["Email"] = "tariq@nile.example",
@@ -139,7 +139,7 @@ public sealed class ScripeEmailTemplateServiceTests
         var setupData = new Dictionary<string, string>
         {
             ["TenantName"] = "Ahly <script>alert(1)</script>",
-            ["Username"] = "admin<b>x</b>",
+            ["Username"] = "user<b>x</b>",
             ["SetupUrl"] = "javascript:alert(1)",
             ["ExpiryHours"] = "24<img src=x onerror=alert(1)>",
         };
@@ -150,7 +150,7 @@ public sealed class ScripeEmailTemplateServiceTests
 
         var checkoutData = new Dictionary<string, string>
         {
-            ["AdminName"] = "Seif",
+            ["UserName"] = "Seif",
             ["TenantName"] = "Al-Ahly SC",
             ["EditionName"] = "",
             ["Subdomain"] = "ahly",

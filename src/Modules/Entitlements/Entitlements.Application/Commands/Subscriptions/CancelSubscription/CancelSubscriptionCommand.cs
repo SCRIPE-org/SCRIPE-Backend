@@ -19,7 +19,7 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 /// check) only reads it inside <c>if (request.RefundType != RefundType.None)</c>; an ordinary
 /// cancellation with no refund override leaves both fields at their CLR defaults
 /// (<see cref="RefundType.None"/> / <c>null</c>) and is unaffected by any restriction on
-/// "subscriptions". A restricted admin can still cancel normally -- they are blocked only from
+/// "subscriptions". A restricted user can still cancel normally -- they are blocked only from
 /// also attaching a custom refund override in the same call. See
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 5.
 /// </remarks>

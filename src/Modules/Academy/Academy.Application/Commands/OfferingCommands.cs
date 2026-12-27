@@ -77,7 +77,7 @@ public sealed class CreateProgramOfferingCommandHandler
         var tenantId = _currentUser.TenantId.Value;
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver.CanAccessBranchAsync(
                 tenantId,
                 request.BranchId,

@@ -61,7 +61,7 @@ public class RequestLoggingMiddleware
         Guid? userId = null;
         Guid? tenantId = null;
         string? username = null;
-        bool isAdmin = false;
+        bool isOperationalUser = false;
 
         if (user?.Identity?.IsAuthenticated == true)
         {
@@ -72,7 +72,7 @@ public class RequestLoggingMiddleware
             tenantId = Guid.TryParse(tenantIdClaim, out var tid) ? tid : null;
 
             username = user.FindFirst(ClaimTypes.Name)?.Value;
-            isAdmin = user.FindFirst("admin")?.Value == "true";
+            isOperationalUser = user.FindFirst("operational_user")?.Value == "true";
         }
 
         try
@@ -93,7 +93,7 @@ public class RequestLoggingMiddleware
                 tenantId = currentUser.EffectiveTenantId ?? tenantId;
                 userId ??= currentUser.Id;
                 username ??= currentUser.Username;
-                isAdmin = isAdmin || currentUser.IsAdmin;
+                isOperationalUser = isOperationalUser || currentUser.IsOperationalUser;
             }
 
             // Only log if: (a) not a successful GET, or (b) GET logging is enabled
@@ -118,7 +118,7 @@ public class RequestLoggingMiddleware
                     UserId = userId,
                     TenantId = tenantId,
                     Username = username,
-                    IsAdmin = isAdmin,
+                    IsOperationalUser = isOperationalUser,
                     IpAddress = ipAddress,
                     UserAgent = userAgent,
                     Timestamp = DateTime.UtcNow,

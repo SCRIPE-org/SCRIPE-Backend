@@ -8,14 +8,14 @@ namespace Identity.Application.Queries.Menu;
 /// Input payload for unified menu, workspace, and route authorization evaluation.
 /// </summary>
 public sealed record MenuAccessEvaluationContext(
-    Guid? AdminId,
+    Guid? UserId,
     Guid? EffectiveTenantId,
     Guid? ClaimTenantId,
-    bool IsSuperAdmin,
-    bool IsSystemProtectedAdmin,
+    bool IsSuperUser,
+    bool IsSystemProtectedUser,
     IReadOnlyList<WorkspaceEntity> EnabledWorkspaces,
     IReadOnlyList<MenuItem> ActiveMenuItems,
-    IReadOnlySet<string> AdminPermissions,
+    IReadOnlySet<string> UserPermissions,
     IReadOnlySet<string> PlatformOnlyPermissions,
     IReadOnlySet<Guid> ExplicitlyHiddenByRole,
     IFeatureChecker FeatureChecker

@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Request DTO for assigning a role to an admin
+/// Request DTO for assigning a role to a user
 /// </summary>
 public sealed record AssignRoleRequest(
     string RoleId,

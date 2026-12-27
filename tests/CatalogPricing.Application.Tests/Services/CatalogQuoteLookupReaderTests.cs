@@ -17,7 +17,7 @@ public sealed class CatalogQuoteLookupReaderTests
         var dbName = Guid.NewGuid().ToString("N");
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
         var expiredOppId = Guid.NewGuid();
         var deletedOppId = Guid.NewGuid();
@@ -32,7 +32,7 @@ public sealed class CatalogQuoteLookupReaderTests
                     TenantId = tenantA,
                     QuoteNumber = "Q-ACTIVE-01",
                     OfferingId = Guid.NewGuid(),
-                    PartyId = partyId,
+                    ContactId = contactId,
                     Quantity = 1,
                     RequestedStartUtc = now,
                     RequestedEndUtc = now.AddDays(30),
@@ -49,7 +49,7 @@ public sealed class CatalogQuoteLookupReaderTests
                     TenantId = tenantA,
                     QuoteNumber = "Q-EXPIRED-02",
                     OfferingId = Guid.NewGuid(),
-                    PartyId = Guid.NewGuid(),
+                    ContactId = Guid.NewGuid(),
                     Quantity = 1,
                     RequestedStartUtc = now.AddDays(-10),
                     RequestedEndUtc = now.AddDays(-5),
@@ -65,7 +65,7 @@ public sealed class CatalogQuoteLookupReaderTests
                     TenantId = tenantA,
                     QuoteNumber = "Q-DELETED-03",
                     OfferingId = Guid.NewGuid(),
-                    PartyId = Guid.NewGuid(),
+                    ContactId = Guid.NewGuid(),
                     Quantity = 1,
                     RequestedStartUtc = now,
                     RequestedEndUtc = now.AddDays(10),
@@ -85,14 +85,14 @@ public sealed class CatalogQuoteLookupReaderTests
             var readerA = new CatalogQuoteLookupReader(readA);
 
             (await readerA.HasActiveQuoteAsync(tenantA, null, oppId, now)).Should().BeTrue();
-            (await readerA.HasActiveQuoteAsync(tenantA, partyId, null, now)).Should().BeTrue();
+            (await readerA.HasActiveQuoteAsync(tenantA, contactId, null, now)).Should().BeTrue();
             (await readerA.HasActiveQuoteAsync(tenantA, null, expiredOppId, now))
                 .Should()
                 .BeFalse();
             (await readerA.HasActiveQuoteAsync(tenantA, null, deletedOppId, now))
                 .Should()
                 .BeFalse();
-            (await readerA.HasActiveQuoteAsync(tenantB, partyId, oppId, now)).Should().BeFalse();
+            (await readerA.HasActiveQuoteAsync(tenantB, contactId, oppId, now)).Should().BeFalse();
         }
     }
 }

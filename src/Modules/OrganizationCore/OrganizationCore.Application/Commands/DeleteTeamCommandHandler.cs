@@ -72,7 +72,7 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
@@ -121,7 +121,7 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
 
         // Raised BEFORE Delete and inside the same unit of work, so the "organization.team deleted"
         // record reaches the outbox in the same transaction as the delete -- see
-        // Contacts.Domain.Entities.PartyPerson.RaiseDeletedEvent for the ordering rationale, and
+        // Contacts.Domain.Entities.ContactPerson.RaiseDeletedEvent for the ordering rationale, and
         // Team.RaiseDeletedEvent for what this lets CustomFields clear.
         entity.RaiseDeletedEvent();
 
