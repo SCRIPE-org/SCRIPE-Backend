@@ -13,7 +13,7 @@ namespace Analytics.Application.Queries;
 /// Gated by <c>Analytics.Enabled</c> (<see cref="IRequireFeature"/>): the module's
 /// feature flags were previously enforced only as UI-nav visibility
 /// (<c>AnalyticsMenuProvider</c>'s <c>Analytics.Access</c> gate), never in the request
-/// pipeline itself — a disabled tenant's admin holding the raw
+/// pipeline itself — a disabled tenant's user holding the raw
 /// <c>analytics-events.view</c> permission could still call this query directly. This
 /// closes that gap the same way every other feature-gated query/command in the
 /// codebase does, via <c>FeatureCheckBehavior</c>.
