@@ -5,19 +5,19 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Cross-tenant login discovery, token lookup, and filtered streaming queries for <see cref="AdminRepository"/>.
+/// Cross-tenant login discovery, token lookup, and filtered streaming queries for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
-    /// Retrieves a tracked administrator across all tenants matching the specified account setup token hash.
+    /// Retrieves a tracked operator across all tenants matching the specified account setup token hash.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetBySetupTokenHashAsync(
         string tokenHash,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetBySetupTokenHash");
+        using var _ = BeginPreAuthLookup("UserRepository.GetBySetupTokenHash");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
@@ -26,14 +26,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator across all tenants matching the specified magic-link token hash.
+    /// Retrieves a tracked operator across all tenants matching the specified magic-link token hash.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByMagicLinkTokenHashAsync(
         string tokenHash,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByMagicLinkTokenHash");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByMagicLinkTokenHash");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
@@ -42,14 +42,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves all non-expired administrator accounts matching a magic-link token hash across workspaces.
+    /// Retrieves all non-expired operator accounts matching a magic-link token hash across workspaces.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetAllByMagicLinkTokenHashAsync(
         string tokenHash,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByMagicLinkTokenHash");
+        using var _ = BeginPreAuthLookup("UserRepository.GetAllByMagicLinkTokenHash");
         var now = DateTime.UtcNow;
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -67,14 +67,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Discovers all non-deleted administrator workspaces associated with an email address without tracking.
+    /// Discovers all non-deleted operator workspaces associated with an email address without tracking.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> FindByEmailAcrossTenantsAsync(
         string email,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.FindByEmailAcrossTenants");
+        using var _ = BeginPreAuthLookup("UserRepository.FindByEmailAcrossTenants");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -88,7 +88,7 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves a tracked, recovery-eligible administrator by normalized email across active workspaces.
+    /// Retrieves a tracked, recovery-eligible operator by normalized email across active workspaces.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByEmailForPasswordResetAsync(
         string email,
@@ -96,7 +96,7 @@ public partial class UserRepository
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByEmailForPasswordReset");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByEmailForPasswordReset");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -121,14 +121,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves all tracked, recovery-eligible administrator records matching a normalized email across active workspaces.
+    /// Retrieves all tracked, recovery-eligible operator records matching a normalized email across active workspaces.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetAllByEmailForPasswordResetAsync(
         string email,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByEmailForPasswordReset");
+        using var _ = BeginPreAuthLookup("UserRepository.GetAllByEmailForPasswordReset");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -150,19 +150,19 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Directly updates the magic-link token hash and expiration across the specified administrator IDs.
+    /// Directly updates the magic-link token hash and expiration across the specified operator IDs.
     /// </summary>
     public async Task UpdateMagicLinkTokenAsync(
-        IReadOnlyList<Guid> adminIds,
+        IReadOnlyList<Guid> userIds,
         string tokenHash,
         DateTime expiry,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.UpdateMagicLinkToken");
+        using var _ = BeginPreAuthLookup("UserRepository.UpdateMagicLinkToken");
         await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(a => adminIds.Contains(a.Id))
+            .Where(a => userIds.Contains(a.Id))
             .ExecuteUpdateAsync(
                 s =>
                     s.SetProperty(a => a.MagicLinkTokenHash, tokenHash)
@@ -172,15 +172,15 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Loads untracked, non-deleted admins by id (ambient tenant filters bypassed) together with their tenant and
-    /// tenant settings, for the SSO workspace picker. Order: platform admin first, then by tenant name.
+    /// Loads untracked, non-deleted users by id (ambient tenant filters bypassed) together with their tenant and
+    /// tenant settings, for the SSO workspace picker. Order: platform user first, then by tenant name.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetByIdsWithTenantAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdsWithTenant");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByIdsWithTenant");
         return await AsQueryable()
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -193,12 +193,12 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves a tracked, non-deleted administrator with its tenant by ID, bypassing ambient tenant query filters.
+    /// Retrieves a tracked, non-deleted operator with its tenant by ID, bypassing ambient tenant query filters.
     /// Used by passwordless second-factor completion where the account comes from a server-side ticket.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default)
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdTrackedWithTenant");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByIdTrackedWithTenant");
         return await AsQueryableIgnoreFilters()
             .Include(a => a.Tenant)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, ct);
@@ -206,7 +206,7 @@ public partial class UserRepository
 
     /// <summary>
     /// Atomically redeems a magic-link token: a single set-based UPDATE clears the hash/expiry on every
-    /// admin row still holding an unexpired copy of the token. The affected-row count tells the caller whether
+    /// user row still holding an unexpired copy of the token. The affected-row count tells the caller whether
     /// it won the race (0 = replay, concurrent consumption or expiry).
     /// </summary>
     public async Task<int> TryConsumeMagicLinkTokenAsync(
@@ -214,7 +214,7 @@ public partial class UserRepository
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.TryConsumeMagicLinkToken");
+        using var _ = BeginPreAuthLookup("UserRepository.TryConsumeMagicLinkToken");
         var now = DateTime.UtcNow;
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -233,14 +233,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Retrieves all tracked administrator records matching an email with tenant settings for workspace login discovery.
+    /// Retrieves all tracked operator records matching an email with tenant settings for workspace login discovery.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetAllByEmailForLoginDiscoveryAsync(
         string email,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetAllByEmailForLoginDiscovery");
+        using var _ = BeginPreAuthLookup("UserRepository.GetAllByEmailForLoginDiscovery");
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
@@ -253,14 +253,14 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Finds all active, non-deleted administrator workspaces matching an email, username, or phone number.
+    /// Finds all active, non-deleted operator workspaces matching an email, username, or phone number.
     /// </summary>
     public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> FindByIdentifierAcrossTenantsAsync(
         string identifier,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.FindByIdentifierAcrossTenants");
+        using var _ = BeginPreAuthLookup("UserRepository.FindByIdentifierAcrossTenants");
         var normalized = identifier.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()

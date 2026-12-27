@@ -3,14 +3,14 @@ using Core.Application.Abstractions.Seeding;
 namespace Identity.Infrastructure.Providers;
 
 /// <summary>
-/// Core Identity module, admin management, user lifecycle, and RBAC feature declarations.
+/// Core Identity module, user management, user lifecycle, and RBAC feature declarations.
 /// </summary>
 public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
 {
     private static IReadOnlyList<FeatureDefinition> GetCoreFeatures() =>
         [
             // ═══════════════════════════════════════════════════════════════
-            //  IDENTITY MODULE — Admin Management
+            //  IDENTITY MODULE — User Management
             // ═══════════════════════════════════════════════════════════════
             new(
                 "Identity.Users.Enabled",
@@ -49,7 +49,7 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 "Identity.Users.ResetPassword.Enabled",
                 "Password Reset",
                 "إعادة تعيين كلمة المرور",
-                "Allow super admins to reset operational users' passwords",
+                "Allow super users to reset operational users' passwords",
                 "السماح لكبار المشرفين بإعادة تعيين كلمات مرور المستخدمين التشغيليين",
                 "Boolean",
                 "false",
@@ -58,9 +58,9 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
             ),
             new(
                 "Identity.BulkProvisioning",
-                "Bulk Admin and Customer Account Provisioning",
+                "Bulk User and Customer Account Provisioning",
                 "الإنشاء الجماعي للمشرفين والمستخدمين",
-                "Allow controlled bulk spreadsheet import and onboarding of admins and customer accounts.",
+                "Allow controlled bulk spreadsheet import and onboarding of users and customer accounts.",
                 "السماح بالاستيراد الجماعي وتهيئة المشرفين وحسابات العملاء عبر الجداول.",
                 "Boolean",
                 "false",

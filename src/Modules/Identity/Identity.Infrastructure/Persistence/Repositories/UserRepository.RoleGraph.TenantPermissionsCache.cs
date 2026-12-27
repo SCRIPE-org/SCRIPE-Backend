@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Tenant-scoped caching and graph materialization helpers for
-/// <see cref="AdminRepository.GetWithRolesAsync"/>.
+/// <see cref="UserRepository.GetWithRolesAsync"/>.
 /// </summary>
 public partial class UserRepository
 {

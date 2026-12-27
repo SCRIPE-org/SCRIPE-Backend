@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Live grantor snapshot resolution and Break-Glass custody policy evaluation for <see cref="AdminRepository"/>.
+/// Live grantor snapshot resolution and Break-Glass custody policy evaluation for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
@@ -39,7 +39,7 @@ public partial class UserRepository
             .Select(g => new
             {
                 g.Id,
-                IsSovereign = g.IsProtected && g.IsSuperAdmin && g.TenantId == null,
+                IsSovereign = g.IsProtected && g.IsSuperUser && g.TenantId == null,
                 DirectPerms = g
                     .UserRoles.Where(ar =>
                         !ar.IsDeleted
@@ -79,19 +79,19 @@ public partial class UserRepository
         );
     }
 
-    private static bool HasStandingBreakGlassEligibility(global::Identity.Domain.Entities.User admin)
+    private static bool HasStandingBreakGlassEligibility(global::Identity.Domain.Entities.User user)
     {
-        var isTenantSuperAdmin = admin.UserRoles.Any(ar =>
+        var isTenantSuperUser = user.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
-            && ar.Role is { IsDeleted: false, IsTenantSuperAdmin: true }
+            && ar.Role is { IsDeleted: false, IsTenantSuperUser: true }
         );
-        if (isTenantSuperAdmin)
+        if (isTenantSuperUser)
         {
             return true;
         }
 
-        return admin
+        return user
             .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role is { IsDeleted: false })
             .SelectMany(ar => ar.Role.RolePermissions)
             .Any(rp =>
@@ -100,14 +100,14 @@ public partial class UserRepository
                 && (
                     rp.Permission.Resource + "." + rp.Permission.Action
                     is "identity.break_glass.request"
-                        or "admins.break_glass"
+                        or "users.break_glass"
                         or "account.break_glass"
                 )
             );
     }
 
     private async Task<HashSet<string>> ResolveBreakGlassCustodyCeilingAsync(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         Guid id,
         DateTime now,
         CancellationToken ct
@@ -120,7 +120,7 @@ public partial class UserRepository
             .Where(d =>
                 d.DelegateUserId == id
                 && d.PrincipalUserId != id
-                && d.TenantId == admin.TenantId
+                && d.TenantId == user.TenantId
                 && !d.IsDeleted
                 && d.RevokedAtUtc == null
                 && d.StartsAtUtc <= now

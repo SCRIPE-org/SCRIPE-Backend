@@ -22,7 +22,7 @@ public class WebAuthnChallengeRepository
 
     /// <inheritdoc />
     public async Task<WebAuthnChallenge?> GetValidChallengeAsync(
-        Guid? adminId,
+        Guid? userId,
         string ceremonyType,
         CancellationToken ct = default
     )
@@ -30,7 +30,7 @@ public class WebAuthnChallengeRepository
         using var _ = BeginPreAuth(nameof(GetValidChallengeAsync));
         return await AsQueryable()
             .Where(c =>
-                c.UserId == adminId
+                c.UserId == userId
                 && c.CeremonyType == ceremonyType
                 && !c.IsUsed
                 && c.ExpiresAt > DateTime.UtcNow
@@ -90,7 +90,7 @@ public class WebAuthnChallengeRepository
     public async Task<WebAuthnChallenge?> ConsumeAtomicallyAsync(
         string challengeBase64,
         string ceremonyType,
-        Guid? adminId,
+        Guid? userId,
         string? origin,
         string? challengeToken = null,
         CancellationToken ct = default
@@ -107,7 +107,7 @@ public class WebAuthnChallengeRepository
             var candidate = await BuildCandidateQuery(
                     challengeBase64,
                     ceremonyType,
-                    adminId,
+                    userId,
                     normalizedOrigin,
                     challengeToken,
                     now,
@@ -138,7 +138,7 @@ public class WebAuthnChallengeRepository
             var tracked = await BuildCandidateQuery(
                     challengeBase64,
                     ceremonyType,
-                    adminId,
+                    userId,
                     normalizedOrigin,
                     challengeToken,
                     now,
@@ -163,7 +163,7 @@ public class WebAuthnChallengeRepository
     private IQueryable<WebAuthnChallenge> BuildCandidateQuery(
         string challengeBase64,
         string ceremonyType,
-        Guid? adminId,
+        Guid? userId,
         string? normalizedOrigin,
         string? challengeToken,
         DateTime now,
@@ -178,9 +178,9 @@ public class WebAuthnChallengeRepository
             && c.ExpiresAt > now
         );
 
-        if (adminId.HasValue)
+        if (userId.HasValue)
         {
-            query = query.Where(c => c.UserId == adminId.Value);
+            query = query.Where(c => c.UserId == userId.Value);
         }
 
         if (normalizedOrigin is not null)

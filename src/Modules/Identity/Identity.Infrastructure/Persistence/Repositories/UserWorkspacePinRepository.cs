@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Workspace Pin Repository component within the identity, billing, or system layers.
+/// Defines utility methods and parameters for the User Workspace Pin Repository component within the identity, billing, or system layers.
 /// </summary>
 public class UserWorkspacePinRepository : IUserWorkspacePinRepository
 {
@@ -20,15 +20,15 @@ public class UserWorkspacePinRepository : IUserWorkspacePinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserWorkspacePin>> GetByAdminIdAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<UserWorkspacePin>> GetByUserIdAsync(
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         return await _context
             .UserWorkspacePins.AsNoTracking()
-            .Where(p => p.UserId == adminId && p.TenantId == tenantId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && p.TenantId == tenantId && !p.IsDeleted)
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.PinnedAt)
             .ToListAsync(ct);
@@ -36,7 +36,7 @@ public class UserWorkspacePinRepository : IUserWorkspacePinRepository
 
     /// <inheritdoc />
     public async Task<UserWorkspacePin?> GetAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         Guid workspaceId,
         CancellationToken ct = default
@@ -44,7 +44,7 @@ public class UserWorkspacePinRepository : IUserWorkspacePinRepository
     {
         return await _context.UserWorkspacePins.FirstOrDefaultAsync(
             p =>
-                p.UserId == adminId
+                p.UserId == userId
                 && p.TenantId == tenantId
                 && p.WorkspaceId == workspaceId
                 && !p.IsDeleted,
@@ -54,40 +54,40 @@ public class UserWorkspacePinRepository : IUserWorkspacePinRepository
 
     /// <inheritdoc />
     public async Task<UserWorkspacePin?> GetIncludingDeletedAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         Guid workspaceId,
         CancellationToken ct = default
     )
     {
         return await _context.UserWorkspacePins.FirstOrDefaultAsync(
-            p => p.UserId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
+            p => p.UserId == userId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
             ct
         );
     }
 
     /// <inheritdoc />
     public async Task<bool> HasAnyPinsAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         return await _context
             .UserWorkspacePins.AsNoTracking()
-            .AnyAsync(p => p.UserId == adminId && p.TenantId == tenantId, ct);
+            .AnyAsync(p => p.UserId == userId && p.TenantId == tenantId, ct);
     }
 
     /// <inheritdoc />
-    public async Task<UserWorkspacePinSnapshot> GetSnapshotForAdminAsync(
-        Guid adminId,
+    public async Task<UserWorkspacePinSnapshot> GetSnapshotForUserAsync(
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         var allPins = await _context
             .UserWorkspacePins.AsNoTracking()
-            .Where(p => p.UserId == adminId && p.TenantId == tenantId)
+            .Where(p => p.UserId == userId && p.TenantId == tenantId)
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.PinnedAt)
             .ToListAsync(ct);
@@ -110,14 +110,14 @@ public class UserWorkspacePinRepository : IUserWorkspacePinRepository
 
     /// <inheritdoc />
     public async Task<int> GetNextSortOrderAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         var maxOrder = await _context
             .UserWorkspacePins.AsNoTracking()
-            .Where(p => p.UserId == adminId && p.TenantId == tenantId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && p.TenantId == tenantId && !p.IsDeleted)
             .Select(p => (int?)p.SortOrder)
             .MaxAsync(ct);
 

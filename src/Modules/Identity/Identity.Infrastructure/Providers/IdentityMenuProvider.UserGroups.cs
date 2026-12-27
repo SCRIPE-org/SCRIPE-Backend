@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public sealed partial class IdentityMenuProvider
 {
-    private static IReadOnlyList<MenuItemDefinition> GetCoreAdminMenuGroups() =>
+    private static IReadOnlyList<MenuItemDefinition> GetCoreUserMenuGroups() =>
         [
             // ═══════════════════════════════════════════════════
             //  GROUP 1: Dashboard
@@ -140,7 +140,7 @@ public sealed partial class IdentityMenuProvider
                         // nature -- GetTenantsQueryHandler filters by an explicit
                         // ParentTenantId param and permission-scoped accessible-tenant-ids,
                         // never by "current drilled-into tenant" the way tenant-scoped
-                        // screens do. A SuperAdmin drilled into Tenant A should not see the
+                        // screens do. A SuperUser drilled into Tenant A should not see the
                         // global tenant list in that tenant's nav.
                         RequiresPlatformContext: true
                     ),
