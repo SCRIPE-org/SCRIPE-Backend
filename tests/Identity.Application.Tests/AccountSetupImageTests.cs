@@ -20,13 +20,13 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupImageTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
     private const string RawToken = "secure-setup-token-12345";
     private readonly string _tokenHash;
@@ -46,7 +46,7 @@ public sealed class AccountSetupImageTests
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        _adminRepository
+        _userRepository
             .TryConsumeSetupTokenAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
@@ -82,7 +82,7 @@ public sealed class AccountSetupImageTests
             _passwordValidator,
             policyService,
             Substitute.For<IPasswordHistoryRepository>(),
-            _adminRepository,
+            _userRepository,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             _unitOfWork,
@@ -95,7 +95,7 @@ public sealed class AccountSetupImageTests
             NullLogger<PasswordMutationService>.Instance
         );
         return new ActivateAccountCommandHandler(
-            _adminRepository,
+            _userRepository,
             mutationService,
             _unitOfWork,
             imageService: imageService,
@@ -109,9 +109,9 @@ public sealed class AccountSetupImageTests
     [Fact]
     public async Task ActivateAccount_WhenProfileImageIsBase64_ProcessesAndSavesViaImageService()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Username = "johndoe",
             Email = "john@example.com",
@@ -120,9 +120,9 @@ public sealed class AccountSetupImageTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var imageService = Substitute.For<IImageService>();
         var mediaRegistrar = Substitute.For<IMediaFileRegistrar>();
@@ -156,7 +156,7 @@ public sealed class AccountSetupImageTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeTrue();
-        admin.ProfileImageUrl.Should().Be("/FileHost/profile-images/johndoe.webp?v=123");
+        user.ProfileImageUrl.Should().Be("/FileHost/profile-images/johndoe.webp?v=123");
 
         await imageService
             .Received(1)
@@ -187,9 +187,9 @@ public sealed class AccountSetupImageTests
     [Fact]
     public async Task ActivateAccount_WhenProfileImageExceeds500CharsWithoutImageService_DoesNotExceedVarcharLimit()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Username = "johndoe",
             Email = "john@example.com",
@@ -198,9 +198,9 @@ public sealed class AccountSetupImageTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         // Handler without image service
         var handlerNoImages = CreateActivateHandler();
@@ -219,6 +219,6 @@ public sealed class AccountSetupImageTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeTrue();
-        admin.ProfileImageUrl.Should().BeNull(); // Nullified to protect column limit
+        user.ProfileImageUrl.Should().BeNull(); // Nullified to protect column limit
     }
 }

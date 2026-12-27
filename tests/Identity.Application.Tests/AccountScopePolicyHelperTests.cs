@@ -9,7 +9,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Unit tests for <see cref="AccountScopePolicyHelper"/> covering multi-segment dotted resource
-/// normalization on <c>admin.GroupRestrictions</c> and <c>IsSystemProtectedAdmin</c> context exclusions.
+/// normalization on <c>user.GroupRestrictions</c> and <c>IsSystemProtectedUser</c> context exclusions.
 /// </summary>
 public sealed class AccountScopePolicyHelperTests
 {
@@ -77,7 +77,7 @@ public sealed class AccountScopePolicyHelperTests
             ],
         };
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -125,7 +125,7 @@ public sealed class AccountScopePolicyHelperTests
             .Returns(new List<string>());
 
         var context = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             currentUser,
             permRepo,
             tenantPermissionRepository: null,
@@ -142,22 +142,22 @@ public sealed class AccountScopePolicyHelperTests
     }
 
     [Fact]
-    public void IsSystemProtectedAdmin_RejectsMembershipAndPersonalAccessTokenContexts()
+    public void IsSystemProtectedUser_RejectsMembershipAndPersonalAccessTokenContexts()
     {
         var nativeProtected = Substitute.For<ICurrentUser>();
-        nativeProtected.IsSystemProtectedAdmin.Returns(true);
+        nativeProtected.IsSystemProtectedUser.Returns(true);
         nativeProtected.IsMembershipContext.Returns(false);
         nativeProtected.IsPersonalAccessToken.Returns(false);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(nativeProtected).Should().BeTrue();
+        AccountScopePolicyHelper.IsSystemProtectedUser(nativeProtected).Should().BeTrue();
 
         var membership = Substitute.For<ICurrentUser>();
-        membership.IsSystemProtectedAdmin.Returns(true);
+        membership.IsSystemProtectedUser.Returns(true);
         membership.IsMembershipContext.Returns(true);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(membership).Should().BeFalse();
+        AccountScopePolicyHelper.IsSystemProtectedUser(membership).Should().BeFalse();
 
         var pat = Substitute.For<ICurrentUser>();
-        pat.IsSystemProtectedAdmin.Returns(true);
+        pat.IsSystemProtectedUser.Returns(true);
         pat.IsPersonalAccessToken.Returns(true);
-        AccountScopePolicyHelper.IsSystemProtectedAdmin(pat).Should().BeFalse();
+        AccountScopePolicyHelper.IsSystemProtectedUser(pat).Should().BeFalse();
     }
 }

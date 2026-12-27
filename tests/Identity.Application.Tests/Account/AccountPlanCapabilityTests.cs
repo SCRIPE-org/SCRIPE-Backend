@@ -19,11 +19,11 @@ public sealed class AccountPlanCapabilityTests
     private readonly IQuotaCounterService _quotaCounter = Substitute.For<IQuotaCounterService>();
 
     [Fact]
-    public async Task GetAccountPlan_TenantAdmin_ShouldUseCanonicalQuotaKeysAndNeverEmitFakeFallbacks()
+    public async Task GetAccountPlan_TenantUser_ShouldUseCanonicalQuotaKeysAndNeverEmitFakeFallbacks()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        SetupTenantAdmin(adminId, tenantId);
+        SetupTenantUser(userId, tenantId);
 
         _featureChecker
             .GetLimitAsync(tenantId, "Identity.Users.MaxPerTenant", Arg.Any<CancellationToken>())
@@ -69,22 +69,22 @@ public sealed class AccountPlanCapabilityTests
 
         Assert.DoesNotContain(quotas, q =>
             q.QuotaCode
-                is "Identity.MaxAdmins"
+                is "Identity.MaxUsers"
                     or "OrgCore.MaxBranches"
                     or "Identity.MaxRoles"
-                    or "Identity.MaxPasskeysPerAdmin"
+                    or "Identity.MaxPasskeysPerUser"
         );
 
-        var adminsQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.Users.MaxPerTenant");
-        Assert.Equal(0, adminsQuota.Limit);
-        Assert.False(adminsQuota.IsUnlimited);
-        Assert.Equal("edition", adminsQuota.Source);
+        var usersQuota = Assert.Single(quotas, q => q.QuotaCode == "Identity.Users.MaxPerTenant");
+        Assert.Equal(0, usersQuota.Limit);
+        Assert.False(usersQuota.IsUnlimited);
+        Assert.Equal("edition", usersQuota.Source);
 
-        var usersQuota = Assert.Single(quotas, q =>
+        var customerAccountsQuota = Assert.Single(quotas, q =>
             q.QuotaCode == "Identity.CustomerAccounts.MaxPerTenant"
         );
-        Assert.Equal(250, usersQuota.Limit);
-        Assert.Equal(43, usersQuota.CurrentUsage);
+        Assert.Equal(250, customerAccountsQuota.Limit);
+        Assert.Equal(43, customerAccountsQuota.CurrentUsage);
 
         var branchesQuota = Assert.Single(quotas, q =>
             q.QuotaCode == "OrganizationCore.Branches.MaxPerTenant"
@@ -96,9 +96,9 @@ public sealed class AccountPlanCapabilityTests
     [Fact]
     public async Task GetAccountPlan_ShouldIncludeConditionalQuotasOnlyForEnabledModules()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        SetupTenantAdmin(adminId, tenantId);
+        SetupTenantUser(userId, tenantId);
 
         // Disable Venue, CRM, Integrations
         _featureChecker
@@ -206,9 +206,9 @@ public sealed class AccountPlanCapabilityTests
     [Fact]
     public async Task GetAccountPlan_Capabilities_ShouldOmitUnshippedModulesAndLockDisabledModules()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        SetupTenantAdmin(adminId, tenantId);
+        SetupTenantUser(userId, tenantId);
 
         _featureChecker
             .IsEnabledAsync(tenantId, "Analytics.Enabled", Arg.Any<CancellationToken>())
@@ -265,9 +265,9 @@ public sealed class AccountPlanCapabilityTests
         string expectedDisplayName
     )
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        SetupTenantAdmin(adminId, tenantId, editionName);
+        SetupTenantUser(userId, tenantId, editionName);
 
         var handler = CreatePlanHandler();
         var result = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
@@ -317,7 +317,7 @@ public sealed class AccountPlanCapabilityTests
             new(code, code, moduleKey, null, false);
 
         var capability = new AccountScopePolicyHelper.CallerCapabilityContext(
-            IsPlatformAdmin: false,
+            IsPlatformUser: false,
             EffectivePermissions: permissions,
             PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ScopeCatalog:
@@ -365,13 +365,13 @@ public sealed class AccountPlanCapabilityTests
         );
     }
 
-    private void SetupTenantAdmin(Guid adminId, Guid tenantId, string? editionName = null)
+    private void SetupTenantUser(Guid userId, Guid tenantId, string? editionName = null)
     {
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Tenant = editionName is null
                 ? null
@@ -381,26 +381,26 @@ public sealed class AccountPlanCapabilityTests
                     Name = "Neutral Corp",
                     EditionName = editionName,
                 },
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             Username = "tenant.owner",
             Email = "owner@club.org",
             PasswordHash = "hash",
         };
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _ctx.SovereignRepo.GetResourceUsageCountsAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(new TenantResourceUsageCounts(3, 5, 2, 1));
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([]);
     }
 
     private GetAccountPlanQueryHandler CreatePlanHandler() =>
         new(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.SovereignRepo,
             _ctx.Mapper,
             _ctx.Localizer,
