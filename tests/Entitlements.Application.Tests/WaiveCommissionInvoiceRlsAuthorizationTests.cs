@@ -14,7 +14,7 @@ namespace Entitlements.Application.Tests;
 
 /// <summary>
 /// Verifies M-5 authorization and RLS elevation boundaries on
-/// <see cref="WaiveCommissionInvoiceCommandHandler"/>: only verified platform admins
+/// <see cref="WaiveCommissionInvoiceCommandHandler"/>: only verified platform users
 /// (ClaimTenantId == null) holding <c>commissions.waive</c> may open a
 /// <see cref="RlsElevationReason.PlatformCrossTenant"/> scope.
 /// </summary>
@@ -36,7 +36,7 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
         currentUser.HasPermission("commissions.waive").Returns(false);
 
@@ -62,14 +62,14 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
     }
 
     [Fact]
-    public async Task Handle_ShouldNotOpenPlatformCrossTenantElevation_ForTenantScopedAdmin()
+    public async Task Handle_ShouldNotOpenPlatformCrossTenantElevation_ForTenantScopedUser()
     {
         var invoiceId = Guid.NewGuid();
         _idEncryption.TryDecrypt("enc-inv").Returns(invoiceId);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns(Guid.NewGuid());
         currentUser.HasPermission("commissions.waive").Returns(true);
 
@@ -94,7 +94,7 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
     }
 
     [Fact]
-    public async Task Handle_ShouldOpenAndDisposePlatformCrossTenantElevation_ForAuthorizedPlatformAdmin()
+    public async Task Handle_ShouldOpenAndDisposePlatformCrossTenantElevation_ForAuthorizedPlatformUser()
     {
         var invoiceId = Guid.NewGuid();
         _idEncryption.TryDecrypt("enc-inv").Returns(invoiceId);
@@ -114,7 +114,7 @@ public sealed class WaiveCommissionInvoiceRlsAuthorizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
         currentUser.HasPermission("commissions.waive").Returns(true);
 

@@ -18,8 +18,8 @@ public sealed class WebhookOrchestratorPaymentStateTests
     private readonly IInvoiceRepository _invoices = Substitute.For<IInvoiceRepository>();
     private readonly IPaymentTransactionRepository _transactions =
         Substitute.For<IPaymentTransactionRepository>();
-    private readonly IUserSubscriptionRepository _userSubscriptions =
-        Substitute.For<IUserSubscriptionRepository>();
+    private readonly ICustomerAccountSubscriptionRepository _customerAccountSubscriptions =
+        Substitute.For<ICustomerAccountSubscriptionRepository>();
     private readonly ICommissionLedgerRepository _commissionLedger =
         Substitute.For<ICommissionLedgerRepository>();
     private readonly ITenantStripeAccountRepository _stripeAccounts =
@@ -349,7 +349,7 @@ public sealed class WebhookOrchestratorPaymentStateTests
             _subscriptions,
             _invoices,
             _transactions,
-            _userSubscriptions,
+            _customerAccountSubscriptions,
             _commissionLedger,
             _stripeAccounts,
             _settings,
