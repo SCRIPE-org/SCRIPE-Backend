@@ -164,7 +164,7 @@ public interface IReservationRepository : IRepository<Entity, Guid>
         int pageSize,
         Guid? resourceId = null,
         IReadOnlyCollection<Guid>? allowedResourceIds = null,
-        Guid? customerPartyId = null,
+        Guid? customerContactId = null,
         CancellationToken ct = default
     );
 }

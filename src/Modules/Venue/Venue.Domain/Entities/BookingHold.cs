@@ -6,7 +6,7 @@ namespace Venue.Domain.Entities;
 /// The T03/T04 hold satellite (<c>CreateHoldCommand</c>) — the narrow record of "this Reservation's
 /// atomic allocation was committed and expires at this instant unless converted" (Decision
 /// Register D-01/D-22/D-24). References <see cref="Reservation"/> and <see cref="BookingRequest"/>
-/// by id only; it does not own resource/interval/party data, which stays on
+/// by id only; it does not own resource/interval/contact data, which stays on
 /// <see cref="Reservation"/>.
 ///
 /// <see cref="IdempotencyKey"/> duplicates the value already protected by

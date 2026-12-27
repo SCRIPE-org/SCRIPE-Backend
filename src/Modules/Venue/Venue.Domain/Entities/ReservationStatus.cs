@@ -11,10 +11,10 @@
 /// </summary>
 public enum ReservationStatus
 {
-    /// <summary>T01. Created by <c>CreateBookingDraftCommand</c>. Tenant/resource/party resolved, nothing binding yet.</summary>
+    /// <summary>T01. Created by <c>CreateBookingDraftCommand</c>. Tenant/resource/contact resolved, nothing binding yet.</summary>
     Draft = 0,
 
-    /// <summary>T02. Set by <c>RequestBookingCommand</c>. Resource + interval + party formally requested.</summary>
+    /// <summary>T02. Set by <c>RequestBookingCommand</c>. Resource + interval + contact formally requested.</summary>
     Requested = 1,
 
     /// <summary>T03/T04. Set by <c>CreateHoldCommand</c>. Atomic allocation committed; capacity-holding state.</summary>
