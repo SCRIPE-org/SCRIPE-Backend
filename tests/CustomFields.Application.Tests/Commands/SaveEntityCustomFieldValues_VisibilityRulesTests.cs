@@ -112,7 +112,7 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
                 new EntityTypeItem(
                     "contacts.person",
                     "Contacts",
-                    "Party Person",
+                    "Contact Person",
                     "الشخص",
                     "person-profiles"
                 )
@@ -435,7 +435,7 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
     public async Task Handle_ShouldHideAndPreserve_WhenTheRuleExpressionIsMalformed()
     {
         // Malformed rule -> hide, not ignore. Hiding is free because the value is preserved, whereas
-        // ignoring would silently show a field an administrator asked to hide.
+        // ignoring would silently show a field an operator asked to hide.
         SetUpFields();
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         SetRules(

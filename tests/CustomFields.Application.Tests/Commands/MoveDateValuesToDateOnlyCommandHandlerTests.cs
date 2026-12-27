@@ -71,7 +71,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
             _l
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         // Safe defaults so a test that only cares about one table doesn't NRE
         // on the other, and so a handler bug that skips the early-return
@@ -273,9 +273,9 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperUser()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(
             new MoveDateValuesToDateOnlyCommand(),
@@ -705,7 +705,7 @@ public sealed class MoveDateValuesToDateOnlyCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldNotOpenRlsElevation_WhenCallerIsTenantBoundSuperAdmin()
+    public async Task Handle_ShouldNotOpenRlsElevation_WhenCallerIsTenantBoundSuperUser()
     {
         var rlsElevation = new RlsElevationScope();
         _currentUser.ClaimTenantId.Returns(Guid.NewGuid());
