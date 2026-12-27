@@ -14,7 +14,7 @@ public enum CommissionLedgerStatus
     /// <summary>Commission successfully collected. The CommissionInvoice was paid.</summary>
     Paid = 2,
 
-    /// <summary>Admin explicitly waived this commission (e.g. refunded payment, goodwill gesture).</summary>
+    /// <summary>User explicitly waived this commission (e.g. refunded payment, goodwill gesture).</summary>
     Waived = 3,
 
     /// <summary>Bad debt — invoice was not paid after all retries and grace period. Tenant suspended.</summary>
@@ -38,6 +38,6 @@ public enum CommissionInvoiceStatus
     /// <summary>Auto-charge failed all retry attempts. Past due date. Tenant access at risk.</summary>
     Overdue = 3,
 
-    /// <summary>Super admin manually waived this invoice. All entries marked as Waived.</summary>
+    /// <summary>Super user manually waived this invoice. All entries marked as Waived.</summary>
     Waived = 4,
 }

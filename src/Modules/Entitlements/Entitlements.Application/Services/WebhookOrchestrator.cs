@@ -24,7 +24,7 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IPaymentTransactionRepository _transactionRepo;
-    private readonly IUserSubscriptionRepository _userSubRepo;
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo;
     private readonly ICommissionLedgerRepository _ledgerRepo;
     private readonly ITenantStripeAccountRepository _stripeAccountRepo;
     private readonly IConnectPlatformSettingsRepository _settingsRepo;
@@ -37,7 +37,7 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IPaymentTransactionRepository transactionRepo,
-        IUserSubscriptionRepository userSubRepo,
+        ICustomerAccountSubscriptionRepository userSubRepo,
         ICommissionLedgerRepository ledgerRepo,
         ITenantStripeAccountRepository stripeAccountRepo,
         IConnectPlatformSettingsRepository settingsRepo,
@@ -446,8 +446,8 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
 
     // ── Flow B: User ↔ Tenant ──────────────────────────────────────────────────────
 
-    public async Task<Result> ActivateUserSubscriptionAsync(
-        Guid userSubscriptionId,
+    public async Task<Result> ActivateCustomerAccountSubscriptionAsync(
+        Guid customerAccountSubscriptionId,
         PaymentGatewayType gateway,
         string gatewayTransactionId,
         decimal grossAmount,
@@ -456,17 +456,17 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         CancellationToken ct
     )
     {
-        var userSub = await _userSubRepo.GetByIdAsync(userSubscriptionId, ct);
-        if (userSub is null || userSub.Status != UserSubscriptionStatus.PendingPayment)
+        var userSub = await _userSubRepo.GetByIdAsync(customerAccountSubscriptionId, ct);
+        if (userSub is null || userSub.Status != CustomerAccountSubscriptionStatus.PendingPayment)
         {
             _logger.LogWarning(
-                "UserSubscription {Id} not found or not PendingPayment",
-                userSubscriptionId
+                "CustomerAccountSubscription {Id} not found or not PendingPayment",
+                customerAccountSubscriptionId
             );
             return Result.Success();
         }
 
-        userSub.Status = UserSubscriptionStatus.Active;
+        userSub.Status = CustomerAccountSubscriptionStatus.Active;
         userSub.PaymentMethod = gateway.ToString().ToLower();
         userSub.ExternalPaymentId = gatewayTransactionId;
         userSub.StartedAt = DateTime.UtcNow;
@@ -482,10 +482,10 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _publisher.Publish(
-            new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
-                new UserSubscriptionActivatedByPaymentEvent(
-                    UserSubscriptionId: userSub.Id,
-                    UserId: userSub.UserId,
+            new DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>(
+                new CustomerAccountSubscriptionActivatedByPaymentEvent(
+                    CustomerAccountSubscriptionId: userSub.Id,
+                    CustomerAccountId: userSub.CustomerAccountId,
                     TenantId: userSub.TenantId,
                     TenantPlanId: userSub.TenantPlanId,
                     PaymentIntentId: gatewayTransactionId,
@@ -498,10 +498,10 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         );
 
         _logger.LogInformation(
-            "UserSubscription {Id} activated via {Gateway} for User {UserId}",
+            "CustomerAccountSubscription {Id} activated via {Gateway} for User {CustomerAccountId}",
             userSub.Id,
             gateway,
-            userSub.UserId
+            userSub.CustomerAccountId
         );
 
         return Result.Success();
@@ -509,7 +509,7 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
 
     public async Task RecordPostBillingCommissionAsync(
         Guid tenantId,
-        Guid userSubscriptionId,
+        Guid customerAccountSubscriptionId,
         PaymentGatewayType gateway,
         string gatewayTransactionId,
         decimal grossAmount,
@@ -523,7 +523,7 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         var entry = new CommissionLedgerEntry
         {
             TenantId = tenantId,
-            UserSubscriptionId = userSubscriptionId,
+            CustomerAccountSubscriptionId = customerAccountSubscriptionId,
             Gateway = gateway,
             GatewayTransactionId = gatewayTransactionId,
             GrossAmount = grossAmount,
@@ -556,12 +556,12 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
     /// </summary>
     private async Task<decimal> ResolveCommissionRateAsync(Guid tenantId, CancellationToken ct)
     {
-        // Per-tenant override (set via admin UI)
+        // Per-tenant override (set via user UI)
         var account = await _stripeAccountRepo.GetByTenantIdAsync(tenantId, ct);
         if (account?.CommissionRate is not null)
             return account.CommissionRate.Value;
 
-        // Platform-wide setting (configurable via admin)
+        // Platform-wide setting (configurable via user)
         var settings = await _settingsRepo.GetAsync(ct);
         return settings?.GlobalCommissionRate ?? 0.10m;
     }

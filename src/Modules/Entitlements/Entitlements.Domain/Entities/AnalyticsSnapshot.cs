@@ -87,16 +87,16 @@ public class AnalyticsSnapshot : AuditableEntity<Guid>
 
     // ── Activity Signals (for Tenant Health Scoring) ──────
 
-    /// <summary>Admin login count during this month.</summary>
-    public int AdminLoginCount { get; set; }
-
-    /// <summary>End-user login count during this month.</summary>
+    /// <summary>Operational user login count during this month.</summary>
     public int UserLoginCount { get; set; }
 
-    /// <summary>Distinct users who logged in at least once this month.</summary>
+    /// <summary>Customer account login count during this month.</summary>
+    public int CustomerAccountLoginCount { get; set; }
+
+    /// <summary>Distinct login IDs across both account families during this month.</summary>
     public int ActiveUserCount { get; set; }
 
-    /// <summary>Total registered users at end of month.</summary>
+    /// <summary>Customer accounts present at snapshot time, excluding deleted accounts.</summary>
     public int TotalUserCount { get; set; }
 
     /// <summary>API call / audit log entry count this month.</summary>
