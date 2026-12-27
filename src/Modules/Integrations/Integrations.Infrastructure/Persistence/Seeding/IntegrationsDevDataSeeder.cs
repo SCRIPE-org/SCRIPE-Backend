@@ -403,7 +403,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     PreviousScopes = "venue.read,facility.read",
                     NewScopes = "venue.read,facility.read,booking.create",
                     ChangedAt = DateTime.UtcNow.AddDays(-10),
-                    ChangedByUserId = DevSeedConstants.AhlySuperAdminId.ToString(),
+                    ChangedByUserId = DevSeedConstants.AhlySuperUserId.ToString(),
                     ChangedByUserName = "ahly.admin@ahlyclub.eg",
                 };
                 await context.ApiKeyScopeChangeLogs.AddAsync(changeLog, ct);
