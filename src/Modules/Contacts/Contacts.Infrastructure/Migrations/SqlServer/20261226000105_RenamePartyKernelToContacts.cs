@@ -297,6 +297,15 @@ namespace Contacts.Infrastructure.Migrations.SqlServer
             string rlsModuleName
         )
         {
+            // SQL Server records the table's own usage CHECK as a schema-bound dependency.
+            // It moves with the table and is renamed by this migration in both directions.
+            var (usageTable, usageCheck) = sourceSchema switch
+            {
+                "partykernel" => ("PartyTenantUsages", "CK_party_tenant_usages_used_nonnegative"),
+                "contacts" => ("ContactTenantUsages", "CK_contact_tenant_usages_used_nonnegative"),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(sourceSchema)),
+            };
+
             migrationBuilder.Sql(
                 $"""
                 IF ISNULL(HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION'), 0) <> 1
@@ -316,6 +325,17 @@ namespace Contacts.Infrastructure.Migrations.SqlServer
                     INNER JOIN sys.objects AS tgt ON d.referenced_id = tgt.object_id
                     WHERE tgt.schema_id = SCHEMA_ID(N'{sourceSchema}')
                       AND d.is_schema_bound_reference = 1
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sys.check_constraints AS ck
+                          WHERE ck.object_id = d.referencing_id
+                            AND ck.parent_object_id = tgt.object_id
+                            AND tgt.name = N'{usageTable}'
+                            AND ck.name = N'{usageCheck}'
+                            AND d.referenced_minor_id = COLUMNPROPERTY(tgt.object_id, N'Used', 'ColumnId')
+                            AND ck.is_disabled = 0
+                            AND ck.is_not_trusted = 0
+                      )
                 )
                     THROW 51202, N'Aborting Contacts cutover: schema-bound TVF or view still references schema [{sourceSchema}]. Drop bound RLS TVFs via scripe db rls apply -m {rlsModuleName} --mode off first.', 1;
                 """
