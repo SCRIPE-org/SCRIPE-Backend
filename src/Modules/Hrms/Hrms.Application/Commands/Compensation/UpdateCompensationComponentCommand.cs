@@ -130,7 +130,7 @@ public sealed class UpdateCompensationComponentCommandHandler
                 return Error.Forbidden(tenantError.Code, tenantError.Message);
             }
         }
-        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
+        else if (!_currentUser.IsSuperUser || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -224,7 +224,7 @@ public sealed class UpdateCompensationComponentCommandHandler
         var response = component.ToResponse(_ids);
 
         var canViewAmount =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("compensation-components.view")
             || _currentUser.HasPermission("compensation.view");
 
