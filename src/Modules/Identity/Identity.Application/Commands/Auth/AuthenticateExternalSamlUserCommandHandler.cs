@@ -19,10 +19,10 @@ namespace Identity.Application.Commands.Auth;
 /// <c>(IdentityProviderId, ProviderKey)</c> (with a tenant-scoped legacy fallback for pre-migration rows); an account that
 /// already has a login for this provider with a different NameID is rejected (blocks subject-swap takeover).</item>
 /// <item>E-mail auto-linking is tenant-scoped (<c>IUserRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
-/// <c>UserId</c> and <c>UserId</c>.</item>
+/// <c>UserId</c> and <c>CustomerAccountId</c>.</item>
 /// <item>User lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
 /// the shared <see cref="IExternalUserSessionService"/> so SAML and OIDC security rules never drift.</item>
-/// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the user recorded in the server-side ticket and
+/// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the principal recorded in the server-side ticket and
 /// issues no tokens.</item>
 /// </list>
 /// </remarks>
@@ -214,15 +214,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (existingCustomerAccount is null)
                     return NoLinkedAccount();
 
-                var existingForUser = await FindCustomerAccountLoginAsync(
+                var existingForCustomerAccount = await FindCustomerAccountLoginAsync(
                     existingCustomerAccount.Id,
                     provider,
                     ct
                 );
                 if (
-                    existingForUser is not null
+                    existingForCustomerAccount is not null
                     && !string.Equals(
-                        existingForUser.ProviderKey,
+                        existingForCustomerAccount.ProviderKey,
                         request.Subject,
                         StringComparison.Ordinal
                     )
@@ -234,8 +234,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 }
 
                 customerAccountId = existingCustomerAccount.Id;
-                needsLink = existingForUser is null;
-                matchedLogin = existingForUser;
+                needsLink = existingForCustomerAccount is null;
+                matchedLogin = existingForCustomerAccount;
             }
             else
             {

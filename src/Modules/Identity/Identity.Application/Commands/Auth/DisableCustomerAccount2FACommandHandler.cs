@@ -111,25 +111,37 @@ public sealed class DisableCustomerAccount2FACommandHandler
             ct
         );
 
-        var trackedUser = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+        var trackedCustomerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
             request.CustomerAccountId,
             ct
         );
-        var trackedFromTenantQuery = trackedUser is not null;
-        var customerAccount =
-            trackedUser
+        var trackedFromTenantQuery = trackedCustomerAccount is not null;
+        var customerAccount = trackedCustomerAccount
             ?? await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
-        if (customerAccount == null || customerAccount.IsDeleted || !customerAccount.IsActive || !customerAccount.IsAccountActivated)
+        if (
+            customerAccount == null
+            || customerAccount.IsDeleted
+            || !customerAccount.IsActive
+            || !customerAccount.IsAccountActivated
+        )
             return Result.Failure<bool>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
             );
 
-        if (customerAccount.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
+        if (
+            customerAccount.Tenant
+            is { IsActive: false }
+                or { IsDeleted: true }
+                or { IsSuspended: true }
+        )
             return Result.Failure<bool>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"])
             );
 
-        if (_currentUser.TenantId.HasValue && customerAccount.TenantId != _currentUser.TenantId.Value)
+        if (
+            _currentUser.TenantId.HasValue
+            && customerAccount.TenantId != _currentUser.TenantId.Value
+        )
             return Result.Failure<bool>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
             );
@@ -139,7 +151,10 @@ public sealed class DisableCustomerAccount2FACommandHandler
             return Result.Failure<bool>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                        _l,
+                        customerAccount.LockoutEnd
+                    )
                 )
             );
         }
@@ -174,7 +189,8 @@ public sealed class DisableCustomerAccount2FACommandHandler
 
         if (_securityPolicyService is not null)
         {
-            var tenantId = customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
+            var tenantId =
+                customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
             if (policy.Mfa.Require2FA)
             {

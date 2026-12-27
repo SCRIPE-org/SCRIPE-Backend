@@ -105,7 +105,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        if (customerAccount.Tenant is not null && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted))
+        if (
+            customerAccount.Tenant is not null
+            && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
+        )
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
 
         if (!customerAccount.IsActive || !customerAccount.IsAccountActivated)
@@ -115,7 +118,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                    _l,
+                    customerAccount.LockoutEnd
+                )
             );
         }
 
@@ -124,18 +130,18 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
     private static void SyncFreshCustomerAccountState(
         CustomerAccountEntity customerAccount,
-        CustomerAccountEntity? freshUser
+        CustomerAccountEntity? freshCustomerAccount
     )
     {
-        if (freshUser is null || ReferenceEquals(freshUser, customerAccount))
+        if (freshCustomerAccount is null || ReferenceEquals(freshCustomerAccount, customerAccount))
             return;
 
-        customerAccount.IsTwoFactorEnabled = freshUser.IsTwoFactorEnabled;
-        customerAccount.TwoFactorSecret = freshUser.TwoFactorSecret;
-        customerAccount.BackupCodesJson = freshUser.BackupCodesJson;
-        customerAccount.LastTwoFactorCodeUsed = freshUser.LastTwoFactorCodeUsed;
-        customerAccount.LastTwoFactorCodeUsedAt = freshUser.LastTwoFactorCodeUsedAt;
-        customerAccount.FailedLoginAttempts = freshUser.FailedLoginAttempts;
-        customerAccount.LockoutEnd = freshUser.LockoutEnd;
+        customerAccount.IsTwoFactorEnabled = freshCustomerAccount.IsTwoFactorEnabled;
+        customerAccount.TwoFactorSecret = freshCustomerAccount.TwoFactorSecret;
+        customerAccount.BackupCodesJson = freshCustomerAccount.BackupCodesJson;
+        customerAccount.LastTwoFactorCodeUsed = freshCustomerAccount.LastTwoFactorCodeUsed;
+        customerAccount.LastTwoFactorCodeUsedAt = freshCustomerAccount.LastTwoFactorCodeUsedAt;
+        customerAccount.FailedLoginAttempts = freshCustomerAccount.FailedLoginAttempts;
+        customerAccount.LockoutEnd = freshCustomerAccount.LockoutEnd;
     }
 }

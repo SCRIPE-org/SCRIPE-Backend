@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Server-sorted paginated user queries for <see cref="CustomerAccountRepository"/>.
+/// Server-sorted paginated customer account queries for <see cref="CustomerAccountRepository"/>.
 /// </summary>
 public partial class CustomerAccountRepository
 {
     /// <summary>
-    /// Retrieves a paginated list of users filtered by search text, active status, and tenant scope.
+    /// Retrieves a paginated list of customer accounts filtered by search text, active status, and tenant scope.
     /// </summary>
     public Task<(IReadOnlyList<CustomerAccount> Items, int TotalCount)> GetPagedAsync(
         int page,
@@ -32,7 +32,7 @@ public partial class CustomerAccountRepository
         );
 
     /// <summary>
-    /// Retrieves a paginated, server-sorted list of users filtered by search text, active status, and tenant scope.
+    /// Retrieves a paginated, server-sorted list of customer accounts filtered by search text, active status, and tenant scope.
     /// </summary>
     public async Task<(IReadOnlyList<CustomerAccount> Items, int TotalCount)> GetPagedAsync(
         int page,

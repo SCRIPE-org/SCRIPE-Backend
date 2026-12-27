@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Enforces tenant suspension/lockout policy, user-bound 2FA pending tickets, password expiry,
+/// Enforces tenant suspension/lockout policy, account-bound 2FA pending tickets, password expiry,
 /// and authoritative session issuance.
 /// </summary>
 public sealed partial class CustomerAccountLoginCommandHandler
@@ -77,7 +77,10 @@ public sealed partial class CustomerAccountLoginCommandHandler
         CancellationToken ct
     )
     {
-        var customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+        var customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(
+            request.Username,
+            ct
+        );
         if (customerAccount == null)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
@@ -99,19 +102,25 @@ public sealed partial class CustomerAccountLoginCommandHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                    _l,
+                    customerAccount.LockoutEnd
+                )
             );
         }
 
         // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
-        if (customerAccount.Tenant != null && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted))
+        if (
+            customerAccount.Tenant != null
+            && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
+        )
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(request.Username, false, "Tenant deactivated", ct);
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
-        // Suspension deactivates users, so show the real reason
+        // Suspension deactivates customer accounts, so show the real reason
         if (customerAccount.Tenant != null && customerAccount.Tenant.IsSuspended)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
@@ -183,7 +192,8 @@ public sealed partial class CustomerAccountLoginCommandHandler
             customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var locked = customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
+            var locked =
+                customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
             await LogAttemptAsync(
                 request.Username,
                 false,

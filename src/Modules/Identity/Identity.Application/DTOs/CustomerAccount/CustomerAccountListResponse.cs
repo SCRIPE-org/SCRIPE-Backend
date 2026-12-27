@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// Response DTO for user list (GET list)
+/// Response DTO for customer account list (GET list)
 /// </summary>
 public sealed record CustomerAccountListResponse(
     string Id,
