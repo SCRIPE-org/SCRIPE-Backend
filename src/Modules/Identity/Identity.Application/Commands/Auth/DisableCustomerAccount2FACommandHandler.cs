@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Hardened handler for <see cref="DisableCustomerAccount2FACommand"/>: requires current password plus serialized
 /// TOTP (with replay defense) or backup code when self-disabling, enforces mandatory tenant/edition
-/// MFA policy, logs security audit events, and revokes active user sessions (<c>MED-05</c>).
+/// MFA policy, logs security audit events, and revokes active customer account sessions (<c>MED-05</c>).
 /// </summary>
 public sealed class DisableCustomerAccount2FACommandHandler
     : IRequestHandler<DisableCustomerAccount2FACommand, Result<bool>>
@@ -249,7 +249,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
         {
             await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
                 customerAccount.Id,
-                "User 2FA disabled — sessions revoked",
+                "Customer account 2FA disabled — sessions revoked",
                 ct
             );
         }
@@ -266,7 +266,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
                 JsonSerializer.Serialize(
                     new
                     {
-                        UserId = customerAccount.Id,
+                        CustomerAccountId = customerAccount.Id,
                         Username = customerAccount.Username,
                         ActorId = _currentUser.Id,
                         IsSelf = true,

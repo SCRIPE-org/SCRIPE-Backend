@@ -143,7 +143,10 @@ public partial class CustomerAccountRepository
                     setters =>
                         setters
                             .SetProperty(rt => rt.RevokedAt, now)
-                            .SetProperty(rt => rt.RevokedReason, "User bulk deactivated"),
+                            .SetProperty(
+                                rt => rt.RevokedReason,
+                                "Customer account bulk deactivated"
+                            ),
                     ct
                 );
         }
@@ -190,7 +193,7 @@ public partial class CustomerAccountRepository
                     setters =>
                         setters
                             .SetProperty(rt => rt.RevokedAt, now)
-                            .SetProperty(rt => rt.RevokedReason, "User bulk deleted"),
+                            .SetProperty(rt => rt.RevokedReason, "Customer account bulk deleted"),
                     ct
                 );
         }
