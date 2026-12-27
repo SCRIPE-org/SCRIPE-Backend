@@ -212,7 +212,7 @@ public sealed class SendBulkEmailCommandHandler
         await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Bulk email queued: Count={Count}, ScheduledAt={ScheduledAt}, SentBy={AdminId}",
+            "Bulk email queued: Count={Count}, ScheduledAt={ScheduledAt}, SentBy={UserId}",
             ids.Count,
             scheduledAt,
             _currentUser.Id
