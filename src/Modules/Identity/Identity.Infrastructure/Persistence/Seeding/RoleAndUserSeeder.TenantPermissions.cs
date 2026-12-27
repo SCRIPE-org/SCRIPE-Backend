@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Tenant super-admin role permission synchronization honoring edition entitlements.
+/// Tenant super-user role permission synchronization honoring edition entitlements.
 /// </summary>
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
     private static bool IsScripeInternalEligiblePermission(Permission permission) =>
         !permission.PlatformOnly
@@ -22,22 +22,22 @@ public static partial class RoleAndAdminSeeder
             StringComparison.OrdinalIgnoreCase
         );
 
-    private static async Task SyncTenantSuperAdminRolesAsync(
+    private static async Task SyncTenantSuperUserRolesAsync(
         IdentityDbContext context,
         List<Permission> allPermissions,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var tenantSuperAdminRoles = await context
+        var tenantSuperUserRoles = await context
             .Roles.IgnoreQueryFilters()
-            .Where(r => r.IsTenantSuperAdmin && r.TenantId != null && !r.IsDeleted)
+            .Where(r => r.IsTenantSuperUser && r.TenantId != null && !r.IsDeleted)
             .ToListAsync(ct);
 
-        if (tenantSuperAdminRoles.Count == 0)
+        if (tenantSuperUserRoles.Count == 0)
             return;
 
-        var tenantIds = tenantSuperAdminRoles.Select(r => r.TenantId!.Value).Distinct().ToList();
+        var tenantIds = tenantSuperUserRoles.Select(r => r.TenantId!.Value).Distinct().ToList();
         var tenantMetaById = await context
             .Tenants.IgnoreQueryFilters()
             .AsNoTracking()
@@ -58,7 +58,7 @@ public static partial class RoleAndAdminSeeder
             .ToList();
         var scripeEligibleIds = scripeEligiblePermissions.Select(p => p.Id).ToHashSet();
 
-        foreach (var role in tenantSuperAdminRoles)
+        foreach (var role in tenantSuperUserRoles)
         {
             var tenantId = role.TenantId!.Value;
             var isInternalScripe =
@@ -274,7 +274,7 @@ public static partial class RoleAndAdminSeeder
                 context.ChangeTracker.Clear();
 
                 logger.LogInformation(
-                    "Synced {Count} new permission(s) to Tenant Super Admin role '{RoleCode}' for Tenant {TenantId}",
+                    "Synced {Count} new permission(s) to Tenant Super User role '{RoleCode}' for Tenant {TenantId}",
                     newRolePerms.Count,
                     role.Code,
                     tenantId

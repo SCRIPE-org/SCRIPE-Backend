@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Commercial tenant security-policy permission rollout and authoritative role matching helpers for <see cref="RoleAndAdminSeeder"/>.
+/// Commercial tenant security-policy permission rollout and authoritative role matching helpers for <see cref="RoleAndUserSeeder"/>.
 /// </summary>
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
     internal const string SecurityPolicyRolloutEventType = Core.Domain
         .Entities
@@ -19,7 +19,7 @@ public static partial class RoleAndAdminSeeder
     /// Rollout parity for SCRIPE-805 (F-SEC-001): ensures existing commercial tenants whose Edition
     /// pool already includes <c>tenant_settings.update</c> also receive
     /// <c>tenant_security_policy.update</c> in their <see cref="TenantPermission"/> pool without
-    /// expanding unrelated Edition permissions or granting policy control to non-admin custom roles.
+    /// expanding unrelated Edition permissions or granting policy control to non-user custom roles.
     /// </summary>
     private static async Task EnsureCommercialSecurityPolicyPoolParityAsync(
         IdentityDbContext context,
@@ -126,7 +126,7 @@ public static partial class RoleAndAdminSeeder
         targetRoleCodes.Contains(role.Code)
         && (
             role.IsSystem
-            || role.IsTenantSuperAdmin
+            || role.IsTenantSuperUser
             || (
                 role.TenantId.HasValue
                 && internalTenantIds.Contains(role.TenantId.Value)

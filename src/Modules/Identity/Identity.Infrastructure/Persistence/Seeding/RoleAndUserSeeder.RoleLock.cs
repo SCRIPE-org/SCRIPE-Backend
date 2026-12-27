@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Infrastructure.Persistence.Seeding;
 
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
     private static async Task SetRolePermissionLockAsync(
         IdentityDbContext context,

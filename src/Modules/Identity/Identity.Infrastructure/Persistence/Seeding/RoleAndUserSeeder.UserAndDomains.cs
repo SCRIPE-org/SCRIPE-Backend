@@ -8,87 +8,87 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Default super-administrator provisioning and system tenant domain synchronization.
+/// Default super-useristrator provisioning and system tenant domain synchronization.
 /// </summary>
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
-    private static async Task EnsureSuperAdminUserAsync(
+    private static async Task EnsureSuperUserAsync(
         IdentityDbContext context,
         IPasswordHasher passwordHasher,
-        Guid superAdminRoleId,
+        Guid superUserRoleId,
         ILogger logger,
         CancellationToken ct,
         Microsoft.Extensions.Configuration.IConfiguration? configuration = null,
         IHostEnvironment? hostEnvironment = null
     )
     {
-        var existingAdmin = await context
+        var existingUser = await context
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
                     && (
-                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
-                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
-                        || (a.IsSuperAdmin && a.IsProtected)
+                        a.Username == InternalTenantConstants.PlatformSuperUsername
+                        || a.Email == InternalTenantConstants.PlatformSuperUserEmail
+                        || (a.IsSuperUser && a.IsProtected)
                     ),
                 ct
             );
 
-        Guid adminId;
+        Guid userId;
 
-        if (existingAdmin == null)
+        if (existingUser == null)
         {
-            logger.LogWarning("Super admin user 'superadmin' missing — recreating...");
+            logger.LogWarning("Super user 'superadmin' missing — recreating...");
 
             var (initialPassword, mustChangePassword) =
                 BootstrapCredentialPolicy.ResolveBootstrapPassword(
                     configuration,
                     hostEnvironment,
-                    "SCRIPE_SUPERADMIN_INITIAL_PASSWORD",
-                    "SeedDatabase:SuperAdminInitialPassword",
-                    "SuperAdmin"
+                    "SCRIPE_SUPERUSER_INITIAL_PASSWORD",
+                    "SeedDatabase:SuperUserInitialPassword",
+                    "SuperUser"
                 );
 
-            var newAdmin = new global::Identity.Domain.Entities.User
+            var newUser = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
-                Username = InternalTenantConstants.PlatformSuperAdminUsername,
+                Username = InternalTenantConstants.PlatformSuperUsername,
                 PasswordHash = passwordHasher.Hash(initialPassword),
                 MustChangePassword = mustChangePassword,
                 FirstName = "Super",
-                LastName = "Admin",
+                LastName = "User",
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
                 TenantId = null,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = true,
-                Email = InternalTenantConstants.PlatformSuperAdminEmail,
+                Email = InternalTenantConstants.PlatformSuperUserEmail,
                 PhoneNumber = "+201555186702",
                 IsAccountActivated = true,
             };
-            await context.Users.AddAsync(newAdmin, ct);
+            await context.Users.AddAsync(newUser, ct);
             await context.SaveChangesAsync(ct);
             context.ChangeTracker.Clear();
 
-            adminId = newAdmin.Id;
-            logger.LogInformation("Super admin user recreated (Id={Id})", adminId);
+            userId = newUser.Id;
+            logger.LogInformation("Super user recreated (Id={Id})", userId);
         }
         else
         {
-            adminId = existingAdmin.Id;
+            userId = existingUser.Id;
         }
 
-        // Ensure admin has the SYSTEM_SUPER_ADMIN role
+        // Ensure user has the SYSTEM_SUPER_USER role
         var hasRole = await context
             .Set<UserRole>()
             .AsNoTracking()
-            .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == superAdminRoleId, ct);
+            .AnyAsync(ar => ar.UserId == userId && ar.RoleId == superUserRoleId, ct);
 
         if (!hasRole)
         {
-            logger.LogWarning("Super admin missing SYSTEM_SUPER_ADMIN role assignment — fixing...");
+            logger.LogWarning("Super user missing SYSTEM_SUPER_USER role assignment — fixing...");
 
             await context
                 .Set<UserRole>()
@@ -96,8 +96,8 @@ public static partial class RoleAndAdminSeeder
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        UserId = adminId,
-                        RoleId = superAdminRoleId,
+                        UserId = userId,
+                        RoleId = superUserRoleId,
                         InheritToChildren = true,
                         IsActive = true,
                         CreatedAt = DateTime.UtcNow,
@@ -107,7 +107,7 @@ public static partial class RoleAndAdminSeeder
             await context.SaveChangesAsync(ct);
             context.ChangeTracker.Clear();
 
-            logger.LogInformation("Role assignment fixed for super admin");
+            logger.LogInformation("Role assignment fixed for super user");
         }
     }
 

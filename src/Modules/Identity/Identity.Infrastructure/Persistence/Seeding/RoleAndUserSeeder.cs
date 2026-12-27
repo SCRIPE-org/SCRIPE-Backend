@@ -7,30 +7,30 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Smart role and admin seeder — self-healing on every startup.
-/// • Ensures SYSTEM_SUPER_ADMIN role exists (re-creates if deleted)
+/// Smart role and user seeder — self-healing on every startup.
+/// • Ensures SYSTEM_SUPER_USER role exists (re-creates if deleted)
 /// • Ensures SYSTEM_DEFAULT role exists (re-creates if deleted)
 /// • Ensures 'superadmin' user exists (re-creates if deleted)
-/// • Ensures super admin role has ALL permissions assigned
+/// • Ensures super user role has ALL permissions assigned
 ///
 /// Uses ChangeTracker.Clear() between phases to avoid Oracle EF Core concurrency
 /// issues with ValueGeneratedOnAdd GUIDs.
 /// </summary>
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
     /// <summary>
-    /// Synchronizes default system roles, tenant super-admin permissions, default admin user,
+    /// Synchronizes default system roles, tenant super-user permissions, default operational user,
     /// and tenant domain registrations.
     /// </summary>
     /// <param name="context">The Identity database context.</param>
-    /// <param name="passwordHasher">The password hasher used when provisioning the default admin.</param>
+    /// <param name="passwordHasher">The password hasher used when provisioning the default user.</param>
     /// <param name="allPermissions">All synchronized permissions across modules.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
-    /// <param name="permissionProviders">Optional module permission providers for tenant super-admin filtering.</param>
-    /// <param name="configuration">Optional configuration for initial admin credentials.</param>
+    /// <param name="permissionProviders">Optional module permission providers for tenant super-user filtering.</param>
+    /// <param name="configuration">Optional configuration for initial user credentials.</param>
     /// <param name="hostEnvironment">Optional host environment metadata.</param>
-    /// <returns>A task representing the asynchronous role and admin synchronization operation.</returns>
+    /// <returns>A task representing the asynchronous role and user synchronization operation.</returns>
     public static async Task SyncAsync(
         IdentityDbContext context,
         IPasswordHasher passwordHasher,
@@ -44,19 +44,19 @@ public static partial class RoleAndAdminSeeder
     )
     {
         // ═══════════════════════════════════════════════════
-        //  1. Ensure SYSTEM_SUPER_ADMIN role
+        //  1. Ensure SYSTEM_SUPER_USER role
         // ═══════════════════════════════════════════════════
-        var superAdminRoleId = await EnsureSuperAdminRoleAsync(context, logger, ct);
+        var superUserRoleId = await EnsureSuperUserRoleAsync(context, logger, ct);
 
         // ═══════════════════════════════════════════════════
-        //  2. Sync permissions on SYSTEM_SUPER_ADMIN role
+        //  2. Sync permissions on SYSTEM_SUPER_USER role
         // ═══════════════════════════════════════════════════
-        await SyncRolePermissionsAsync(context, superAdminRoleId, allPermissions, logger, ct);
+        await SyncRolePermissionsAsync(context, superUserRoleId, allPermissions, logger, ct);
 
         // ═══════════════════════════════════════════════════
-        //  2b. Sync tenant permissions & tenant super admin roles
+        //  2b. Sync tenant permissions & tenant super user roles
         // ═══════════════════════════════════════════════════
-        await SyncTenantSuperAdminRolesAsync(context, allPermissions, logger, ct);
+        await SyncTenantSuperUserRolesAsync(context, allPermissions, logger, ct);
 
         // ═══════════════════════════════════════════════════
         //  2c. Ensure auto subdomains for all tenants (self-healing)
@@ -85,20 +85,20 @@ public static partial class RoleAndAdminSeeder
         // ═══════════════════════════════════════════════════
         //  4. Ensure 'superadmin' user + role assignment
         // ═══════════════════════════════════════════════════
-        await EnsureSuperAdminUserAsync(
+        await EnsureSuperUserAsync(
             context,
             passwordHasher,
-            superAdminRoleId,
+            superUserRoleId,
             logger,
             ct,
             configuration,
             hostEnvironment
         );
 
-        logger.LogDebug("Role and admin sync complete");
+        logger.LogDebug("Role and user sync complete");
     }
 
-    private static async Task<Guid> EnsureSuperAdminRoleAsync(
+    private static async Task<Guid> EnsureSuperUserRoleAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct
@@ -106,19 +106,19 @@ public static partial class RoleAndAdminSeeder
     {
         var role = await context
             .Roles.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
+            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_USER", ct);
 
         if (role != null)
             return role.Id;
 
-        logger.LogWarning("SYSTEM_SUPER_ADMIN role missing — recreating...");
+        logger.LogWarning("SYSTEM_SUPER_USER role missing — recreating...");
 
         var newRole = new Role
         {
             Id = Guid.NewGuid(),
-            NameEn = "System Super Admin",
+            NameEn = "System Super User",
             NameAr = "مدير النظام الأعلى",
-            Code = "SYSTEM_SUPER_ADMIN",
+            Code = "SYSTEM_SUPER_USER",
             DescriptionEn = "Full system access - highest privilege",
             DescriptionAr = "وصول كامل للنظام - الصلاحية الأعلى",
             IsSystem = true,
@@ -133,7 +133,7 @@ public static partial class RoleAndAdminSeeder
         await context.SaveChangesAsync(ct);
         context.ChangeTracker.Clear();
 
-        logger.LogInformation("SYSTEM_SUPER_ADMIN role recreated (Id={Id})", newRole.Id);
+        logger.LogInformation("SYSTEM_SUPER_USER role recreated (Id={Id})", newRole.Id);
         return newRole.Id;
     }
 

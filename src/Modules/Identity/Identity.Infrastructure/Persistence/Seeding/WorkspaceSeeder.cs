@@ -12,12 +12,12 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// Strategy: upsert by Key (stable natural key).
 /// • New workspaces → inserted (IsSystem = true)
 /// • Existing workspaces → NameEn/NameAr/Icon/SortOrder/Color updated from provider
-///   but ONLY if IsSystem = true (admin-customized workspaces are preserved)
+///   but ONLY if IsSystem = true (user-customized workspaces are preserved)
 /// • Custom workspaces (IsSystem = false) → never modified by this seeder
 ///
 /// SortOrder: if providers declare the same SortOrder, they are ordered
 /// deterministically by primary owner and module name. Duplicate Keys are de-duplicated
-/// deterministically by primary workspace owner (Identity for "admin", Hrms for "hrms",
+/// deterministically by primary workspace owner (Identity for "user", Hrms for "hrms",
 /// Venue for "venue") regardless of DI registration order; all providers contribute
 /// menu items to the same workspace.
 /// </summary>
@@ -27,7 +27,7 @@ public static partial class WorkspaceSeeder
         StringComparer.OrdinalIgnoreCase
     )
     {
-        ["admin"] = "Identity",
+        ["user"] = "Identity",
         ["hrms"] = "Hrms",
         ["venue"] = "Venue",
     };

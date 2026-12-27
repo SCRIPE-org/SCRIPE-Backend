@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// System super-admin and default role permission synchronization helpers.
+/// System super-user and default role permission synchronization helpers.
 /// </summary>
-public static partial class RoleAndAdminSeeder
+public static partial class RoleAndUserSeeder
 {
     private static async Task SyncRolePermissionsAsync(
         IdentityDbContext context,
@@ -125,7 +125,7 @@ public static partial class RoleAndAdminSeeder
             context.ChangeTracker.Clear();
 
             logger.LogInformation(
-                "Synced SYSTEM_SUPER_ADMIN permissions: {Added} added, {Restored} restored, {Pruned} pruned",
+                "Synced SYSTEM_SUPER_USER permissions: {Added} added, {Restored} restored, {Pruned} pruned",
                 newAssignments.Count,
                 restoredCount,
                 staleLinks.Count
@@ -262,7 +262,7 @@ public static partial class RoleAndAdminSeeder
                             PermissionId = permission.Id,
                             RestrictedFieldsJson = "[]",
                             ScopeOverride = "own_tenant",
-                            RecordScope = role.IsTenantSuperAdmin
+                            RecordScope = role.IsTenantSuperUser
                                 ? RecordScopeNames.TenantAll
                                 : null,
                             IsActive = true,
