@@ -40,5 +40,5 @@ public sealed record VerifyPasskeyAuthenticationCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when passkey authentication succeeds.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Passkeys:", "Auth:", "Admin:", "AuthorizedNavigation:"];
+        ["Passkeys:", "Auth:", "User:", "AuthorizedNavigation:"];
 }

@@ -97,7 +97,7 @@ public sealed class SetRoleMenuVisibilityCommandHandler
             }
             else if (
                 _currentUser != null
-                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 && (!_currentUser.TenantId.HasValue || role.TenantId != _currentUser.TenantId)
             )
             {
@@ -111,7 +111,7 @@ public sealed class SetRoleMenuVisibilityCommandHandler
                 role.IsSystem
                 && (
                     _currentUser == null
-                    || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                    || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 )
             )
             {

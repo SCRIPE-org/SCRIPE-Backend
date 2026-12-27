@@ -34,5 +34,5 @@ public sealed record CompletePasskeyRegistrationCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when a passkey is registered.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
+        ["Passkeys:", "Auth:", "User:", "AccountDossier:"];
 }

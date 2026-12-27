@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Passkey;
 /// <summary>
 /// Begin passkey registration — generates a challenge and returns
 /// PublicKeyCredentialCreationOptions for navigator.credentials.create().
-/// Requires authenticated admin (existing JWT).
+/// Requires authenticated user (existing JWT).
 /// </summary>
 public sealed record BeginPasskeyRegistrationCommand(
     string? DeviceName = null,
