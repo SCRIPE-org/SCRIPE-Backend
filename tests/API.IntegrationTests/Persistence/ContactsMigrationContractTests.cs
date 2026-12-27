@@ -250,6 +250,7 @@ public sealed class ContactsMigrationContractTests
         var end = sql.IndexOf("THROW 51202", StringComparison.Ordinal);
         (start >= 0 && end > start).Should().BeTrue("expected the schema binding guard");
         var guard = sql[start..end];
+        guard.Should().Contain("INNER JOIN sys.objects AS tgt ON d.referenced_id = tgt.object_id");
         guard.Should().Contain($"SCHEMA_ID(N'{schema}')");
         guard.Should().Contain("AND NOT EXISTS");
         guard.Should().Contain("FROM sys.check_constraints AS ck");
