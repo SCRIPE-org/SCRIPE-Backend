@@ -81,7 +81,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
     }
 
     [Fact]
-    public void AdminSecurityService_TenantlessNonProtectedAdmin_CannotSynthesizePlatformAll_AndProjectsScopeGrants()
+    public void UserSecurityService_TenantlessNonProtectedUser_CannotSynthesizePlatformAll_AndProjectsScopeGrants()
     {
         var branchId = Guid.NewGuid();
         var delegationId = Guid.NewGuid();
@@ -129,12 +129,12 @@ public sealed class BoundGrantAndSeedingHardeningTests
             ],
         };
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = null,
             IsProtected = false,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             UserRoles =
             [
                 new UserRole
@@ -149,7 +149,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
         };
 
         var sut = new UserSecurityService();
-        var tokenData = sut.ExtractTokenData(admin);
+        var tokenData = sut.ExtractTokenData(user);
         tokenData.BoundGrants.Should().BeEmpty();
 
         // Now attach TenantA, a Branch role + OperationalScopeGrant, and a ScopeGrant with DelegationId
@@ -173,8 +173,8 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 },
             ],
         };
-        admin.TenantId = TenantA;
-        admin.Tenant = tenant;
+        user.TenantId = TenantA;
+        user.Tenant = tenant;
         tenant.TenantPermissions =
         [
             new TenantPermission
@@ -194,7 +194,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 IsActive = true,
             },
         ];
-        admin.UserRoles =
+        user.UserRoles =
         [
             new UserRole
             {
@@ -205,23 +205,23 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 IsActive = true,
             },
         ];
-        admin.ActiveOperationalScopeGrants =
+        user.ActiveOperationalScopeGrants =
         [
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                UserId = admin.Id,
+                UserId = user.Id,
                 TenantId = TenantA,
                 TargetKind = OperationalScopeTargetKind.Branch,
                 TargetId = branchId,
             },
         ];
-        admin.ActiveScopeGrants =
+        user.ActiveScopeGrants =
         [
             new ScopeGrant
             {
                 Id = Guid.NewGuid(),
-                UserId = admin.Id,
+                UserId = user.Id,
                 TenantId = TenantA,
                 PermissionId = perm.Id,
                 Permission = perm,
@@ -231,7 +231,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
             },
         ];
 
-        var hydratedToken = sut.ExtractTokenData(admin);
+        var hydratedToken = sut.ExtractTokenData(user);
         hydratedToken
             .BoundGrants.Should()
             .Contain(g =>
@@ -251,7 +251,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
     }
 
     [Fact]
-    public async Task RolePermissionValidator_SubAdminMissingOrNullRecordScope_FailsClosedAgainstEscalation()
+    public async Task RolePermissionValidator_SubUserMissingOrNullRecordScope_FailsClosedAgainstEscalation()
     {
         var roleId = Guid.NewGuid();
         var permId = Guid.NewGuid();
@@ -273,8 +273,8 @@ public sealed class BoundGrantAndSeedingHardeningTests
         };
 
         var caller = Substitute.For<ICurrentUser>();
-        caller.IsSystemProtectedAdmin.Returns(false);
-        caller.IsSuperAdmin.Returns(false);
+        caller.IsSystemProtectedUser.Returns(false);
+        caller.IsSuperUser.Returns(false);
         caller.TenantId.Returns(TenantA);
         caller.EffectiveTenantId.Returns(TenantA);
         caller.Permissions.Returns(["crm.leads.read"]);
@@ -297,7 +297,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var roleAudit = Substitute.For<IRoleAuditService>();
         var guardian = Substitute.For<ITenantGuardianService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var cache = Substitute.For<ICacheService>();
         var reqFields = Substitute.For<ICustomFieldRequiredFieldsQuery>();
         var secAudit = Substitute.For<IAuditService>();
@@ -404,17 +404,17 @@ public sealed class BoundGrantAndSeedingHardeningTests
                 },
             ],
         };
-        var callerAdminId = Guid.NewGuid();
-        var callerAdmin = new global::Identity.Domain.Entities.User
+        var callerUserId = Guid.NewGuid();
+        var callerUser = new global::Identity.Domain.Entities.User
         {
-            Id = callerAdminId,
+            Id = callerUserId,
             TenantId = TenantA,
             UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = callerAdminId,
+                    UserId = callerUserId,
                     RoleId = callerRole.Id,
                     Role = callerRole,
                     TenantId = TenantA,
@@ -424,11 +424,11 @@ public sealed class BoundGrantAndSeedingHardeningTests
         };
 
         var caller = Substitute.For<ICurrentUser>();
-        caller.Id.Returns(callerAdminId);
+        caller.Id.Returns(callerUserId);
         caller.TenantId.Returns(TenantA);
         caller.EffectiveTenantId.Returns(TenantA);
-        caller.IsSystemProtectedAdmin.Returns(false);
-        caller.IsSuperAdmin.Returns(false);
+        caller.IsSystemProtectedUser.Returns(false);
+        caller.IsSuperUser.Returns(false);
         caller.PermissionRecordScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -437,17 +437,17 @@ public sealed class BoundGrantAndSeedingHardeningTests
         );
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
-            .Returns(callerAdmin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
+            .Returns(callerUser);
         roleRepo
             .GetWithPermissionsAsync(lowerPriorityWiderRole.Id, Arg.Any<CancellationToken>())
             .Returns(lowerPriorityWiderRole);
 
         var res = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             roleRepo,
-            adminRepo,
+            userRepo,
             caller,
             [lowerPriorityWiderRole],
             CreateLocalizer(),
@@ -462,7 +462,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
     public void PermissionChecker_PatAndMembership_DoNotBypassSystemProtected_AndAreCaseInsensitive()
     {
         var patUser = Substitute.For<ICurrentUser>();
-        patUser.IsSystemProtectedAdmin.Returns(true);
+        patUser.IsSystemProtectedUser.Returns(true);
         patUser.IsPersonalAccessToken.Returns(true);
         patUser.Permissions.Returns(["CRM.Leads.Read"]);
 
@@ -471,7 +471,7 @@ public sealed class BoundGrantAndSeedingHardeningTests
         sutPat.HasPermission("crm.leads.delete").Should().BeFalse();
 
         var hostProtected = Substitute.For<ICurrentUser>();
-        hostProtected.IsSystemProtectedAdmin.Returns(true);
+        hostProtected.IsSystemProtectedUser.Returns(true);
         hostProtected.IsPersonalAccessToken.Returns(false);
         hostProtected.IsMembershipContext.Returns(false);
         hostProtected.Permissions.Returns(Array.Empty<string>());

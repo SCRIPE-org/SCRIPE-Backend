@@ -18,12 +18,12 @@ namespace Identity.Application.Tests.Seeding;
 /// <summary>
 /// Regression suite for <see cref="IdentityDevDataSeeder"/> tenant permission pool and role
 /// permission syncing under PostgreSQL/SQLite Guardian triggers (<c>TR_GUARDIAN_ROLEPERM_INSERT</c>):
-/// excludes <c>PlatformOnly</c> permissions and temporarily unlocks locked Tenant Super Admin roles.
+/// excludes <c>PlatformOnly</c> permissions and temporarily unlocks locked Tenant Super User roles.
 /// </summary>
 public sealed class IdentityDevDataSeederTenantRoleLockTests
 {
     [Fact]
-    public async Task SeedDevAsync_UnderGuardianTriggers_ExcludesPlatformOnlyAndSafelyUpdatesLockedSuperAdminRoleIdempotently()
+    public async Task SeedDevAsync_UnderGuardianTriggers_ExcludesPlatformOnlyAndSafelyUpdatesLockedSuperUserRoleIdempotently()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
@@ -32,7 +32,7 @@ public sealed class IdentityDevDataSeederTenantRoleLockTests
             .UseSqlite(conn)
             .Options;
         var sysUser = Substitute.For<ICurrentUser>();
-        sysUser.IsSystemProtectedAdmin.Returns(true);
+        sysUser.IsSystemProtectedUser.Returns(true);
         sysUser.TenantId.Returns((Guid?)null);
 
         var platformOnlyNonSystemPerm = new Permission
@@ -100,9 +100,9 @@ public sealed class IdentityDevDataSeederTenantRoleLockTests
                     Id = lockedAhlySuperRoleId,
                     TenantId = DevSeedConstants.AhlyTenantId,
                     Code = "T_AHLY_SA",
-                    NameEn = "Super Admin - AHLY",
+                    NameEn = "Super User - AHLY",
                     NameAr = "المدير الأعلى - AHLY",
-                    IsTenantSuperAdmin = true,
+                    IsTenantSuperUser = true,
                     IsPermissionLocked = true,
                     IsActive = true,
                     IsDeletable = false,
@@ -206,9 +206,9 @@ public sealed class IdentityDevDataSeederTenantRoleLockTests
                     Id = lockedApexRoleId,
                     TenantId = DevSeedConstants.ApexTenantId,
                     Code = "T_APEX_SA",
-                    NameEn = "Super Admin - APEX",
+                    NameEn = "Super User - APEX",
                     NameAr = "المدير الأعلى - APEX",
-                    IsTenantSuperAdmin = true,
+                    IsTenantSuperUser = true,
                     IsPermissionLocked = true,
                     IsActive = true,
                     IsDeletable = false,

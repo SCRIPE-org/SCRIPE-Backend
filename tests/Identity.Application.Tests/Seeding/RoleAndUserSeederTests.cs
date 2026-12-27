@@ -15,7 +15,7 @@ using Xunit;
 namespace Identity.Application.Tests.Seeding;
 
 [Collection("SeedingEnvironment")]
-public sealed class RoleAndAdminSeederTests
+public sealed class RoleAndUserSeederTests
 {
     private sealed class SimpleTestPasswordHasher : IPasswordHasher
     {
@@ -41,14 +41,14 @@ public sealed class RoleAndAdminSeederTests
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             // Act
             var act = async () =>
-                await RoleAndAdminSeeder.SyncAsync(
+                await RoleAndUserSeeder.SyncAsync(
                     context,
                     hasher,
                     allPermissions: new List<Permission>(),
@@ -62,17 +62,17 @@ public sealed class RoleAndAdminSeederTests
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(act);
             ex.Message.Should()
                 .Contain(
-                    "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment."
+                    "Initial SuperUser credentials must be configured via environment variable 'SCRIPE_SUPERUSER_INITIAL_PASSWORD' or 'SeedDatabase:SuperUserInitialPassword' when seeding a fresh production environment."
                 );
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
     [Fact]
-    public async Task ProductionBootstrap_WhenPasswordInEnvironmentVariable_SeedsSuperAdminSafely()
+    public async Task ProductionBootstrap_WhenPasswordInEnvironmentVariable_SeedsSuperUserSafely()
     {
         // Arrange
         var dbName = Guid.NewGuid().ToString("N");
@@ -88,16 +88,16 @@ public sealed class RoleAndAdminSeederTests
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
             Environment.SetEnvironmentVariable(
-                "SCRIPE_SUPERADMIN_INITIAL_PASSWORD",
+                "SCRIPE_SUPERUSER_INITIAL_PASSWORD",
                 "ProdSecureSuperKey!99"
             );
 
             // Act
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -108,23 +108,23 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert
-            var superAdmin = await context
+            var superUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
-            superAdmin.Should().NotBeNull();
-            superAdmin!.PasswordHash.Should().Be("HASHED::ProdSecureSuperKey!99");
-            superAdmin.IsSuperAdmin.Should().BeTrue();
-            superAdmin.IsProtected.Should().BeTrue();
+            superUser.Should().NotBeNull();
+            superUser!.PasswordHash.Should().Be("HASHED::ProdSecureSuperKey!99");
+            superUser.IsSuperUser.Should().BeTrue();
+            superUser.IsProtected.Should().BeTrue();
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
     [Fact]
-    public async Task ProductionBootstrap_WhenPasswordInConfiguration_SeedsSuperAdminSafely()
+    public async Task ProductionBootstrap_WhenPasswordInConfiguration_SeedsSuperUserSafely()
     {
         // Arrange
         var dbName = Guid.NewGuid().ToString("N");
@@ -139,18 +139,18 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "ConfiguredVaultSecret!2026",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "ConfiguredVaultSecret!2026",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             // Act
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -161,16 +161,16 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert
-            var superAdmin = await context
+            var superUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
-            superAdmin.Should().NotBeNull();
-            superAdmin!.PasswordHash.Should().Be("HASHED::ConfiguredVaultSecret!2026");
+            superUser.Should().NotBeNull();
+            superUser!.PasswordHash.Should().Be("HASHED::ConfiguredVaultSecret!2026");
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -191,15 +191,15 @@ public sealed class RoleAndAdminSeederTests
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         var priorAspEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
 
             // Act
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -210,22 +210,22 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert
-            var superAdmin = await context
+            var superUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
-            superAdmin.Should().NotBeNull();
-            superAdmin!.PasswordHash.Should().Be("HASHED::P@ssw0rd");
+            superUser.Should().NotBeNull();
+            superUser!.PasswordHash.Should().Be("HASHED::P@ssw0rd");
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", priorAspEnv);
         }
     }
 
     [Fact]
-    public async Task SubsequentSeeding_WhenSuperAdminAlreadyExists_DoesNotOverwriteExistingPassword()
+    public async Task SubsequentSeeding_WhenSuperUserAlreadyExists_DoesNotOverwriteExistingPassword()
     {
         // Arrange
         var dbName = Guid.NewGuid().ToString("N");
@@ -240,18 +240,18 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "InitialSecret1!",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "InitialSecret1!",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
-            // First seed creates the admin
-            await RoleAndAdminSeeder.SyncAsync(
+            // First seed creates the user
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -261,11 +261,11 @@ public sealed class RoleAndAdminSeederTests
                 configuration: initialConfig
             );
 
-            var firstPassAdmin = await context
+            var firstPassUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
-            firstPassAdmin.Should().NotBeNull();
-            firstPassAdmin!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
+            firstPassUser.Should().NotBeNull();
+            firstPassUser!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
 
             // Second seed with DIFFERENT password configuration
             var secondConfig = new ConfigurationBuilder()
@@ -273,12 +273,12 @@ public sealed class RoleAndAdminSeederTests
                     new Dictionary<string, string?>
                     {
                         ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                        ["SeedDatabase:SuperAdminInitialPassword"] = "DifferentSecret2!",
+                        ["SeedDatabase:SuperUserInitialPassword"] = "DifferentSecret2!",
                     }
                 )
                 .Build();
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -289,20 +289,20 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert password was NOT overwritten
-            var secondPassAdmin = await context
+            var secondPassUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
-            secondPassAdmin.Should().NotBeNull();
-            secondPassAdmin!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
+            secondPassUser.Should().NotBeNull();
+            secondPassUser!.PasswordHash.Should().Be("HASHED::InitialSecret1!");
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
     [Fact]
-    public async Task ProductionBootstrap_WhenPasswordConfiguredViaScripeEnvKeyInConfiguration_SeedsSuperAdminSafely()
+    public async Task ProductionBootstrap_WhenPasswordConfiguredViaScripeEnvKeyInConfiguration_SeedsSuperUserSafely()
     {
         // Arrange
         var dbName = Guid.NewGuid().ToString("N");
@@ -317,18 +317,18 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SCRIPE_SUPERADMIN_INITIAL_PASSWORD"] = "KeyVaultViaEnvKey!777",
+                    ["SCRIPE_SUPERUSER_INITIAL_PASSWORD"] = "KeyVaultViaEnvKey!777",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             // Act
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -339,16 +339,16 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert
-            var superAdmin = await context
+            var superUser = await context
                 .Users.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.Username == "superadmin");
 
-            superAdmin.Should().NotBeNull();
-            superAdmin!.PasswordHash.Should().Be("HASHED::KeyVaultViaEnvKey!777");
+            superUser.Should().NotBeNull();
+            superUser!.PasswordHash.Should().Be("HASHED::KeyVaultViaEnvKey!777");
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -368,19 +368,19 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "    ",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "    ",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             // Act
             var act = async () =>
-                await RoleAndAdminSeeder.SyncAsync(
+                await RoleAndUserSeeder.SyncAsync(
                     context,
                     hasher,
                     allPermissions: new List<Permission>(),
@@ -394,12 +394,12 @@ public sealed class RoleAndAdminSeederTests
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(act);
             ex.Message.Should()
                 .Contain(
-                    "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment."
+                    "Initial SuperUser credentials must be configured via environment variable 'SCRIPE_SUPERUSER_INITIAL_PASSWORD' or 'SeedDatabase:SuperUserInitialPassword' when seeding a fresh production environment."
                 );
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -417,18 +417,18 @@ public sealed class RoleAndAdminSeederTests
         var hostEnv = Substitute.For<Microsoft.Extensions.Hosting.IHostEnvironment>();
         hostEnv.EnvironmentName.Returns("Production");
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         var priorAspEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
         var priorDotnetEnv = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", null);
             Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", null);
 
             // Act
             var act = async () =>
-                await RoleAndAdminSeeder.SyncAsync(
+                await RoleAndUserSeeder.SyncAsync(
                     context,
                     hasher,
                     allPermissions: new List<Permission>(),
@@ -443,19 +443,19 @@ public sealed class RoleAndAdminSeederTests
             var ex = await Assert.ThrowsAsync<InvalidOperationException>(act);
             ex.Message.Should()
                 .Contain(
-                    "Initial SuperAdmin credentials must be configured via environment variable 'SCRIPE_SUPERADMIN_INITIAL_PASSWORD' or 'SeedDatabase:SuperAdminInitialPassword' when seeding a fresh production environment."
+                    "Initial SuperUser credentials must be configured via environment variable 'SCRIPE_SUPERUSER_INITIAL_PASSWORD' or 'SeedDatabase:SuperUserInitialPassword' when seeding a fresh production environment."
                 );
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
             Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", priorAspEnv);
             Environment.SetEnvironmentVariable("DOTNET_ENVIRONMENT", priorDotnetEnv);
         }
     }
 
     [Fact]
-    public async Task SubsequentSeeding_WhenSuperAdminHasCustomEmailAndUsername_DoesNotCollideOrOverwrite()
+    public async Task SubsequentSeeding_WhenSuperUserHasCustomEmailAndUsername_DoesNotCollideOrOverwrite()
     {
         // Arrange
         var dbName = Guid.NewGuid().ToString("N");
@@ -466,23 +466,23 @@ public sealed class RoleAndAdminSeederTests
         var hasher = new SimpleTestPasswordHasher();
 
         // Pre-create protected superadmin with customized username and email
-        var customSuperAdminId = Guid.NewGuid();
-        var existingCustomAdmin = new global::Identity.Domain.Entities.User
+        var customSuperUserId = Guid.NewGuid();
+        var existingCustomUser = new global::Identity.Domain.Entities.User
         {
-            Id = customSuperAdminId,
-            Username = "corp-admin-custom",
+            Id = customSuperUserId,
+            Username = "corp-user-custom",
             Email = "corp-security@enterprise.com",
             PasswordHash = hasher.Hash("ExistingImmutablePassword!1"),
             FirstName = "Corporate",
-            LastName = "Admin",
+            LastName = "User",
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             TenantId = null,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsProtected = true,
             IsAccountActivated = true,
         };
-        await context.Users.AddAsync(existingCustomAdmin);
+        await context.Users.AddAsync(existingCustomUser);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -491,18 +491,18 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "AttemptedOverwritePassword!99",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "AttemptedOverwritePassword!99",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             // Act
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -513,14 +513,14 @@ public sealed class RoleAndAdminSeederTests
             );
 
             // Assert
-            var loadedAdmin = await context
+            var loadedUser = await context
                 .Users.AsNoTracking()
-                .FirstOrDefaultAsync(a => a.Id == customSuperAdminId);
+                .FirstOrDefaultAsync(a => a.Id == customSuperUserId);
 
-            loadedAdmin.Should().NotBeNull();
-            loadedAdmin!.Username.Should().Be("corp-admin-custom");
-            loadedAdmin.Email.Should().Be("corp-security@enterprise.com");
-            loadedAdmin.PasswordHash.Should().Be("HASHED::ExistingImmutablePassword!1");
+            loadedUser.Should().NotBeNull();
+            loadedUser!.Username.Should().Be("corp-user-custom");
+            loadedUser.Email.Should().Be("corp-security@enterprise.com");
+            loadedUser.PasswordHash.Should().Be("HASHED::ExistingImmutablePassword!1");
 
             // Ensure no duplicate 'superadmin' was created
             var count = await context.Users.CountAsync();
@@ -528,7 +528,7 @@ public sealed class RoleAndAdminSeederTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -548,17 +548,17 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = environmentName,
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "ProdSecureSuperKey!99",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "ProdSecureSuperKey!99",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -568,17 +568,17 @@ public sealed class RoleAndAdminSeederTests
                 configuration: config
             );
 
-            var superAdmin = await context
+            var superUser = await context
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
 
-            superAdmin.TenantId.Should().BeNull();
-            superAdmin.MustChangePassword.Should().BeTrue();
+            superUser.TenantId.Should().BeNull();
+            superUser.MustChangePassword.Should().BeTrue();
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -602,18 +602,18 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = weakPassword,
+                    ["SeedDatabase:SuperUserInitialPassword"] = weakPassword,
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             Func<Task> act = () =>
-                RoleAndAdminSeeder.SyncAsync(
+                RoleAndUserSeeder.SyncAsync(
                     context,
                     hasher,
                     allPermissions: new List<Permission>(),
@@ -627,7 +627,7 @@ public sealed class RoleAndAdminSeederTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -636,10 +636,10 @@ public sealed class RoleAndAdminSeederTests
     {
         var dbName = Guid.NewGuid().ToString("N");
         var hasher = new SimpleTestPasswordHasher();
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
             await using (var firstContext = IdentityTestDbContextFactory.Create(null, dbName))
             {
@@ -648,12 +648,12 @@ public sealed class RoleAndAdminSeederTests
                         new Dictionary<string, string?>
                         {
                             ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                            ["SeedDatabase:SuperAdminInitialPassword"] = "InitialSuperSecret!2026",
+                            ["SeedDatabase:SuperUserInitialPassword"] = "InitialSuperSecret!2026",
                         }
                     )
                     .Build();
 
-                await RoleAndAdminSeeder.SyncAsync(
+                await RoleAndUserSeeder.SyncAsync(
                     firstContext,
                     hasher,
                     allPermissions: new List<Permission>(),
@@ -679,7 +679,7 @@ public sealed class RoleAndAdminSeederTests
                 )
                 .Build();
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 restartContext,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -698,12 +698,12 @@ public sealed class RoleAndAdminSeederTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
     [Fact]
-    public async Task ProductionBootstrap_WhenTenantScopedAdminUsesPlatformEmail_DoesNotCollideAndCreatesPlatformSuperAdmin()
+    public async Task ProductionBootstrap_WhenTenantScopedUserUsesPlatformEmail_DoesNotCollideAndCreatesPlatformSuperUser()
     {
         var dbName = Guid.NewGuid().ToString("N");
         await using var context = IdentityTestDbContextFactory.Create(null, dbName);
@@ -721,20 +721,20 @@ public sealed class RoleAndAdminSeederTests
                 CreatedAt = DateTime.UtcNow,
             }
         );
-        var tenantScopedAdmin = new global::Identity.Domain.Entities.User
+        var tenantScopedUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = "tenant-copy-admin",
-            Email = InternalTenantConstants.PlatformSuperAdminEmail,
+            Username = "tenant-copy-user",
+            Email = InternalTenantConstants.PlatformSuperUserEmail,
             PasswordHash = hasher.Hash("TenantExisting!2026"),
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsProtected = false,
             IsActive = true,
             IsAccountActivated = true,
             CreatedAt = DateTime.UtcNow,
         };
-        await context.Users.AddAsync(tenantScopedAdmin);
+        await context.Users.AddAsync(tenantScopedUser);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -743,17 +743,17 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Production",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "PlatformSuper!2026",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "PlatformSuper!2026",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -763,29 +763,29 @@ public sealed class RoleAndAdminSeederTests
                 configuration: config
             );
 
-            var platformSuperAdmin = await context
+            var platformSuperUser = await context
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(a => a.TenantId == null && a.Username == "superadmin");
-            platformSuperAdmin.Should().NotBeNull();
-            platformSuperAdmin!.Email.Should().Be(InternalTenantConstants.PlatformSuperAdminEmail);
-            platformSuperAdmin.MustChangePassword.Should().BeTrue();
+            platformSuperUser.Should().NotBeNull();
+            platformSuperUser!.Email.Should().Be(InternalTenantConstants.PlatformSuperUserEmail);
+            platformSuperUser.MustChangePassword.Should().BeTrue();
 
-            var reloadedTenantAdmin = await context
+            var reloadedTenantUser = await context
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
-                .FirstAsync(a => a.Id == tenantScopedAdmin.Id);
-            reloadedTenantAdmin.PasswordHash.Should().Be("HASHED::TenantExisting!2026");
+                .FirstAsync(a => a.Id == tenantScopedUser.Id);
+            reloadedTenantUser.PasswordHash.Should().Be("HASHED::TenantExisting!2026");
 
-            var tenantAdminPlatformRoles = await context
+            var tenantUserPlatformRoles = await context
                 .UserRoles.IgnoreQueryFilters()
-                .Where(ar => ar.UserId == tenantScopedAdmin.Id)
+                .Where(ar => ar.UserId == tenantScopedUser.Id)
                 .ToListAsync();
-            tenantAdminPlatformRoles.Should().BeEmpty();
+            tenantUserPlatformRoles.Should().BeEmpty();
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 
@@ -801,17 +801,17 @@ public sealed class RoleAndAdminSeederTests
                 new Dictionary<string, string?>
                 {
                     ["ASPNETCORE_ENVIRONMENT"] = "Development",
-                    ["SeedDatabase:SuperAdminInitialPassword"] = "DevLocalPassword!1",
+                    ["SeedDatabase:SuperUserInitialPassword"] = "DevLocalPassword!1",
                 }
             )
             .Build();
 
-        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD");
+        var priorEnv = Environment.GetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD");
         try
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", null);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", null);
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 context,
                 hasher,
                 allPermissions: new List<Permission>(),
@@ -821,16 +821,16 @@ public sealed class RoleAndAdminSeederTests
                 configuration: config
             );
 
-            var superAdmin = await context
+            var superUser = await context
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.Username == "superadmin");
-            superAdmin.PasswordHash.Should().Be("HASHED::DevLocalPassword!1");
-            superAdmin.MustChangePassword.Should().BeFalse();
+            superUser.PasswordHash.Should().Be("HASHED::DevLocalPassword!1");
+            superUser.MustChangePassword.Should().BeFalse();
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SCRIPE_SUPERADMIN_INITIAL_PASSWORD", priorEnv);
+            Environment.SetEnvironmentVariable("SCRIPE_SUPERUSER_INITIAL_PASSWORD", priorEnv);
         }
     }
 }
