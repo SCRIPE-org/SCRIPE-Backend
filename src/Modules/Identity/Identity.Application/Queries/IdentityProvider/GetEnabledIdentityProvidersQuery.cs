@@ -6,10 +6,10 @@ namespace Identity.Application.Queries.IdentityProvider;
 
 /// <summary>
 /// Query criteria record used to fetch records for get enabled identity providers query.
-/// Contains fields such as TenantId, IsAdminFlow, Mode.
+/// Contains fields such as TenantId, IsOperationalUserFlow, Mode.
 /// </summary>
 public sealed record GetEnabledIdentityProvidersQuery(
     Guid? TenantId,
-    bool IsAdminFlow,
+    bool IsOperationalUserFlow,
     string Mode = "inherit"
 ) : IQuery<Result<IReadOnlyList<EnabledIdentityProviderDto>>>, IPreAuthRlsRequest;
