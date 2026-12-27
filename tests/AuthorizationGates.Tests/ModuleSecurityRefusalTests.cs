@@ -41,7 +41,7 @@ public sealed class ModuleSecurityRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetSubscriptionDashboardQueryHandler),
-        "refuses tenantless callers lacking IsSystemProtectedAdmin and dashboard.view_system"
+        "refuses tenantless callers lacking IsSystemProtectedUser and dashboard.view_system"
     )]
     public async Task GetSubscriptionDashboard_ShouldRefuse_TenantlessNonPlatformCaller()
     {
@@ -100,7 +100,7 @@ public sealed class ModuleSecurityRefusalTests
     }
 
     [Fact]
-    public async Task GetSubscriptionDashboard_ShouldScopeDrilledInProtectedAdmin_ToContextTenant()
+    public async Task GetSubscriptionDashboard_ShouldScopeDrilledInProtectedUser_ToContextTenant()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
         repo.GetActiveByTenantIdsAsync(
@@ -111,7 +111,7 @@ public sealed class ModuleSecurityRefusalTests
 
         var dataScope = Substitute.For<IDataScopeService>();
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions(FakeCurrentUser.DrillDownPermission)
             .WithTenantContext(TenantB);
@@ -138,7 +138,7 @@ public sealed class ModuleSecurityRefusalTests
         typeof(CreateWebhookSubscriptionCommandHandler),
         "refuses tenantless non-protected callers from creating webhooks"
     )]
-    public async Task CreateWebhook_ShouldRefuse_TenantlessNonProtectedAdmin()
+    public async Task CreateWebhook_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
         var uow = Substitute.For<IUnitOfWork>();
@@ -170,7 +170,7 @@ public sealed class ModuleSecurityRefusalTests
     }
 
     [Fact]
-    public async Task GetWebhookSubscriptionById_ShouldReject_TenantlessNonProtectedAdminOnGlobalWebhook()
+    public async Task GetWebhookSubscriptionById_ShouldReject_TenantlessNonProtectedUserOnGlobalWebhook()
     {
         var globalId = Guid.NewGuid();
         var repo = Substitute.For<IWebhookRepository>();
@@ -213,7 +213,7 @@ public sealed class ModuleSecurityRefusalTests
         typeof(GetWebhookSubscriptionsQueryHandler),
         "refuses tenantless non-protected callers instead of passing scopeTenantId=null wildcard"
     )]
-    public async Task GetWebhookSubscriptions_ShouldRefuse_TenantlessNonProtectedAdmin()
+    public async Task GetWebhookSubscriptions_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId);
@@ -242,7 +242,7 @@ public sealed class ModuleSecurityRefusalTests
         typeof(GetWebhookHealthSummaryQueryHandler),
         "refuses tenantless non-protected callers instead of passing scopeTenantId=null wildcard"
     )]
-    public async Task GetWebhookHealthSummary_ShouldRefuse_TenantlessNonProtectedAdmin()
+    public async Task GetWebhookHealthSummary_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId);
@@ -264,7 +264,7 @@ public sealed class ModuleSecurityRefusalTests
         typeof(BulkToggleWebhooksCommandHandler),
         "refuses tenantless non-protected callers instead of toggling all tenants via scopeTenantId=null"
     )]
-    public async Task BulkToggleWebhooks_ShouldRefuse_TenantlessNonProtectedAdmin()
+    public async Task BulkToggleWebhooks_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
         var uow = Substitute.For<IUnitOfWork>();
@@ -288,9 +288,9 @@ public sealed class ModuleSecurityRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetSystemSettingsQueryHandler),
-        "refuses tenant callers and drilled-in admins from reading global system settings"
+        "refuses tenant callers and drilled-in users from reading global system settings"
     )]
-    public async Task GetSystemSettings_ShouldRefuse_TenantAdminEvenIfPermissionClaimed()
+    public async Task GetSystemSettings_ShouldRefuse_TenantUserEvenIfPermissionClaimed()
     {
         var repo = Substitute.For<ICustomizationRepository>();
         var tenantCaller = FakeCurrentUser
@@ -303,16 +303,16 @@ public sealed class ModuleSecurityRefusalTests
         var result = await handler.Handle(new GetSystemSettingsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("SystemSettings.PlatformAdminRequired");
+        result.Error.Code.Should().Be("SystemSettings.PlatformUserRequired");
         await repo.DidNotReceive().GetSystemSettingsAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task GetSystemSettings_ShouldRefuse_DrilledInPlatformAdmin()
+    public async Task GetSystemSettings_ShouldRefuse_DrilledInPlatformUser()
     {
         var repo = Substitute.For<ICustomizationRepository>();
         var drilledInCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions(FakeCurrentUser.DrillDownPermission, "system_settings.view")
             .WithTenantContext(TenantA);
@@ -321,19 +321,19 @@ public sealed class ModuleSecurityRefusalTests
         var result = await handler.Handle(new GetSystemSettingsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("SystemSettings.PlatformAdminRequired");
+        result.Error.Code.Should().Be("SystemSettings.PlatformUserRequired");
     }
 
     [Fact]
-    public async Task GetSystemSettings_ShouldAllow_UnDrilledPlatformAdminWithPermission()
+    public async Task GetSystemSettings_ShouldAllow_UnDrilledPlatformUserWithPermission()
     {
         var repo = Substitute.For<ICustomizationRepository>();
-        var platformAdmin = FakeCurrentUser
+        var platformUser = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .WithPermissions("system_settings.view");
 
-        var handler = new GetSystemSettingsQueryHandler(repo, platformAdmin);
+        var handler = new GetSystemSettingsQueryHandler(repo, platformUser);
         var result = await handler.Handle(new GetSystemSettingsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -345,7 +345,7 @@ public sealed class ModuleSecurityRefusalTests
         typeof(UpdateSystemSettingsCommandHandler),
         "refuses tenant callers and callers lacking system_settings.update from mutating global settings"
     )]
-    public async Task UpdateSystemSettings_ShouldRefuse_TenantAdminAndDrilledInAdmin()
+    public async Task UpdateSystemSettings_ShouldRefuse_TenantUserAndDrilledInUser()
     {
         var repo = Substitute.For<ICustomizationRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -362,7 +362,7 @@ public sealed class ModuleSecurityRefusalTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("SystemSettings.PlatformAdminRequired");
+        result.Error.Code.Should().Be("SystemSettings.PlatformUserRequired");
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -400,7 +400,7 @@ public sealed class ModuleSecurityRefusalTests
     }
 
     [Fact]
-    public async Task GetAppPurchases_ShouldRefuse_TenantlessNonProtectedAdmin()
+    public async Task GetAppPurchases_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IAppPurchaseRepository>();
         var caller = FakeCurrentUser
