@@ -119,7 +119,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
                     Id = Guid.NewGuid(),
                     AppListingId = listing.Id,
                     TenantId = DevSeedConstants.AhlyTenantId,
-                    UserId = DevSeedConstants.AhlySuperAdminId,
+                    UserId = DevSeedConstants.AhlySuperUserId,
                     Rating = 5,
                     Title = "Essential for our U19 match analysis",
                     Content =
@@ -134,7 +134,7 @@ public class MarketplaceDevDataSeeder : IModuleDevDataSeeder
                     Id = Guid.NewGuid(),
                     AppListingId = listing.Id,
                     TenantId = DevSeedConstants.ArabContractorsTenantId,
-                    UserId = DevSeedConstants.ArabContractorsSuperAdminId,
+                    UserId = DevSeedConstants.ArabContractorsSuperUserId,
                     Rating = 5,
                     Title = "Essential for Othman Stadium match preparation",
                     Content =
