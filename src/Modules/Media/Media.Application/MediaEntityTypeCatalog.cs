@@ -5,7 +5,7 @@ namespace Media.Application;
 /// <summary>
 /// Registers Media's entity types. Ships its own catalog per the pattern
 /// CoreEntityTypeCatalog.cs documents for modules beyond the foundational three
-/// (OrganizationCore/PartyKernel/Hrms).
+/// (OrganizationCore/Contacts/Hrms).
 ///
 /// Both keys share the "medias" permission resource on purpose, not by omission:
 /// MediaPermissionProvider's own doc comment states "OWNED RESOURCES: medias" as

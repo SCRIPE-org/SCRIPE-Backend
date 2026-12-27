@@ -12,7 +12,7 @@ internal static class MediasAccessGuard
         currentUser is not null
         && (
             (currentUser.EffectiveTenantId is { } tid && tid != Guid.Empty)
-            || (currentUser.IsSuperAdmin && !currentUser.IsPersonalAccessToken)
+            || (currentUser.IsSuperUser && !currentUser.IsPersonalAccessToken)
         );
 
     internal static bool CanAccessTenant(
@@ -34,7 +34,7 @@ internal static class MediasAccessGuard
             return entityTenantId == effective && currentUser.CanAccessTenant(effective);
         }
 
-        return currentUser.IsSuperAdmin
+        return currentUser.IsSuperUser
             && !currentUser.IsPersonalAccessToken
             && !entityTenantId.HasValue;
     }
