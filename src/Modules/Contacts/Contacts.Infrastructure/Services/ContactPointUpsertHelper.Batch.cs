@@ -21,20 +21,20 @@ internal static partial class ContactPointUpsertHelper
         bool isPrimary,
         Guid? actorId,
         DateTime utcNow,
-        Dictionary<Guid, List<ContactPoint>> trackedContactsByParty
+        Dictionary<Guid, List<ContactPoint>> trackedContactsByContact
     )
     {
-        if (!trackedContactsByParty.TryGetValue(contactId, out var partyContacts))
+        if (!trackedContactsByContact.TryGetValue(contactId, out var contactContacts))
         {
-            partyContacts = [];
-            trackedContactsByParty[contactId] = partyContacts;
+            contactContacts = [];
+            trackedContactsByContact[contactId] = contactContacts;
         }
 
         var comparer =
             type == ContactPointType.Email
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
-        var ofType = partyContacts.Where(c => c.Type == type).ToList();
+        var ofType = contactContacts.Where(c => c.Type == type).ToList();
         var exactMatch = ofType.FirstOrDefault(c =>
             string.Equals(c.Value, normalizedValue, comparer)
         );
@@ -76,7 +76,7 @@ internal static partial class ContactPointUpsertHelper
             CreatedBy = actorId,
         };
         dbContext.ContactPoints.Add(created);
-        partyContacts.Add(created);
+        contactContacts.Add(created);
         return created;
     }
 
@@ -160,15 +160,15 @@ internal static partial class ContactPointUpsertHelper
         return dirty;
     }
 
-    private static async Task<HashSet<Guid>> LoadOwnedPartyIdsAsync(
+    private static async Task<HashSet<Guid>> LoadOwnedContactIdsAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
-        List<Guid> distinctPartyIds,
+        List<Guid> distinctContactIds,
         CancellationToken cancellationToken
     )
     {
-        var ownedPartyIds = new HashSet<Guid>();
-        foreach (var chunk in distinctPartyIds.Chunk(200))
+        var ownedContactIds = new HashSet<Guid>();
+        foreach (var chunk in distinctContactIds.Chunk(200))
         {
             foreach (
                 var pid in await dbContext
@@ -177,20 +177,20 @@ internal static partial class ContactPointUpsertHelper
                     .Select(p => p.Id)
                     .ToListAsync(cancellationToken)
             )
-                ownedPartyIds.Add(pid);
+                ownedContactIds.Add(pid);
         }
-        return ownedPartyIds;
+        return ownedContactIds;
     }
 
-    private static async Task<Dictionary<Guid, List<ContactPoint>>> LoadTrackedContactsByPartyAsync(
+    private static async Task<Dictionary<Guid, List<ContactPoint>>> LoadTrackedContactsByContactAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
-        HashSet<Guid> ownedPartyIds,
+        HashSet<Guid> ownedContactIds,
         CancellationToken cancellationToken
     )
     {
         var map = new Dictionary<Guid, List<ContactPoint>>();
-        foreach (var chunk in ownedPartyIds.Chunk(200))
+        foreach (var chunk in ownedContactIds.Chunk(200))
         {
             foreach (
                 var cp in await dbContext

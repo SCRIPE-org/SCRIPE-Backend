@@ -8,9 +8,9 @@ namespace Contacts.Infrastructure.Providers;
 public sealed partial class ContactsPermissionProvider : IModulePermissionProvider
 {
     /// <summary>
-    /// Retrieves permission definitions governing party roles, relationships, contact channels, and identity merge candidates.
+    /// Retrieves permission definitions governing contact roles, relationships, contact channels, and identity merge candidates.
     /// </summary>
-    /// <returns>A collection of permission definitions covering party roles, relationships, contact points, and merge operations.</returns>
+    /// <returns>A collection of permission definitions covering contact roles, relationships, contact points, and merge operations.</returns>
     private static IEnumerable<PermissionDefinition> GetRoleAndRelationshipPermissions() =>
         new List<PermissionDefinition>
         {

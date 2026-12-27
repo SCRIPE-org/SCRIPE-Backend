@@ -19,21 +19,21 @@ internal static class ContactBatchUpdateHelper
         CancellationToken cancellationToken
     )
     {
-        var updatesByPartyId = new Dictionary<Guid, BatchContactUpdateRequestItem>();
+        var updatesByContactId = new Dictionary<Guid, BatchContactUpdateRequestItem>();
         foreach (var item in items)
         {
             if (item.ContactId == Guid.Empty || string.IsNullOrWhiteSpace(item.LegalNameEn))
                 continue;
-            updatesByPartyId[item.ContactId] = item;
+            updatesByContactId[item.ContactId] = item;
         }
 
-        if (updatesByPartyId.Count == 0)
+        if (updatesByContactId.Count == 0)
             return;
 
-        var distinctIds = updatesByPartyId.Keys.ToList();
-        var partiesById = new Dictionary<Guid, Contact>();
-        var orgsByPartyId = new Dictionary<Guid, OrganizationProfile>();
-        var peopleByPartyId = new Dictionary<Guid, PersonProfile>();
+        var distinctIds = updatesByContactId.Keys.ToList();
+        var contactsById = new Dictionary<Guid, Contact>();
+        var orgsByContactId = new Dictionary<Guid, OrganizationProfile>();
+        var peopleByContactId = new Dictionary<Guid, PersonProfile>();
 
         foreach (var chunk in distinctIds.Chunk(200))
         {
@@ -44,7 +44,7 @@ internal static class ContactBatchUpdateHelper
                     )
                     .ToListAsync(cancellationToken)
             )
-                partiesById[p.Id] = p;
+                contactsById[p.Id] = p;
             foreach (
                 var o in await dbContext
                     .OrganizationProfiles.Where(x =>
@@ -52,7 +52,7 @@ internal static class ContactBatchUpdateHelper
                     )
                     .ToListAsync(cancellationToken)
             )
-                orgsByPartyId[o.ContactId] = o;
+                orgsByContactId[o.ContactId] = o;
             foreach (
                 var person in await dbContext
                     .PersonProfiles.Where(x =>
@@ -60,26 +60,26 @@ internal static class ContactBatchUpdateHelper
                     )
                     .ToListAsync(cancellationToken)
             )
-                peopleByPartyId[person.ContactId] = person;
+                peopleByContactId[person.ContactId] = person;
         }
 
         var utcNow = DateTime.UtcNow;
-        foreach (var (contactId, item) in updatesByPartyId)
+        foreach (var (contactId, item) in updatesByContactId)
         {
-            if (!partiesById.TryGetValue(contactId, out var party))
+            if (!contactsById.TryGetValue(contactId, out var contact))
                 continue;
 
             var cleanName = item.LegalNameEn!.Trim();
-            if (!string.Equals(party.DisplayName, cleanName, StringComparison.Ordinal))
+            if (!string.Equals(contact.DisplayName, cleanName, StringComparison.Ordinal))
             {
-                party.DisplayName = cleanName;
-                party.ModifiedAt = utcNow;
-                party.ModifiedBy = actorId;
+                contact.DisplayName = cleanName;
+                contact.ModifiedAt = utcNow;
+                contact.ModifiedBy = actorId;
             }
 
             if (
-                party.Type == ContactType.Organization
-                && orgsByPartyId.TryGetValue(contactId, out var org)
+                contact.Type == ContactType.Organization
+                && orgsByContactId.TryGetValue(contactId, out var org)
             )
             {
                 if (!string.Equals(org.LegalName, cleanName, StringComparison.Ordinal))
@@ -90,8 +90,8 @@ internal static class ContactBatchUpdateHelper
                 }
             }
             else if (
-                party.Type == ContactType.Person
-                && peopleByPartyId.TryGetValue(contactId, out var person)
+                contact.Type == ContactType.Person
+                && peopleByContactId.TryGetValue(contactId, out var person)
             )
             {
                 if (!string.Equals(person.FullName, cleanName, StringComparison.Ordinal))

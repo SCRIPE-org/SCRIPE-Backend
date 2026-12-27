@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 namespace Contacts.Infrastructure.Services;
 
 /// <summary>
-/// Declarative caller authorization policy for cross-module party provisioning.
-/// Maps party-kernel capabilities and authorized integration caller scopes without scattering
+/// Declarative caller authorization policy for cross-module contact provisioning.
+/// Maps contacts capabilities and authorized integration caller scopes without scattering
 /// module permission strings across persistence write helpers.
 /// </summary>
 internal static class ContactProvisioningPermissionPolicy
@@ -34,7 +34,7 @@ internal static class ContactProvisioningPermissionPolicy
 
     public static bool CanProvisionContact(ICurrentUser currentUser, bool isPerson)
     {
-        if (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin)
+        if (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser)
             return true;
 
         var capabilities = isPerson
