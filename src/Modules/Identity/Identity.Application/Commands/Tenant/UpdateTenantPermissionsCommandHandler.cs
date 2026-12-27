@@ -27,7 +27,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
@@ -47,7 +47,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
@@ -171,7 +171,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
         }
 
-        // Permission inheritance: tenant admins can only assign permissions they hold.
+        // Permission inheritance: tenant users can only assign permissions they hold.
         if (_currentUser.TenantId != null)
         {
             var currentUserPermissionCodes = _currentUser.Permissions.ToHashSet(

@@ -13,12 +13,12 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handler for assign role to admin command
+/// Handler for assign role to user command
 /// </summary>
 public sealed class AssignRoleToUserCommandHandler
     : IRequestHandler<AssignRoleToUserCommand, Result<bool>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,16 +26,16 @@ public sealed class AssignRoleToUserCommandHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly ILogger<AssignRoleToUserCommandHandler>? _logger;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="AssignRoleToUserCommandHandler"/> class.
     /// </summary>
     public AssignRoleToUserCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
@@ -43,13 +43,13 @@ public sealed class AssignRoleToUserCommandHandler
         IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer,
         INavigationCacheStampService? navCacheStampService = null,
         ILogger<AssignRoleToUserCommandHandler>? logger = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
@@ -64,13 +64,13 @@ public sealed class AssignRoleToUserCommandHandler
     }
 
     /// <summary>
-    /// Handles the assign role to admin operation.
+    /// Handles the assign role to user operation.
     /// </summary>
     public async Task<Result<bool>> Handle(AssignRoleToUserCommand request, CancellationToken ct)
     {
-        var adminId = _idEncryption.TryDecrypt(request.AdminId);
-        if (!adminId.HasValue)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userId = _idEncryption.TryDecrypt(request.UserId);
+        if (!userId.HasValue)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
         if (!roleId.HasValue)
@@ -84,9 +84,9 @@ public sealed class AssignRoleToUserCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        var admin = await _adminRepository.GetByIdAsync(adminId.Value, ct);
-        if (admin == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdAsync(userId.Value, ct);
+        if (user == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
         if (role == null)
@@ -110,10 +110,10 @@ public sealed class AssignRoleToUserCommandHandler
             );
         }
 
-        // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
+        // SECURITY: SYSTEM_SUPER_USER role is exclusive to the protected system user
         if (
-            role.Code == "SYSTEM_SUPER_ADMIN"
-            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
+            role.Code == "SYSTEM_SUPER_USER"
+            && !(user.IsProtected && user.IsSuperUser && user.TenantId == null)
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
@@ -131,11 +131,11 @@ public sealed class AssignRoleToUserCommandHandler
         // Keep direct role assignment aligned with group, creation, sync, and transfer
         // paths. The shared guard calculates priority and permission ownership from the
         // same active, non-deleted, non-expired assignments.
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 [role],
                 _l,
@@ -156,9 +156,9 @@ public sealed class AssignRoleToUserCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
+        var userWithRoles = await _userRepository.GetWithRolesAsync(userId.Value, ct);
         if (
-            adminWithRoles?.UserRoles.Any(ar =>
+            userWithRoles?.UserRoles.Any(ar =>
                 ar.RoleId == roleId.Value && ar.TenantId == tenantId
             ) == true
         )
@@ -166,10 +166,10 @@ public sealed class AssignRoleToUserCommandHandler
             return Error.Conflict(ErrorCodes.RoleAlreadyAssigned, _l["role.alreadyAssigned"]);
         }
 
-        var adminRole = new UserRole
+        var userRole = new UserRole
         {
             Id = Guid.NewGuid(),
-            UserId = adminId.Value,
+            UserId = userId.Value,
             RoleId = roleId.Value,
             TenantId = tenantId,
             InheritToChildren = request.InheritToChildren,
@@ -179,13 +179,13 @@ public sealed class AssignRoleToUserCommandHandler
             IsActive = true,
         };
 
-        _adminRepository.AddAdminRole(adminRole);
+        _userRepository.AddUserRole(userRole);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role assignment
         await _auditService.LogRoleAssignmentAsync(
             new RoleAssignmentAuditEvent(
-                AdminId: adminId.Value,
+                UserId: userId.Value,
                 RoleId: roleId.Value,
                 TenantId: tenantId,
                 InheritToChildren: request.InheritToChildren,
@@ -196,11 +196,11 @@ public sealed class AssignRoleToUserCommandHandler
             ct
         );
 
-        // Invalidate the admin's permission cache and personal navigation stamp across child scopes
-        _permissionCache.InvalidateAdmin(adminId.Value);
+        // Invalidate the user's permission cache and personal navigation stamp across child scopes
+        _permissionCache.InvalidateUser(userId.Value);
         await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
             _navCacheStampService,
-            adminId.Value,
+            userId.Value,
             _logger
         );
 
