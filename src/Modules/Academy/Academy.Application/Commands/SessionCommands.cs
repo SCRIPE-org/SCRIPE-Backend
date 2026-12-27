@@ -106,7 +106,7 @@ public sealed class TrainingSessionCommandHandler(
         CancellationToken ct
     )
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return null;
         }

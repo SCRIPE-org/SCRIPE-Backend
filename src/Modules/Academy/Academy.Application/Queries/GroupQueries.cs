@@ -73,12 +73,12 @@ public sealed class GetTrainingGroupsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<IReadOnlyList<TrainingGroupDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -100,7 +100,7 @@ public sealed class GetTrainingGroupsQueryHandler
         var offeringDict = allOfferings.ToDictionary(o => o.Id);
 
         HashSet<Guid>? accessibleBranches = null;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = allOfferings.Select(o => o.BranchId).Distinct().ToList();
             accessibleBranches =
@@ -309,7 +309,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<TrainingGroupDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -323,7 +323,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Training group not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -469,7 +469,7 @@ public sealed class GetAvailableCoachesQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver.CanAccessBranchAsync(
@@ -525,7 +525,7 @@ public sealed class GetAvailableCoachesQueryHandler
             && (
                 request.BranchId.HasValue
                 || (
-                    !_currentUser.IsSystemProtectedAdmin
+                    !_currentUser.IsSystemProtectedUser
                     && !await _scopeResolver.HasTenantWideScopeAsync(
                         tenantId,
                         "branches.scope-override",

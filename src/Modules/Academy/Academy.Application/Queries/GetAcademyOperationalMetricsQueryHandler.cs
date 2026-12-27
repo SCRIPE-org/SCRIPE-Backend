@@ -83,7 +83,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<AcademyOperationalMetricsResponse>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -94,7 +94,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         if (
             request.BranchId.HasValue
             && request.BranchId.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             if (
@@ -125,7 +125,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         {
             authorizedBranchIds = new HashSet<Guid> { request.BranchId.Value };
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
             var candidateBranches = allOfferings
                 .Select(o => o.BranchId)
@@ -264,7 +264,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         IReadOnlySet<Guid>? assignedAthleteIds = null;
         HashSet<Guid>? assignedGroupIds = null;
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && _assignmentScopeGuard != null
             && _assignmentScopeGuard.IsAssignmentRestricted(
                 "academy-overview.view",
@@ -596,7 +596,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             BillingStatus: null,
             CurrencyCode: null,
             OverdueOnly: null,
-            PayerPartyId: null,
+            PayerContactId: null,
             Page: 1,
             PageSize: 100
         );

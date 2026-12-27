@@ -70,7 +70,7 @@ public sealed class GetAcademyOverviewQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<AcademyOverviewResponse>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -98,7 +98,7 @@ public sealed class GetAcademyOverviewQueryHandler
             );
 
             HashSet<Guid>? accessibleBranches = null;
-            if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+            if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
             {
                 var distinctBranches = offeringRows.Select(o => o.BranchId).Distinct().ToList();
                 accessibleBranches =
@@ -147,7 +147,7 @@ public sealed class GetAcademyOverviewQueryHandler
             );
 
             HashSet<Guid>? accessibleBranches = null;
-            if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+            if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
             {
                 var distinctBranches = tenantOfferings.Select(o => o.BranchId).Distinct().ToList();
                 accessibleBranches =
