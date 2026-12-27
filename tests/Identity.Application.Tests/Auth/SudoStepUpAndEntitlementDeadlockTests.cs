@@ -213,37 +213,37 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     }
 
     [Fact]
-    public async Task Enable2FACommand_ShouldNotRequireFeatureBehavior_AndAllowPlatformSuperAdmin()
+    public async Task Enable2FACommand_ShouldNotRequireFeatureBehavior_AndAllowPlatformSuperUser()
     {
         typeof(Enable2FACommand).IsAssignableTo(typeof(IRequireFeature)).Should().BeFalse();
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "platform.ops",
             Email = "platform.ops@scripe.test",
             TenantId = null,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsActive = true,
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var tfa = Substitute.For<ITfaService>();
-        tfa.GenerateSetupInfo(admin.Username, Arg.Any<string>())
+        tfa.GenerateSetupInfo(operationalUser.Username, Arg.Any<string>())
             .Returns(new TfaSetupResult("SECRET", "qr-uri", "SECRET"));
         tfa.GenerateBackupCodes(10).Returns(["C1", "C2"]);
         tfa.HashBackupCode(Arg.Any<string>()).Returns("HASH");
         var features = Substitute.For<IFeatureChecker>();
 
         var handler = new Enable2FACommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
             CreateLocalizer(),
             features
         );
-        (await handler.Handle(new Enable2FACommand(adminId), CancellationToken.None))
+        (await handler.Handle(new Enable2FACommand(userId), CancellationToken.None))
             .IsSuccess.Should()
             .BeTrue();
         await features.DidNotReceiveWithAnyArgs().IsEnabledAsync(default, default!, default);
@@ -252,21 +252,21 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     [Fact]
     public async Task SudoValidation_ShouldRefuseDowngradedPasswordTicket_AfterPasskeyOrRequire2FaUpgrade()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "sudo.upgrade",
             PasswordHash = "pw-hash",
             IsActive = true,
         };
         var passkeys = new List<UserPasskey>();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
@@ -282,16 +282,16 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass!123", "pw-hash").Returns(true);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.GetClaim("jti").Returns("sid-upgrade-1");
 
         var sudo = new SudoService(
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             tenantRepo,
@@ -317,7 +317,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         );
 
         var pwTicket = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Pass!123")
         );
         pwTicket.IsSuccess.Should().BeTrue();
@@ -325,21 +325,21 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 CredentialId = "c1",
                 PublicKey = "p1",
             }
         );
 
         var afterPasskey = await sudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             pwTicket.Value.SudoToken
         );
         afterPasskey.IsValid.Should().BeFalse();
         afterPasskey.FailureCode.Should().Be("Identity.SudoPolicyDowngradeRefused");
 
         var afterEviction = await sudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             pwTicket.Value.SudoToken
         );
         afterEviction.IsValid.Should().BeFalse();
@@ -350,10 +350,10 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     public async Task PasswordlessSsoAccounts_ShouldAllowOptionalDisable2FA_WithStrongFactor_AndHonorRequire2FA()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "sso.adm",
             PasswordHash = "",
@@ -362,26 +362,26 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "SEC",
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(CreatePolicy(tenantId, require2Fa: true));
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var tfa = Substitute.For<ITfaService>();
         tfa.VerifyCode("SEC", "123456").Returns(true);
         tfa.HashCode("123456").Returns("H-1");
         var sudoSvc = Substitute.For<ISudoService>();
 
-        var adminHandler = new Disable2FACommandHandler(
-            adminRepo,
+        var userHandler = new Disable2FACommandHandler(
+            userRepo,
             Substitute.For<IPasswordHasher>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -395,8 +395,8 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             sudoService: sudoSvc
         );
         (
-            await adminHandler.Handle(
-                new Disable2FACommand(adminId, null, "123456"),
+            await userHandler.Handle(
+                new Disable2FACommand(userId, null, "123456"),
                 CancellationToken.None
             )
         )
@@ -407,30 +407,30 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(CreatePolicy(tenantId, require2Fa: false));
         (
-            await adminHandler.Handle(
-                new Disable2FACommand(adminId, null, "123456"),
+            await userHandler.Handle(
+                new Disable2FACommand(userId, null, "123456"),
                 CancellationToken.None
             )
         )
             .IsSuccess.Should()
             .BeTrue();
-        await sudoSvc.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
+        await sudoSvc.Received(1).LockAsync(userId, Arg.Any<CancellationToken>());
 
-        // Passwordless admin with enrolled passkey + Passkey Sudo can also disable without typing TOTP again
-        admin.IsTwoFactorEnabled = true;
-        admin.TwoFactorSecret = "SEC";
+        // Passwordless user with enrolled passkey + Passkey Sudo can also disable without typing TOTP again
+        operationalUser.IsTwoFactorEnabled = true;
+        operationalUser.TwoFactorSecret = "SEC";
         passkeyRepo
-            .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     IsDeleted = false,
                 },
             ]);
         sudoSvc
-            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+            .ValidateCurrentSessionElevationAsync(userId, null, Arg.Any<CancellationToken>())
             .Returns(
                 new SudoValidationOutcome(
                     true,
@@ -441,8 +441,8 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
                 )
             );
         (
-            await adminHandler.Handle(
-                new Disable2FACommand(adminId, null, null),
+            await userHandler.Handle(
+                new Disable2FACommand(userId, null, null),
                 CancellationToken.None
             )
         )
@@ -450,10 +450,10 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             .BeTrue();
 
         // Passwordless SSO end-user
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var user = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "sso.usr",
             PasswordHash = null,
@@ -462,13 +462,13 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "USEC",
         };
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
-        currentUser.Id.Returns(userId);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        currentUser.Id.Returns(customerAccountId);
         tfa.VerifyCode("USEC", "654321").Returns(true);
         tfa.HashCode("654321").Returns("UH-1");
-        var userHandler = new DisableCustomerAccount2FACommandHandler(
-            userRepo,
+        var customerAccountHandler = new DisableCustomerAccount2FACommandHandler(
+            customerAccountRepo,
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IIdentityUnitOfWork>(),
             currentUser,
@@ -479,8 +479,8 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             securityPolicyService: policySvc
         );
         (
-            await userHandler.Handle(
-                new DisableCustomerAccount2FACommand(userId, null, "654321"),
+            await customerAccountHandler.Handle(
+                new DisableCustomerAccount2FACommand(customerAccountId, null, "654321"),
                 CancellationToken.None
             )
         )
@@ -489,13 +489,13 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
     }
 
     [Fact]
-    public async Task PasswordlessSsoAdmin_ShouldSetupInitialLocalPassword_AndRespectPasskeySudo()
+    public async Task PasswordlessSsoUser_ShouldSetupInitialLocalPassword_AndRespectPasskeySudo()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "sso.init",
             Email = "sso@t.test",
@@ -503,12 +503,12 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var idEnc = Substitute.For<IIdEncryptionService>();
-        idEnc.TryDecrypt("enc-sso").Returns(adminId);
+        idEnc.TryDecrypt("enc-sso").Returns(userId);
         var current = Substitute.For<ICurrentUser>();
-        current.Id.Returns(adminId);
+        current.Id.Returns(userId);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
@@ -519,7 +519,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
         var sudoSvc = Substitute.For<ISudoService>();
 
         var handler = new ChangeUserPasswordCommandHandler(
-            adminRepo,
+            userRepo,
             idEnc,
             hasher,
             Substitute.For<ITfaService>(),
@@ -539,17 +539,17 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
 
         // With Passkey present and missing Sudo -> fail closed with Identity.SudoRequired
         passkeyRepo
-            .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     IsDeleted = false,
                 },
             ]);
         sudoSvc
-            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+            .ValidateCurrentSessionElevationAsync(userId, null, Arg.Any<CancellationToken>())
             .Returns(
                 new SudoValidationOutcome(
                     false,
@@ -568,7 +568,7 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
 
         // With valid Passkey Sudo -> initial password setup succeeds
         sudoSvc
-            .ValidateCurrentSessionElevationAsync(adminId, null, Arg.Any<CancellationToken>())
+            .ValidateCurrentSessionElevationAsync(userId, null, Arg.Any<CancellationToken>())
             .Returns(
                 new SudoValidationOutcome(
                     true,
@@ -583,6 +583,6 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             CancellationToken.None
         );
         ok.IsSuccess.Should().BeTrue();
-        admin.PasswordHash.Should().Be("hashed-init");
+        operationalUser.PasswordHash.Should().Be("hashed-init");
     }
 }

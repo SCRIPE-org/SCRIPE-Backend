@@ -203,8 +203,8 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
             );
         tenantRepo.GetDescendantIdsAsync(tenantId, Arg.Any<CancellationToken>()).Returns([childId]);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetPagedAsync(
                 page: 1,
                 pageSize: int.MaxValue,
@@ -215,7 +215,7 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
             .Returns((Array.Empty<global::Identity.Domain.Entities.User>(), 0));
 
         var suspendHandler = new SubscriptionSuspendedEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionSuspendedEventHandler>.Instance,
