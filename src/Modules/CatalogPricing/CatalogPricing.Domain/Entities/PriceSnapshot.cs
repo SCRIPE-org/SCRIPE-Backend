@@ -3,7 +3,7 @@ using Core.Domain.Abstractions;
 namespace CatalogPricing.Domain.Entities;
 
 /// <summary>
-/// Immutable Catalog-owned commercial commitment. Booking, Party and Facility references are
+/// Immutable Catalog-owned commercial commitment. Booking, Contact and Facility references are
 /// stable identifiers only; this aggregate never carries cross-module EF relationships.
 /// </summary>
 public class PriceSnapshot : AuditableEntity<Guid>, ITenantAwareEntity
@@ -15,7 +15,7 @@ public class PriceSnapshot : AuditableEntity<Guid>, ITenantAwareEntity
 
     public Guid ReservationId { get; set; }
     public Guid ResourceId { get; set; }
-    public Guid PayerPartyId { get; set; }
+    public Guid PayerContactId { get; set; }
 
     public int Quantity { get; set; }
     public DateTime RequestedStartUtc { get; set; }
