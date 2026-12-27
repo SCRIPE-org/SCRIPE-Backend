@@ -7,14 +7,14 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Validates structured startup landing target tokens at write time for Roles and Admin preferences.
+/// Validates structured startup landing target tokens at write time for Roles and User preferences.
 /// </summary>
 public sealed partial class LandingTargetValidator
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IPermissionRepository? _permissionRepository;
 
     /// <summary>
@@ -24,7 +24,7 @@ public sealed partial class LandingTargetValidator
         IMenuItemRepository menuItemRepository,
         IWorkspaceRepository workspaceRepository,
         ILocalizer localizer,
-        IAdminPermissionCache? permissionCache = null,
+        IUserPermissionCache? permissionCache = null,
         IPermissionRepository? permissionRepository = null
     )
     {
@@ -135,7 +135,7 @@ public sealed partial class LandingTargetValidator
     /// <summary>
     /// Validates a personal startup target preference against the caller's live menu access evaluation.
     /// </summary>
-    public Task<Result<string?>> ValidateForAdminPreferenceAsync(
+    public Task<Result<string?>> ValidateForUserPreferenceAsync(
         string? rawTarget,
         MenuAccessEvaluationResult evaluation,
         ILocalizer localizer

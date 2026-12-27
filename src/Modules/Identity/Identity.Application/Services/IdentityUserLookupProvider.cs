@@ -6,38 +6,38 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Makes Identity admins selectable from another module's picker, and resolvable by id so a
-/// stored <c>EntityReference</c> to an admin can render a name.
+/// Makes Identity users selectable from another module's picker, and resolvable by id so a
+/// stored <c>EntityReference</c> to a user can render a name.
 ///
 /// <para>
 /// Reads through <see cref="IUserRepository.GetPagedAsync"/> and
-/// <see cref="IUserRepository.GetLookupByIdAsync"/> — matching the Identity admin list and detail
+/// <see cref="IUserRepository.GetLookupByIdAsync"/> — matching the Identity user list and detail
 /// screens while delegating permission and scope enforcement to <see cref="IEntityLookupRegistry"/>.
 /// </para>
 ///
 /// <para>
-/// Unlike user lookups, <c>Admin.TenantId</c> is nullable (platform super admins) and
+/// Unlike user lookups, <c>User.TenantId</c> is nullable (platform super users) and
 /// <c>GetPagedAsync</c> drops the ambient tenant filter, so <see cref="EntityLookupScope.TenantIds"/>
-/// MUST be pushed down explicitly and <c>systemAdminsOnly</c> MUST remain <c>false</c>.
+/// MUST be pushed down explicitly and <c>systemUsersOnly</c> MUST remain <c>false</c>.
 /// Projected rows carry only <c>DisplayName</c> (falling back to username), <c>Secondary</c>
-/// (username), and <c>Admin.IsActive</c> — intentionally excluding email, phone, roles, super-admin
+/// (username), and <c>User.IsActive</c> — intentionally excluding email, phone, roles, super-user
 /// status, tenant name, activation status, and lockout status.
 /// </para>
 /// </summary>
 public sealed partial class IdentityUserLookupProvider(
-    IUserRepository admins,
+    IUserRepository users,
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
     /// <summary>
     /// Registry entity type key handled by this lookup provider.
     /// </summary>
-    public const string AdminKey = "identity.user";
+    public const string UserKey = "identity.user";
 
     /// <summary>
     /// Gets the entity type keys handled by this provider.
     /// </summary>
-    public IReadOnlyList<string> HandledKeys { get; } = [AdminKey];
+    public IReadOnlyList<string> HandledKeys { get; } = [UserKey];
 
     /// <summary>
     /// Gets a value indicating whether search queries enforce <see cref="EntityLookupScope.TenantIds"/> at the repository layer.
@@ -50,7 +50,7 @@ public sealed partial class IdentityUserLookupProvider(
     public bool EnforcesFieldVisibilityForResolution => true;
 
     /// <summary>
-    /// Searches non-deleted admins within the caller's authorized tenant scope, subject to field-level restrictions.
+    /// Searches non-deleted users within the caller's authorized tenant scope, subject to field-level restrictions.
     /// </summary>
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         EntityLookupRequest request,
@@ -59,14 +59,14 @@ public sealed partial class IdentityUserLookupProvider(
     )
     {
         var restricted = await restrictedFields.GetRestrictedFieldsAsync("users", ct);
-        if (restricted.Overlaps(AdminSearchOrProjectionFields))
+        if (restricted.Overlaps(UserSearchOrProjectionFields))
         {
-            // Admin search also matches Email, even though Email is intentionally not projected.
+            // User search also matches Email, even though Email is intentionally not projected.
             // A protected predicate field must not influence candidates or TotalCount.
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
-        if (!string.Equals(request.EntityTypeKey, AdminKey, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(request.EntityTypeKey, UserKey, StringComparison.OrdinalIgnoreCase))
         {
             // Guarded fail-closed branch in case HandledKeys expands in the future.
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
@@ -84,13 +84,13 @@ public sealed partial class IdentityUserLookupProvider(
                 : [normalizedEmail.SearchKey, normalizedEmail.UnicodeSearchKey];
         }
 
-        var (items, totalCount) = await admins.GetPagedAsync(
+        var (items, totalCount) = await users.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             isActive: null,
             accessibleTenantIds: scope.TenantIds,
-            systemAdminsOnly: false,
+            systemUsersOnly: false,
             ct,
             emailSearchAliases
         );

@@ -5,7 +5,7 @@ namespace Identity.Application.Services;
 /// <summary>
 /// Shared typed tenant display-default and override-policy resolution helpers.
 /// Prefers additive typed columns on <c>TenantSettings</c> and falls back cleanly to legacy
-/// <c>DashboardThemeJson</c>, <c>AllowAdminThemeOverride</c>, and <c>AllowedAdminSettingsJson</c>
+/// <c>DashboardThemeJson</c>, <c>AllowUserThemeOverride</c>, and <c>AllowedUserSettingsJson</c>
 /// when typed columns have not yet been populated.
 /// </summary>
 internal static class TenantDisplayDefaultsHelper

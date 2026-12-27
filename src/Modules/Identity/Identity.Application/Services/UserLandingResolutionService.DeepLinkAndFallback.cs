@@ -172,8 +172,8 @@ public sealed partial class UserLandingResolutionService
         bool isTenantContext,
         bool wasFallbackApplied,
         string? fallbackReason,
-        bool isSuperAdminImmune = false,
-        Guid? adminId = null,
+        bool isSuperUserImmune = false,
+        Guid? userId = null,
         Guid? effectiveTenantId = null,
         bool isImpersonating = false
     )
@@ -191,9 +191,9 @@ public sealed partial class UserLandingResolutionService
                 single,
                 evaluation,
                 isTenantContext,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace: false,
-                adminId: adminId,
+                userId: userId,
                 effectiveTenantId: effectiveTenantId,
                 isImpersonating: isImpersonating,
                 recordTelemetry: true

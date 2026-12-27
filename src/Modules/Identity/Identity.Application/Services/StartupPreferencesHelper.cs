@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Account;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Server-side context resolution, LRU eviction, and UTF-8 byte-budget helpers for <c>AdminPreference.StartupPreferencesJson</c>.
+/// Server-side context resolution, LRU eviction, and UTF-8 byte-budget helpers for <c>UserPreference.StartupPreferencesJson</c>.
 /// </summary>
 internal static class StartupPreferencesHelper
 {

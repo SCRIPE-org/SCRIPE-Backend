@@ -11,13 +11,13 @@ namespace Identity.Application.Services;
 internal static class TenantSettingsDelegatedAccessGuard
 {
     /// <summary>
-    /// Identifies a tenantless non-protected interactive platform administrator eligible to exercise
+    /// Identifies a tenantless non-protected interactive platform operator eligible to exercise
     /// explicit server-validated <c>ScopeGrant</c> cross-tenant admission, blocking PATs, API keys,
-    /// impersonation sessions, standing tenant memberships, non-admin callers, and unauthenticated callers.
+    /// impersonation sessions, standing tenant memberships, non-user callers, and unauthenticated callers.
     /// </summary>
-    internal static bool IsDelegatedPlatformAdmin(ICurrentUser currentUser) =>
+    internal static bool IsDelegatedPlatformUser(ICurrentUser currentUser) =>
         currentUser.IsAuthenticated
-        && currentUser.IsAdmin
+        && currentUser.IsOperationalUser
         && !currentUser.IsPersonalAccessToken
         && !string.Equals(
             currentUser.GetClaim("auth_method"),
@@ -27,7 +27,7 @@ internal static class TenantSettingsDelegatedAccessGuard
         && !currentUser.IsImpersonating
         && !currentUser.IsMembershipContext
         && !currentUser.EffectiveTenantId.HasValue
-        && !currentUser.IsSystemProtectedAdmin;
+        && !currentUser.IsSystemProtectedUser;
 
     /// <summary>
     /// Verifies that <paramref name="currentUser"/> is authorized to target <paramref name="targetTenantId"/>
@@ -52,11 +52,11 @@ internal static class TenantSettingsDelegatedAccessGuard
                 return false;
             }
 
-            return IsDelegatedPlatformAdmin(currentUser)
+            return IsDelegatedPlatformUser(currentUser)
                 || currentUser.CanAccessTenant(targetTenantId);
         }
 
-        if (IsDelegatedPlatformAdmin(currentUser))
+        if (IsDelegatedPlatformUser(currentUser))
         {
             var effectiveScope = await dataScopeService.GetEffectiveScopeAsync(permission, ct);
             return string.Equals(
@@ -66,7 +66,7 @@ internal static class TenantSettingsDelegatedAccessGuard
             );
         }
 
-        return (currentUser.IsSystemProtectedAdmin || currentUser.EffectiveTenantId.HasValue)
+        return (currentUser.IsSystemProtectedUser || currentUser.EffectiveTenantId.HasValue)
             && currentUser.CanAccessTenant(targetTenantId);
     }
 }
