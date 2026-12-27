@@ -31,7 +31,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 {
     private readonly IContactPointRepository _repository =
         Substitute.For<IContactPointRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -46,7 +46,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
     private const string OriginalValue = "+20 100 234 5678";
 
     public UpdateContactPointFieldRestrictionTests()
@@ -61,19 +61,19 @@ public sealed class UpdateContactPointFieldRestrictionTests
         {
             Id = _id,
             TenantId = tenantId,
-            ContactId = _partyId,
+            ContactId = _contactId,
             Type = ContactPointType.Phone,
             Value = OriginalValue,
             IsPrimary = true,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _partyId, TenantId = tenantId });
+        _contactRepository
+            .GetByIdAsync(_contactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _contactId, TenantId = tenantId });
 
         _handler = new UpdateContactPointCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _localizer,
             _currentUser
@@ -108,7 +108,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 
         var command = new UpdateContactPointCommand(
             _id,
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             true
@@ -131,7 +131,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 
         var command = new UpdateContactPointCommand(
             _id,
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "attacker@example.test",
             true
@@ -155,7 +155,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 
         var command = new UpdateContactPointCommand(
             _id,
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             true
@@ -175,7 +175,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 
         var command = new UpdateContactPointCommand(
             _id,
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             false
@@ -202,7 +202,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
 
         var command = new UpdateContactPointCommand(
             _id,
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             true
@@ -224,7 +224,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
             Result<Guid>
         >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "restricted@example.test",
             true
@@ -256,7 +256,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
             Result<Guid>
         >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             true
@@ -286,7 +286,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
             Result<Guid>
         >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             false
@@ -316,7 +316,7 @@ public sealed class UpdateContactPointFieldRestrictionTests
             Result<Guid>
         >(_restrictedFieldsResolver, _localizer);
         var command = new CreateContactPointCommand(
-            _partyId,
+            _contactId,
             ContactPointType.Email,
             "new@example.test",
             false

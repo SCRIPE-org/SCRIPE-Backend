@@ -17,7 +17,7 @@ public sealed class UpdateContactPointCommandHandlerTests
 {
     private readonly IContactPointRepository _repository =
         Substitute.For<IContactPointRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -29,7 +29,7 @@ public sealed class UpdateContactPointCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         _handler = new UpdateContactPointCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -105,7 +105,7 @@ public sealed class UpdateContactPointCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = contactId, TenantId = _tenantId });
 
@@ -145,7 +145,7 @@ public sealed class UpdateContactPointCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
@@ -161,7 +161,7 @@ public sealed class UpdateContactPointCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");

@@ -17,7 +17,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
 {
     private readonly IOrganizationProfileRepository _repository =
         Substitute.For<IOrganizationProfileRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -31,11 +31,11 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
         // below overrides this back to null to test that guard specifically).
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        // Default: any queried party resolves as a valid, same-tenant, Type=Organization party
+        // Default: any queried contact resolves as a valid, same-tenant, Type=Organization contact
         // (matching the OrganizationProfile/Organization type invariant) so existing happy-path
         // tests below (which use inline Guid.NewGuid() ids) keep passing. ContactIdExistsAsync is
         // left unconfigured, which NSubstitute resolves to false (no conflict) by default.
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Contact
             {
@@ -45,7 +45,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             });
         _handler = new CreateOrganizationProfileCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -96,7 +96,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Recovery: ContactId was previously assigned with zero existence/tenant check.
         var contactId = Guid.NewGuid();
@@ -105,7 +105,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -119,9 +119,9 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenContactBelongsToAnotherTenant()
     {
-        // A cross-tenant party is invisible to the tenant-scoped repository query, so it
+        // A cross-tenant contact is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var contactId = Guid.NewGuid();
         var command = new CreateOrganizationProfileCommand(
@@ -129,7 +129,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -143,9 +143,9 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotOrganization()
+    public async Task Handle_ShouldReturnValidationError_WhenContactTypeIsNotOrganization()
     {
-        // Gap: nothing previously stopped a Type=Person party from acquiring a
+        // Gap: nothing previously stopped a Type=Person contact from acquiring a
         // OrganizationProfile row, even though ContactType models the two as mutually exclusive.
         var contactId = Guid.NewGuid();
         var tenantId = _currentUser.TenantId;
@@ -154,7 +154,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -174,7 +174,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenPartyAlreadyHasAnOrganizationRecord()
+    public async Task Handle_ShouldReturnConflict_WhenContactAlreadyHasAnOrganizationRecord()
     {
         // Gap: a second Create for the same ContactId previously reached SaveChanges and threw
         // an unhandled DbUpdateException against the DB's unique index on ContactId.
@@ -201,7 +201,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext()
     {
-        // P0 fix: a null TenantId (e.g. a platform Super Admin with no tenant context) must
+        // P0 fix: a null TenantId (e.g. a platform Super User with no tenant context) must
         // never reach entity construction — BaseDbContext's global tenant query filter treats a
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
@@ -216,7 +216,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -224,10 +224,10 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyHasNoTenantOwner()
+    public async Task Handle_ShouldReturnNotFound_WhenContactHasNoTenantOwner()
     {
         var contactId = Guid.NewGuid();
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -260,7 +260,7 @@ public sealed class CreateOrganizationProfileCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());

@@ -7,18 +7,18 @@ using NSubstitute;
 
 namespace Contacts.Application.Tests.Commands;
 
-public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
+public sealed class BackfillContactLookupSearchTermsCommandHandlerTests
 {
     [Fact]
     public async Task Backfill_requires_platform_operator()
     {
         var reader = Substitute.For<IContactEntityLookupReader>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(false);
-        var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
+        currentUser.IsSuperUser.Returns(false);
+        var handler = new BackfillContactLookupSearchTermsCommandHandler(reader, currentUser);
 
         var result = await handler.Handle(
-            new BackfillPartyLookupSearchTermsCommand(200),
+            new BackfillContactLookupSearchTermsCommand(200),
             CancellationToken.None
         );
 
@@ -34,11 +34,11 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
     {
         var reader = Substitute.For<IContactEntityLookupReader>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(true);
-        var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
+        currentUser.IsSuperUser.Returns(true);
+        var handler = new BackfillContactLookupSearchTermsCommandHandler(reader, currentUser);
 
         var result = await handler.Handle(
-            new BackfillPartyLookupSearchTermsCommand(batchSize),
+            new BackfillContactLookupSearchTermsCommand(batchSize),
             CancellationToken.None
         );
 
@@ -53,11 +53,11 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
         var reader = Substitute.For<IContactEntityLookupReader>();
         reader.BackfillAsync(200, Arg.Any<CancellationToken>()).Returns(17);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(true);
-        var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
+        currentUser.IsSuperUser.Returns(true);
+        var handler = new BackfillContactLookupSearchTermsCommandHandler(reader, currentUser);
 
         var result = await handler.Handle(
-            new BackfillPartyLookupSearchTermsCommand(200),
+            new BackfillContactLookupSearchTermsCommand(200),
             CancellationToken.None
         );
 

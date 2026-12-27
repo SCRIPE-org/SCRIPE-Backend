@@ -18,7 +18,7 @@ public sealed class DeleteContactCommandHandlerTests
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IContactTenantUsageStore _partyUsage =
+    private readonly IContactTenantUsageStore _contactUsage =
         Substitute.For<IContactTenantUsageStore>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteContactCommandHandler _handler;
@@ -31,13 +31,13 @@ public sealed class DeleteContactCommandHandlerTests
             _repository,
             _unitOfWork,
             _l,
-            _partyUsage,
+            _contactUsage,
             _currentUser
         );
     }
 
     [Fact]
-    public void Delete_command_invalidates_party_and_contact_point_read_caches()
+    public void Delete_command_invalidates_contact_and_contact_point_read_caches()
     {
         var command = new DeleteContactCommand(Guid.NewGuid());
 
@@ -65,7 +65,7 @@ public sealed class DeleteContactCommandHandlerTests
 
         _repository.Received(1).Delete(existingEntity);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _partyUsage.Received(1).ReleaseAsync(_tenantId, Arg.Any<CancellationToken>());
+        await _contactUsage.Received(1).ReleaseAsync(_tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -127,13 +127,13 @@ public sealed class DeleteContactCommandHandlerTests
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _partyUsage
+        await _contactUsage
             .DidNotReceive()
             .ReleaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_ShouldHidePartyOwnedByAnotherTenant()
+    public async Task Handle_ShouldHideContactOwnedByAnotherTenant()
     {
         var contactId = Guid.NewGuid();
         _repository
@@ -149,7 +149,7 @@ public sealed class DeleteContactCommandHandlerTests
         result.ShouldBeFailure(ErrorCodes.NotFound).Type.Should().Be(ErrorType.NotFound);
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _partyUsage
+        await _contactUsage
             .DidNotReceive()
             .ReleaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }

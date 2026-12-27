@@ -17,7 +17,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
 {
     private readonly IMergeCandidateRepository _repository =
         Substitute.For<IMergeCandidateRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -31,14 +31,14 @@ public sealed class CreateMergeCandidateCommandHandlerTests
         // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
         // below overrides this back to null to test that guard specifically).
         _currentUser.TenantId.Returns(_tenantId);
-        // Default: any queried party resolves as a valid, same-tenant party so existing
+        // Default: any queried contact resolves as a valid, same-tenant contact so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Contact { Id = callInfo.Arg<Guid>(), TenantId = _tenantId });
         _handler = new CreateMergeCandidateCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -77,10 +77,10 @@ public sealed class CreateMergeCandidateCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         var primaryContactId = Guid.NewGuid();
         var duplicateContactId = Guid.NewGuid();
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = primaryContactId, TenantId = tenantId });
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = duplicateContactId, TenantId = tenantId });
         var command = new CreateMergeCandidateCommand(
@@ -101,7 +101,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPrimaryPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenPrimaryContactDoesNotExist()
     {
         // Recovery: PrimaryContactId/DuplicateContactId were previously assigned with
         // zero existence/tenant check.
@@ -114,7 +114,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
             87.4m,
             "Matching phone and DOB"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -128,9 +128,9 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPrimaryPartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenPrimaryContactBelongsToAnotherTenant()
     {
-        // A cross-tenant primary party is invisible to the tenant-scoped repository query, so
+        // A cross-tenant primary contact is invisible to the tenant-scoped repository query, so
         // it surfaces identically to a nonexistent id: GetByIdAsync returns null. Duplicate
         // side resolves via the constructor default (valid), proving primary-side rejection
         // is independent of the duplicate side.
@@ -143,7 +143,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
             87.4m,
             "Matching phone and DOB"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -157,10 +157,10 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenDuplicatePartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenDuplicateContactDoesNotExist()
     {
         // Primary side resolves via the constructor default (valid), proving the rejection is
-        // caused specifically by the duplicate party check, independent of the primary side.
+        // caused specifically by the duplicate contact check, independent of the primary side.
         var primaryContactId = Guid.NewGuid();
         var duplicateContactId = Guid.NewGuid();
         var command = new CreateMergeCandidateCommand(
@@ -170,7 +170,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
             87.4m,
             "Matching phone and DOB"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -184,9 +184,9 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenDuplicatePartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenDuplicateContactBelongsToAnotherTenant()
     {
-        // A cross-tenant duplicate party is invisible to the tenant-scoped repository query,
+        // A cross-tenant duplicate contact is invisible to the tenant-scoped repository query,
         // so it surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var primaryContactId = Guid.NewGuid();
         var duplicateContactId = Guid.NewGuid();
@@ -197,7 +197,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
             87.4m,
             "Matching phone and DOB"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -211,14 +211,14 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectPartyReference_WhenRepositoryReturnsDifferentTenantRow()
+    public async Task Handle_ShouldRejectContactReference_WhenRepositoryReturnsDifferentTenantRow()
     {
         var primaryContactId = Guid.NewGuid();
         var duplicateContactId = Guid.NewGuid();
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(primaryContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = primaryContactId, TenantId = Guid.NewGuid() });
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(duplicateContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = duplicateContactId, TenantId = _tenantId });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -241,9 +241,9 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenPrimaryAndDuplicateAreTheSameParty()
+    public async Task Handle_ShouldReturnValidationError_WhenPrimaryAndDuplicateAreTheSameContact()
     {
-        // Gap: nothing previously stopped a party from being recorded as its own merge
+        // Gap: nothing previously stopped a contact from being recorded as its own merge
         // duplicate.
         var contactId = Guid.NewGuid();
         var command = new CreateMergeCandidateCommand(
@@ -258,7 +258,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -268,7 +268,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext()
     {
-        // P0 fix: a null TenantId (e.g. a platform Super Admin with no tenant context) must
+        // P0 fix: a null TenantId (e.g. a platform Super User with no tenant context) must
         // never reach entity construction — BaseDbContext's global tenant query filter treats a
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
@@ -285,7 +285,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -308,7 +308,7 @@ public sealed class CreateMergeCandidateCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());

@@ -12,11 +12,11 @@ namespace Contacts.Application.Tests.Commands;
 
 public sealed class CreatePersonCommandHandlerTests
 {
-    private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contacts = Substitute.For<IContactRepository>();
     private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
     private readonly IPersonProfileCreateReceiptRepository _receipts =
         Substitute.For<IPersonProfileCreateReceiptRepository>();
-    private readonly IContactTenantUsageStore _partyUsage =
+    private readonly IContactTenantUsageStore _contactUsage =
         Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -29,14 +29,14 @@ public sealed class CreatePersonCommandHandlerTests
         _features
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
-        _partyUsage
+        _contactUsage
             .TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(true);
         _handler = new CreatePersonCommandHandler(
-            _parties,
+            _contacts,
             _people,
             _receipts,
-            _partyUsage,
+            _contactUsage,
             _unitOfWork,
             _currentUser,
             _features,
@@ -54,10 +54,10 @@ public sealed class CreatePersonCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
 
-        Contact? party = null;
+        Contact? contact = null;
         PersonProfile? person = null;
         PersonProfileCreateReceipt? receipt = null;
-        await _parties.AddAsync(Arg.Do<Contact>(x => party = x), Arg.Any<CancellationToken>());
+        await _contacts.AddAsync(Arg.Do<Contact>(x => contact = x), Arg.Any<CancellationToken>());
         await _people.AddAsync(
             Arg.Do<PersonProfile>(x => person = x),
             Arg.Any<CancellationToken>()
@@ -74,26 +74,26 @@ public sealed class CreatePersonCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.NotEqual(Guid.Empty, result.Value);
-        Assert.Equal(ContactType.Person, party!.Type);
-        Assert.Equal(tenantId, party.TenantId);
-        Assert.Equal(fullName, party.DisplayName);
+        Assert.Equal(ContactType.Person, contact!.Type);
+        Assert.Equal(tenantId, contact.TenantId);
+        Assert.Equal(fullName, contact.DisplayName);
         Assert.Equal(fullName, person!.FullName);
-        Assert.Equal(party.Id, person.ContactId);
+        Assert.Equal(contact.Id, person.ContactId);
         Assert.Null(person.FirstName);
         Assert.Null(person.LastName);
         Assert.Null(person.GivenName);
         Assert.Null(person.FamilyName);
         Assert.Equal(tenantId, receipt!.TenantId);
-        Assert.Equal(party.Id, receipt.ContactId);
+        Assert.Equal(contact.Id, receipt.ContactId);
         await _unitOfWork.Received(1).SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Create_UsesDisplayNameAndOptionalStructuredNamesAsProvided()
     {
-        Contact? party = null;
+        Contact? contact = null;
         PersonProfile? person = null;
-        await _parties.AddAsync(Arg.Do<Contact>(x => party = x), Arg.Any<CancellationToken>());
+        await _contacts.AddAsync(Arg.Do<Contact>(x => contact = x), Arg.Any<CancellationToken>());
         await _people.AddAsync(
             Arg.Do<PersonProfile>(x => person = x),
             Arg.Any<CancellationToken>()
@@ -105,7 +105,7 @@ public sealed class CreatePersonCommandHandlerTests
         );
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Nour", party!.DisplayName);
+        Assert.Equal("Nour", contact!.DisplayName);
         Assert.Equal("Nour El Din", person!.FullName);
         Assert.Equal("Nour", person.GivenName);
         Assert.Equal("El", person.MiddleNames);
@@ -115,8 +115,8 @@ public sealed class CreatePersonCommandHandlerTests
     [Fact]
     public async Task Create_AllowsIndependentSameNamePeopleWhenIdempotencyKeyIsOmitted()
     {
-        var parties = new List<Contact>();
-        await _parties.AddAsync(Arg.Do<Contact>(parties.Add), Arg.Any<CancellationToken>());
+        var contacts = new List<Contact>();
+        await _contacts.AddAsync(Arg.Do<Contact>(contacts.Add), Arg.Any<CancellationToken>());
         var command = new CreatePersonCommand("Same Name", null, null, null, null);
 
         var first = await _handler.Handle(command, CancellationToken.None);
@@ -125,8 +125,8 @@ public sealed class CreatePersonCommandHandlerTests
         Assert.True(first.IsSuccess);
         Assert.True(second.IsSuccess);
         Assert.NotEqual(first.Value, second.Value);
-        Assert.Equal(2, parties.Count);
-        Assert.All(parties, party => Assert.Equal("Same Name", party.DisplayName));
+        Assert.Equal(2, contacts.Count);
+        Assert.All(contacts, contact => Assert.Equal("Same Name", contact.DisplayName));
         await _receipts
             .DidNotReceive()
             .FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -153,15 +153,15 @@ public sealed class CreatePersonCommandHandlerTests
     }
 
     [Fact]
-    public async Task Create_ReturnsInternalCanonicalPartyId()
+    public async Task Create_ReturnsInternalCanonicalContactId()
     {
-        Contact? party = null;
-        await _parties.AddAsync(Arg.Do<Contact>(x => party = x), Arg.Any<CancellationToken>());
+        Contact? contact = null;
+        await _contacts.AddAsync(Arg.Do<Contact>(x => contact = x), Arg.Any<CancellationToken>());
         var handler = new CreatePersonCommandHandler(
-            _parties,
+            _contacts,
             _people,
             _receipts,
-            _partyUsage,
+            _contactUsage,
             _unitOfWork,
             _currentUser,
             _features,
@@ -174,7 +174,7 @@ public sealed class CreatePersonCommandHandlerTests
         );
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(party!.Id, result.Value);
+        Assert.Equal(contact!.Id, result.Value);
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class CreatePersonCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(contactId, result.Value);
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _people
             .DidNotReceive()
             .AddAsync(Arg.Any<PersonProfile>(), Arg.Any<CancellationToken>());
@@ -251,17 +251,17 @@ public sealed class CreatePersonCommandHandlerTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.AlreadyExists, result.Error.Code);
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Create_EnforcesPartyQuotaBeforeWrites()
+    public async Task Create_EnforcesContactQuotaBeforeWrites()
     {
         var tenantId = _currentUser.TenantId!.Value;
         _features
             .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(1);
-        _partyUsage.TryReserveAsync(tenantId, 1, Arg.Any<CancellationToken>()).Returns(false);
+        _contactUsage.TryReserveAsync(tenantId, 1, Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _handler.Handle(
             new CreatePersonCommand("At Limit", null, null, null, null, "key"),
@@ -270,7 +270,7 @@ public sealed class CreatePersonCommandHandlerTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.QuotaExceeded, result.Error.Code);
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

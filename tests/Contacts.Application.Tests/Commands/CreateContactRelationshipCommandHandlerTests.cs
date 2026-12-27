@@ -17,7 +17,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 {
     private readonly IContactRelationshipRepository _repository =
         Substitute.For<IContactRelationshipRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -30,9 +30,9 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         // null-tenant Unauthorized guard (Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext
         // below overrides this back to null to test that guard specifically).
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        // Default: any queried party resolves as a valid, same-tenant party so existing
+        // Default: any queried contact resolves as a valid, same-tenant contact so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Contact
             {
@@ -41,7 +41,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             });
         _handler = new CreateContactRelationshipCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -96,7 +96,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenSourcePartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenSourceContactDoesNotExist()
     {
         // Recovery: SourceContactId/TargetContactId were previously assigned with
         // zero existence/tenant check.
@@ -109,7 +109,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(sourceContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -123,9 +123,9 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenSourcePartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenSourceContactBelongsToAnotherTenant()
     {
-        // A cross-tenant source party is invisible to the tenant-scoped repository query, so
+        // A cross-tenant source contact is invisible to the tenant-scoped repository query, so
         // it surfaces identically to a nonexistent id: GetByIdAsync returns null. Target side
         // resolves via the constructor default (valid), proving source-side rejection is
         // independent of the target side.
@@ -138,7 +138,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(sourceContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -152,10 +152,10 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenTargetPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenTargetContactDoesNotExist()
     {
         // Source side resolves via the constructor default (valid), proving the rejection is
-        // caused specifically by the target party check, independent of the source side.
+        // caused specifically by the target contact check, independent of the source side.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
         var command = new CreateContactRelationshipCommand(
@@ -165,7 +165,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -179,9 +179,9 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenTargetPartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenTargetContactBelongsToAnotherTenant()
     {
-        // A cross-tenant target party is invisible to the tenant-scoped repository query, so
+        // A cross-tenant target contact is invisible to the tenant-scoped repository query, so
         // it surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
@@ -192,7 +192,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -206,9 +206,9 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenSourceAndTargetAreTheSameParty()
+    public async Task Handle_ShouldReturnValidationError_WhenSourceAndTargetAreTheSameContact()
     {
-        // Gap: nothing previously stopped a party from being recorded in a relationship with
+        // Gap: nothing previously stopped a contact from being recorded in a relationship with
         // itself.
         var contactId = Guid.NewGuid();
         var command = new CreateContactRelationshipCommand(
@@ -223,7 +223,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -233,7 +233,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext()
     {
-        // P0 fix: a null TenantId (e.g. a platform Super Admin with no tenant context) must
+        // P0 fix: a null TenantId (e.g. a platform Super User with no tenant context) must
         // never reach entity construction — BaseDbContext's global tenant query filter treats a
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
@@ -250,7 +250,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -273,7 +273,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -286,24 +286,24 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         var tenantId = _currentUser.TenantId;
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var sourceParty = new Contact
+        var sourceContact = new Contact
         {
             Id = sourceContactId,
             TenantId = tenantId,
             Type = ContactType.Organization,
         };
-        var targetParty = new Contact
+        var targetContact = new Contact
         {
             Id = targetContactId,
             TenantId = tenantId,
             Type = ContactType.Person,
         };
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(sourceContactId, Arg.Any<CancellationToken>())
-            .Returns(sourceParty);
-        _partyRepository
+            .Returns(sourceContact);
+        _contactRepository
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
-            .Returns(targetParty);
+            .Returns(targetContact);
 
         var command = new CreateContactRelationshipCommand(
             sourceContactId,
@@ -317,7 +317,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        result.Error.Message.Should().Contain("requires both parties to be of type Person");
+        result.Error.Message.Should().Contain("requires both contacts to be of type Person");
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -328,24 +328,24 @@ public sealed class CreateContactRelationshipCommandHandlerTests
         var tenantId = _currentUser.TenantId;
         var sourceContactId = Guid.NewGuid();
         var targetContactId = Guid.NewGuid();
-        var sourceParty = new Contact
+        var sourceContact = new Contact
         {
             Id = sourceContactId,
             TenantId = tenantId,
             Type = ContactType.Person,
         };
-        var targetParty = new Contact
+        var targetContact = new Contact
         {
             Id = targetContactId,
             TenantId = tenantId,
             Type = ContactType.Organization,
         };
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(sourceContactId, Arg.Any<CancellationToken>())
-            .Returns(sourceParty);
-        _partyRepository
+            .Returns(sourceContact);
+        _contactRepository
             .GetByIdAsync(targetContactId, Arg.Any<CancellationToken>())
-            .Returns(targetParty);
+            .Returns(targetContact);
 
         var command = new CreateContactRelationshipCommand(
             sourceContactId,
@@ -359,7 +359,7 @@ public sealed class CreateContactRelationshipCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        result.Error.Message.Should().Contain("requires both parties to be of type Person");
+        result.Error.Message.Should().Contain("requires both contacts to be of type Person");
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
