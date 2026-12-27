@@ -12,6 +12,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using MsOptions = Microsoft.Extensions.Options.Options;
+using TestCommon.Authorization;
 
 namespace API.UnitTests.Auth;
 
@@ -337,12 +338,12 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         null,
         "user",
         true,
-        "/api/v1/users/enc-admin-1/change-password",
+        "/api/v1/users/enc-user-1/change-password",
         "PASSWORD_CHANGED_SIGN_IN_REQUIRED"
     )]
     [InlineData(null, "user")]
     [InlineData("invalid", "user")]
-    [InlineData("admin", "admin")]
+    [InlineData(RetiredIdentityContract.PrincipalType, RetiredIdentityContract.PrincipalType)]
     [InlineData("customer_account", "Customer_Account")]
     [InlineData("user", "user", false)]
     [InlineData("customer_account", "user")]

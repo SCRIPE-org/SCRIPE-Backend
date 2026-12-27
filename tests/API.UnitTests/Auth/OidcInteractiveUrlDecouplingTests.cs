@@ -112,7 +112,7 @@ public sealed class OidcInteractiveUrlDecouplingTests
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<GetOidcIdentityQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new OidcIdentityDto(userId, "admin1", true, tenantId)));
+            .Returns(Result.Success(new OidcIdentityDto(userId, "user1", true, tenantId)));
         mediator
             .Send(Arg.Any<GetOAuthApplicationByClientIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(
@@ -136,7 +136,7 @@ public sealed class OidcInteractiveUrlDecouplingTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],
                 "OidcSession"

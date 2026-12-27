@@ -81,7 +81,7 @@ public sealed class OidcStartAndBrowserBindingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DiscoveryKeepsTenantAndAccountAudienceSeparate(bool adminFlow)
+    public async Task DiscoveryKeepsTenantAndAccountAudienceSeparate(bool userFlow)
     {
         var tenantId = Guid.NewGuid();
         var mediator = Substitute.For<ISender>();
@@ -91,7 +91,7 @@ public sealed class OidcStartAndBrowserBindingTests
             .Returns(Result.Success(providers));
         var controller = CreateOidcController(mediator, new DefaultHttpContext());
 
-        var response = adminFlow
+        var response = userFlow
             ? await controller.GetUserProviders(tenantId, "inherit")
             : await controller.GetCustomerAccountProviders(tenantId, "inherit");
 
@@ -99,7 +99,7 @@ public sealed class OidcStartAndBrowserBindingTests
         await mediator
             .Received(1)
             .Send(
-                new GetEnabledIdentityProvidersQuery(tenantId, adminFlow, "inherit"),
+                new GetEnabledIdentityProvidersQuery(tenantId, userFlow, "inherit"),
                 Arg.Any<CancellationToken>()
             );
     }

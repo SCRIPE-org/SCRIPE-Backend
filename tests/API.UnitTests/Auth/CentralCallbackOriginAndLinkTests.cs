@@ -162,7 +162,7 @@ public sealed class CentralCallbackOriginAndLinkTests
     [Fact]
     public async Task OidcCallbackGet_RoutesHybrid2FA_AndEmitsDeferredPendingLinkTicket()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
         ExternalAuthHandoffTicket? captured = null;
@@ -232,7 +232,7 @@ public sealed class CentralCallbackOriginAndLinkTests
                         ReturnOrigin: "https://cluba.admin.scripe.org",
                         TargetTenantId: tenantId,
                         TargetTenantCode: "cluba",
-                        ExpectedLinkAdminId: adminId,
+                        ExpectedLinkUserId: userId,
                         DeferExternalLinkCommit: true,
                         RawIdentityProviderId: idpId
                     )
@@ -243,7 +243,7 @@ public sealed class CentralCallbackOriginAndLinkTests
             .BeOfType<RedirectResult>();
         captured.Should().NotBeNull();
         captured!.PendingExternalLink.Should().NotBeNull();
-        captured.PendingExternalLink!.AdminId.Should().Be(adminId);
+        captured.PendingExternalLink!.UserId.Should().Be(userId);
         captured.PendingExternalLink.IdentityProviderId.Should().Be(idpId);
         captured.PendingExternalLink.ProviderKey.Should().Be("sub-link");
     }
@@ -314,7 +314,7 @@ public sealed class CentralCallbackOriginAndLinkTests
                     new SamlAuthResult(
                         "jwt",
                         "ref",
-                        "admin",
+                        "user",
                         "Active",
                         null,
                         null,

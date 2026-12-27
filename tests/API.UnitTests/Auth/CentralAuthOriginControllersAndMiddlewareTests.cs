@@ -38,18 +38,18 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
     private const string AuthOrigin = "https://auth.scripe.org";
 
     [Fact]
-    public async Task AdminAndUserControllers_ForwardOriginAndExpectedPrincipalTypeOnLoginAndRefresh()
+    public async Task UserAndUserControllers_ForwardOriginAndExpectedPrincipalTypeOnLoginAndRefresh()
     {
         var mediator = Substitute.For<ISender>();
-        UserLoginCommand? capturedAdminLogin = null;
-        CustomerAccountLoginCommand? capturedUserLogin = null;
+        UserLoginCommand? capturedUserLogin = null;
+        CustomerAccountLoginCommand? capturedCustomerAccountLogin = null;
         var capturedRefreshes = new List<RefreshTokenCommand>();
 
         mediator
             .Send(Arg.Any<UserLoginCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                capturedAdminLogin = ci.ArgAt<UserLoginCommand>(0);
+                capturedUserLogin = ci.ArgAt<UserLoginCommand>(0);
                 return Result.Success(
                     new TokenResponse("at-a", "rt-a", DateTime.UtcNow.AddMinutes(15))
                 );
@@ -58,7 +58,7 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
             .Send(Arg.Any<CustomerAccountLoginCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
-                capturedUserLogin = ci.ArgAt<CustomerAccountLoginCommand>(0);
+                capturedCustomerAccountLogin = ci.ArgAt<CustomerAccountLoginCommand>(0);
                 return Result.Success(
                     new TokenResponse("at-u", "rt-u", DateTime.UtcNow.AddMinutes(15))
                 );
@@ -73,45 +73,45 @@ public sealed class CentralAuthOriginControllersAndMiddlewareTests
                 );
             });
 
-        var adminHttp = new DefaultHttpContext();
-        adminHttp.Request.Headers.Origin = AuthOrigin;
-        var adminController = new UserAuthController(mediator)
-        {
-            ControllerContext = new ControllerContext { HttpContext = adminHttp },
-        };
-
-        (
-            await adminController.Login(
-                new UserLoginRequest("admin@ahly.test", "Pass#1234", "enc-ahly", "Browser")
-            )
-        )
-            .Should()
-            .BeOfType<OkObjectResult>();
-        capturedAdminLogin.Should().NotBeNull();
-        capturedAdminLogin!.RequestOrigin.Should().Be(AuthOrigin);
-
-        (await adminController.RefreshToken(new RefreshTokenRequest("rt-admin")))
-            .Should()
-            .BeOfType<OkObjectResult>();
-
         var userHttp = new DefaultHttpContext();
-        userHttp.Request.Headers.Origin = "https://ahly.admin.scripe.org";
-        var userController = new CustomerAccountAuthController(mediator)
+        userHttp.Request.Headers.Origin = AuthOrigin;
+        var userController = new UserAuthController(mediator)
         {
             ControllerContext = new ControllerContext { HttpContext = userHttp },
         };
 
         (
             await userController.Login(
-                new LoginRequest("member1", "Pass#1234", "Browser", StaySignedIn: false)
+                new UserLoginRequest("admin@ahly.test", "Pass#1234", "enc-ahly", "Browser")
             )
         )
             .Should()
             .BeOfType<OkObjectResult>();
         capturedUserLogin.Should().NotBeNull();
-        capturedUserLogin!.RequestOrigin.Should().Be("https://ahly.admin.scripe.org");
+        capturedUserLogin!.RequestOrigin.Should().Be(AuthOrigin);
 
         (await userController.RefreshToken(new RefreshTokenRequest("rt-user")))
+            .Should()
+            .BeOfType<OkObjectResult>();
+
+        var customerAccountHttp = new DefaultHttpContext();
+        customerAccountHttp.Request.Headers.Origin = "https://ahly.admin.scripe.org";
+        var customerAccountController = new CustomerAccountAuthController(mediator)
+        {
+            ControllerContext = new ControllerContext { HttpContext = customerAccountHttp },
+        };
+
+        (
+            await customerAccountController.Login(
+                new LoginRequest("member1", "Pass#1234", "Browser", StaySignedIn: false)
+            )
+        )
+            .Should()
+            .BeOfType<OkObjectResult>();
+        capturedCustomerAccountLogin.Should().NotBeNull();
+        capturedCustomerAccountLogin!.RequestOrigin.Should().Be("https://ahly.admin.scripe.org");
+
+        (await customerAccountController.RefreshToken(new RefreshTokenRequest("rt-user")))
             .Should()
             .BeOfType<OkObjectResult>();
 

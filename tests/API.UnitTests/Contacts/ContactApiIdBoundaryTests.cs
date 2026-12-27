@@ -20,14 +20,14 @@ public sealed class ContactApiIdBoundaryTests
     private readonly IdEncryptionService _ids = new(Options.Create(new IdEncryptionOptions()));
 
     [Theory]
-    [InlineData("party-read")]
+    [InlineData("contact-read")]
     [InlineData("profile-read")]
     [InlineData("person-read")]
     [InlineData("organization-read")]
-    [InlineData("party-update")]
+    [InlineData("contact-update")]
     [InlineData("person-update")]
     [InlineData("organization-update")]
-    [InlineData("party-delete")]
+    [InlineData("contact-delete")]
     [InlineData("person-delete")]
     [InlineData("organization-delete")]
     public async Task Route_dispatches_internal_guid_and_preserves_encrypted_dto(string action)
@@ -308,17 +308,17 @@ public sealed class ContactApiIdBoundaryTests
 
     private Task<IActionResult> Invoke(ISender sender, string action, Guid id)
     {
-        var party = WithHttpContext(new ContactsController(sender));
+        var contact = WithHttpContext(new ContactsController(sender));
         var people = WithHttpContext(new PersonProfilesController(sender));
         var organizations = WithHttpContext(new OrganizationProfilesController(sender));
-        var partyToken = _ids.Encrypt(Guid.NewGuid());
+        var contactToken = _ids.Encrypt(Guid.NewGuid());
         return action switch
         {
-            "party-read" => party.GetById(id),
-            "profile-read" => party.GetProfile(id),
+            "contact-read" => contact.GetById(id),
+            "profile-read" => contact.GetProfile(id),
             "person-read" => people.GetById(id),
             "organization-read" => organizations.GetById(id),
-            "party-update" => party.Update(
+            "contact-update" => contact.Update(
                 id,
                 new UpdateContactRequest { Type = ContactType.Person, DisplayName = "Name" }
             ),
@@ -326,16 +326,16 @@ public sealed class ContactApiIdBoundaryTests
                 id,
                 new UpdatePersonProfileRequest
                 {
-                    ContactId = partyToken,
+                    ContactId = contactToken,
                     FirstName = "Name",
                     LastName = "Name",
                 }
             ),
             "organization-update" => organizations.Update(
                 id,
-                new UpdateOrganizationProfileRequest { ContactId = partyToken, LegalName = "Name" }
+                new UpdateOrganizationProfileRequest { ContactId = contactToken, LegalName = "Name" }
             ),
-            "party-delete" => party.Delete(id),
+            "contact-delete" => contact.Delete(id),
             "person-delete" => people.Delete(id),
             "organization-delete" => organizations.Delete(id),
             _ => throw new ArgumentOutOfRangeException(nameof(action)),

@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\TestCommon\Authorization\RetiredIdentityContract.cs" Link="Fixtures\RetiredIdentityContract.cs" />
   </ItemGroup>
 
   <ItemGroup>

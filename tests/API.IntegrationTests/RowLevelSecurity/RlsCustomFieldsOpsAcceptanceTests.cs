@@ -38,7 +38,7 @@ public sealed partial class RlsCustomFieldsOpsAcceptanceTests
     }
 
     [RlsPostgreSqlFact]
-    public async Task BackfillAndReconcile_AsPlatformSuperAdmin_IncludesTwoTenantsAndPlatformRows()
+    public async Task BackfillAndReconcile_AsPlatformSuperUser_IncludesTwoTenantsAndPlatformRows()
     {
         const string entityTypeKey = "crm.lead";
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -137,7 +137,7 @@ public sealed partial class RlsCustomFieldsOpsAcceptanceTests
             }
 
             var client = _hostFactory.ApiClient!;
-            var session = await _hostFactory.EnsureAuthenticatedSuperAdminAsync();
+            var session = await _hostFactory.EnsureAuthenticatedSuperUserAsync();
 
             var run1 = await PostOpsAsync<BackfillEntityFieldValuesResult>(
                 client,
