@@ -18,12 +18,12 @@ namespace Identity.Infrastructure.Services;
 public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthenticator
 {
     private readonly IdentityDbContext _db;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
 
     /// <summary>Initializes a new instance of <see cref="PersonalAccessTokenAuthenticator"/>.</summary>
     public PersonalAccessTokenAuthenticator(
         IdentityDbContext db,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         _db = db;
@@ -112,7 +112,7 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
             .ToList();
 
         var ownerPermissions = await _permissionCache.GetPermissionsAsync(pat.UserId, ct);
-        var isProtected = await _permissionCache.GetIsSystemProtectedAdminAsync(pat.UserId, ct);
+        var isProtected = await _permissionCache.GetIsSystemProtectedUserAsync(pat.UserId, ct);
 
         IEnumerable<string> intersected =
             isProtected && ownerPermissions.Count == 0
@@ -134,7 +134,7 @@ public sealed class PersonalAccessTokenAuthenticator : IPersonalAccessTokenAuthe
 
         return new PersonalAccessTokenValidationResult(
             IsValid: true,
-            AdminId: pat.UserId,
+            UserId: pat.UserId,
             PatId: pat.Id,
             Username: pat.User.Username,
             TenantId: effectiveTenantId,

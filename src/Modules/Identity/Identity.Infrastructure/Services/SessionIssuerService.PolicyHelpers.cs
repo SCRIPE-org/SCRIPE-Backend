@@ -128,8 +128,8 @@ public sealed partial class SessionIssuerService
         return (effectiveExpiresAt, absoluteMax);
     }
 
-    private async Task PruneConcurrentAdminSessionsAsync(
-        Guid adminId,
+    private async Task PruneConcurrentUserSessionsAsync(
+        Guid userId,
         SessionPolicyDto sessionPolicy,
         bool isImpersonation,
         bool isRotation,
@@ -147,7 +147,7 @@ public sealed partial class SessionIssuerService
         )
             return;
 
-        var active = await _refreshTokenRepository.GetActiveTrackedByAdminIdAsync(adminId, ct);
+        var active = await _refreshTokenRepository.GetActiveTrackedByUserIdAsync(userId, ct);
         await RevokeExcessTrackedSessionsAsync(
             active,
             sessionPolicy.MaxConcurrentSessions.Value,

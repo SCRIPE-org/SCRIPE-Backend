@@ -13,7 +13,7 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SudoService
 {
     private async Task<SudoVerifyResponseDto> IssueBoundTicketInternalAsync(
-        Guid adminId,
+        Guid userId,
         string sessionHash,
         string methodUsed,
         string mandatoryFactorPolicy,
@@ -27,7 +27,7 @@ public sealed partial class SudoService
 
         var payload = new SudoTicketPayload(
             TicketJti: ticketJti,
-            AdminId: adminId,
+            UserId: userId,
             SessionHash: sessionHash,
             MethodUsed: normalizedMethod,
             IssuedAtUnix: new DateTimeOffset(issuedAtUtc).ToUnixTimeSeconds(),
@@ -39,7 +39,7 @@ public sealed partial class SudoService
 
         var cacheRecord = new SudoTicketCacheRecord(
             TicketJti: ticketJti,
-            AdminId: adminId,
+            UserId: userId,
             SessionHash: sessionHash,
             MethodUsed: normalizedMethod,
             TokenSha256: tokenSha256,
@@ -52,7 +52,7 @@ public sealed partial class SudoService
             AbsoluteExpiration = new DateTimeOffset(expiresAtUtc),
         };
 
-        var sessionKey = BuildSessionKey(adminId, sessionHash);
+        var sessionKey = BuildSessionKey(userId, sessionHash);
         var previousJti = await _distributedCache.GetStringAsync(sessionKey, ct);
         if (!string.IsNullOrWhiteSpace(previousJti))
         {
@@ -69,7 +69,7 @@ public sealed partial class SudoService
 
         await _auditService.LogSecurityEventAsync(
             "SudoElevated",
-            $"AdminId={adminId}; Method={normalizedMethod}; Policy={mandatoryFactorPolicy}; ExpiresAtUtc={expiresAtUtc:O}",
+            $"UserId={userId}; Method={normalizedMethod}; Policy={mandatoryFactorPolicy}; ExpiresAtUtc={expiresAtUtc:O}",
             ct
         );
 

@@ -10,19 +10,19 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Authoritative, policy-driven session and JWT issuer unifying all administrator and end-user
+/// Authoritative, policy-driven session and JWT issuer unifying all operator and end-user
 /// authentication channels under <see cref="ISecurityPolicyService"/>, <see cref="HybridMfaPolicy"/>,
 /// and deterministic <see cref="RefreshToken"/> lifetime and concurrency enforcement.
 /// </summary>
 public sealed partial class SessionIssuerService : ISessionIssuerService
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IUserPasskeyRepository _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository _userPasskeyRepository;
     private readonly IJwtService _jwtService;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -37,13 +37,13 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
     /// Initializes a new instance of <see cref="SessionIssuerService"/>.
     /// </summary>
     public SessionIssuerService(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
-        IUserPasskeyRepository adminPasskeyRepository,
+        IUserPasskeyRepository userPasskeyRepository,
         IJwtService jwtService,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         ISecurityPolicyService securityPolicyService,
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdentityUnitOfWork unitOfWork,
@@ -55,12 +55,12 @@ public sealed partial class SessionIssuerService : ISessionIssuerService
         IAccountRevocationCache? accountRevocationCache = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
-        _adminPasskeyRepository = adminPasskeyRepository;
+        _userPasskeyRepository = userPasskeyRepository;
         _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _securityPolicyService = securityPolicyService;
         _twoFactorTickets = twoFactorTickets;

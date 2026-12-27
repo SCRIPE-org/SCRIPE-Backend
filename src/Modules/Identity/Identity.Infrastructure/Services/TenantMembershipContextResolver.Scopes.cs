@@ -26,7 +26,7 @@ public sealed partial class TenantMembershipContextResolver
         CancellationToken ct
     )
     {
-        if (ExcludedPlatformSuperAdminCodes.Contains(effectiveRoleCode))
+        if (ExcludedPlatformSuperUserCodes.Contains(effectiveRoleCode))
         {
             return EmptyContext();
         }
@@ -45,7 +45,7 @@ public sealed partial class TenantMembershipContextResolver
             {
                 r.Id,
                 r.Code,
-                r.IsTenantSuperAdmin,
+                r.IsTenantSuperUser,
                 PermissionGrants = r
                     .RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -62,7 +62,7 @@ public sealed partial class TenantMembershipContextResolver
                         rp.RestrictedFieldsJson,
                         rp.RecordScope,
                         r.Code,
-                        r.IsTenantSuperAdmin
+                        r.IsTenantSuperUser
                     ))
                     .ToList(),
             })
@@ -152,7 +152,7 @@ public sealed partial class TenantMembershipContextResolver
             {
                 recordScope = parsedRs;
             }
-            else if (grant.IsTenantSuperAdmin)
+            else if (grant.IsTenantSuperUser)
             {
                 recordScope = RecordScopeKind.TenantAll;
             }
@@ -263,6 +263,6 @@ public sealed partial class TenantMembershipContextResolver
         string? RestrictedFieldsJson,
         string? RecordScope = null,
         string? RoleCode = null,
-        bool IsTenantSuperAdmin = false
+        bool IsTenantSuperUser = false
     );
 }
