@@ -24,7 +24,7 @@ namespace Plugins.Application.Tests;
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c>). Resource key
 /// "plugincatalog" is shared with <c>UpdatePluginDefinitionCommand</c> and
 /// <c>UpgradePluginCommand</c>. <see cref="UpdatePluginSettingsCommand.SettingsJson"/> commonly
-/// holds a tenant-admin's own third-party API keys for the installed plugin.
+/// holds a tenant-user's own third-party API keys for the installed plugin.
 ///
 /// Every test here wires the real behavior in front of the real
 /// <see cref="UpdatePluginSettingsCommandHandler.Handle"/> as the pipeline's <c>next</c>
