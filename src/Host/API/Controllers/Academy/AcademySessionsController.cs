@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-sessions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademySessionsController(ISender mediator, IIdEncryptionService idEncryption)
     : ControllerBase

@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-programs")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademySportsController : ControllerBase
 {
