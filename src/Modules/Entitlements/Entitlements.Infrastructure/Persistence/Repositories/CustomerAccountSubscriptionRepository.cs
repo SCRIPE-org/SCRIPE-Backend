@@ -8,19 +8,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Infrastructure.Persistence.Repositories;
 
-using Entity = UserSubscription;
+using Entity = CustomerAccountSubscription;
 
 /// <summary>
-/// UserSubscription repository implementation.
+/// CustomerAccountSubscription repository implementation.
 /// All queries are tenant-scoped and exclude soft-deleted rows.
 /// </summary>
-public sealed class UserSubscriptionRepository
+public sealed class CustomerAccountSubscriptionRepository
     : Repository<Entity, Guid>,
-        IUserSubscriptionRepository
+        ICustomerAccountSubscriptionRepository
 {
     private readonly IRlsElevationScope? _rlsElevation;
 
-    public UserSubscriptionRepository(
+    public CustomerAccountSubscriptionRepository(
         EntitlementsDbContext context,
         IRlsElevationScope? rlsElevation = null
     )
@@ -32,7 +32,7 @@ public sealed class UserSubscriptionRepository
     public override async Task<Entity?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         // Only lift the ambient EF tenant filter during verified webhook or background job scopes
-        // (e.g., Stripe Connect payment_intent.succeeded activating a PendingPayment UserSubscription).
+        // (e.g., Stripe Connect payment_intent.succeeded activating a PendingPayment CustomerAccountSubscription).
         var query = _rlsElevation?.CurrentReason
             is RlsElevationReason.WebhookIngress
                 or RlsElevationReason.BackgroundJob
@@ -47,7 +47,7 @@ public sealed class UserSubscriptionRepository
         int page,
         int pageSize,
         string? search = null,
-        UserSubscriptionStatus? status = null,
+        CustomerAccountSubscriptionStatus? status = null,
         Guid? planId = null,
         CancellationToken ct = default
     )
@@ -62,7 +62,7 @@ public sealed class UserSubscriptionRepository
         if (planId.HasValue)
             query = query.Where(s => s.TenantPlanId == planId.Value);
 
-        // Search by UserId string match (callers pass encrypted; we match on raw)
+        // Search by CustomerAccountId string match (callers pass encrypted; we match on raw)
         // In practice, search here is by plan name (JOIN applied via Include)
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -94,13 +94,13 @@ public sealed class UserSubscriptionRepository
             .Include(s => s.TenantPlan)
             .FirstOrDefaultAsync(
                 s =>
-                    s.UserId == customerAccountId
+                    s.CustomerAccountId == customerAccountId
                     && s.TenantId == tenantId
                     && !s.IsDeleted
                     && (
-                        s.Status == UserSubscriptionStatus.Active
-                        || s.Status == UserSubscriptionStatus.Trial
-                        || s.Status == UserSubscriptionStatus.Free
+                        s.Status == CustomerAccountSubscriptionStatus.Active
+                        || s.Status == CustomerAccountSubscriptionStatus.Trial
+                        || s.Status == CustomerAccountSubscriptionStatus.Free
                     ),
                 ct
             );
@@ -114,7 +114,7 @@ public sealed class UserSubscriptionRepository
     {
         return await AsNoTracking()
             .Include(s => s.TenantPlan)
-            .Where(s => s.UserId == customerAccountId && s.TenantId == tenantId && !s.IsDeleted)
+            .Where(s => s.CustomerAccountId == customerAccountId && s.TenantId == tenantId && !s.IsDeleted)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
     }
@@ -130,8 +130,8 @@ public sealed class UserSubscriptionRepository
                 && s.ExpiresAt.HasValue
                 && s.ExpiresAt.Value < asOfUtc
                 && (
-                    s.Status == UserSubscriptionStatus.Active
-                    || s.Status == UserSubscriptionStatus.Trial
+                    s.Status == CustomerAccountSubscriptionStatus.Active
+                    || s.Status == CustomerAccountSubscriptionStatus.Trial
                 )
             )
             .ToListAsync(ct);
@@ -145,7 +145,7 @@ public sealed class UserSubscriptionRepository
         return await AsNoTracking()
             .Where(s =>
                 !s.IsDeleted
-                && s.Status == UserSubscriptionStatus.Trial
+                && s.Status == CustomerAccountSubscriptionStatus.Trial
                 && s.TrialEndsAt.HasValue
                 && s.TrialEndsAt.Value < asOfUtc
             )
@@ -160,9 +160,9 @@ public sealed class UserSubscriptionRepository
                     s.TenantPlanId == planId
                     && !s.IsDeleted
                     && (
-                        s.Status == UserSubscriptionStatus.Active
-                        || s.Status == UserSubscriptionStatus.Trial
-                        || s.Status == UserSubscriptionStatus.Free
+                        s.Status == CustomerAccountSubscriptionStatus.Active
+                        || s.Status == CustomerAccountSubscriptionStatus.Trial
+                        || s.Status == CustomerAccountSubscriptionStatus.Free
                     ),
                 ct
             );
@@ -188,9 +188,9 @@ public sealed class UserSubscriptionRepository
                     batch.Contains(s.TenantPlanId)
                     && !s.IsDeleted
                     && (
-                        s.Status == UserSubscriptionStatus.Active
-                        || s.Status == UserSubscriptionStatus.Trial
-                        || s.Status == UserSubscriptionStatus.Free
+                        s.Status == CustomerAccountSubscriptionStatus.Active
+                        || s.Status == CustomerAccountSubscriptionStatus.Trial
+                        || s.Status == CustomerAccountSubscriptionStatus.Free
                     )
                 )
                 .GroupBy(s => s.TenantPlanId)
@@ -215,16 +215,16 @@ public sealed class UserSubscriptionRepository
             .Include(s => s.TenantPlan)
             .FirstOrDefaultAsync(
                 s =>
-                    s.UserId == customerAccountId
+                    s.CustomerAccountId == customerAccountId
                     && s.TenantId == tenantId
                     && !s.IsDeleted
-                    && s.Status == UserSubscriptionStatus.PendingPayment,
+                    && s.Status == CustomerAccountSubscriptionStatus.PendingPayment,
                 ct
             );
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Entity>> GetPaymobUserSubscriptionsDueForRenewalAsync(
+    public async Task<IReadOnlyList<Entity>> GetPaymobCustomerAccountSubscriptionsDueForRenewalAsync(
         DateTime renewalWindowEnd,
         CancellationToken ct = default
     )
@@ -234,7 +234,7 @@ public sealed class UserSubscriptionRepository
             .Include(s => s.TenantPlan)
             .Where(s =>
                 !s.IsDeleted
-                && s.Status == UserSubscriptionStatus.Active
+                && s.Status == CustomerAccountSubscriptionStatus.Active
                 && s.IsAutoRenew
                 && s.PaymentMethod == "paymob"
                 && s.ExternalRef != null

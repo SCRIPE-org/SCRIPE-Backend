@@ -5,35 +5,35 @@ namespace Entitlements.Domain.Events;
 
 /// <summary>Raised when a user is subscribed to a tenant plan (Tier 2).</summary>
 /// <summary>
-/// Represents the UserSubscriptionCreatedEvent type.
+/// Represents the CustomerAccountSubscriptionCreatedEvent type.
 /// </summary>
-public record UserSubscriptionCreatedEvent(
+public record CustomerAccountSubscriptionCreatedEvent(
     Guid SubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     Guid TenantPlanId,
     string PlanName,
-    UserSubscriptionStatus Status
+    CustomerAccountSubscriptionStatus Status
 ) : DomainEvent;
 
-/// <summary>Raised when a user subscription is cancelled by an admin or the user.</summary>
+/// <summary>Raised when a customer account subscription is cancelled by a user or the user.</summary>
 /// <summary>
-/// Represents the UserSubscriptionCancelledEvent type.
+/// Represents the CustomerAccountSubscriptionCancelledEvent type.
 /// </summary>
-public record UserSubscriptionCancelledEvent(
+public record CustomerAccountSubscriptionCancelledEvent(
     Guid SubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     string PlanName
 ) : DomainEvent;
 
 /// <summary>
-/// Raised by <see cref="UserSubscriptionReconciliationJob"/> when a subscription
+/// Raised by <see cref="CustomerAccountSubscriptionReconciliationJob"/> when a subscription
 /// passes its ExpiresAt without renewal.
 /// </summary>
-public record UserSubscriptionExpiredEvent(
+public record CustomerAccountSubscriptionExpiredEvent(
     Guid SubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     string PlanName,
     DateTime ExpiredAt
@@ -41,11 +41,11 @@ public record UserSubscriptionExpiredEvent(
 
 /// <summary>
 /// Raised when a subscription's ExpiresAt is extended — either manually via
-/// RenewUserSubscriptionCommand, or automatically by the reconciliation job (AutoRenew).
+/// RenewCustomerAccountSubscriptionCommand, or automatically by the reconciliation job (AutoRenew).
 /// </summary>
-public record UserSubscriptionRenewedEvent(
+public record CustomerAccountSubscriptionRenewedEvent(
     Guid SubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     string PlanName,
     DateTime NewExpiresAt,
@@ -53,12 +53,12 @@ public record UserSubscriptionRenewedEvent(
 ) : DomainEvent;
 
 /// <summary>
-/// Raised by <see cref="UserSubscriptionReconciliationJob"/> when a trial period ends
+/// Raised by <see cref="CustomerAccountSubscriptionReconciliationJob"/> when a trial period ends
 /// and the subscription transitions from Trial â†’ Active status.
 /// </summary>
-public record UserSubscriptionTrialConvertedEvent(
+public record CustomerAccountSubscriptionTrialConvertedEvent(
     Guid SubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     string PlanName,
     DateTime ConvertedAt
@@ -68,10 +68,10 @@ public record UserSubscriptionTrialConvertedEvent(
 /// Raised when a user changes (upgrades/downgrades) their plan.
 /// Can be consumed by payment integration to trigger billing proration webhooks.
 /// </summary>
-public record UserSubscriptionPlanChangedEvent(
+public record CustomerAccountSubscriptionPlanChangedEvent(
     Guid OldSubscriptionId,
     Guid NewSubscriptionId,
-    Guid UserId,
+    Guid CustomerAccountId,
     Guid TenantId,
     string OldPlanName,
     string NewPlanName,

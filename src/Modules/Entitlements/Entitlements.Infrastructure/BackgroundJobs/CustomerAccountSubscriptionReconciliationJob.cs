@@ -12,17 +12,17 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Daily background job that handles the Tier 2 user subscription lifecycle:
+/// Daily background job that handles the Tier 2 customer account subscription lifecycle:
 ///
-///   1. Trial → Active:   finds UserSubscriptions where Status == Trial and TrialEndsAt &lt;= now
+///   1. Trial → Active:   finds CustomerAccountSubscriptions where Status == Trial and TrialEndsAt &lt;= now
 ///                        → transitions to Active (trial period over, subscription begins)
 ///
-///   2. Active → Expired: finds UserSubscriptions where Status == Active and ExpiresAt &lt;= now
+///   2. Active → Expired: finds CustomerAccountSubscriptions where Status == Active and ExpiresAt &lt;= now
 ///                        and IsAutoRenew == false → transitions to Expired
 ///
-///   3. Auto-Renew:       finds UserSubscriptions where Status == Active and ExpiresAt &lt;= now
+///   3. Auto-Renew:       finds CustomerAccountSubscriptions where Status == Active and ExpiresAt &lt;= now
 ///                        and IsAutoRenew == true → extends ExpiresAt by one billing cycle
-///                        (no payment taken — admin-managed renewals)
+///                        (no payment taken — operator-managed renewals)
 ///
 /// Per-subscription failure isolation: each record is processed in its own try/catch.
 /// A failure on one subscription never blocks others.
@@ -33,26 +33,26 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 /// Provider-agnostic: implements IAutoRegisteredJob, auto-wired by all three providers
 /// (Native, Hangfire, Quartz) via BackgroundJobsConfiguration.
 /// </summary>
-public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
+public sealed class CustomerAccountSubscriptionReconciliationJob : IAutoRegisteredJob
 {
     private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<UserSubscriptionReconciliationJob> _logger;
+    private readonly ILogger<CustomerAccountSubscriptionReconciliationJob> _logger;
 
-    public UserSubscriptionReconciliationJob(
+    public CustomerAccountSubscriptionReconciliationJob(
         IServiceProvider serviceProvider,
-        ILogger<UserSubscriptionReconciliationJob> logger
+        ILogger<CustomerAccountSubscriptionReconciliationJob> logger
     )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
 
-    public string JobId => "entitlements-user-subscription-reconciliation";
+    public string JobId => "entitlements-customer-account-subscription-reconciliation";
     public string CronExpression => "0 5 * * *"; // 5:00 AM UTC daily
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("[{JobId}] User subscription reconciliation job started.", JobId);
+        _logger.LogInformation("[{JobId}] Customer account subscription reconciliation job started.", JobId);
 
         var now = DateTime.UtcNow;
         var trialConverted = 0;
@@ -74,11 +74,11 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             // Subscriptions whose trial period has ended; transition to Active so
             // the subscription proper begins (ExpiresAt was already set to
             // TrialEndsAt + billing cycle duration at creation time).
-            var trialExpired = await db.Set<UserSubscription>()
+            var trialExpired = await db.Set<CustomerAccountSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted
-                    && s.Status == UserSubscriptionStatus.Trial
+                    && s.Status == CustomerAccountSubscriptionStatus.Trial
                     && s.TrialEndsAt.HasValue
                     && s.TrialEndsAt <= now
                 )
@@ -89,14 +89,14 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             {
                 try
                 {
-                    sub.Status = UserSubscriptionStatus.Active;
+                    sub.Status = CustomerAccountSubscriptionStatus.Active;
                     sub.ModifiedAt = now;
 
                     await publisher.Publish(
-                        new DomainEventNotification<UserSubscriptionTrialConvertedEvent>(
-                            new UserSubscriptionTrialConvertedEvent(
+                        new DomainEventNotification<CustomerAccountSubscriptionTrialConvertedEvent>(
+                            new CustomerAccountSubscriptionTrialConvertedEvent(
                                 SubscriptionId: sub.Id,
-                                UserId: sub.UserId,
+                                CustomerAccountId: sub.CustomerAccountId,
                                 TenantId: sub.TenantId,
                                 PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
                                 ConvertedAt: now
@@ -107,10 +107,10 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
                     trialConverted++;
                     _logger.LogInformation(
-                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Trial → Active",
+                        "[{JobId}] CustomerAccountSubscription {SubId} (CustomerAccount: {CustomerAccountId}, Tenant: {TenantId}): Trial → Active",
                         JobId,
                         sub.Id,
-                        sub.UserId,
+                        sub.CustomerAccountId,
                         sub.TenantId
                     );
                 }
@@ -118,7 +118,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                 {
                     _logger.LogError(
                         ex,
-                        "[{JobId}] Failed to convert trial for UserSubscription {SubId}. Skipping.",
+                        "[{JobId}] Failed to convert trial for CustomerAccountSubscription {SubId}. Skipping.",
                         JobId,
                         sub.Id
                     );
@@ -126,11 +126,11 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             }
 
             // ── Step 2: Active → Expired (non-auto-renew) ────────────────────
-            var expiredSubs = await db.Set<UserSubscription>()
+            var expiredSubs = await db.Set<CustomerAccountSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted
-                    && s.Status == UserSubscriptionStatus.Active
+                    && s.Status == CustomerAccountSubscriptionStatus.Active
                     && s.ExpiresAt.HasValue
                     && s.ExpiresAt <= now
                     && !s.IsAutoRenew
@@ -142,14 +142,14 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             {
                 try
                 {
-                    sub.Status = UserSubscriptionStatus.Expired;
+                    sub.Status = CustomerAccountSubscriptionStatus.Expired;
                     sub.ModifiedAt = now;
 
                     await publisher.Publish(
-                        new DomainEventNotification<UserSubscriptionExpiredEvent>(
-                            new UserSubscriptionExpiredEvent(
+                        new DomainEventNotification<CustomerAccountSubscriptionExpiredEvent>(
+                            new CustomerAccountSubscriptionExpiredEvent(
                                 SubscriptionId: sub.Id,
-                                UserId: sub.UserId,
+                                CustomerAccountId: sub.CustomerAccountId,
                                 TenantId: sub.TenantId,
                                 PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
                                 ExpiredAt: now
@@ -160,10 +160,10 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
                     expired++;
                     _logger.LogInformation(
-                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): Active → Expired (no auto-renew)",
+                        "[{JobId}] CustomerAccountSubscription {SubId} (CustomerAccount: {CustomerAccountId}, Tenant: {TenantId}): Active → Expired (no auto-renew)",
                         JobId,
                         sub.Id,
-                        sub.UserId,
+                        sub.CustomerAccountId,
                         sub.TenantId
                     );
                 }
@@ -171,7 +171,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                 {
                     _logger.LogError(
                         ex,
-                        "[{JobId}] Failed to expire UserSubscription {SubId}. Skipping.",
+                        "[{JobId}] Failed to expire CustomerAccountSubscription {SubId}. Skipping.",
                         JobId,
                         sub.Id
                     );
@@ -179,13 +179,13 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
             }
 
             // ── Step 3: Auto-Renew (extend ExpiresAt by one billing cycle) ───
-            // NOTE: No payment is taken here — auto-renew is admin-managed in Tier 2.
+            // NOTE: No payment is taken here — auto-renew is user-managed in Tier 2.
             // Automated billing processor integration is handled separately.
-            var autoRenewSubs = await db.Set<UserSubscription>()
+            var autoRenewSubs = await db.Set<CustomerAccountSubscription>()
                 .IgnoreQueryFilters()
                 .Where(s =>
                     !s.IsDeleted
-                    && s.Status == UserSubscriptionStatus.Active
+                    && s.Status == CustomerAccountSubscriptionStatus.Active
                     && s.ExpiresAt.HasValue
                     && s.ExpiresAt <= now
                     && s.IsAutoRenew
@@ -224,10 +224,10 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                     if (sub.ExpiresAt.HasValue)
                     {
                         await publisher.Publish(
-                            new DomainEventNotification<UserSubscriptionRenewedEvent>(
-                                new UserSubscriptionRenewedEvent(
+                            new DomainEventNotification<CustomerAccountSubscriptionRenewedEvent>(
+                                new CustomerAccountSubscriptionRenewedEvent(
                                     SubscriptionId: sub.Id,
-                                    UserId: sub.UserId,
+                                    CustomerAccountId: sub.CustomerAccountId,
                                     TenantId: sub.TenantId,
                                     PlanName: sub.TenantPlan?.Name ?? "Unknown Plan",
                                     NewExpiresAt: sub.ExpiresAt.Value,
@@ -240,10 +240,10 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
 
                     autoRenewed++;
                     _logger.LogInformation(
-                        "[{JobId}] UserSubscription {SubId} (User: {UserId}, Tenant: {TenantId}): auto-renewed until {NewExpiry}",
+                        "[{JobId}] CustomerAccountSubscription {SubId} (CustomerAccount: {CustomerAccountId}, Tenant: {TenantId}): auto-renewed until {NewExpiry}",
                         JobId,
                         sub.Id,
-                        sub.UserId,
+                        sub.CustomerAccountId,
                         sub.TenantId,
                         sub.ExpiresAt
                     );
@@ -252,7 +252,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
                 {
                     _logger.LogError(
                         ex,
-                        "[{JobId}] Failed to auto-renew UserSubscription {SubId}. Skipping.",
+                        "[{JobId}] Failed to auto-renew CustomerAccountSubscription {SubId}. Skipping.",
                         JobId,
                         sub.Id
                     );
@@ -276,7 +276,7 @@ public sealed class UserSubscriptionReconciliationJob : IAutoRegisteredJob
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[{JobId}] User subscription reconciliation job failed.", JobId);
+            _logger.LogError(ex, "[{JobId}] Customer account subscription reconciliation job failed.", JobId);
             throw;
         }
     }

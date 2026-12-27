@@ -1,9 +1,9 @@
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// Lifecycle status for a user's subscription to a tenant plan (Tier 2).
+/// Lifecycle status for a customer account's subscription to a tenant plan (Tier 2).
 /// </summary>
-public enum UserSubscriptionStatus
+public enum CustomerAccountSubscriptionStatus
 {
     /// <summary>On the free plan — no payment required.</summary>
     Free = 0,

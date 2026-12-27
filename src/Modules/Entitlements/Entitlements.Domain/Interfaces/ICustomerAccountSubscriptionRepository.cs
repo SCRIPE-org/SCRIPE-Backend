@@ -4,19 +4,19 @@ using Entitlements.Domain.Entities;
 namespace Entitlements.Domain.Interfaces;
 
 /// <summary>
-/// Interface detailing the abstract methods and method signatures for handling user subscription repository actions.
+/// Interface detailing the abstract methods and method signatures for handling customer account subscription repository actions.
 /// </summary>
-public interface IUserSubscriptionRepository : IRepository<UserSubscription, Guid>
+public interface ICustomerAccountSubscriptionRepository : IRepository<CustomerAccountSubscription, Guid>
 {
     /// <summary>
-    /// Get paginated list of user subscriptions, scoped to a tenant.
+    /// Get paginated list of customer account subscriptions, scoped to a tenant.
     /// </summary>
-    Task<(IReadOnlyList<UserSubscription> Items, int TotalCount)> GetPagedAsync(
+    Task<(IReadOnlyList<CustomerAccountSubscription> Items, int TotalCount)> GetPagedAsync(
         Guid tenantId,
         int page,
         int pageSize,
         string? search = null,
-        UserSubscriptionStatus? status = null,
+        CustomerAccountSubscriptionStatus? status = null,
         Guid? planId = null,
         CancellationToken ct = default
     );
@@ -26,7 +26,7 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// A user can only have one active subscription per tenant.
     /// Returns null if the user has no active or trial subscription.
     /// </summary>
-    Task<UserSubscription?> GetActiveForCustomerAccountAsync(
+    Task<CustomerAccountSubscription?> GetActiveForCustomerAccountAsync(
         Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
@@ -35,7 +35,7 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// <summary>
     /// Get all subscriptions for a user across all plans in a tenant (including history).
     /// </summary>
-    Task<IReadOnlyList<UserSubscription>> GetAllForCustomerAccountAsync(
+    Task<IReadOnlyList<CustomerAccountSubscription>> GetAllForCustomerAccountAsync(
         Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
@@ -44,7 +44,7 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// <summary>
     /// Get subscriptions that have expired and not been renewed (for cleanup/notification jobs).
     /// </summary>
-    Task<IReadOnlyList<UserSubscription>> GetExpiredAsync(
+    Task<IReadOnlyList<CustomerAccountSubscription>> GetExpiredAsync(
         DateTime asOfUtc,
         CancellationToken ct = default
     );
@@ -52,7 +52,7 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// <summary>
     /// Get subscriptions whose trial period has ended (for conversion reminders).
     /// </summary>
-    Task<IReadOnlyList<UserSubscription>> GetExpiredTrialsAsync(
+    Task<IReadOnlyList<CustomerAccountSubscription>> GetExpiredTrialsAsync(
         DateTime asOfUtc,
         CancellationToken ct = default
     );
@@ -75,19 +75,19 @@ public interface IUserSubscriptionRepository : IRepository<UserSubscription, Gui
     /// Get an existing PendingPayment subscription for a user within a tenant.
     /// Used to prevent duplicate self-service checkout records.
     /// </summary>
-    Task<UserSubscription?> GetPendingForCustomerAccountAsync(
+    Task<CustomerAccountSubscription?> GetPendingForCustomerAccountAsync(
         Guid customerAccountId,
         Guid tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Get active Paymob user subscriptions due for renewal within the billing window.
+    /// Get active Paymob customer account subscriptions due for renewal within the billing window.
     /// Used exclusively by PaymobRecurringBillingJob to charge saved card tokens.
     /// Returns: Status = Active, PaymentMethod = "paymob", IsAutoRenew = true,
     ///   ExpiresAt &lt;= renewalWindowEnd, ExternalRef (card token) is not null.
     /// </summary>
-    Task<IReadOnlyList<UserSubscription>> GetPaymobUserSubscriptionsDueForRenewalAsync(
+    Task<IReadOnlyList<CustomerAccountSubscription>> GetPaymobCustomerAccountSubscriptionsDueForRenewalAsync(
         DateTime renewalWindowEnd,
         CancellationToken ct = default
     );

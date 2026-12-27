@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Entitlements.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for UserSubscription records.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for CustomerAccountSubscription records.
 /// </summary>
-public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscription>
+public class CustomerAccountSubscriptionConfiguration : IEntityTypeConfiguration<CustomerAccountSubscription>
 {
-    public void Configure(EntityTypeBuilder<UserSubscription> builder)
+    public void Configure(EntityTypeBuilder<CustomerAccountSubscription> builder)
     {
         builder.HasKey(s => s.Id);
 
@@ -24,12 +24,12 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscr
 
         builder.HasIndex(s => new
         {
-            s.UserId,
+            s.CustomerAccountId,
             s.TenantId,
             s.Status,
         });
         builder.HasIndex(s => s.TenantId);
-        builder.HasIndex(s => s.UserId);
+        builder.HasIndex(s => s.CustomerAccountId);
         builder.HasIndex(s => s.TenantPlanId);
         builder.HasIndex(s => s.Status);
         builder.HasIndex(s => s.ExpiresAt);
