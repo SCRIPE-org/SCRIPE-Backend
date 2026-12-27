@@ -14,7 +14,7 @@ public sealed class AcademyTrialConfiguration : IEntityTypeConfiguration<Academy
         builder.Property(e => e.ScheduledTime).HasMaxLength(50);
         builder.Property(e => e.TechnicalRecommendation).HasMaxLength(200);
         builder.Property(e => e.TechnicalNotes).HasMaxLength(1000);
-        builder.Property(e => e.AdminDecisionNotes).HasMaxLength(1000);
+        builder.Property(e => e.UserDecisionNotes).HasMaxLength(1000);
         builder.Property(e => e.OverallScore).HasPrecision(4, 2);
         // Provider-neutral text/CLOB mapping via DatabaseConventions (never unguarded jsonb in shared config)
 
