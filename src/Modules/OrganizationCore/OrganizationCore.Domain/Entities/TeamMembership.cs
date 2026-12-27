@@ -5,7 +5,7 @@ using OrganizationCore.Domain.Events;
 namespace OrganizationCore.Domain.Entities;
 
 /// <summary>
-/// Authoritative membership linking an Identity administrator (and optionally an HRMS staff profile)
+/// Authoritative membership linking an Identity operator (and optionally an HRMS staff profile)
 /// to an organizational <see cref="Team"/>, with explicit lead designation and temporal validity.
 /// Replaces unverified caller-supplied team IDs across authorization policies (Option D Track 1).
 /// </summary>
