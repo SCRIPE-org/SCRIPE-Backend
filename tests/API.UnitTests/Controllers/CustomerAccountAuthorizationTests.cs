@@ -5,6 +5,7 @@ using AstraFlow.Assertions;
 using Core.Application.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using TestCommon.Authorization;
 
 namespace API.UnitTests.Controllers;
 
@@ -12,7 +13,7 @@ public sealed class CustomerAccountAuthorizationTests
 {
     [Theory]
     [InlineData("customer_account", "false", "valid", true)]
-    [InlineData("admin", "true", "valid", false)]
+    [InlineData(RetiredIdentityContract.PrincipalType, "true", "valid", false)]
     [InlineData("user", "false", "valid", false)]
     [InlineData("customer_account", "true", "valid", false)]
     [InlineData("customer_account", "false", "impersonation", false)]
@@ -22,7 +23,7 @@ public sealed class CustomerAccountAuthorizationTests
     [InlineData("customer_account", "false", "empty", false)]
     public async Task SelfServiceRequiresUnambiguousCustomerSession(
         string family,
-        string admin,
+        string user,
         string scenario,
         bool expected
     )
@@ -35,7 +36,7 @@ public sealed class CustomerAccountAuthorizationTests
         var claims = new List<Claim>
         {
             new("principal_type", family),
-            new("admin", admin),
+            new("operational_user", user),
             new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
         };
         if (scenario != "missing")
@@ -61,18 +62,18 @@ public sealed class CustomerAccountAuthorizationTests
                 )!
             )
             .Append(
-                typeof(UserSubscriptionsController).GetMethod(
-                    nameof(UserSubscriptionsController.SelfSubscribe)
+                typeof(CustomerAccountSubscriptionsController).GetMethod(
+                    nameof(CustomerAccountSubscriptionsController.SelfSubscribe)
                 )!
             )
             .Append(
-                typeof(UserSubscriptionsController).GetMethod(
-                    nameof(UserSubscriptionsController.GetCurrentSubscription)
+                typeof(CustomerAccountSubscriptionsController).GetMethod(
+                    nameof(CustomerAccountSubscriptionsController.GetCurrentSubscription)
                 )!
             )
             .Append(
-                typeof(UserSubscriptionsController).GetMethod(
-                    nameof(UserSubscriptionsController.CancelCurrentSubscription)
+                typeof(CustomerAccountSubscriptionsController).GetMethod(
+                    nameof(CustomerAccountSubscriptionsController.CancelCurrentSubscription)
                 )!
             );
         endpoints.Count().Should().Be(12);
