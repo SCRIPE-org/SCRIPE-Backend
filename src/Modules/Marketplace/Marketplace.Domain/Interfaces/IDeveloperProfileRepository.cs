@@ -5,7 +5,7 @@ namespace Marketplace.Domain.Interfaces;
 
 /// <summary>
 /// Repository contract for <see cref="DeveloperProfile"/> persistence operations.
-/// Provides tenant-scoped lookup and paginated search for admin management.
+/// Provides tenant-scoped lookup and paginated search for user management.
 /// </summary>
 public interface IDeveloperProfileRepository : IRepository<DeveloperProfile, Guid>
 {

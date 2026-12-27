@@ -21,7 +21,7 @@ public class AppSubmission : AuditableEntity<Guid>
     /// <summary>UTC timestamp when the developer submitted this version for review.</summary>
     public DateTime SubmittedAt { get; set; }
 
-    /// <summary>UTC timestamp when an admin completed the review (null if still pending).</summary>
+    /// <summary>UTC timestamp when a user completed the review (null if still pending).</summary>
     public DateTime? ReviewedAt { get; set; }
 
     // ── Navigation Properties ──
@@ -29,6 +29,6 @@ public class AppSubmission : AuditableEntity<Guid>
     /// <summary>The app listing this submission is for.</summary>
     public virtual AppListing AppListing { get; set; } = default!;
 
-    /// <summary>The admin review task assigned to evaluate this submission.</summary>
+    /// <summary>The user review task assigned to evaluate this submission.</summary>
     public virtual AppReviewTask? ReviewTask { get; set; }
 }
