@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Response DTO for admin list (GET list)
+/// Response DTO for user list (GET list)
 /// </summary>
 public sealed record UserListResponse(
     string Id,
@@ -16,7 +16,7 @@ public sealed record UserListResponse(
     DateTime CreatedAt,
     string? TenantId,
     string? TenantName,
-    bool IsSuperAdmin,
+    bool IsSuperUser,
     IReadOnlyList<string> RoleNamesEn,
     IReadOnlyList<string> RoleNamesAr,
     IReadOnlyList<string> GroupNamesEn,

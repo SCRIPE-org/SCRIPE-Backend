@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Response DTO for admin role assignment
+/// Response DTO for user role assignment
 /// </summary>
 public sealed record UserRoleResponse(
     string RoleId,
@@ -12,7 +12,7 @@ public sealed record UserRoleResponse(
     string? TenantName,
     bool InheritToChildren,
     DateTime? ExpiresAt,
-    bool IsTenantSuperAdmin = false,
+    bool IsTenantSuperUser = false,
     int Priority = 0,
     bool IsPermissionLocked = false
 );
