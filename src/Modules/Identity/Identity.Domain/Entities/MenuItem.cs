@@ -10,7 +10,7 @@ namespace Identity.Domain.Entities;
 ///
 /// WorkspaceId links this item to a Workspace for the Nexus dual-rail layout.
 /// IsSystem = true → managed by an IModuleMenuProvider (smart-sync protected).
-/// IsSystem = false → created by a SuperAdmin (fully user-editable).
+/// IsSystem = false → created by a SuperUser (fully user-editable).
 /// </summary>
 public class MenuItem : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
@@ -48,7 +48,7 @@ public class MenuItem : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public Guid? ParentMenuItemId { get; set; }
 
     /// <summary>
-    /// Resource name for permission lookup (e.g., "admins", "roles").
+    /// Resource name for permission lookup (e.g., "users", "roles").
     /// Used to resolve actions: {resource}.view, {resource}.create, etc.
     /// </summary>
     [MaxLength(100)]
@@ -63,15 +63,15 @@ public class MenuItem : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public string? TenantScopeJson { get; set; }
 
     /// <summary>
-    /// When true, this menu item is only visible to system admins without a tenant context.
-    /// Tenant admins, or system admins drilling down into a tenant, will NOT see this item.
+    /// When true, this menu item is only visible to system users without a tenant context.
+    /// Tenant users, or system users drilling down into a tenant, will NOT see this item.
     /// </summary>
     public bool RequiresPlatformContext { get; set; }
 
     /// <summary>
-    /// When true, this menu item is only visible to admins who have a tenant context
+    /// When true, this menu item is only visible to users who have a tenant context
     /// (either their own TenantId, or via drill-down ContextTenantId).
-    /// System super admins with no tenant context will NOT see this item
+    /// System super users with no tenant context will NOT see this item
     /// unless they drill-down into a specific tenant.
     /// </summary>
     public bool RequiresTenantContext { get; set; }
@@ -91,8 +91,8 @@ public class MenuItem : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>
     /// True when this item was seeded by an IModuleMenuProvider.
     /// Provider-seeded items are upserted on startup; display names and routes
-    /// are refreshed, but admin-only fields (Order, TenantScopeJson) are preserved.
-    /// False items are created by SuperAdmins and are never auto-modified by seeders.
+    /// are refreshed, but user-only fields (Order, TenantScopeJson) are preserved.
+    /// False items are created by SuperUsers and are never auto-modified by seeders.
     /// </summary>
     public bool IsSystem { get; set; } = true;
 

@@ -5,7 +5,7 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Platform-wide system settings — defaults, layout catalog, slot registry,
-/// and default login branding. Singleton entity (one row). Managed by system admins only.
+/// and default login branding. Singleton entity (one row). Managed by system users only.
 /// Tenants without their own branding inherit these defaults.
 /// </summary>
 public class SystemSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity

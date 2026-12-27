@@ -18,7 +18,7 @@ public class TenantPermission : AuditableEntity<Guid>
     public Guid PermissionId { get; set; }
 
     /// <summary>
-    /// The admin who originally assigned this permission to the tenant.
+    /// The user who originally assigned this permission to the tenant.
     /// Kept for backward compatibility; CreatedBy from AuditableEntity also tracks this.
     /// </summary>
     public Guid AssignedBy { get; set; }

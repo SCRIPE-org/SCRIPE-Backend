@@ -6,8 +6,8 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Role-level start page policy inside a specific <see cref="Workspace"/>.
-/// Supports both default suggestions (<c>IsEnforced = false</c>, overridable by admins)
-/// and locked start-page enforcement (<c>IsEnforced = true</c>, non-SuperAdmin override blocked).
+/// Supports both default suggestions (<c>IsEnforced = false</c>, overridable by users)
+/// and locked start-page enforcement (<c>IsEnforced = true</c>, non-SuperUser override blocked).
 /// </summary>
 public class RoleWorkspaceEntryPolicy : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
@@ -21,7 +21,7 @@ public class RoleWorkspaceEntryPolicy : AuditableEntity<Guid>, IConcurrencyAware
     public Guid MenuItemId { get; set; }
 
     /// <summary>
-    /// When <c>true</c>, non-SuperAdmin holders cannot override this workspace start page via personal preferences.
+    /// When <c>true</c>, non-SuperUser holders cannot override this workspace start page via personal preferences.
     /// When <c>false</c>, serves as a Tier 3 role-suggested default when no personal override is saved.
     /// </summary>
     public bool IsEnforced { get; set; }

@@ -10,10 +10,10 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class PasswordHistory : AuditableEntity<Guid>
 {
-    /// <summary>Whether this entry belongs to an <see cref="Admin"/> or a <see cref="User"/>.</summary>
+    /// <summary>Whether this entry belongs to an <see cref="User"/> or a <see cref="User"/>.</summary>
     public PasswordPrincipalType PrincipalType { get; set; }
 
-    /// <summary>Primary identifier of the owning administrator or end user.</summary>
+    /// <summary>Primary identifier of the owning operator or end user.</summary>
     public Guid PrincipalId { get; set; }
 
     /// <summary>Salted password hash recorded at the time the password was set.</summary>

@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class Permission : AuditableEntity<Guid>
 {
-    /// <summary>Resource segment of the permission code (e.g. "admins", "venues").</summary>
+    /// <summary>Resource segment of the permission code (e.g. "users", "venues").</summary>
     [Required]
     [MaxLength(100)]
     public string Resource { get; set; } = null!;
@@ -41,7 +41,7 @@ public class Permission : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? NameAr { get; set; }
 
-    /// <summary>Logical permission grouping category for administration UI.</summary>
+    /// <summary>Logical permission grouping category for management UI.</summary>
     [MaxLength(100)]
     public string? Category { get; set; }
 
@@ -70,7 +70,7 @@ public class Permission : AuditableEntity<Guid>
     /// <summary>
     /// When true, this permission must never be auto-granted to a tenant's own role — not by
     /// RequiredFeature/RequiredModule matching, not by bundle expansion. Reachable only through
-    /// an explicit platform-admin role assignment. Use for permissions that manage data across
+    /// an explicit platform-user role assignment. Use for permissions that manage data across
     /// ALL tenants (e.g. the platform billing dashboard, cross-tenant subscription management,
     /// the platform's own CRM) as opposed to a tenant's self-service permissions over their own
     /// data, even when both happen to share a RequiredFeature tag that looks tenant-facing.

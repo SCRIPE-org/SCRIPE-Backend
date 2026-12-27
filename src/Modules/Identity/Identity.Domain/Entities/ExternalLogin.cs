@@ -4,20 +4,20 @@ using Core.Domain.Abstractions;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Links an external identity (from any provider) to an Admin or CustomerAccount.
-/// One admin/user can have multiple external logins (e.g., both Google and Azure AD).
-/// Uses polymorphic FK: AdminId OR CustomerAccountId — never both.
-/// An external login linked to an Admin CANNOT be used to authenticate as a CustomerAccount, and vice versa.
+/// Links an external identity (from any provider) to an User or CustomerAccount.
+/// One user or customer account can have multiple external logins (e.g., both Google and Azure AD).
+/// Uses polymorphic FK: UserId OR CustomerAccountId — never both.
+/// An external login linked to an User CANNOT be used to authenticate as a CustomerAccount, and vice versa.
 /// </summary>
 public class ExternalLogin : AuditableEntity<Guid>
 {
     /// <summary>
-    /// FK → Admin. Mutually exclusive with CustomerAccountId.
+    /// FK → User. Mutually exclusive with CustomerAccountId.
     /// </summary>
     public Guid? UserId { get; set; }
 
     /// <summary>
-    /// FK → CustomerAccount. Mutually exclusive with AdminId.
+    /// FK → CustomerAccount. Mutually exclusive with UserId.
     /// </summary>
     public Guid? CustomerAccountId { get; set; }
 
@@ -41,7 +41,7 @@ public class ExternalLogin : AuditableEntity<Guid>
 
     /// <summary>
     /// Email address from the external provider. Used for initial matching
-    /// against pre-provisioned Admin/CustomerAccount accounts.
+    /// against pre-provisioned User/CustomerAccount accounts.
     /// </summary>
     [AuditRedacted]
     [MaxLength(200)]
@@ -62,7 +62,7 @@ public class ExternalLogin : AuditableEntity<Guid>
     public Guid? IdentityProviderId { get; set; }
 
     /// <summary>
-    /// When this external identity was linked to the Admin/CustomerAccount.
+    /// When this external identity was linked to the User/CustomerAccount.
     /// </summary>
     public DateTime LinkedAt { get; set; }
 
@@ -72,7 +72,7 @@ public class ExternalLogin : AuditableEntity<Guid>
     public DateTime? LastUsedAt { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the linked administrator, if any.</summary>
+    /// <summary>Navigation property to the linked operator, if any.</summary>
     public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the linked end user, if any.</summary>
