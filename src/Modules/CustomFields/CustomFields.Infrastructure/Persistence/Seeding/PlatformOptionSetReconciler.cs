@@ -51,7 +51,7 @@ public sealed record PlatformOptionSetItemPlan(
 ///
 /// <para>
 /// <b>Why this reconciles a PUBLISHED version instead of publishing a new one.</b> The aggregate
-/// treats a published version as immutable, and the admin API enforces that -- a Published version
+/// treats a published version as immutable, and the user API enforces that -- a Published version
 /// refuses edits. That rule protects the meaning of stored values, and it has to, because a
 /// tenant-authored list's keys are arbitrary and its labels carry the meaning. A vendored standard
 /// inverts that: the key carries the meaning and the label is presentation. So "Turkey" becoming
@@ -64,7 +64,7 @@ public sealed record PlatformOptionSetItemPlan(
 ///
 /// <para>
 /// The fence that makes this safe is <c>OptionSet.IsSystemManaged</c>: on a system-managed set the
-/// admin API refuses every write path -- metadata, new version, draft edit, publish -- so this
+/// user API refuses every write path -- metadata, new version, draft edit, publish -- so this
 /// seeder is the only writer that exists, and there is no second author whose edits an in-place
 /// reconcile could silently overwrite.
 /// </para>
@@ -174,7 +174,7 @@ public static class PlatformOptionSetReconciler
             //     which is precisely what FieldOptionStatus.Deactivated means;
             //   * FieldOptionStatus.Deleted is not available to a seeder at all: its own doc comment
             //     requires an explicit remap-or-blank decision on every referencing value, and that
-            //     is not a decision a background seed run may take on an administrator's behalf.
+            //     is not a decision a background seed run may take on an operator's behalf.
             row.Status = FieldOptionStatus.Deactivated;
             row.ConcurrencyStamp = Guid.NewGuid();
         }
