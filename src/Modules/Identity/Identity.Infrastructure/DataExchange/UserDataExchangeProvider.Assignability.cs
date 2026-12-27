@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
 /// Chunk-level role and user-group assignability preloading for <see cref="UserDataExchangeProvider"/>.
-/// Pre-evaluates <c>SYSTEM_SUPER_ADMIN</c> exclusivity, tenant scope, and caller priority/permission bounds once per chunk.
+/// Pre-evaluates <c>SYSTEM_SUPER_USER</c> exclusivity, tenant scope, and caller priority/permission bounds once per chunk.
 /// </summary>
 public sealed partial class UserDataExchangeProvider
 {
@@ -43,7 +43,7 @@ public sealed partial class UserDataExchangeProvider
         if (distinctRoles.Count == 0 && groupsByCode.Count == 0)
             return new PreloadedChunkAssignability(roleErrors, groupErrors);
 
-        var bypassPrivilegeCheck = actorProxy.IsSystemProtectedAdmin;
+        var bypassPrivilegeCheck = actorProxy.IsSystemProtectedUser;
         var assignerBestPriority = int.MaxValue;
         var currentPermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -58,11 +58,11 @@ public sealed partial class UserDataExchangeProvider
 
         foreach (var role in distinctRoles)
         {
-            if (string.Equals(role.Code, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(role.Code, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase))
             {
                 roleErrors[role.Id] = NonEmptyLocalized(
                     localizer["role.protectedRoleExclusive"],
-                    "SYSTEM_SUPER_ADMIN cannot be assigned via Data Exchange."
+                    "SYSTEM_SUPER_USER cannot be assigned via Data Exchange."
                 );
                 continue;
             }
@@ -124,7 +124,7 @@ public sealed partial class UserDataExchangeProvider
                 }
 
                 if (
-                    !actorProxy.IsSuperAdmin
+                    !actorProxy.IsSuperUser
                     && !string.IsNullOrWhiteSpace(rp.RecordScope)
                     && Core.Application.Authorization.RecordScopeNames.TryParse(
                         rp.RecordScope,
@@ -190,9 +190,9 @@ public sealed partial class UserDataExchangeProvider
     }
 
     private static bool IsExcludedPlatformRoleCode(string roleCode) =>
-        string.Equals(roleCode, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(roleCode, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(roleCode, "PLATFORM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase);
+        string.Equals(roleCode, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(roleCode, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(roleCode, "PLATFORM_SUPER_USER", StringComparison.OrdinalIgnoreCase);
 
     private static string NonEmptyLocalized(string? candidate, string fallback) =>
         string.IsNullOrWhiteSpace(candidate) ? fallback : candidate;

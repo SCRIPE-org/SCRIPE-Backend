@@ -46,12 +46,12 @@ public partial class IdentitySoftDeleteCleanupJob
                 tenantQ.Where(t => t.Kind != TenantKind.Internal && !internalIds.Contains(t.Id));
         }
 
-        if (query is IQueryable<global::Identity.Domain.Entities.User> adminQ)
+        if (query is IQueryable<global::Identity.Domain.Entities.User> userQ)
         {
             return (IQueryable<TEntity>)
-                adminQ.Where(a =>
+                userQ.Where(a =>
                     !a.IsProtected
-                    && !a.IsLastSuperAdminInTenant
+                    && !a.IsLastSuperUserInTenant
                     && (!a.TenantId.HasValue || !internalIds.Contains(a.TenantId.Value))
                 );
         }
@@ -61,16 +61,16 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)
                 roleQ.Where(r =>
                     r.IsDeletable
-                    && !r.IsTenantSuperAdmin
+                    && !r.IsTenantSuperUser
                     && !r.IsDefaultRole
                     && !r.IsPermissionLocked
                     && (!r.TenantId.HasValue || !internalIds.Contains(r.TenantId.Value))
                 );
         }
 
-        if (query is IQueryable<CustomerAccount> userQ)
+        if (query is IQueryable<CustomerAccount> customerAccountQuery)
         {
-            return (IQueryable<TEntity>)userQ.Where(u => !internalIds.Contains(u.TenantId));
+            return (IQueryable<TEntity>)customerAccountQuery.Where(u => !internalIds.Contains(u.TenantId));
         }
 
         if (query is IQueryable<TenantSettings> settingsQ)
@@ -83,10 +83,10 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)tenantPermQ.Where(tp => !internalIds.Contains(tp.TenantId));
         }
 
-        if (query is IQueryable<UserRole> adminRoleQ)
+        if (query is IQueryable<UserRole> userRoleQ)
         {
             return (IQueryable<TEntity>)
-                adminRoleQ.Where(ar =>
+                userRoleQ.Where(ar =>
                     (!ar.TenantId.HasValue || !internalIds.Contains(ar.TenantId.Value))
                     && !Context
                         .Users.IgnoreQueryFilters()

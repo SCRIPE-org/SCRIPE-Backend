@@ -13,7 +13,7 @@ public sealed partial class UserDataExchangeProvider
         string tenantCode,
         DataExchangeExecutionContext context,
         PreloadedChunkAssignability assignability,
-        ICollection<CollidingAdminProjection> collidingAdmins,
+        ICollection<CollidingUserProjection> collidingUsers,
         IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> byId,
         Dictionary<string, global::Identity.Domain.Entities.User> byEmail,
         Dictionary<string, global::Identity.Domain.Entities.User> byUsername,
@@ -21,7 +21,7 @@ public sealed partial class UserDataExchangeProvider
         IReadOnlyDictionary<string, UserGroup> groupsByCode,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
-            Guid AdminId,
+            Guid UserId,
             string Email,
             string Username,
             string RawToken
@@ -95,7 +95,7 @@ public sealed partial class UserDataExchangeProvider
         var phoneNumber = IdentityDataExchangeHelpers.NormalizePhone(rawPhone);
 
         var fullUsername = rawUsername is not null
-            ? IdentityDataExchangeHelpers.BuildPrefixedAdminUsername(tenantCode, rawUsername)
+            ? IdentityDataExchangeHelpers.BuildPrefixedOperationalUsername(tenantCode, rawUsername)
             : null;
         if (fullUsername is not null && fullUsername.Length > 100)
             return new DataExchangeRowOutcome(
@@ -106,7 +106,7 @@ public sealed partial class UserDataExchangeProvider
                 row.ExternalKey,
                 "MAX_LENGTH_EXCEEDED",
                 "Username",
-                "Prefixed administrator username exceeds maximum length of 100 characters."
+                "Prefixed operator username exceeds maximum length of 100 characters."
             );
 
         global::Identity.Domain.Entities.User? existing = null;
@@ -132,7 +132,7 @@ public sealed partial class UserDataExchangeProvider
                 row.ExternalKey,
                 "DUPLICATE_NATURAL_KEY",
                 "Email",
-                "An administrator with this email or username already exists."
+                "An operator with this email or username already exists."
             );
         if (context.Mode == DataExchangeImportMode.Update && existing is null)
             return new DataExchangeRowOutcome(
@@ -143,13 +143,13 @@ public sealed partial class UserDataExchangeProvider
                 row.ExternalKey,
                 "RECORD_NOT_FOUND",
                 "Email",
-                "Matching tenant administrator was not found for Update mode."
+                "Matching tenant operator was not found for Update mode."
             );
         if (
             existing is not null
             && (
                 existing.IsProtected
-                || existing.IsSuperAdmin
+                || existing.IsSuperUser
                 || existing.TenantId != context.TenantId
             )
         )
@@ -159,9 +159,9 @@ public sealed partial class UserDataExchangeProvider
                 null,
                 false,
                 row.ExternalKey,
-                "PROTECTED_ADMIN_IMMUTABLE",
+                "PROTECTED_USER_IMMUTABLE",
                 "Username",
-                "Protected or cross-tenant administrator accounts cannot be modified via Data Exchange."
+                "Protected or cross-tenant operator accounts cannot be modified via Data Exchange."
             );
 
         var (roleError, resolvedRoleIds) = ResolveValidatedRoleIds(row, rolesByCode, assignability);
@@ -190,7 +190,7 @@ public sealed partial class UserDataExchangeProvider
 
         if (existing is null)
         {
-            return await CreateAdminFromRowAsync(
+            return await CreateUserFromRowAsync(
                 row,
                 context,
                 fullUsername,
@@ -200,7 +200,7 @@ public sealed partial class UserDataExchangeProvider
                 parsedAvailable,
                 resolvedRoleIds,
                 resolvedGroupIds,
-                collidingAdmins,
+                collidingUsers,
                 byEmail,
                 byUsername,
                 credentials,
@@ -208,7 +208,7 @@ public sealed partial class UserDataExchangeProvider
             );
         }
 
-        return UpdateAdminFromRow(
+        return UpdateUserFromRow(
             existing,
             row,
             context,

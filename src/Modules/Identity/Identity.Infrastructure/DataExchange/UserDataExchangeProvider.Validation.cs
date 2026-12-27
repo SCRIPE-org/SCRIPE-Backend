@@ -59,7 +59,7 @@ public sealed partial class UserDataExchangeProvider
                         row,
                         "Username",
                         "REQUIRED_FIELD",
-                        "Username is required when creating an administrator."
+                        "Username is required when creating an operator."
                     )
                 );
             if (string.IsNullOrWhiteSpace(email))
@@ -68,7 +68,7 @@ public sealed partial class UserDataExchangeProvider
                         row,
                         "Email",
                         "REQUIRED_FIELD",
-                        "Email is required when creating an administrator."
+                        "Email is required when creating an operator."
                     )
                 );
         }

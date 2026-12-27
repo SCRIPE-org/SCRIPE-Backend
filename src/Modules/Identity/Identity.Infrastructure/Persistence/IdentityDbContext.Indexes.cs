@@ -68,7 +68,7 @@ public abstract partial class IdentityDbContext
         {
             entity.HasIndex(ip => new { ip.Slug, ip.TenantId }).IsUnique();
             entity.HasIndex(ip => ip.TenantId);
-            entity.HasIndex(ip => ip.EnabledForAdmins);
+            entity.HasIndex(ip => ip.EnabledForOperationalUsers);
             entity.HasIndex(ip => ip.EnabledForCustomerAccounts);
         });
 
@@ -159,7 +159,7 @@ public abstract partial class IdentityDbContext
         else if (Provider == DatabaseProvider.Oracle)
         {
             // Oracle does not support EF Core HasFilter SQL on unique indexes; active-only uniqueness is
-            // enforced via function-based unique index IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID, and
+            // enforced via function-based unique index IX_USER_PASSKEYS_ACTIVE_CREDENTIAL_ID, and
             // DeviceRegistration uniqueness uses composite IX_dev_regs_tenant_device plus application checks.
             modelBuilder.Entity<UserPasskey>().HasIndex(p => p.CredentialId);
         }

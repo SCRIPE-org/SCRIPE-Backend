@@ -33,7 +33,7 @@ public class IdentityUserDataAnonymizer(
         {
             if (subjectType == SubjectType.User)
             {
-                var targetAdmin = await context
+                var targetUser = await context
                     .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
@@ -42,18 +42,18 @@ public class IdentityUserDataAnonymizer(
                     .Select(a => new { a.IsProtected })
                     .FirstOrDefaultAsync(ct);
 
-                if (targetAdmin is null)
+                if (targetUser is null)
                 {
                     return new AnonymizationResult(ModuleName, 0, Success: true);
                 }
 
-                if (targetAdmin.IsProtected)
+                if (targetUser.IsProtected)
                 {
                     return new AnonymizationResult(
                         ModuleName,
                         0,
                         Success: false,
-                        Error: "Protected administrators cannot be anonymized."
+                        Error: "Protected operators cannot be anonymized."
                     );
                 }
 
@@ -76,7 +76,7 @@ public class IdentityUserDataAnonymizer(
 
                 fieldsAnonymized += updated * 4;
 
-                // Anonymize IP addresses and revoke active refresh tokens owned by the home-tenant admin
+                // Anonymize IP addresses and revoke active refresh tokens owned by the home-tenant user
                 var nowUtc = DateTime.UtcNow;
                 var ipUpdated = await context
                     .RefreshTokens.IgnoreQueryFilters()
@@ -187,7 +187,7 @@ public class IdentityUserDataAnonymizer(
     /// <c>LoginHistory</c> branch previously returned a hardcoded <c>100</c> with the comment
     /// <c>// Simulated</c> and a log line stating a deletion had occurred. Nothing was deleted, and
     /// that number was written verbatim onto a persisted <c>RetentionExecution</c> row as
-    /// <c>RecordsDeleted</c> and served to administrators as evidence the obligation was met. A
+    /// <c>RecordsDeleted</c> and served to operators as evidence the obligation was met. A
     /// missing feature leaves a gap; a placeholder count manufactures a compliance record.
     /// </para>
     ///

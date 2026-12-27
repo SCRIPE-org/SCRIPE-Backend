@@ -15,7 +15,7 @@ namespace Identity.Infrastructure.BackgroundJobs;
 /// <summary>
 /// Periodically revalidates DNS TXT ownership and routing for verified custom tenant domains
 /// (<c>TENANT-DNS-TTL-01</c>). Applies a 48-hour / 3-strike grace window before automatically
-/// revoking verification, evicting edge origin caches, and notifying administrators.
+/// revoking verification, evicting edge origin caches, and notifying operators.
 /// </summary>
 [JobOwnership("Identity")]
 public sealed class TenantDomainRevalidationJob : IAutoRegisteredJob
