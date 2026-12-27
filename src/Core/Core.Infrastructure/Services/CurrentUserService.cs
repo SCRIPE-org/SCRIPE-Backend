@@ -641,8 +641,7 @@ public class CurrentUserService : ICurrentUser
 
     private bool IsDescendantTarget(Guid effectiveTenantId, Guid targetTenantId)
     {
-        var hierarchyService =
-            _tenantHierarchyService
+        var hierarchyService = _tenantHierarchyService
             ?? _serviceProvider?.GetService(typeof(ITenantHierarchyService))
                 as ITenantHierarchyService
             ?? _httpContextAccessor.HttpContext?.RequestServices?.GetService(
@@ -720,7 +719,10 @@ public class CurrentUserService : ICurrentUser
             try
             {
                 _cachedRestrictedFields ??= _permissionCache
-                    .GetRestrictedFieldsAsync(Id.Value)
+                    .GetRestrictedFieldsAsync(
+                        Id.Value,
+                        _httpContextAccessor.HttpContext?.RequestAborted ?? default
+                    )
                     .GetAwaiter()
                     .GetResult();
                 return _cachedRestrictedFields;

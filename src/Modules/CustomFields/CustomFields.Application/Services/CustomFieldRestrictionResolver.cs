@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.DataExchange;
 using CustomFields.Application.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -166,8 +167,19 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return (false, Empty);
         }
 
-        var configured = _currentUser.RestrictedFields
-            ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        ct.ThrowIfCancellationRequested();
+        IReadOnlyDictionary<string, List<string>>? configured;
+        try
+        {
+            configured = _currentUser.RestrictedFields
+                ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        }
+        catch (ServiceUnavailableException)
+        {
+            // Never cache an outage as a successful unrestricted lookup.
+            // Only strict callers have a conservative query or an explicit refusal.
+            configured = null;
+        }
         if (configured is not null)
         {
             return (true, FromSnapshot(configured, permissionResource));
