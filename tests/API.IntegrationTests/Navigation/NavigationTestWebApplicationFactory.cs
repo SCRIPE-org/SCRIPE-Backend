@@ -51,11 +51,11 @@ public sealed class NavigationTestWebApplicationFactory
         Environment.SetEnvironmentVariable("SCRIPE_Email__Provider", "Dev");
         Environment.SetEnvironmentVariable("SCRIPE_BackgroundJobs__Enabled", "false");
         Environment.SetEnvironmentVariable(
-            "SCRIPE_SeedDatabase__SuperAdminInitialPassword",
+            "SCRIPE_SeedDatabase__SuperUserInitialPassword",
             "IntegrationTest!2026"
         );
         Environment.SetEnvironmentVariable(
-            "SCRIPE_SeedDatabase__ScripeTenantAdminInitialPassword",
+            "SCRIPE_SeedDatabase__ScripeTenantUserInitialPassword",
             "IntegrationTest!2026"
         );
         if (

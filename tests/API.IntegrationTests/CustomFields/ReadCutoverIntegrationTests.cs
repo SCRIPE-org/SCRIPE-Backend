@@ -570,10 +570,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             new FakeEntityTypeRegistry(),
-            // The reconcile handler is gated on IsSuperAdmin; PlatformMaintenanceUser is the
+            // The reconcile handler is gated on IsSuperUser; PlatformMaintenanceUser is the
             // one caller in this file that holds the role, so these tests keep exercising the
             // reconciliation report rather than the gate. The gate itself is covered by
-            // Authorization/CustomFieldsSuperAdminGateTests.
+            // Authorization/CustomFieldsSuperUserGateTests.
             PlatformMaintenanceUser(null),
             new PassthroughLocalizer()
         );
@@ -658,7 +658,7 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
     /// <summary>
     /// The caller these tests run as. This file registers two entity types -- the canary
-    /// <c>communication.message-template</c> and an unrelated <c>party.person</c> -- and its
+    /// <c>communication.message-template</c> and an unrelated <c>contact.person</c> -- and its
     /// scenarios read and write values on both, so all four value permissions are granted and
     /// no more. The read handlers check <c>{resource}.view</c>; the save handler checks
     /// <c>{resource}.update</c>.
@@ -677,12 +677,12 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
 
     /// <summary>
     /// The elevated caller the reconciliation handler is constructed with.
-    /// ReconcileEntityFieldValuesQueryHandler refuses a non-Super-Admin outright, and it is
+    /// ReconcileEntityFieldValuesQueryHandler refuses a non-Super-User outright, and it is
     /// the only thing in this file that requires the role.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
         FakeCurrentUser
-            .SuperAdmin()
+            .SuperUser()
             .WithUsername("read-cutover-integration-test")
             .ForTenant(tenantId);
 
@@ -769,10 +769,10 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
             "message-templates"
         );
 
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             SecondEntityType,
             "Contacts",
-            "Party Person",
+            "Contact Person",
             "الشخص",
             "person-profiles"
         );
@@ -791,17 +791,17 @@ public sealed class ReadCutoverIntegrationTests : BaseIntegrationTest
         }
 
         public bool IsRegistered(string key) =>
-            key == MessageTemplate.Key || key == PartyPerson.Key;
+            key == MessageTemplate.Key || key == ContactPerson.Key;
 
         public EntityTypeItem? Get(string key) =>
             key switch
             {
                 CanaryEntityType => MessageTemplate,
-                SecondEntityType => PartyPerson,
+                SecondEntityType => ContactPerson,
                 _ => null,
             };
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

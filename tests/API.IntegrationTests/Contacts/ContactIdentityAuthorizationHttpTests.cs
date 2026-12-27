@@ -35,14 +35,14 @@ public sealed class ContactIdentityAuthorizationHttpTests
     : IClassFixture<ContactIdentityAuthorizationHttpTests.ContactAuthorizationWebApplicationFactory>
 {
     private const string EncryptedPersonId = "opaque-encrypted-person-id";
-    private const string CanonicalPartyId = "encrypted-canonical-party-id";
+    private const string CanonicalContactId = "encrypted-canonical-contact-id";
     private static readonly Guid ContactPointId = Guid.Parse(
         "313c794d-43a8-4ce9-819d-870d97b516a2"
     );
     private static readonly Guid RelationshipId = Guid.Parse(
         "d97a386b-caa3-4829-a5c9-06dd16474dda"
     );
-    private static readonly Guid PersonPartyId = Guid.Parse("0d54e6af-425b-4e5d-82d5-617d831b1d34");
+    private static readonly Guid PersonContactId = Guid.Parse("0d54e6af-425b-4e5d-82d5-617d831b1d34");
 
     private readonly ContactAuthorizationWebApplicationFactory _factory;
     private readonly HttpClient _client;
@@ -113,11 +113,11 @@ public sealed class ContactIdentityAuthorizationHttpTests
             .Services.GetRequiredService<IIdEncryptionService>()
             .TryDecrypt(returnedId!)
             .Should()
-            .Be(_factory.DispatchState.CreatedPartyId);
+            .Be(_factory.DispatchState.CreatedContactId);
     }
 
     [Fact]
-    public async Task LegacyPartyCreate_ForwardsThroughTypedAtomicPersonCommand()
+    public async Task LegacyContactCreate_ForwardsThroughTypedAtomicPersonCommand()
     {
         var callsBefore = _factory.DispatchState.Calls;
         using var request = AuthenticatedRequest(
@@ -136,7 +136,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task LegacyPartyCreate_RequiresExplicitTypeAndDoesNotDefaultToPerson()
+    public async Task LegacyContactCreate_RequiresExplicitTypeAndDoesNotDefaultToPerson()
     {
         var callsBefore = _factory.DispatchState.Calls;
         using var request = AuthenticatedRequest(
@@ -155,7 +155,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task LegacyPartyCreate_RequiresMatchingSubtypeCreatePermission()
+    public async Task LegacyContactCreate_RequiresMatchingSubtypeCreatePermission()
     {
         var callsBefore = _factory.DispatchState.Calls;
         using var request = AuthenticatedRequest(
@@ -187,7 +187,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task UpdatePerson_RequiresBothPartyAndPersonPermissionsBeforeDispatch()
+    public async Task UpdatePerson_RequiresBothContactAndPersonPermissionsBeforeDispatch()
     {
         var callsBefore = _factory.DispatchState.Calls;
         using var request = AuthenticatedRequest(
@@ -206,12 +206,12 @@ public sealed class ContactIdentityAuthorizationHttpTests
     [Fact]
     public async Task UpdatePerson_WithBothPermissionsDispatchesCanonicalCommand()
     {
-        var encryptedPartyId = _factory
+        var encryptedContactId = _factory
             .Services.GetRequiredService<IIdEncryptionService>()
-            .Encrypt(PersonPartyId);
+            .Encrypt(PersonContactId);
         using var request = AuthenticatedRequest(
             HttpMethod.Put,
-            $"/api/v1/Contacts/people/{encryptedPartyId}",
+            $"/api/v1/Contacts/people/{encryptedContactId}",
             "contacts.update",
             "person-profiles.update"
         );
@@ -231,7 +231,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         var command = Assert.IsType<UpdatePersonCommand>(_factory.DispatchState.LastCommand);
-        command.ContactId.Should().Be(PersonPartyId);
+        command.ContactId.Should().Be(PersonContactId);
         command.FullName.Should().Be("مريم أحمد");
         command.DisplayName.Should().Be("Mariam");
         command.GivenName.Should().Be("مريم");
@@ -239,7 +239,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task ProfileRead_RequiresPartyViewPermissionBeforeDispatch()
+    public async Task ProfileRead_RequiresContactViewPermissionBeforeDispatch()
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Get,
@@ -280,7 +280,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task PersonLookup_WithBothPermissionsReturnsEncryptedCanonicalPartyProjection()
+    public async Task PersonLookup_WithBothPermissionsReturnsEncryptedCanonicalContactProjection()
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Get,
@@ -288,7 +288,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             "contacts.view",
             "person-profiles.view"
         );
-        request.Headers.Add("X-Test-Dispatch", "party-person-lookup");
+        request.Headers.Add("X-Test-Dispatch", "contact-person-lookup");
         request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
 
         using var response = await _client.SendAsync(request);
@@ -297,7 +297,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         using var json = System.Text.Json.JsonDocument.Parse(body);
         var item = json.RootElement.GetProperty("items")[0];
-        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-party-id");
+        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-contact-id");
         item.GetProperty("type").GetString().Should().Be("Person");
         item.GetProperty("fullName").GetString().Should().Be("Mariam");
         item.TryGetProperty("dateOfBirth", out _).Should().BeFalse();
@@ -314,7 +314,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             "contacts.view",
             "organization-profiles.view"
         );
-        request.Headers.Add("X-Test-Dispatch", "party-organization-lookup");
+        request.Headers.Add("X-Test-Dispatch", "contact-organization-lookup");
         request.Headers.Add("X-Test-Tenant-Id", Guid.NewGuid().ToString());
 
         using var response = await _client.SendAsync(request);
@@ -323,14 +323,14 @@ public sealed class ContactIdentityAuthorizationHttpTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         using var json = System.Text.Json.JsonDocument.Parse(body);
         var item = json.RootElement.GetProperty("items")[0];
-        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-party-id");
+        item.GetProperty("id").GetString().Should().Be("encrypted-canonical-contact-id");
         item.GetProperty("type").GetString().Should().Be("Organization");
         item.GetProperty("legalName").GetString().Should().Be("Northstar Holdings LLC");
         item.TryGetProperty("taxId", out _).Should().BeFalse();
     }
 
     [Fact]
-    public async Task RelationshipCreate_ConsumesEncryptedCanonicalPartyIds()
+    public async Task RelationshipCreate_ConsumesEncryptedCanonicalContactIds()
     {
         var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
         var sourceId = Guid.NewGuid();
@@ -368,7 +368,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task ContactPointCreate_ConsumesEncryptedCanonicalPartyId()
+    public async Task ContactPointCreate_ConsumesEncryptedCanonicalContactId()
     {
         var ids = _factory.Services.GetRequiredService<IIdEncryptionService>();
         var contactId = Guid.NewGuid();
@@ -580,13 +580,13 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task ContactPointCreate_RejectsRawDatabasePartyGuidBeforeDispatch()
+    public async Task ContactPointCreate_RejectsRawDatabaseContactGuidBeforeDispatch()
     {
         var callCountBefore = _factory.DispatchState.Calls;
-        var rawPartyId = Guid.NewGuid().ToString();
+        var rawContactId = Guid.NewGuid().ToString();
         _factory
             .Services.GetRequiredService<IIdEncryptionService>()
-            .TryDecrypt(rawPartyId)
+            .TryDecrypt(rawContactId)
             .Should()
             .BeNull();
         using var request = AuthenticatedRequest(
@@ -599,7 +599,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         request.Content = JsonContent.Create(
             new
             {
-                contactId = rawPartyId,
+                contactId = rawContactId,
                 type = "Phone",
                 value = "+201001234567",
                 isPrimary = true,
@@ -614,9 +614,9 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task PartyChildAndMergeCreateRoutes_RejectRawDatabasePartyGuidsBeforeDispatch()
+    public async Task ContactChildAndMergeCreateRoutes_RejectRawDatabaseContactGuidsBeforeDispatch()
     {
-        var rawPartyId = Guid.NewGuid().ToString();
+        var rawContactId = Guid.NewGuid().ToString();
         var cases = new (string Path, string Permission, object Body)[]
         {
             (
@@ -624,7 +624,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 "person-profiles.create",
                 new
                 {
-                    contactId = rawPartyId,
+                    contactId = rawContactId,
                     firstName = "Test",
                     lastName = "Person",
                 }
@@ -632,14 +632,14 @@ public sealed class ContactIdentityAuthorizationHttpTests
             (
                 "/api/v1/organization-profiles",
                 "organization-profiles.create",
-                new { contactId = rawPartyId, legalName = "Test Organization" }
+                new { contactId = rawContactId, legalName = "Test Organization" }
             ),
             (
                 "/api/v1/contact-roles",
                 "contact-roles.create",
                 new
                 {
-                    contactId = rawPartyId,
+                    contactId = rawContactId,
                     roleType = "Customer",
                     validFrom = DateTime.UtcNow,
                 }
@@ -649,7 +649,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 "merge-candidates.create",
                 new
                 {
-                    primaryContactId = rawPartyId,
+                    primaryContactId = rawContactId,
                     duplicateContactId = Guid.NewGuid().ToString(),
                     status = "Pending",
                     matchScore = 0.5m,
@@ -682,7 +682,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task RelationshipCreate_RejectsRawDatabasePartyGuids()
+    public async Task RelationshipCreate_RejectsRawDatabaseContactGuids()
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Post,
@@ -708,11 +708,11 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task PersonDetail_RequiresPartyPeopleViewPermission()
+    public async Task PersonDetail_RequiresContactPeopleViewPermission()
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Get,
-            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonContactId)}"
         );
 
         using var response = await _client.SendAsync(request);
@@ -725,7 +725,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}"
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonContactId)}"
         );
 
         using var response = await _client.SendAsync(request);
@@ -763,8 +763,8 @@ public sealed class ContactIdentityAuthorizationHttpTests
         using var json = System.Text.Json.JsonDocument.Parse(body);
         var person = json.RootElement;
         person.GetProperty("id").GetString().Should().Be(EncryptedPersonId);
-        person.GetProperty("contactId").GetString().Should().Be(CanonicalPartyId);
-        person.TryGetProperty("encryptedPartyId", out _).Should().BeFalse();
+        person.GetProperty("contactId").GetString().Should().Be(CanonicalContactId);
+        person.TryGetProperty("encryptedContactId", out _).Should().BeFalse();
         person
             .GetProperty("dateOfBirth")
             .GetDateTime()
@@ -774,7 +774,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     [Fact]
-    public async Task PersonDetail_RestrictedReaderGetsNullForRawPartyIdDateOfBirthAndIsMinor()
+    public async Task PersonDetail_RestrictedReaderGetsNullForRawContactIdDateOfBirthAndIsMinor()
     {
         using var request = PersonDetailRequest("person-response", "person-profiles.view");
         request.Headers.Add("X-Test-Restricted-Fields", "ContactId,DateOfBirth,IsMinor");
@@ -791,7 +791,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             .ValueKind.Should()
             .Be(System.Text.Json.JsonValueKind.Null);
         person.GetProperty("isMinor").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
-        person.TryGetProperty("encryptedPartyId", out _).Should().BeFalse();
+        person.TryGetProperty("encryptedContactId", out _).Should().BeFalse();
     }
 
     [Fact]
@@ -859,7 +859,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     {
         using var request = AuthenticatedRequest(
             HttpMethod.Get,
-            $"/api/v1/Contacts/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}/profile",
+            $"/api/v1/Contacts/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonContactId)}/profile",
             "contacts.view"
         );
         request.Headers.Add("X-Test-Dispatch", "person-profile");
@@ -881,7 +881,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
     {
         var request = AuthenticatedRequest(
             HttpMethod.Get,
-            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonPartyId)}",
+            $"/api/v1/person-profiles/{_factory.Services.GetRequiredService<IIdEncryptionService>().Encrypt(PersonContactId)}",
             permissions
         );
         request.Headers.Add("X-Test-Dispatch", dispatch);
@@ -951,14 +951,14 @@ public sealed class ContactIdentityAuthorizationHttpTests
             {
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<ISender>();
-                services.RemoveAll<IAdminPermissionCache>();
+                services.RemoveAll<IUserPermissionCache>();
                 services.RemoveAll<IFeatureChecker>();
                 services.RemoveAll<IAuditService>();
 
                 services.AddSingleton(DispatchState);
                 services.AddSingleton<ContactHttpUnusedSender>();
                 services.AddScoped<ISender>(sp => sp.GetRequiredService<ContactHttpUnusedSender>());
-                services.AddScoped<IAdminPermissionCache, ContactHttpPermissionCache>();
+                services.AddScoped<IUserPermissionCache, ContactHttpPermissionCache>();
                 services.AddSingleton<IFeatureChecker, ContactHttpAllowAllFeatureChecker>();
                 services.AddSingleton<IAuditService, ContactHttpNullAuditService>();
 
@@ -983,7 +983,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         public int Calls;
         public object? LastCommand;
         public object? LastTypedCommand;
-        public Guid CreatedPartyId;
+        public Guid CreatedContactId;
     }
 
     private sealed class ContactHttpAuthenticationHandler(
@@ -992,7 +992,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         UrlEncoder encoder
     ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        public const string SchemeName = "PartyHttpAuthorizationTest";
+        public const string SchemeName = "ContactHttpAuthorizationTest";
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
@@ -1015,9 +1015,9 @@ public sealed class ContactIdentityAuthorizationHttpTests
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, "bc0e6c0f-5151-44a5-a05d-9876f0b0b152"),
-                new(ClaimTypes.Name, "party-http-test"),
+                new(ClaimTypes.Name, "contact-http-test"),
                 new(AccountPrincipalTypes.ClaimName, principalType),
-                new("admin", isOperationalUser ? "true" : "false"),
+                new("operational_user", isOperationalUser ? "true" : "false"),
             };
 
             var tenantId = Request.Headers["X-Test-Tenant-Id"].FirstOrDefault();
@@ -1038,10 +1038,10 @@ public sealed class ContactIdentityAuthorizationHttpTests
     }
 
     private sealed class ContactHttpPermissionCache(IHttpContextAccessor accessor)
-        : IAdminPermissionCache
+        : IUserPermissionCache
     {
         public Task<HashSet<string>> GetPermissionsAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         )
         {
@@ -1055,7 +1055,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             return Task.FromResult(permissions.ToHashSet(StringComparer.Ordinal));
         }
 
-        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        public bool TryGetCachedPermissions(Guid userId, out HashSet<string>? permissions)
         {
             var raw = accessor.HttpContext?.Request.Headers["X-Test-Permissions"].ToString();
             var parsed = string.IsNullOrWhiteSpace(raw)
@@ -1069,12 +1069,12 @@ public sealed class ContactIdentityAuthorizationHttpTests
         }
 
         public Task<IReadOnlyList<string>> GetRolesAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyList<string>>([]);
 
         public Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         )
         {
@@ -1100,12 +1100,12 @@ public sealed class ContactIdentityAuthorizationHttpTests
         }
 
         public Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
-        public Task<bool> GetIsSystemProtectedAdminAsync(
-            Guid adminId,
+        public Task<bool> GetIsSystemProtectedUserAsync(
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult(false);
 
@@ -1117,15 +1117,15 @@ public sealed class ContactIdentityAuthorizationHttpTests
             Task.FromResult<Guid?>(null);
 
         public void PrimeCache(
-            Guid adminId,
+            Guid userId,
             IReadOnlyList<string> roles,
             IReadOnlyList<string> permissions,
             IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
             IReadOnlyDictionary<string, string>? permissionScopes = null,
-            bool isSystemProtectedAdmin = false
+            bool isSystemProtectedUser = false
         ) { }
 
-        public void InvalidateAdmin(Guid adminId) { }
+        public void InvalidateUser(Guid userId) { }
 
         public void InvalidateByRole(Guid roleId) { }
 
@@ -1160,8 +1160,8 @@ public sealed class ContactIdentityAuthorizationHttpTests
             if (testDispatch == "person-create" && request is CreatePersonCommand personCreate)
             {
                 state.LastCommand = personCreate;
-                state.CreatedPartyId = Guid.NewGuid();
-                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+                state.CreatedContactId = Guid.NewGuid();
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedContactId));
             }
 
             if (testDispatch == "person-update" && request is UpdatePersonCommand personUpdate)
@@ -1171,31 +1171,31 @@ public sealed class ContactIdentityAuthorizationHttpTests
             }
 
             if (
-                testDispatch == "legacy-party-create"
+                testDispatch == "legacy-contact-create"
                 && request is CreateContactCommand legacyCreate
             )
             {
                 state.LastCommand = legacyCreate;
-                state.CreatedPartyId = Guid.NewGuid();
+                state.CreatedContactId = Guid.NewGuid();
                 return DispatchLegacyCreate<TResponse>(legacyCreate, cancellationToken);
             }
 
             if (
-                testDispatch == "legacy-party-create"
+                testDispatch == "legacy-contact-create"
                 && request is CreatePersonCommand legacyPerson
             )
             {
                 state.LastTypedCommand = legacyPerson;
-                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedContactId));
             }
 
             if (
-                testDispatch == "legacy-party-create"
+                testDispatch == "legacy-contact-create"
                 && request is CreateOrganizationCommand legacyOrganization
             )
             {
                 state.LastTypedCommand = legacyOrganization;
-                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedPartyId));
+                return Task.FromResult((TResponse)(object)Result.Success(state.CreatedContactId));
             }
 
             if (
@@ -1243,7 +1243,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
                             Result.Success(
                                 new ContactPointResponse(
                                     "encrypted-contact-point-id",
-                                    "encrypted-party-id",
+                                    "encrypted-contact-id",
                                     "Email",
                                     "private@example.test",
                                     true,
@@ -1276,7 +1276,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             {
                 var personResponse = new PersonProfileResponse(
                     EncryptedPersonId,
-                    CanonicalPartyId,
+                    CanonicalContactId,
                     "Mariam",
                     null,
                     new DateTime(2010, 1, 2, 0, 0, 0, DateTimeKind.Utc),
@@ -1305,7 +1305,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
             if (testDispatch == "person-profile" && request is GetContactProfileByIdQuery)
             {
                 var profile = new ContactProfileResponse(
-                    "encrypted-canonical-party-id",
+                    "encrypted-canonical-contact-id",
                     "Person",
                     "Mariam",
                     "مريم",
@@ -1314,10 +1314,10 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(profile));
             }
 
-            if (testDispatch == "party-person-lookup" && request is GetContactLookupQuery)
+            if (testDispatch == "contact-person-lookup" && request is GetContactLookupQuery)
             {
                 var page = new PagedResult<ContactLookupResponse>(
-                    [new("encrypted-canonical-party-id", "Person", "Mariam", "Mariam", null)],
+                    [new("encrypted-canonical-contact-id", "Person", "Mariam", "Mariam", null)],
                     1,
                     1,
                     10
@@ -1325,12 +1325,12 @@ public sealed class ContactIdentityAuthorizationHttpTests
                 return Task.FromResult((TResponse)(object)Result.Success(page));
             }
 
-            if (testDispatch == "party-organization-lookup" && request is GetContactLookupQuery)
+            if (testDispatch == "contact-organization-lookup" && request is GetContactLookupQuery)
             {
                 var page = new PagedResult<ContactLookupResponse>(
                     [
                         new(
-                            "encrypted-canonical-party-id",
+                            "encrypted-canonical-contact-id",
                             "Organization",
                             "Northstar",
                             null,
@@ -1473,7 +1473,7 @@ public sealed class ContactIdentityAuthorizationHttpTests
         public Task LogLoginAttemptAsync(
             string username,
             bool isSuccess,
-            bool isAdmin,
+            bool isOperationalUser,
             string? errorMessage = null,
             CancellationToken ct = default
         ) => Task.CompletedTask;

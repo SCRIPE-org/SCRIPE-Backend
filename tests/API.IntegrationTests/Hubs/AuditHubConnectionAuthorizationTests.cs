@@ -88,7 +88,7 @@ public sealed class AuditHubConnectionAuthorizationTests
             }
 
             var identity = new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, "test-admin")],
+                [new Claim(ClaimTypes.NameIdentifier, "test-user")],
                 SchemeName
             );
             var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);

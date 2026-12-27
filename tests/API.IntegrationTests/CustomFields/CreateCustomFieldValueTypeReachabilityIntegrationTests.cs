@@ -252,10 +252,10 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
 
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
             "Contacts",
-            "Party Person",
+            "Contact Person",
             "الشخص",
             "person-profiles"
         );
@@ -272,11 +272,11 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             // No-op: this fake's one entry is fixed at construction.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery
