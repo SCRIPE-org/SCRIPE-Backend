@@ -19,7 +19,7 @@ public sealed class GetAccountDossierQueryHandler
     : IRequestHandler<GetAccountDossierQuery, Result<AccountDossierDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
@@ -34,7 +34,7 @@ public sealed class GetAccountDossierQueryHandler
     /// </summary>
     public GetAccountDossierQueryHandler(
         ICurrentUser currentUser,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
@@ -46,7 +46,7 @@ public sealed class GetAccountDossierQueryHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _sovereignRepository = sovereignRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
@@ -58,32 +58,32 @@ public sealed class GetAccountDossierQueryHandler
     }
 
     /// <summary>
-    /// Loads the current administrator's profile dossier, club memberships, custom fields, and concurrency token.
+    /// Loads the current operator's profile dossier, club memberships, custom fields, and concurrency token.
     /// </summary>
     public async Task<Result<AccountDossierDto>> Handle(
         GetAccountDossierQuery request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var mapped = _mapper.Map<UserResponse>(admin);
-        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
-        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(adminId, ct)) ?? [];
+        var mapped = _mapper.Map<UserResponse>(user);
+        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(userId, ct);
+        var memberships = (await _sovereignRepository.GetClubMembershipsAsync(userId, ct)) ?? [];
         var principalContext = _principalResolver is not null
-            ? await _principalResolver.ResolveAsync(admin, memberships, ct)
+            ? await _principalResolver.ResolveAsync(user, memberships, ct)
             : await new AccountPrincipalContextResolver(
                 _sovereignRepository,
                 _idEncryption,
                 _currentUser,
                 _branchReader,
                 _scopeAccessResolver
-            ).ResolveAsync(admin, memberships, ct);
+            ).ResolveAsync(user, memberships, ct);
 
         var clubDtos = memberships
             .Select(m => new AccountClubMembershipDto(
@@ -104,38 +104,38 @@ public sealed class GetAccountDossierQueryHandler
             customFields = (
                 await _customFieldService.GetFieldsForSetupAsync(
                     "identity.user",
-                    admin.Id,
-                    admin.TenantId,
+                    user.Id,
+                    user.TenantId,
                     ct
                 )
             ) ?? [];
         }
 
         var clubAffiliation =
-            principalContext.PrincipalKind == "PlatformAdmin"
+            principalContext.PrincipalKind == "PlatformUser"
                 ? principalContext.ControlPlaneLabel
                 : (mapped.ClubAffiliation ?? principalContext.ActiveTenantName);
 
         return new AccountDossierDto(
             mapped.Id,
-            admin.Username,
-            admin.Email,
-            admin.IsAccountActivated,
-            admin.FirstName,
-            admin.LastName,
-            admin.PhoneNumber,
-            admin.ProfileImageUrl,
+            user.Username,
+            user.Email,
+            user.IsAccountActivated,
+            user.FirstName,
+            user.LastName,
+            user.PhoneNumber,
+            user.ProfileImageUrl,
             mapped.StaffCode,
             mapped.Bio,
             clubAffiliation,
             principalContext.ActiveBranchName,
-            admin.IsAvailableForOperations,
+            user.IsAvailableForOperations,
             pref?.OperatingTimezone ?? "UTC",
-            admin.CreatedAt,
-            admin.LastLoginAt,
+            user.CreatedAt,
+            user.LastLoginAt,
             clubDtos,
             customFields,
-            admin.RowVersion,
+            user.RowVersion,
             principalContext
         );
     }

@@ -11,7 +11,7 @@ public sealed partial class GetAccountPlanQueryHandler
 {
     private async Task<IReadOnlyList<AccountModuleCapabilityDto>> BuildThreeStateCapabilitiesAsync(
         bool isPlatformSovereign,
-        bool isSuperAdmin,
+        bool isSuperUser,
         Guid? tenantId,
         IReadOnlyList<string> permissions,
         CancellationToken ct
@@ -19,7 +19,7 @@ public sealed partial class GetAccountPlanQueryHandler
     {
         bool HasPermAnyPrefix(string[] prefixes) =>
             isPlatformSovereign
-            || isSuperAdmin
+            || isSuperUser
             || prefixes.Any(prefix =>
                 permissions.Any(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             );
@@ -46,7 +46,7 @@ public sealed partial class GetAccountPlanQueryHandler
                 "Zero-Trust Security",
                 "AllowedAndActive",
                 null,
-                "admins.read"
+                "users.read"
             ),
             new(
                 "Integrations.ApiKeys",

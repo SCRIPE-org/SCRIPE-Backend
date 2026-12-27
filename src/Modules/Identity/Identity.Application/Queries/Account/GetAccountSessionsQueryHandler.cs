@@ -36,17 +36,17 @@ public sealed class GetAccountSessionsQueryHandler
     }
 
     /// <summary>
-    /// Lists active sessions and refresh token workstation nodes for the current administrator.
+    /// Lists active sessions and refresh token workstation nodes for the current operator.
     /// </summary>
     public async Task<Result<AccountSessionsDto>> Handle(
         GetAccountSessionsQuery request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var tokens = (await _refreshTokenRepository.GetActiveByAdminIdAsync(adminId, ct)) ?? [];
+        var tokens = (await _refreshTokenRepository.GetActiveByUserIdAsync(userId, ct)) ?? [];
         var nodes = new List<AccountSessionNodeDto>();
 
         var currentSidClaim = _currentUser.GetClaim("sid");
@@ -92,8 +92,8 @@ public sealed class GetAccountSessionsQueryHandler
     )
     {
         var fallbackLabel = isCurrent
-            ? "Current Administrator Session"
-            : "Active Administrator Session";
+            ? "Current Operator Session"
+            : "Active Operator Session";
         if (string.IsNullOrWhiteSpace(rawDeviceInfo))
         {
             return (fallbackLabel, "Unknown", "Unknown");

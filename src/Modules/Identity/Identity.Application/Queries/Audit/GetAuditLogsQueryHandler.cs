@@ -76,7 +76,7 @@ public sealed class GetAuditLogsQueryHandler
                 a.EntityType,
                 a.EntityId,
                 a.Username,
-                a.IsAdmin,
+                a.IsOperationalUser,
                 a.IpAddress,
                 a.IsSuccess,
                 a.ErrorMessage,
