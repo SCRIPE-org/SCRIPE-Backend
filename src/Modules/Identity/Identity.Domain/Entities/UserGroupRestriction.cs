@@ -13,7 +13,7 @@ public class UserGroupRestriction : AuditableEntity<Guid>
     public Guid UserGroupId { get; set; }
 
     /// <summary>
-    /// The permission resource code (e.g., "admins", "users", "employees").
+    /// The permission resource code (e.g., "users", "users", "employees").
     /// Matched case-insensitively during restriction merging.
     /// </summary>
     [Required]

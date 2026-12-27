@@ -1,11 +1,11 @@
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// AdminRole junction entity - PURE DATA CLASS.
+/// UserRole junction entity - PURE DATA CLASS.
 /// </summary>
 public class UserRole : AuditableEntity<Guid>
 {
-    /// <summary>Identifier of the administrator.</summary>
+    /// <summary>Identifier of the operator.</summary>
     public Guid UserId { get; set; }
 
     /// <summary>Identifier of the assigned role.</summary>
@@ -20,11 +20,11 @@ public class UserRole : AuditableEntity<Guid>
     /// <summary>Optional UTC expiration timestamp for time-bound assignments.</summary>
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Optional identifier of the administrator who granted this role.</summary>
+    /// <summary>Optional identifier of the operator who granted this role.</summary>
     public Guid? AssignedBy { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the assigned administrator.</summary>
+    /// <summary>Navigation property to the assigned operator.</summary>
     public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Navigation property to the assigned role.</summary>

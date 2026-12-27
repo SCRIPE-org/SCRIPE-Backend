@@ -5,7 +5,7 @@ using Core.Domain.Primitives;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Per-administrator personal start-page preference inside a specific <see cref="Workspace"/>
+/// Per-operator personal start-page preference inside a specific <see cref="Workspace"/>
 /// and operating context (<c>"platform"</c> or lowercase tenant GUID <c>"D"</c>).
 /// Corresponds to Tier 2 of the 6-tier per-workspace entry resolution hierarchy.
 /// </summary>
@@ -14,7 +14,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
     /// <summary>Context key constant representing the platform-level operational context.</summary>
     public const string PlatformContextKey = "platform";
 
-    /// <summary>Identifier of the administrator who owns this personal start-page preference.</summary>
+    /// <summary>Identifier of the operator who owns this personal start-page preference.</summary>
     public Guid UserId { get; set; }
 
     /// <summary>
@@ -35,7 +35,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
     [MaxLength(16)]
     public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
 
-    /// <summary>Navigation property to the owning administrator.</summary>
+    /// <summary>Navigation property to the owning operator.</summary>
     public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the target workspace.</summary>
@@ -68,10 +68,10 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
     }
 
     /// <summary>
-    /// Creates a new <see cref="AdminWorkspaceEntryPreference"/> instance with normalized context key.
+    /// Creates a new <see cref="UserWorkspaceEntryPreference"/> instance with normalized context key.
     /// </summary>
     public static UserWorkspaceEntryPreference Create(
-        Guid adminId,
+        Guid userId,
         string contextKey,
         Guid workspaceId,
         Guid menuItemId
@@ -79,7 +79,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
         new()
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             ContextKey = NormalizeContextKey(contextKey),
             WorkspaceId = workspaceId,
             MenuItemId = menuItemId,
@@ -98,7 +98,7 @@ public class UserWorkspaceEntryPreference : AuditableEntity<Guid>, IConcurrencyA
 
     /// <summary>
     /// Reactivates a previously soft-deleted preference in-place so the unfiltered unique index
-    /// <c>UX_ADMIN_WS_ENTRY_PREF</c> on <c>(AdminId, ContextKey, WorkspaceId)</c> is respected cleanly.
+    /// <c>UX_USER_WS_ENTRY_PREF</c> on <c>(UserId, ContextKey, WorkspaceId)</c> is respected cleanly.
     /// </summary>
     public void Reactivate(Guid menuItemId)
     {

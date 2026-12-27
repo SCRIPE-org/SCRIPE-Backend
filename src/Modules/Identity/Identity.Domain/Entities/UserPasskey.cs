@@ -5,16 +5,16 @@ using Core.Domain.Primitives;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Stores a WebAuthn/FIDO2 passkey credential registered by an admin.
-/// Each admin can have multiple passkeys (e.g., Touch ID, YubiKey, Windows Hello).
+/// Stores a WebAuthn/FIDO2 passkey credential registered by a user.
+/// Each user can have multiple passkeys (e.g., Touch ID, YubiKey, Windows Hello).
 /// Credentials are discoverable (resident) by default for passwordless flows.
 /// </summary>
 public class UserPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
-    /// <summary>Admin who owns this passkey</summary>
+    /// <summary>User who owns this passkey</summary>
     public Guid UserId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors owning <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors owning <see cref="User.TenantId"/>; null for platform-level users) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>
@@ -103,7 +103,7 @@ public class UserPasskey : AuditableEntity<Guid>, IConcurrencyAwareEntity
     public string? RegistrationOrigin { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the administrator who owns this passkey.</summary>
+    /// <summary>Navigation property to the operator who owns this passkey.</summary>
     public virtual global::Identity.Domain.Entities.User User { get; set; } = default!;
 
     /// <summary>

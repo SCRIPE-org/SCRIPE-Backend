@@ -6,7 +6,7 @@ namespace Identity.Domain.Entities;
 /// <summary>
 /// UserGroup entity - PURE DATA CLASS.
 /// A named container within a Tenant that holds Roles, Members, and optional Restriction Overrides.
-/// Enables bulk permission management: assign roles to a group, add admins to that group,
+/// Enables bulk permission management: assign roles to a group, add users to that group,
 /// and all members inherit the group's roles automatically.
 /// </summary>
 public class UserGroup : AuditableEntity<Guid>, IConcurrencyAwareEntity
@@ -52,7 +52,7 @@ public class UserGroup : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>Navigation property to the owning tenant.</summary>
     public virtual Tenant? Tenant { get; set; }
 
-    /// <summary>Administrators assigned to this user group.</summary>
+    /// <summary>Operators assigned to this user group.</summary>
     public virtual ICollection<UserGroupMembership> UserGroupMemberships { get; set; } = [];
 
     /// <summary>Roles granted to members of this user group.</summary>
