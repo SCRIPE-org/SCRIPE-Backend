@@ -5,29 +5,29 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.RenewCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.RenewCustomerAccountSubscription;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="RenewUserSubscription"/> command.
+/// Executes the business operations for processing the <see cref="RenewCustomerAccountSubscription"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class RenewUserSubscriptionCommandHandler
-    : IRequestHandler<RenewUserSubscriptionCommand, Result>
+public sealed class RenewCustomerAccountSubscriptionCommandHandler
+    : IRequestHandler<RenewCustomerAccountSubscriptionCommand, Result>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
 
-    public RenewUserSubscriptionCommandHandler(
-        IUserSubscriptionRepository subs,
+    public RenewCustomerAccountSubscriptionCommandHandler(
+        ICustomerAccountSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
@@ -43,7 +43,7 @@ public sealed class RenewUserSubscriptionCommandHandler
         _publisher = publisher;
     }
 
-    public async Task<Result> Handle(RenewUserSubscriptionCommand request, CancellationToken ct)
+    public async Task<Result> Handle(RenewCustomerAccountSubscriptionCommand request, CancellationToken ct)
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
@@ -62,19 +62,19 @@ public sealed class RenewUserSubscriptionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         // Only Active, Trial, and PastDue subscriptions can be renewed.
-        // Cancelled → admin must create a new subscription (Cancel + Replace pattern).
-        if (sub.Status == UserSubscriptionStatus.Cancelled)
+        // Cancelled → customer must create a new subscription (Cancel + Replace pattern).
+        if (sub.Status == CustomerAccountSubscriptionStatus.Cancelled)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["subscription.alreadyCanceled"]
             );
 
-        // Expired → admin must create a new subscription for clean audit trail.
-        if (sub.Status == UserSubscriptionStatus.Expired)
+        // Expired → customer must create a new subscription for clean audit trail.
+        if (sub.Status == CustomerAccountSubscriptionStatus.Expired)
             return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
 
         // Free → never expires, renewing makes no sense. Cancel and assign a paid plan instead.
-        if (sub.Status == UserSubscriptionStatus.Free)
+        if (sub.Status == CustomerAccountSubscriptionStatus.Free)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 _l["validation.invalidValue", new { field = "subscription" }]
@@ -114,7 +114,7 @@ public sealed class RenewUserSubscriptionCommandHandler
             _ => baseFrom.AddMonths(1),
         };
 
-        sub.Status = UserSubscriptionStatus.Active;
+        sub.Status = CustomerAccountSubscriptionStatus.Active;
         sub.ModifiedAt = DateTime.UtcNow;
 
         _subs.Update(sub);
@@ -123,10 +123,10 @@ public sealed class RenewUserSubscriptionCommandHandler
         if (sub.ExpiresAt.HasValue)
         {
             await _publisher.Publish(
-                new DomainEventNotification<UserSubscriptionRenewedEvent>(
-                    new UserSubscriptionRenewedEvent(
+                new DomainEventNotification<CustomerAccountSubscriptionRenewedEvent>(
+                    new CustomerAccountSubscriptionRenewedEvent(
                         SubscriptionId: id,
-                        UserId: sub.UserId,
+                        CustomerAccountId: sub.CustomerAccountId,
                         TenantId: tenantId,
                         PlanName: plan.Name,
                         NewExpiresAt: sub.ExpiresAt.Value,

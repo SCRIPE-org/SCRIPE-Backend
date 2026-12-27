@@ -1,13 +1,13 @@
 using FluentValidation;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.ChangeCustomerAccountPlan;
 
 /// <summary>
-/// Validator for ChangeUserPlanCommand.
+/// Validator for ChangeCustomerAccountPlanCommand.
 /// </summary>
-public sealed class ChangeUserPlanCommandValidator : AbstractValidator<ChangeUserPlanCommand>
+public sealed class ChangeCustomerAccountPlanCommandValidator : AbstractValidator<ChangeCustomerAccountPlanCommand>
 {
-    public ChangeUserPlanCommandValidator()
+    public ChangeCustomerAccountPlanCommandValidator()
     {
         RuleFor(v => v.CurrentSubscriptionId).NotEmpty();
         RuleFor(v => v.TenantId).NotEmpty();

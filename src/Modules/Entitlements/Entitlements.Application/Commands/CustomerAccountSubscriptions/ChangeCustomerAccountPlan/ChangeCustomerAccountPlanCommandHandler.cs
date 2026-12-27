@@ -5,29 +5,29 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.ChangeCustomerAccountPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.ChangeCustomerAccountPlan;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="ChangeUserPlan"/> command.
+/// Executes the business operations for processing the <see cref="ChangeCustomerAccountPlan"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ChangeUserPlanCommandHandler
-    : IRequestHandler<ChangeUserPlanCommand, Result<string>>
+public sealed class ChangeCustomerAccountPlanCommandHandler
+    : IRequestHandler<ChangeCustomerAccountPlanCommand, Result<string>>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
 
-    public ChangeUserPlanCommandHandler(
-        IUserSubscriptionRepository subs,
+    public ChangeCustomerAccountPlanCommandHandler(
+        ICustomerAccountSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
@@ -43,7 +43,7 @@ public sealed class ChangeUserPlanCommandHandler
         _publisher = publisher;
     }
 
-    public async Task<Result<string>> Handle(ChangeUserPlanCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(ChangeCustomerAccountPlanCommand request, CancellationToken ct)
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         var decryptedCurrentSubId = _enc.TryDecrypt(request.CurrentSubscriptionId);
@@ -84,9 +84,9 @@ public sealed class ChangeUserPlanCommandHandler
             );
 
         if (newPlanId == currentSub.TenantPlanId)
-            return Error.Validation(ErrorCodes.ValidationFailed, "User is already on this plan.");
+            return Error.Validation(ErrorCodes.ValidationFailed, "Customer account is already on this plan.");
 
-        // Enforce MaxUsers cap on the destination plan -- mirrors CreateUserSubscriptionCommandHandler.
+        // Enforce MaxUsers cap on the destination plan -- mirrors CreateCustomerAccountSubscriptionCommandHandler.
         // Without this, a plan change was the one write path onto a TenantPlan with zero seat
         // enforcement at all (its siblings at least have a count-then-insert check).
         var effectiveMax = newPlan.MaxSubscribers ?? newPlan.MaxUsers;
@@ -116,20 +116,20 @@ public sealed class ChangeUserPlanCommandHandler
             );
 
         // ── Cancel current subscription ──
-        currentSub.Status = UserSubscriptionStatus.Cancelled;
+        currentSub.Status = CustomerAccountSubscriptionStatus.Cancelled;
         currentSub.CancelledAt = DateTime.UtcNow;
         currentSub.ModifiedAt = DateTime.UtcNow;
         currentSub.Notes = request.Reason ?? $"Plan changed to {newPlan.Name}";
         _subs.Update(currentSub);
 
         // ── Create new subscription on the new plan ──
-        var newSub = new UserSubscription
+        var newSub = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            UserId = currentSub.UserId,
+            CustomerAccountId = currentSub.CustomerAccountId,
             TenantPlanId = newPlanId,
-            Status = UserSubscriptionStatus.Active,
+            Status = CustomerAccountSubscriptionStatus.Active,
             StartedAt = DateTime.UtcNow,
             IsAutoRenew = currentSub.IsAutoRenew,
             Notes =
@@ -146,7 +146,7 @@ public sealed class ChangeUserPlanCommandHandler
         };
 
         // TODO: Version pinning will be added when TenantPlanVersion entity
-        // gets a FK on UserSubscription. For now, the user gets the latest
+        // gets a FK on CustomerAccountSubscription. For now, the customer account gets the latest
         // active version of the plan at subscription time.
 
         await _subs.AddAsync(newSub, ct);
@@ -155,11 +155,11 @@ public sealed class ChangeUserPlanCommandHandler
         var encryptedId = _enc.Encrypt(newSub.Id);
 
         await _publisher.Publish(
-            new DomainEventNotification<UserSubscriptionPlanChangedEvent>(
-                new UserSubscriptionPlanChangedEvent(
+            new DomainEventNotification<CustomerAccountSubscriptionPlanChangedEvent>(
+                new CustomerAccountSubscriptionPlanChangedEvent(
                     OldSubscriptionId: currentSubId,
                     NewSubscriptionId: newSub.Id,
-                    UserId: currentSub.UserId,
+                    CustomerAccountId: currentSub.CustomerAccountId,
                     TenantId: tenantId,
                     OldPlanName: currentSub.TenantPlan?.Name ?? "Unknown",
                     NewPlanName: newPlan.Name,

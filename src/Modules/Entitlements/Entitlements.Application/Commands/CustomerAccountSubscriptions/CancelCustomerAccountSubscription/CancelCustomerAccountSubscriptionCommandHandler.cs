@@ -5,29 +5,29 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CancelCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.CancelCustomerAccountSubscription;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CancelUserSubscription"/> command.
+/// Executes the business operations for processing the <see cref="CancelCustomerAccountSubscription"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CancelUserSubscriptionCommandHandler
-    : IRequestHandler<CancelUserSubscriptionCommand, Result>
+public sealed class CancelCustomerAccountSubscriptionCommandHandler
+    : IRequestHandler<CancelCustomerAccountSubscriptionCommand, Result>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
 
-    public CancelUserSubscriptionCommandHandler(
-        IUserSubscriptionRepository subs,
+    public CancelCustomerAccountSubscriptionCommandHandler(
+        ICustomerAccountSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
@@ -43,7 +43,7 @@ public sealed class CancelUserSubscriptionCommandHandler
         _publisher = publisher;
     }
 
-    public async Task<Result> Handle(CancelUserSubscriptionCommand request, CancellationToken ct)
+    public async Task<Result> Handle(CancelCustomerAccountSubscriptionCommand request, CancellationToken ct)
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
@@ -63,17 +63,17 @@ public sealed class CancelUserSubscriptionCommandHandler
 
         // Only Active, Trial, Free, and PastDue subscriptions can be cancelled.
         // Cancelled or Expired subscriptions are terminal states.
-        if (sub.Status == UserSubscriptionStatus.Cancelled)
+        if (sub.Status == CustomerAccountSubscriptionStatus.Cancelled)
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["subscription.alreadyCanceled"]);
 
-        if (sub.Status == UserSubscriptionStatus.Expired)
+        if (sub.Status == CustomerAccountSubscriptionStatus.Expired)
             return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
 
         var planName = sub.TenantPlan?.Name
             ?? (await _plans.GetByIdAsync(sub.TenantPlanId, ct))?.Name
             ?? "Unknown Plan";
 
-        sub.Status = UserSubscriptionStatus.Cancelled;
+        sub.Status = CustomerAccountSubscriptionStatus.Cancelled;
         sub.CancelledAt = DateTime.UtcNow;
         sub.IsAutoRenew = false;
         sub.ModifiedAt = DateTime.UtcNow;
@@ -82,10 +82,10 @@ public sealed class CancelUserSubscriptionCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         await _publisher.Publish(
-            new DomainEventNotification<UserSubscriptionCancelledEvent>(
-                new UserSubscriptionCancelledEvent(
+            new DomainEventNotification<CustomerAccountSubscriptionCancelledEvent>(
+                new CustomerAccountSubscriptionCancelledEvent(
                     SubscriptionId: id,
-                    UserId: sub.UserId,
+                    CustomerAccountId: sub.CustomerAccountId,
                     TenantId: tenantId,
                     PlanName: planName
                 )

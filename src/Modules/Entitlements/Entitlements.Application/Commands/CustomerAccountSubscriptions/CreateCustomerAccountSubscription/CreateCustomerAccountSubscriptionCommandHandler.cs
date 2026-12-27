@@ -5,21 +5,21 @@ using Core.Application.Events;
 using Core.Application.Localization;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CreateUserSubscription"/> command.
+/// Executes the business operations for processing the <see cref="CreateCustomerAccountSubscription"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateUserSubscriptionCommandHandler
-    : IRequestHandler<CreateUserSubscriptionCommand, Result<string>>
+public sealed class CreateCustomerAccountSubscriptionCommandHandler
+    : IRequestHandler<CreateCustomerAccountSubscriptionCommand, Result<string>>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IIdEncryptionService _enc;
@@ -27,8 +27,8 @@ public sealed class CreateUserSubscriptionCommandHandler
     private readonly ILocalizer _l;
     private readonly IPublisher _publisher;
 
-    public CreateUserSubscriptionCommandHandler(
-        IUserSubscriptionRepository subs,
+    public CreateCustomerAccountSubscriptionCommandHandler(
+        ICustomerAccountSubscriptionRepository subs,
         ITenantPlanRepository plans,
         ICustomerAccountReader customerAccountReader,
         IIdEncryptionService enc,
@@ -47,12 +47,12 @@ public sealed class CreateUserSubscriptionCommandHandler
     }
 
     public async Task<Result<string>> Handle(
-        CreateUserSubscriptionCommand request,
+        CreateCustomerAccountSubscriptionCommand request,
         CancellationToken ct
     )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        var decryptedCustomerAccountId = _enc.TryDecrypt(request.UserId);
+        var decryptedCustomerAccountId = _enc.TryDecrypt(request.CustomerAccountId);
         var decryptedPlanId = _enc.TryDecrypt(request.TenantPlanId);
         if (
             decryptedTenantId is null
@@ -62,7 +62,7 @@ public sealed class CreateUserSubscriptionCommandHandler
             || decryptedPlanId is null
             || decryptedPlanId == Guid.Empty
         )
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, user, or plan ID.");
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, customer account, or plan ID.");
         var tenantId = decryptedTenantId.Value;
         var customerAccountId = decryptedCustomerAccountId.Value;
         var planId = decryptedPlanId.Value;
@@ -80,11 +80,11 @@ public sealed class CreateUserSubscriptionCommandHandler
 
         // Cross-module reference: CustomerAccount lives in Identity, which Entitlements cannot
         // reference directly. Validated via the read-only ICustomerAccountReader adapter against
-        // this tenant -- otherwise a foreign tenant's real user (or a nonexistent id)
+        // this tenant -- otherwise a foreign tenant's real customer account (or a nonexistent id)
         // could be linked into this tenant's subscription data (see F-28).
-        var userResult = await _customerAccountReader.GetByIdAsync(tenantId, customerAccountId, ct);
-        if (userResult.IsFailure)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+        var customerAccountResult = await _customerAccountReader.GetByIdAsync(tenantId, customerAccountId, ct);
+        if (customerAccountResult.IsFailure)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         // Parse the billing cycle from the request
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
@@ -128,7 +128,7 @@ public sealed class CreateUserSubscriptionCommandHandler
                 );
         }
 
-        // Block duplicate active subscriptions for same user+tenant
+        // Block duplicate active subscriptions for same customer account and tenant
         var existing = await _subs.GetActiveForCustomerAccountAsync(
             customerAccountId,
             tenantId,
@@ -145,18 +145,18 @@ public sealed class CreateUserSubscriptionCommandHandler
         var isFree = billingCycle == PlanBillingCycle.Free;
 
         // Determine initial status:
-        //   Free plans → UserSubscriptionStatus.Free (no payment, no expiry)
+        //   Free plans → CustomerAccountSubscriptionStatus.Free (no payment, no expiry)
         //   Plans with trial → Trial → will convert to Active via reconciliation job
         //   All other plans → Active immediately
         var initialStatus =
-            isFree ? UserSubscriptionStatus.Free
-            : hasTrial ? UserSubscriptionStatus.Trial
-            : UserSubscriptionStatus.Active;
+            isFree ? CustomerAccountSubscriptionStatus.Free
+            : hasTrial ? CustomerAccountSubscriptionStatus.Trial
+            : CustomerAccountSubscriptionStatus.Active;
 
-        var sub = new UserSubscription
+        var sub = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = customerAccountId,
+            CustomerAccountId = customerAccountId,
             TenantId = tenantId,
             TenantPlanId = planId,
             TenantPlanVersionNumber = plan.CurrentVersion > 0 ? plan.CurrentVersion : null,
@@ -172,7 +172,7 @@ public sealed class CreateUserSubscriptionCommandHandler
                 _ => now.AddMonths(1),
             },
             IsAutoRenew = isFree ? false : request.IsAutoRenew,
-            IsSelfService = false, // Admin-assigned subscriptions are not self-service
+            IsSelfService = false, // Operator-assigned subscriptions are not self-service
             Notes = request.Notes,
             PromotionCode = request.PromotionCode,
             GracePeriodEndsAt = plan.GracePeriodDays > 0 ? null : null, // Set during expiry reconciliation
@@ -190,10 +190,10 @@ public sealed class CreateUserSubscriptionCommandHandler
 
         // Publish domain event after successful persist
         await _publisher.Publish(
-            new DomainEventNotification<UserSubscriptionCreatedEvent>(
-                new UserSubscriptionCreatedEvent(
+            new DomainEventNotification<CustomerAccountSubscriptionCreatedEvent>(
+                new CustomerAccountSubscriptionCreatedEvent(
                     SubscriptionId: sub.Id,
-                    UserId: customerAccountId,
+                    CustomerAccountId: customerAccountId,
                     TenantId: tenantId,
                     TenantPlanId: planId,
                     PlanName: plan.Name,
