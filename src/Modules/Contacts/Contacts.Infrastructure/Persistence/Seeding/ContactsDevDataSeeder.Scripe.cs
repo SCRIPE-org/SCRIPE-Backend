@@ -5,19 +5,19 @@ using Microsoft.Extensions.Logging;
 namespace Contacts.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// SCRIPE internal tenant showcase organization and contact party seeding helpers for
+/// SCRIPE internal tenant showcase organization and contact contact seeding helpers for
 /// <see cref="ContactsDevDataSeeder"/>.
 /// </summary>
 public partial class ContactsDevDataSeeder
 {
-    private static async Task SeedScripeDemoPartiesAsync(
+    private static async Task SeedScripeDemoContactsAsync(
         ContactsDbContext context,
         Guid scripeTenantId,
         ILogger logger,
         CancellationToken ct
     )
     {
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             DevSeedConstants.GetScripeDemoClubOrgContactId(scripeTenantId),
             scripeTenantId,
@@ -30,7 +30,7 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeTenantId),
             scripeTenantId,
@@ -43,9 +43,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoAcademyOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoAcademyOrgContactId(scripeTenantId),
             scripeTenantId,
             "Pyramids Sports Academy / أكاديمية الأهرام الرياضية",
             "Pyramids Sports Academy LLC",
@@ -56,9 +56,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoResortOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoResortOrgContactId(scripeTenantId),
             scripeTenantId,
             "Red Sea Resorts & Hospitality / منتجعات البحر الأحمر والضيافة",
             "Red Sea Resorts and Hospitality SAE",
@@ -69,9 +69,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoHeritageClubOrgContactId(scripeTenantId),
             scripeTenantId,
             "Gezira Heritage Club / نادي الجزيرة التراثي",
             "Gezira Heritage Sporting Club",
@@ -82,9 +82,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
-            DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoDeltaGymOrgContactId(scripeTenantId),
             scripeTenantId,
             "Delta Regional Gym Franchise / سلسلة أندية الدلتا الرياضية",
             "Delta Regional Fitness Franchise LLC",
@@ -95,9 +95,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoDirectorContactId(scripeTenantId),
             scripeTenantId,
             "Khaled El-Masry / خالد المصري",
             "Khaled",
@@ -115,9 +115,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoOpsLeadContactId(scripeTenantId),
             scripeTenantId,
             "Salma Abdel-Aziz / سلمى عبد العزيز",
             "Salma",
@@ -134,9 +134,9 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.GetScripeDemoCoachPartyId(scripeTenantId),
+            DevSeedConstants.GetScripeDemoCoachContactId(scripeTenantId),
             scripeTenantId,
             "Coach Hazem Farag / كابتن حازم فرج",
             "Hazem",
@@ -153,6 +153,6 @@ public partial class ContactsDevDataSeeder
             ct
         );
 
-        logger.LogInformation("Seeded SCRIPE internal showcase organizations and contact parties");
+        logger.LogInformation("Seeded SCRIPE internal showcase organizations and contact contacts");
     }
 }

@@ -268,7 +268,7 @@ internal static class ContactDataExchangeHelpers
         value.HasValue ? FormatUtcTimestamp(value.Value) : null;
 
     /// <summary>
-    /// Creates, promotes, or updates the primary <see cref="ContactPoint"/> for a party without duplicating rows,
+    /// Creates, promotes, or updates the primary <see cref="ContactPoint"/> for a contact without duplicating rows,
     /// checking both uncommitted EF Core <c>Local</c> entries (for multi-row in-chunk upserts) and persisted records.
     /// </summary>
     public static async Task UpsertPrimaryContactPointAsync(
@@ -278,7 +278,7 @@ internal static class ContactDataExchangeHelpers
         ContactPointType type,
         string? rawValue,
         Guid actorUserId,
-        bool isNewParty,
+        bool isNewContact,
         CancellationToken ct
     )
     {
@@ -293,7 +293,7 @@ internal static class ContactDataExchangeHelpers
             .ToList();
 
         List<ContactPoint> candidates;
-        if (isNewParty)
+        if (isNewContact)
         {
             candidates = localContacts;
         }
@@ -493,10 +493,10 @@ internal static class ContactDataExchangeHelpers
         if (normalized is null)
             return;
 
-        if (!cache.TryGetValue(contactId, out var partyContacts))
+        if (!cache.TryGetValue(contactId, out var contactContacts))
         {
-            partyContacts = [];
-            cache[contactId] = partyContacts;
+            contactContacts = [];
+            cache[contactId] = contactContacts;
         }
 
         var utcNow = DateTime.UtcNow;
@@ -504,7 +504,7 @@ internal static class ContactDataExchangeHelpers
             type == ContactPointType.Email
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
-        var ofType = partyContacts.Where(c => c.Type == type && !c.IsDeleted).ToList();
+        var ofType = contactContacts.Where(c => c.Type == type && !c.IsDeleted).ToList();
 
         var matchingValue = ofType.FirstOrDefault(c =>
             string.Equals(NormalizeContactValue(type, c.Value) ?? c.Value, normalized, comparer)
@@ -553,7 +553,7 @@ internal static class ContactDataExchangeHelpers
             CreatedBy = actorUserId,
         };
         db.ContactPoints.Add(created);
-        partyContacts.Add(created);
+        contactContacts.Add(created);
     }
 
     public static async Task SyncContactTenantUsageIfInitializedAsync(

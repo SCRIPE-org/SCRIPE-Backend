@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Contacts.Infrastructure.DataExchange;
 
 /// <summary>
-/// SCRIPE Data Exchange provider for Organizations (<c>party.organization</c>).
+/// SCRIPE Data Exchange provider for Organizations (<c>contact.organization</c>).
 /// Enforces FLS masking on sensitive fields such as <c>TaxId</c>.
 /// </summary>
 public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db)
@@ -138,7 +138,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
                 OwningModule: "Contacts",
                 DisplayNameEn: "Organizations (Contacts)",
                 DisplayNameAr: "المؤسسات (الأطراف)",
-                DescriptionEn: "Import and export canonical Organization parties with legal names and contact methods.",
+                DescriptionEn: "Import and export canonical Organization contacts with legal names and contact methods.",
                 DescriptionAr: "استيراد وتصدير سجلات المؤسسات والكيانات الاعتبارية.",
                 RequiredFeatureKey: "Contacts.Enabled",
                 ModuleImportFeatureKey: "Contacts.DataImport",
@@ -188,7 +188,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
                     row,
                     "LegalName",
                     "REQUIRED_FIELD",
-                    "LegalName is required when creating an organization party."
+                    "LegalName is required when creating an organization contact."
                 )
             );
         }
@@ -333,7 +333,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
             var unresolved = cleanNames.Where(n => !matchedKeys.Contains(n)).ToList();
             if (unresolved.Count > 0)
             {
-                var candidatePartyIds =
+                var candidateContactIds =
                     await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                         db,
                         context.TenantId,
@@ -341,7 +341,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
                         unresolved,
                         context.CancellationToken
                     );
-                foreach (var chunk in candidatePartyIds.Chunk(200))
+                foreach (var chunk in candidateContactIds.Chunk(200))
                 {
                     var found = await db
                         .OrganizationProfiles.Include(o => o.ContactNavigation)
@@ -365,8 +365,8 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
             }
         }
 
-        // Preload ContactPoints for all matched existing parties in chunked queries (zero 2N queries)
-        var existingPartyIds = existingById
+        // Preload ContactPoints for all matched existing contacts in chunked queries (zero 2N queries)
+        var existingContactIds = existingById
             .Values.Select(o => o.ContactId)
             .Concat(existingOrgs.Values.Select(o => o.ContactId))
             .Distinct()
@@ -374,7 +374,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
         var contactCache = await ContactDataExchangeHelpers.PreloadExistingContactPointsAsync(
             db,
             context.TenantId,
-            existingPartyIds,
+            existingContactIds,
             context.CancellationToken
         );
 
@@ -500,7 +500,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
                 var effectiveDisplay = displayName ?? legalName ?? "Imported Organization";
                 var effectiveLegal = legalName ?? effectiveDisplay;
 
-                var party = new Contact
+                var contact = new Contact
                 {
                     Id = contactId,
                     TenantId = context.TenantId,
@@ -519,7 +519,7 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
                     CreatedBy = context.ActorUserId,
                 };
 
-                await db.Contacts.AddAsync(party, context.CancellationToken);
+                await db.Contacts.AddAsync(contact, context.CancellationToken);
                 await db.OrganizationProfiles.AddAsync(org, context.CancellationToken);
 
                 if (!string.IsNullOrWhiteSpace(email))
@@ -700,9 +700,9 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
             if (page.Count == 0)
                 yield break;
 
-            var pagePartyIds = page.Select(i => i.ContactId).Distinct().ToList();
-            var contactsByParty = new Dictionary<Guid, List<ContactPoint>>();
-            foreach (var chunk in pagePartyIds.Chunk(200))
+            var pageContactIds = page.Select(i => i.ContactId).Distinct().ToList();
+            var contactsByContact = new Dictionary<Guid, List<ContactPoint>>();
+            foreach (var chunk in pageContactIds.Chunk(200))
             {
                 var contacts = await db
                     .ContactPoints.AsNoTracking()
@@ -717,10 +717,10 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
 
                 foreach (var c in contacts)
                 {
-                    if (!contactsByParty.TryGetValue(c.ContactId, out var list))
+                    if (!contactsByContact.TryGetValue(c.ContactId, out var list))
                     {
                         list = [];
-                        contactsByParty[c.ContactId] = list;
+                        contactsByContact[c.ContactId] = list;
                     }
                     list.Add(c);
                 }
@@ -728,11 +728,11 @@ public sealed class OrganizationProfileDataExchangeProvider(ContactsDbContext db
 
             foreach (var o in page)
             {
-                contactsByParty.TryGetValue(o.ContactId, out var partyContacts);
-                var primaryEmail = partyContacts
+                contactsByContact.TryGetValue(o.ContactId, out var contactContacts);
+                var primaryEmail = contactContacts
                     ?.FirstOrDefault(c => c.Type == ContactPointType.Email)
                     ?.Value;
-                var primaryPhone = partyContacts
+                var primaryPhone = contactContacts
                     ?.FirstOrDefault(c => c.Type == ContactPointType.Phone)
                     ?.Value;
 

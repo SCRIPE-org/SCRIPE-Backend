@@ -7,7 +7,7 @@ using Contacts.Application.DTOs;
 namespace Contacts.Application.Queries;
 
 /// <summary>
-/// Get parties with pagination
+/// Get contacts with pagination
 /// </summary>
 public sealed record GetContactsQuery(
     int Page = 1,
@@ -22,7 +22,7 @@ public sealed record GetContactsQuery(
 }
 
 /// <summary>
-/// Get party by ID — cached for 10 minutes
+/// Get contact by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetContactByIdQuery(Guid Id)
     : IQuery<Result<ContactResponse>>,

@@ -55,7 +55,7 @@ public abstract class ContactsDbContext : BaseDbContext
     /// Index one bounded batch of existing active typed Contacts without changing their canonical
     /// rows or audit timestamps. The marker is written in the same database save as the terms.
     /// </summary>
-    public async Task<int> BackfillPartyLookupSearchTermsAsync(
+    public async Task<int> BackfillContactLookupSearchTermsAsync(
         int batchSize,
         CancellationToken cancellationToken = default
     )
@@ -66,53 +66,53 @@ public abstract class ContactsDbContext : BaseDbContext
         var roots = await Contacts
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(party =>
-                !party.IsDeleted
-                && party.IsActive
+            .Where(contact =>
+                !contact.IsDeleted
+                && contact.IsActive
                 && (
-                    party.Type == Domain.Enums.ContactType.Person
+                    contact.Type == Domain.Enums.ContactType.Person
                         && PersonProfiles
                             .IgnoreQueryFilters()
                             .Any(person =>
-                                person.ContactId == party.Id
+                                person.ContactId == contact.Id
                                 && !person.IsDeleted
                                 && person.IsActive
-                                && person.TenantId == party.TenantId
+                                && person.TenantId == contact.TenantId
                             )
-                    || party.Type == Domain.Enums.ContactType.Organization
+                    || contact.Type == Domain.Enums.ContactType.Organization
                         && OrganizationProfiles
                             .IgnoreQueryFilters()
                             .Any(organization =>
-                                organization.ContactId == party.Id
+                                organization.ContactId == contact.Id
                                 && !organization.IsDeleted
                                 && organization.IsActive
-                                && organization.TenantId == party.TenantId
+                                && organization.TenantId == contact.TenantId
                             )
                 )
                 && !ContactLookupSearchTerms
                     .IgnoreQueryFilters()
                     .Any(term =>
-                        term.ContactId == party.Id
+                        term.ContactId == contact.Id
                         && term.FieldKey == ContactLookupSearchCandidateTerms.IndexedMarkerField
                         && term.ProfileVersion == ContactLookupSearchCandidateTerms.IndexVersion
                     )
             )
-            .OrderBy(party => party.Id)
+            .OrderBy(contact => contact.Id)
             .Take(batchSize)
-            .Select(party => new
+            .Select(contact => new
             {
-                party.Id,
-                party.TenantId,
-                party.Type,
-                party.DisplayName,
-                Person = party.Type == Domain.Enums.ContactType.Person
+                contact.Id,
+                contact.TenantId,
+                contact.Type,
+                contact.DisplayName,
+                Person = contact.Type == Domain.Enums.ContactType.Person
                     ? PersonProfiles
                         .IgnoreQueryFilters()
                         .Where(person =>
-                            person.ContactId == party.Id
+                            person.ContactId == contact.Id
                             && !person.IsDeleted
                             && person.IsActive
-                            && person.TenantId == party.TenantId
+                            && person.TenantId == contact.TenantId
                         )
                         .Select(person => new
                         {
@@ -125,14 +125,14 @@ public abstract class ContactsDbContext : BaseDbContext
                         })
                         .FirstOrDefault()
                     : null,
-                Organization = party.Type == Domain.Enums.ContactType.Organization
+                Organization = contact.Type == Domain.Enums.ContactType.Organization
                     ? OrganizationProfiles
                         .IgnoreQueryFilters()
                         .Where(organization =>
-                            organization.ContactId == party.Id
+                            organization.ContactId == contact.Id
                             && !organization.IsDeleted
                             && organization.IsActive
-                            && organization.TenantId == party.TenantId
+                            && organization.TenantId == contact.TenantId
                         )
                         .Select(organization => new { organization.LegalName })
                         .FirstOrDefault()
@@ -144,85 +144,85 @@ public abstract class ContactsDbContext : BaseDbContext
             return 0;
 
         var terms = new List<ContactLookupSearchTerm>();
-        foreach (var party in roots)
+        foreach (var contact in roots)
         {
             AddSearchTerms(
                 terms,
-                party.Id,
-                party.TenantId,
-                party.Type,
+                contact.Id,
+                contact.TenantId,
+                contact.Type,
                 "display",
-                party.DisplayName
+                contact.DisplayName
             );
-            if (party.Person is not null)
+            if (contact.Person is not null)
             {
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "full",
-                    party.Person.FullName
+                    contact.Person.FullName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "given",
-                    party.Person.GivenName
+                    contact.Person.GivenName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "middle",
-                    party.Person.MiddleNames
+                    contact.Person.MiddleNames
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "family",
-                    party.Person.FamilyName
+                    contact.Person.FamilyName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "first",
-                    party.Person.FirstName
+                    contact.Person.FirstName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "last",
-                    party.Person.LastName
+                    contact.Person.LastName
                 );
             }
-            else if (party.Organization is not null)
+            else if (contact.Organization is not null)
             {
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "legal",
-                    party.Organization.LegalName
+                    contact.Organization.LegalName
                 );
             }
 
             terms.Add(
                 new ContactLookupSearchTerm
                 {
-                    ContactId = party.Id,
-                    TenantId = party.TenantId,
-                    ContactType = party.Type,
+                    ContactId = contact.Id,
+                    TenantId = contact.TenantId,
+                    ContactType = contact.Type,
                     FieldKey = ContactLookupSearchCandidateTerms.IndexedMarkerField,
                     ProfileVersion = ContactLookupSearchCandidateTerms.IndexVersion,
                     Term = ContactLookupSearchCandidateTerms.IndexedMarkerTerm,
@@ -245,7 +245,7 @@ public abstract class ContactsDbContext : BaseDbContext
         CancellationToken cancellationToken = default
     )
     {
-        await SynchronizePartyLookupSearchTermsAsync(cancellationToken);
+        await SynchronizeContactLookupSearchTermsAsync(cancellationToken);
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -256,14 +256,14 @@ public abstract class ContactsDbContext : BaseDbContext
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        SynchronizePartyLookupSearchTermsAsync(CancellationToken.None).GetAwaiter().GetResult();
+        SynchronizeContactLookupSearchTermsAsync(CancellationToken.None).GetAwaiter().GetResult();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    private async Task SynchronizePartyLookupSearchTermsAsync(CancellationToken cancellationToken)
+    private async Task SynchronizeContactLookupSearchTermsAsync(CancellationToken cancellationToken)
     {
         ChangeTracker.DetectChanges();
-        var partyEntries = ChangeTracker
+        var contactEntries = ChangeTracker
             .Entries<Contact>()
             .Where(entry =>
                 entry.State == EntityState.Added
@@ -271,11 +271,11 @@ public abstract class ContactsDbContext : BaseDbContext
                 || (
                     entry.State == EntityState.Modified
                     && (
-                        entry.Property(party => party.DisplayName).IsModified
-                        || entry.Property(party => party.Type).IsModified
-                        || entry.Property(party => party.TenantId).IsModified
-                        || entry.Property(party => party.IsDeleted).IsModified
-                        || entry.Property(party => party.IsActive).IsModified
+                        entry.Property(contact => contact.DisplayName).IsModified
+                        || entry.Property(contact => contact.Type).IsModified
+                        || entry.Property(contact => contact.TenantId).IsModified
+                        || entry.Property(contact => contact.IsDeleted).IsModified
+                        || entry.Property(contact => contact.IsActive).IsModified
                     )
                 )
             )
@@ -318,19 +318,19 @@ public abstract class ContactsDbContext : BaseDbContext
             )
             .ToArray();
 
-        var affectedPartyIds = partyEntries
+        var affectedContactIds = contactEntries
             .Select(entry => entry.Entity.Id)
             .Concat(personEntries.Select(entry => entry.Entity.ContactId))
             .Concat(organizationEntries.Select(entry => entry.Entity.ContactId))
             .Distinct()
             .ToArray();
-        if (affectedPartyIds.Length == 0)
+        if (affectedContactIds.Length == 0)
             return;
 
         foreach (
             var trackedTerm in ChangeTracker
                 .Entries<ContactLookupSearchTerm>()
-                .Where(entry => affectedPartyIds.Contains(entry.Entity.ContactId))
+                .Where(entry => affectedContactIds.Contains(entry.Entity.ContactId))
                 .ToArray()
         )
         {
@@ -339,57 +339,57 @@ public abstract class ContactsDbContext : BaseDbContext
 
         var existingTerms = await ContactLookupSearchTerms
             .IgnoreQueryFilters()
-            .Where(term => affectedPartyIds.Contains(term.ContactId))
+            .Where(term => affectedContactIds.Contains(term.ContactId))
             .ToListAsync(cancellationToken);
         ContactLookupSearchTerms.RemoveRange(existingTerms);
 
-        var deletedPartyIds = partyEntries
+        var deletedContactIds = contactEntries
             .Where(entry => entry.State == EntityState.Deleted)
             .Select(entry => entry.Entity.Id)
             .ToHashSet();
-        var deletedPersonPartyIds = personEntries
+        var deletedPersonContactIds = personEntries
             .Where(entry => entry.State == EntityState.Deleted)
             .Select(entry => entry.Entity.ContactId)
             .ToHashSet();
-        var deletedOrganizationPartyIds = organizationEntries
+        var deletedOrganizationContactIds = organizationEntries
             .Where(entry => entry.State == EntityState.Deleted)
             .Select(entry => entry.Entity.ContactId)
             .ToHashSet();
 
-        var trackedPartyIds = ChangeTracker
+        var trackedContactIds = ChangeTracker
             .Entries<Contact>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.Id))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.Id))
             .Select(entry => entry.Entity.Id)
             .ToHashSet();
         var roots = ChangeTracker
             .Entries<Contact>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.Id))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.Id))
             .ToDictionary(entry => entry.Entity.Id, entry => entry.Entity);
-        var missingRootIds = affectedPartyIds.Where(id => !trackedPartyIds.Contains(id)).ToArray();
+        var missingRootIds = affectedContactIds.Where(id => !trackedContactIds.Contains(id)).ToArray();
         if (missingRootIds.Length > 0)
         {
             foreach (
                 var root in await Contacts
                     .IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(party => missingRootIds.Contains(party.Id))
+                    .Where(contact => missingRootIds.Contains(contact.Id))
                     .ToListAsync(cancellationToken)
             )
                 roots[root.Id] = root;
         }
 
-        var trackedPersonPartyIds = ChangeTracker
+        var trackedPersonContactIds = ChangeTracker
             .Entries<PersonProfile>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.ContactId))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.ContactId))
             .Select(entry => entry.Entity.ContactId)
             .ToHashSet();
         var people = ChangeTracker
             .Entries<PersonProfile>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.ContactId))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.ContactId))
             .GroupBy(entry => entry.Entity.ContactId)
             .ToDictionary(group => group.Key, group => group.First().Entity);
-        var missingPersonIds = affectedPartyIds
-            .Where(id => !trackedPersonPartyIds.Contains(id))
+        var missingPersonIds = affectedContactIds
+            .Where(id => !trackedPersonContactIds.Contains(id))
             .ToArray();
         if (missingPersonIds.Length > 0)
         {
@@ -403,18 +403,18 @@ public abstract class ContactsDbContext : BaseDbContext
                 people[person.ContactId] = person;
         }
 
-        var trackedOrganizationPartyIds = ChangeTracker
+        var trackedOrganizationContactIds = ChangeTracker
             .Entries<OrganizationProfile>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.ContactId))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.ContactId))
             .Select(entry => entry.Entity.ContactId)
             .ToHashSet();
         var organizations = ChangeTracker
             .Entries<OrganizationProfile>()
-            .Where(entry => affectedPartyIds.Contains(entry.Entity.ContactId))
+            .Where(entry => affectedContactIds.Contains(entry.Entity.ContactId))
             .GroupBy(entry => entry.Entity.ContactId)
             .ToDictionary(group => group.Key, group => group.First().Entity);
-        var missingOrganizationIds = affectedPartyIds
-            .Where(id => !trackedOrganizationPartyIds.Contains(id))
+        var missingOrganizationIds = affectedContactIds
+            .Where(id => !trackedOrganizationContactIds.Contains(id))
             .ToArray();
         if (missingOrganizationIds.Length > 0)
         {
@@ -429,14 +429,14 @@ public abstract class ContactsDbContext : BaseDbContext
         }
 
         var terms = new List<ContactLookupSearchTerm>();
-        foreach (var contactId in affectedPartyIds)
+        foreach (var contactId in affectedContactIds)
         {
             if (
-                deletedPartyIds.Contains(contactId)
-                || !roots.TryGetValue(contactId, out var party)
-                || party.IsDeleted
-                || !party.IsActive
-                || party.Type
+                deletedContactIds.Contains(contactId)
+                || !roots.TryGetValue(contactId, out var contact)
+                || contact.IsDeleted
+                || !contact.IsActive
+                || contact.Type
                     is not (
                         Domain.Enums.ContactType.Person
                         or Domain.Enums.ContactType.Organization
@@ -446,84 +446,84 @@ public abstract class ContactsDbContext : BaseDbContext
 
             AddSearchTerms(
                 terms,
-                party.Id,
-                party.TenantId,
-                party.Type,
+                contact.Id,
+                contact.TenantId,
+                contact.Type,
                 "display",
-                party.DisplayName
+                contact.DisplayName
             );
             if (
-                party.Type == Domain.Enums.ContactType.Person
-                && !deletedPersonPartyIds.Contains(contactId)
+                contact.Type == Domain.Enums.ContactType.Person
+                && !deletedPersonContactIds.Contains(contactId)
                 && people.TryGetValue(contactId, out var person)
                 && !person.IsDeleted
                 && person.IsActive
-                && person.TenantId == party.TenantId
+                && person.TenantId == contact.TenantId
             )
             {
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "full",
                     person.FullName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "given",
                     person.GivenName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "middle",
                     person.MiddleNames
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "family",
                     person.FamilyName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "first",
                     person.FirstName
                 );
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "last",
                     person.LastName
                 );
             }
             else if (
-                party.Type == Domain.Enums.ContactType.Organization
-                && !deletedOrganizationPartyIds.Contains(contactId)
+                contact.Type == Domain.Enums.ContactType.Organization
+                && !deletedOrganizationContactIds.Contains(contactId)
                 && organizations.TryGetValue(contactId, out var organization)
                 && !organization.IsDeleted
                 && organization.IsActive
-                && organization.TenantId == party.TenantId
+                && organization.TenantId == contact.TenantId
             )
             {
                 AddSearchTerms(
                     terms,
-                    party.Id,
-                    party.TenantId,
-                    party.Type,
+                    contact.Id,
+                    contact.TenantId,
+                    contact.Type,
                     "legal",
                     organization.LegalName
                 );
@@ -532,9 +532,9 @@ public abstract class ContactsDbContext : BaseDbContext
             terms.Add(
                 new ContactLookupSearchTerm
                 {
-                    ContactId = party.Id,
-                    TenantId = party.TenantId,
-                    ContactType = party.Type,
+                    ContactId = contact.Id,
+                    TenantId = contact.TenantId,
+                    ContactType = contact.Type,
                     FieldKey = ContactLookupSearchCandidateTerms.IndexedMarkerField,
                     ProfileVersion = ContactLookupSearchCandidateTerms.IndexVersion,
                     Term = ContactLookupSearchCandidateTerms.IndexedMarkerTerm,

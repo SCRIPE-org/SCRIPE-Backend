@@ -68,11 +68,11 @@ public sealed class ContactsUnitOfWork : UnitOfWork, IContactsUnitOfWork
                     .ChangeTracker.Entries<Contact>()
                     .Where(entry =>
                         entry.State == EntityState.Modified
-                        && entry.Property(party => party.RowVersion).IsModified
+                        && entry.Property(contact => contact.RowVersion).IsModified
                     )
             )
             {
-                var originalVersion = entry.Property(party => party.RowVersion).OriginalValue;
+                var originalVersion = entry.Property(contact => contact.RowVersion).OriginalValue;
                 var persistedValues = await entry.GetDatabaseValuesAsync(ct);
                 if (persistedValues is null)
                     return ContactUpdateSaveOutcome.ConcurrencyConflict;
