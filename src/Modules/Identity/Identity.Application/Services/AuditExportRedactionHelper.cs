@@ -11,7 +11,7 @@ public static class AuditExportRedactionHelper
 {
     /// <summary>
     /// Resolves and unions restricted field keys across the specified RBAC permission resources.
-    /// Returns an empty set when no resolver is supplied or the caller is the protected system admin.
+    /// Returns an empty set when no resolver is supplied or the caller is the protected system user.
     /// </summary>
     public static async Task<IReadOnlySet<string>> ResolveRestrictedFieldsAsync(
         IRestrictedFieldsResolver? resolver,
@@ -20,7 +20,7 @@ public static class AuditExportRedactionHelper
         params string[] resources
     )
     {
-        if (resolver is null || currentUser.IsSystemProtectedAdmin || resources.Length == 0)
+        if (resolver is null || currentUser.IsSystemProtectedUser || resources.Length == 0)
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var combined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -13,11 +13,11 @@ namespace Identity.Application.Services;
 /// </summary>
 public sealed class ExternalUserSessionService : IExternalUserSessionService
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITwoFactorPendingTicketService _pendingTickets;
@@ -29,11 +29,11 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
     /// Initializes a new instance of <see cref="ExternalUserSessionService"/>.
     /// </summary>
     public ExternalUserSessionService(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ITwoFactorPendingTicketService pendingTickets,
@@ -42,10 +42,10 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
         IAuditService? auditService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _unitOfWork = unitOfWork;
         _subscriptionStatusProvider = subscriptionStatusProvider;
@@ -57,7 +57,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
 
     /// <inheritdoc />
     public async Task<Result<ExternalUserLoginOutcome>> CompleteLoginAsync(
-        Guid adminId,
+        Guid userId,
         string source,
         bool trustIdpMfa,
         bool mfaSatisfied,
@@ -66,40 +66,40 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
         CancellationToken ct = default
     )
     {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive || !admin.IsAccountActivated)
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (admin.Tenant is { IsActive: false } or { IsDeleted: true })
+        if (user.Tenant is { IsActive: false } or { IsDeleted: true })
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
-        if (admin.Tenant is { IsSuspended: true })
+        if (user.Tenant is { IsSuspended: true })
         {
             var locKey =
-                admin.Tenant.SuspensionType == "Canceled"
+                user.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
         if (_sessionIssuerService is not null)
         {
-            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+            var issued = await _sessionIssuerService.IssueUserSessionAsync(
                 new UserSessionIssueRequest(
-                    Admin: admin,
-                    PreloadedAdminWithRoles: admin,
+                    User: user,
+                    PreloadedUserWithRoles: user,
                     StaySignedIn: staySignedIn,
                     IpAddress: ipAddress,
                     EnforceMfaChallenge: true,
@@ -119,7 +119,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             var tokens = issued.Value.Tokens;
             if (!tokens.Requires2FA)
             {
-                await TryLogExternalSuccessAsync(admin.Username, source);
+                await TryLogExternalSuccessAsync(user.Username, source);
             }
 
             return new ExternalUserLoginOutcome(
@@ -137,9 +137,9 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             );
         }
 
-        if (HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa, mfaSatisfied))
+        if (HybridMfaPolicy.RequiresSecondFactor(user, trustIdpMfa, mfaSatisfied))
         {
-            var pending = await _pendingTickets.IssueAsync(admin.Id, source, staySignedIn, ct);
+            var pending = await _pendingTickets.IssueAsync(user.Id, source, staySignedIn, ct);
             return new ExternalUserLoginOutcome(
                 Requires2FA: true,
                 TwoFactorPendingToken: pending,
@@ -154,22 +154,22 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             );
         }
 
-        var tokenData = _adminSecurityService.ExtractTokenData(admin);
+        var tokenData = _userSecurityService.ExtractTokenData(user);
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            user.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -179,8 +179,8 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                UserId = admin.Id,
-                TenantId = admin.TenantId,
+                UserId = user.Id,
+                TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = refreshExpiry,
@@ -192,17 +192,17 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Set-based stamp: Update(admin) would attach the synthetic Guid.Empty AdminRole graph.
-        await _adminRepository.UpdateLastLoginAtAsync(admin.Id, now, ct);
-        await TryLogExternalSuccessAsync(admin.Username, source);
+        // Set-based stamp: Update(user) would attach the synthetic Guid.Empty UserRole graph.
+        await _userRepository.UpdateLastLoginAtAsync(user.Id, now, ct);
+        await TryLogExternalSuccessAsync(user.Username, source);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo is not null)
@@ -219,7 +219,7 @@ public sealed class ExternalUserSessionService : IExternalUserSessionService
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
-            MustChangePassword: admin.MustChangePassword,
+            MustChangePassword: user.MustChangePassword,
             StaySignedIn: staySignedIn,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,

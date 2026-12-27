@@ -7,7 +7,7 @@ namespace Identity.Application.Services;
 /// <summary>
 /// Maps Identity audit and dashboard telemetry (<see cref="AuditExportData"/>) into technology-independent
 /// <see cref="ReportDocumentModel"/> payloads for <see cref="IDocumentGenerationService"/> and
-/// <see cref="IReportDatasetProvider"/> pipelines. Zero 3rd-party rendering dependencies.
+/// <see cref="IReportDatasetProvider"/> pipelines. Zero 3rd-contact rendering dependencies.
 /// </summary>
 public static partial class AuditReportModelBuilder
 {

@@ -49,28 +49,28 @@ public static class AccountSetupSecurityHelper
     }
 
     /// <summary>
-    /// Returns <c>true</c> when the admin belongs to a tenant that is suspended, deactivated, or deleted,
+    /// Returns <c>true</c> when the user belongs to a tenant that is suspended, deactivated, or deleted,
     /// so public setup endpoints never expose onboarding metadata for unavailable workspaces.
     /// </summary>
     public static async Task<bool> IsTenantUnavailableAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         Identity.Domain.Interfaces.ITenantRepository? tenantRepository,
         CancellationToken ct
     )
     {
-        if (!admin.TenantId.HasValue)
+        if (!user.TenantId.HasValue)
         {
             return false;
         }
 
-        if (admin.Tenant is not null)
+        if (user.Tenant is not null)
         {
-            return admin.Tenant.IsSuspended || !admin.Tenant.IsActive || admin.Tenant.IsDeleted;
+            return user.Tenant.IsSuspended || !user.Tenant.IsActive || user.Tenant.IsDeleted;
         }
 
         if (tenantRepository is not null)
         {
-            return !await tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct);
+            return !await tenantRepository.IsActiveTenantAsync(user.TenantId.Value, ct);
         }
 
         return false;

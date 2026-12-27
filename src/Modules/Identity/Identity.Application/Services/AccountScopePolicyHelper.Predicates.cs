@@ -12,8 +12,8 @@ internal static partial class AccountScopePolicyHelper
     internal static Error Forbidden(ILocalizer l, string? code = null, string? key = null) =>
         Error.Forbidden(code ?? ErrorCodes.Forbidden, l[key ?? "auth.forbidden"]);
 
-    internal static bool IsSystemProtectedAdmin(ICurrentUser user) =>
-        !user.IsMembershipContext && !user.IsPersonalAccessToken && user.IsSystemProtectedAdmin;
+    internal static bool IsSystemProtectedUser(ICurrentUser user) =>
+        !user.IsMembershipContext && !user.IsPersonalAccessToken && user.IsSystemProtectedUser;
 
     internal static bool HasPermission(ICurrentUser user, string permission) =>
         user.HasPermission(permission);
