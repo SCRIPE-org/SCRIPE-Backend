@@ -16,7 +16,7 @@ namespace Identity.Application.Tests;
 
 public sealed class CreateUserCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IUserGroupRepository _userGroupRepository =
         Substitute.For<IUserGroupRepository>();
@@ -40,11 +40,11 @@ public sealed class CreateUserCommandHandlerTests
     {
         _emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(_emailSender);
         // Default: caller bypasses the new RoleAssignabilityGuard priority/permission-escalation
-        // check (see AssignRoleToAdminCommandHandler's identical bypass) so pre-existing tests in
+        // check (see AssignRoleToUserCommandHandler's identical bypass) so pre-existing tests in
         // this file -- which predate that check and don't set up caller role/permission data --
         // keep exercising only what they were written to test. Tests below that specifically
         // target the new escalation checks override this back to false.
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         // Default: unrestricted (platform) data scope. NSubstitute auto-defaults an unconfigured
         // IReadOnlyList<T>? call to an EMPTY list, not null -- without this, FIX 2's new
         // TenantId==null branch (which now calls this for the first time whenever TenantId isn't
@@ -71,24 +71,24 @@ public sealed class CreateUserCommandHandlerTests
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-        global::Identity.Domain.Entities.User? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdUser = null;
         IReadOnlyList<Guid>? requestedRoleIds = null;
         IReadOnlyList<Guid>? requestedGroupIds = null;
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("user-token");
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", null, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync("system_admin", null, Arg.Any<CancellationToken>())
             .Returns(false);
-        _adminRepository
+        _userRepository
             .GetByEmailAsync("admin@example.test", null, Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
-        // request.TenantId defaults to null (system-level admin) in this test, so the
+        // request.TenantId defaults to null (system-level user) in this test, so the
         // referenced role/group must also be global (TenantId = null) to pass the new
         // RoleAssignabilityGuard tenant-compatibility check.
         _roleRepository
@@ -120,9 +120,9 @@ public sealed class CreateUserCommandHandlerTests
                     NameAr = "G",
                 };
             });
-        _adminRepository
+        _userRepository
             .AddAsync(
-                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Do<global::Identity.Domain.Entities.User>(user => createdUser = user),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
@@ -141,7 +141,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -154,23 +154,23 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be("admin-token");
+        result.Value.Should().Be("user-token");
         requestedRoleIds.Should().BeEquivalentTo(new[] { roleId });
         requestedGroupIds.Should().BeEquivalentTo(new[] { groupId });
-        createdAdmin.Should().NotBeNull();
-        createdAdmin!.UserRoles.Should().ContainSingle();
-        createdAdmin.UserRoles.Single().RoleId.Should().Be(roleId);
-        createdAdmin.UserGroupMemberships.Should().ContainSingle();
-        createdAdmin.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
+        createdUser.Should().NotBeNull();
+        createdUser!.UserRoles.Should().ContainSingle();
+        createdUser.UserRoles.Single().RoleId.Should().Be(roleId);
+        createdUser.UserGroupMemberships.Should().ContainSingle();
+        createdUser.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
     }
 
     /// <summary>
-    /// Direct admin-role assignment during creation had no protection at all: SYSTEM_SUPER_ADMIN
+    /// Direct user-role assignment during creation had no protection at all: SYSTEM_SUPER_USER
     /// has TenantId=null, so it always resolves as "existing" through the ambient tenant filter
     /// regardless of the caller's own scope, and the handler never checked the role's Code.
     /// </summary>
     [Fact]
-    public async Task Handle_SystemSuperAdminRoleId_Rejected_AdminNotCreated()
+    public async Task Handle_SystemSuperUserRoleId_Rejected_UserNotCreated()
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
@@ -178,7 +178,7 @@ public sealed class CreateUserCommandHandlerTests
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", null, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync("system_admin", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _roleRepository
@@ -189,7 +189,7 @@ public sealed class CreateUserCommandHandlerTests
                     new()
                     {
                         Id = roleId,
-                        Code = "SYSTEM_SUPER_ADMIN",
+                        Code = "SYSTEM_SUPER_USER",
                         TenantId = null,
                     },
                 }
@@ -199,7 +199,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -212,7 +212,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -221,7 +221,7 @@ public sealed class CreateUserCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RoleBelongsToDifferentTenant_Rejected_AdminNotCreated()
+    public async Task Handle_RoleBelongsToDifferentTenant_Rejected_UserNotCreated()
     {
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
@@ -232,7 +232,7 @@ public sealed class CreateUserCommandHandlerTests
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _roleRepository
@@ -253,7 +253,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -267,7 +267,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -276,16 +276,16 @@ public sealed class CreateUserCommandHandlerTests
     }
 
     /// <summary>
-    /// FIX 1: RoleAssignabilityGuard now also enforces AssignRoleToAdminCommandHandler's
-    /// priority-based escalation check for RoleIds attached at admin-creation time. A caller
+    /// FIX 1: RoleAssignabilityGuard now also enforces AssignRoleToUserCommandHandler's
+    /// priority-based escalation check for RoleIds attached at user-creation time. A caller
     /// whose own best (lowest-number) active role priority is not STRICTLY better than the role
     /// they're attaching must be rejected -- equal priority included.
     /// </summary>
     [Fact]
-    public async Task Handle_CallerRolePriorityInsufficient_Rejected_AdminNotCreated()
+    public async Task Handle_CallerRolePriorityInsufficient_Rejected_UserNotCreated()
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
@@ -293,7 +293,7 @@ public sealed class CreateUserCommandHandlerTests
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _roleRepository
@@ -311,14 +311,14 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                     UserRoles =
@@ -326,7 +326,7 @@ public sealed class CreateUserCommandHandlerTests
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -344,7 +344,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -357,7 +357,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -368,13 +368,13 @@ public sealed class CreateUserCommandHandlerTests
     /// <summary>
     /// FIX 1: permission-subset half of the escalation check -- a caller with sufficient
     /// priority headroom but who lacks a permission the target role grants must still be
-    /// rejected, exactly like AssignRoleToAdminCommandHandler.
+    /// rejected, exactly like AssignRoleToUserCommandHandler.
     /// </summary>
     [Fact]
-    public async Task Handle_CallerLacksPermissionGrantedByRole_Rejected_AdminNotCreated()
+    public async Task Handle_CallerLacksPermissionGrantedByRole_Rejected_UserNotCreated()
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
@@ -382,7 +382,7 @@ public sealed class CreateUserCommandHandlerTests
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _roleRepository
@@ -418,14 +418,14 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                     UserRoles =
@@ -433,7 +433,7 @@ public sealed class CreateUserCommandHandlerTests
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -462,7 +462,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -475,7 +475,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -488,20 +488,20 @@ public sealed class CreateUserCommandHandlerTests
     /// holds every permission it grants must succeed -- the new checks must not over-block.
     /// </summary>
     [Fact]
-    public async Task Handle_CallerHasSufficientPriorityAndPermissions_AdminCreated()
+    public async Task Handle_CallerHasSufficientPriorityAndPermissions_UserCreated()
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        global::Identity.Domain.Entities.User? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdUser = null;
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("user-token");
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _roleRepository
@@ -537,14 +537,14 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                     UserRoles =
@@ -552,7 +552,7 @@ public sealed class CreateUserCommandHandlerTests
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -576,9 +576,9 @@ public sealed class CreateUserCommandHandlerTests
                     ],
                 }
             );
-        _adminRepository
+        _userRepository
             .AddAsync(
-                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Do<global::Identity.Domain.Entities.User>(user => createdUser = user),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
@@ -597,7 +597,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -610,29 +610,29 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        createdAdmin.Should().NotBeNull();
-        createdAdmin!.UserRoles.Single().RoleId.Should().Be(roleId);
+        createdUser.Should().NotBeNull();
+        createdUser!.UserRoles.Single().RoleId.Should().Be(roleId);
     }
 
     /// <summary>
-    /// FIX 1: System Protected Admin bypasses both new checks entirely, exactly like
-    /// AssignRoleToAdminCommandHandler -- even though the caller here has NO roles/permissions
+    /// FIX 1: System Protected User bypasses both new checks entirely, exactly like
+    /// AssignRoleToUserCommandHandler -- even though the caller here has NO roles/permissions
     /// of their own (which would otherwise fail both the priority and permission checks).
     /// </summary>
     [Fact]
-    public async Task Handle_SystemProtectedAdminCaller_BypassesPriorityAndPermissionChecks_AdminCreated()
+    public async Task Handle_SystemProtectedUserCaller_BypassesPriorityAndPermissionChecks_UserCreated()
     {
         var roleId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-        var callerAdminId = Guid.NewGuid();
-        global::Identity.Domain.Entities.User? createdAdmin = null;
+        var callerUserId = Guid.NewGuid();
+        global::Identity.Domain.Entities.User? createdUser = null;
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("user-token");
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         // A very high-privilege, permission-heavy role -- would fail both the priority AND
@@ -652,22 +652,22 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
-        _currentUser.Id.Returns(callerAdminId);
+        _currentUser.IsSystemProtectedUser.Returns(true);
+        _currentUser.Id.Returns(callerUserId);
         // Caller has NO roles/permissions of their own -- would fail if not bypassed.
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                 }
             );
-        _adminRepository
+        _userRepository
             .AddAsync(
-                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Do<global::Identity.Domain.Entities.User>(user => createdUser = user),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
@@ -686,7 +686,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -699,7 +699,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        createdAdmin.Should().NotBeNull();
+        createdUser.Should().NotBeNull();
         await _roleRepository
             .DidNotReceive()
             .GetWithPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -708,11 +708,11 @@ public sealed class CreateUserCommandHandlerTests
     /// <summary>
     /// FIX 2: the scope/quota check block was entirely skipped when request.TenantId was null,
     /// so a data-scope-restricted caller (accessibleTenantIds != null) could submit TenantId=null
-    /// and create a global/system-level admin (IsSuperAdmin=true, TenantId=null) with zero
+    /// and create a global/system-level user (IsSuperUser=true, TenantId=null) with zero
     /// rejection. Mirrors CreateUserGroupCommandHandler's equivalent guard.
     /// </summary>
     [Fact]
-    public async Task Handle_ScopeRestrictedCallerRequestsGlobalAdmin_Rejected_AdminNotCreated()
+    public async Task Handle_ScopeRestrictedCallerRequestsGlobalUser_Rejected_UserNotCreated()
     {
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -725,7 +725,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -739,7 +739,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -749,23 +749,23 @@ public sealed class CreateUserCommandHandlerTests
 
     /// <summary>
     /// A group's linked roles grant their full permission set to every member (indirect
-    /// escalation route). Attaching a brand-new admin straight to a group carrying a role the
+    /// escalation route). Attaching a brand-new user straight to a group carrying a role the
     /// caller couldn't assign directly must be rejected the same way ValidateRoleIdsAsync
     /// rejects it for a direct RoleIds entry.
     /// </summary>
     [Fact]
-    public async Task Handle_UserGroupGrantsRoleCallerCannotAssign_Rejected_AdminNotCreated()
+    public async Task Handle_UserGroupGrantsRoleCallerCannotAssign_Rejected_UserNotCreated()
     {
         var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var groupRoleId = Guid.NewGuid();
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _userGroupRepository
@@ -795,14 +795,14 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                 }
@@ -812,7 +812,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -825,7 +825,7 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .AddAsync(
                 Arg.Any<global::Identity.Domain.Entities.User>(),
@@ -838,21 +838,21 @@ public sealed class CreateUserCommandHandlerTests
     /// permission range must still succeed -- the new check must not over-block legitimate use.
     /// </summary>
     [Fact]
-    public async Task Handle_UserGroupGrantsRoleCallerCanAssign_AdminCreated()
+    public async Task Handle_UserGroupGrantsRoleCallerCanAssign_UserCreated()
     {
         var groupId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var groupRoleId = Guid.NewGuid();
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
-        global::Identity.Domain.Entities.User? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdUser = null;
 
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("admin-token");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("user-token");
         _passwordHasher.Hash("P@ssw0rd!").Returns("hashed-password");
         _passwordValidator
             .ValidateAsync("P@ssw0rd!", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync(Arg.Any<string>(), null, Arg.Any<CancellationToken>())
             .Returns(false);
         _userGroupRepository
@@ -900,14 +900,14 @@ public sealed class CreateUserCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                     UserRoles =
@@ -915,7 +915,7 @@ public sealed class CreateUserCommandHandlerTests
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -939,9 +939,9 @@ public sealed class CreateUserCommandHandlerTests
                     ],
                 }
             );
-        _adminRepository
+        _userRepository
             .AddAsync(
-                Arg.Do<global::Identity.Domain.Entities.User>(admin => createdAdmin = admin),
+                Arg.Do<global::Identity.Domain.Entities.User>(user => createdUser = user),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
@@ -960,7 +960,7 @@ public sealed class CreateUserCommandHandlerTests
 
         var result = await handler.Handle(
             new CreateUserCommand(
-                Username: "admin",
+                Username: "user",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
@@ -973,8 +973,8 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        createdAdmin.Should().NotBeNull();
-        createdAdmin!.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
+        createdUser.Should().NotBeNull();
+        createdUser!.UserGroupMemberships.Single().UserGroupId.Should().Be(groupId);
     }
 
     [Fact]
@@ -982,7 +982,7 @@ public sealed class CreateUserCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        global::Identity.Domain.Entities.User? createdAdmin = null;
+        global::Identity.Domain.Entities.User? createdUser = null;
         EmailMessage? queuedMessage = null;
         var emailQueue = Substitute.For<IEmailQueue>();
         emailQueue
@@ -993,7 +993,7 @@ public sealed class CreateUserCommandHandlerTests
             .Returns(ValueTask.CompletedTask);
 
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-admin");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-user");
         _tenantRepository
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(
@@ -1020,18 +1020,18 @@ public sealed class CreateUserCommandHandlerTests
                     },
                 }
             );
-        _adminRepository
+        _userRepository
             .UsernameExistsAsync("AHLY_coach", null, Arg.Any<CancellationToken>())
             .Returns(false);
-        _adminRepository
+        _userRepository
             .GetByEmailAsync("Invite@Ahly.Test", tenantId, Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
         _quotaService
-            .CanCreateAdminAsync(tenantId, Arg.Any<CancellationToken>())
+            .CanCreateUserAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
-        _adminRepository
+        _userRepository
             .AddAsync(
-                Arg.Do<global::Identity.Domain.Entities.User>(a => createdAdmin = a),
+                Arg.Do<global::Identity.Domain.Entities.User>(a => createdUser = a),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call => Task.FromResult(call.Arg<global::Identity.Domain.Entities.User>()));
@@ -1071,10 +1071,10 @@ public sealed class CreateUserCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        createdAdmin.Should().NotBeNull();
-        createdAdmin!.Email.Should().Be("Invite@Ahly.Test");
-        createdAdmin.IsAccountActivated.Should().BeFalse();
-        createdAdmin.AccountSetupTokenHash.Should().NotBeNullOrWhiteSpace();
+        createdUser.Should().NotBeNull();
+        createdUser!.Email.Should().Be("Invite@Ahly.Test");
+        createdUser.IsAccountActivated.Should().BeFalse();
+        createdUser.AccountSetupTokenHash.Should().NotBeNullOrWhiteSpace();
         queuedMessage.Should().NotBeNull();
         queuedMessage!.To.Should().Be("invite@ahly.test");
         queuedMessage.TemplateName.Should().Be("AccountSetup");
@@ -1093,7 +1093,7 @@ public sealed class CreateUserCommandHandlerTests
         var missingEmailCmd = new CreateUserCommand(
             Username: "coach",
             FirstName: "Test",
-            LastName: "Admin",
+            LastName: "User",
             PhoneNumber: null,
             Email: "   ",
             Notes: null,
@@ -1141,7 +1141,7 @@ public sealed class CreateUserCommandHandlerTests
             new CreateUserCommand(
                 Username: "orphan",
                 FirstName: "Orphan",
-                LastName: "Admin",
+                LastName: "User",
                 PhoneNumber: null,
                 Email: "orphan@example.test",
                 Notes: null,
@@ -1160,7 +1160,7 @@ public sealed class CreateUserCommandHandlerTests
     private CreateUserCommandHandler CreateHandler(IEmailQueue? emailQueue = null)
     {
         return new CreateUserCommandHandler(
-            _adminRepository,
+            _userRepository,
             _roleRepository,
             _userGroupRepository,
             _tenantRepository,

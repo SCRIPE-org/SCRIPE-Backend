@@ -25,7 +25,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Caching;
 
 /// <summary>
-/// Regression tests verifying narrowed cache invalidation on admin settings, tenant branding,
+/// Regression tests verifying narrowed cache invalidation on user settings, tenant branding,
 /// context switching, subscription descendant invalidation, scoped grant stamps, and principal
 /// context isolation (<c>GetCurrentPrincipalQueryHandler</c>).
 /// </summary>
@@ -36,16 +36,16 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     public void Dispose() => _memoryCache.Dispose();
 
     [Fact]
-    public void UpdateCurrentAdminSettingsCommand_ExcludesGlobalAdminPrefix()
+    public void UpdateCurrentUserSettingsCommand_ExcludesGlobalUserPrefix()
     {
-        IInvalidatesCache cmd = new UpdateCurrentAdminSettingsCommand("{}");
-        cmd.CachePrefixesToInvalidate.Should().Equal(["AdminSettings:"]);
+        IInvalidatesCache cmd = new UpdateCurrentUserSettingsCommand("{}");
+        cmd.CachePrefixesToInvalidate.Should().Equal(["UserSettings:"]);
         cmd.CachePrefixesToInvalidate.Should().NotContain("Admin:");
         cmd.CachePrefixesToInvalidate.Should().NotContain("Tenant:");
     }
 
     [Fact]
-    public void SettingsBrandingAndContextSwitchCommands_ExcludeGlobalTenantAndAdminWipes()
+    public void SettingsBrandingAndContextSwitchCommands_ExcludeGlobalTenantAndUserWipes()
     {
         IInvalidatesCache[] commands =
         [
@@ -117,38 +117,38 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     [Fact]
     public async Task GetCurrentPrincipalQueryHandler_IsolatesEntriesAcrossDrillDownTenantsHierarchyAndImpersonation()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var impersonatorA = Guid.NewGuid();
         var impersonatorB = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         var mapper = Substitute.For<IMapper>();
         var localizer = Substitute.For<ILocalizer>();
         var securityService = Substitute.For<IUserSecurityService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        var admin = new Identity.Domain.Entities.User
+        var user = new Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "platform-admin",
+            Id = userId,
+            Username = "platform-user",
             Email = "platform@test.local",
             TenantId = null,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsActive = true,
             IsAccountActivated = true,
         };
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         mapper
-            .Map<UserResponse>(admin)
+            .Map<UserResponse>(user)
             .Returns(
                 new UserResponse(
-                    Id: adminId.ToString("N"),
-                    Username: "platform-admin",
+                    Id: userId.ToString("N"),
+                    Username: "platform-user",
                     FirstName: "Plat",
                     LastName: "Form",
                     PhoneNumber: null,
@@ -163,17 +163,17 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                     Permissions: [],
                     TenantId: null,
                     TenantName: null,
-                    IsSuperAdmin: true,
+                    IsSuperUser: true,
                     IsProtected: false,
                     IsAccountActivated: true,
                     MustChangePassword: false
                 )
             );
         securityService
-            .ExtractTokenData(admin)
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    ["SUPER_ADMIN"],
+                    ["SUPER_USER"],
                     ["tenants.drill_down"],
                     null,
                     null,
@@ -184,7 +184,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             );
 
         var handler = new GetCurrentPrincipalQueryHandler(
-            adminRepo,
+            userRepo,
             currentUser,
             mapper,
             localizer,
@@ -193,13 +193,13 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             permCache
         );
 
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ClaimTenantId.Returns((Guid?)null);
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsMembershipContext.Returns(false);
         currentUser.IsPersonalAccessToken.Returns(false);
 
-        // 1. Platform admin drilling down into Tenant A (note ClaimTenantId & TenantId mirror platform=null)
+        // 1. Platform user drilling down into Tenant A (note ClaimTenantId & TenantId mirror platform=null)
         currentUser.EffectiveTenantId.Returns(tenantA);
         currentUser.ContextTenantId.Returns(tenantA);
         currentUser.IncludeChildTenants.Returns(false);
@@ -223,15 +223,15 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         currentUser.ImpersonatorUserId.Returns(impersonatorB);
         await handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
-        await adminRepo.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+        await userRepo.Received(5).GetWithRolesAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task GrantAndRevokeScopedAccess_BumpOperationalScopeStamp_ForTenantScopedAdminGrants()
+    public async Task GrantAndRevokeScopedAccess_BumpOperationalScopeStamp_ForTenantScopedUserGrants()
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var grantId = Guid.NewGuid();
 
@@ -240,33 +240,33 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-        ids.TryDecrypt("enc-target").Returns(targetAdminId);
+        ids.TryDecrypt("enc-target").Returns(targetUserId);
         ids.TryDecrypt("enc-grant").Returns(grantId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-res");
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
 
-        var targetAdmin = new Identity.Domain.Entities.User
+        var targetUser = new Identity.Domain.Entities.User
         {
-            Id = targetAdminId,
+            Id = targetUserId,
             Username = "op-user",
             Email = "op@test.local",
             TenantId = tenantId,
             IsActive = true,
             IsAccountActivated = true,
         };
-        adminRepo
-            .GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>())
-            .Returns(targetAdmin);
+        userRepo
+            .GetWithRolesAsync(targetUserId, Arg.Any<CancellationToken>())
+            .Returns(targetUser);
         perms
             .GetByCodeAsync("facilities", "view", Arg.Any<CancellationToken>())
             .Returns(
@@ -288,7 +288,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             permCache,
             publisher,
             localizer,
-            adminRepo,
+            userRepo,
             scopeCacheStamp: scopeStamp
         );
 
@@ -307,7 +307,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         grantResult.IsSuccess.Should().BeTrue();
         await scopeStamp
             .Received(1)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
 
         scopeGrants
             .GetByIdAsync(grantId, Arg.Any<CancellationToken>())
@@ -315,7 +315,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                 new ScopeGrant
                 {
                     Id = grantId,
-                    UserId = targetAdminId,
+                    UserId = targetUserId,
                     TenantId = tenantId,
                     PermissionId = permId,
                     Scope = "own_tenant",
@@ -331,7 +331,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             permCache,
             publisher,
             localizer,
-            adminRepo,
+            userRepo,
             scopeCacheStamp: scopeStamp
         );
 
@@ -343,7 +343,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         revokeResult.IsSuccess.Should().BeTrue();
         await scopeStamp
             .Received(2)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var permId = Guid.NewGuid();
 
         var scopeGrants = Substitute.For<IScopeGrantRepository>();
@@ -359,26 +359,26 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-        ids.TryDecrypt("enc-target").Returns(targetAdminId);
+        ids.TryDecrypt("enc-target").Returns(targetUserId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-committed-grant");
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
 
-        adminRepo
-            .GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>())
+        userRepo
+            .GetWithRolesAsync(targetUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new Identity.Domain.Entities.User
                 {
-                    Id = targetAdminId,
+                    Id = targetUserId,
                     Username = "op-user",
                     Email = "op@test.local",
                     TenantId = tenantId,
@@ -404,7 +404,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .Do(ci => persistedGrant = ci.Arg<ScopeGrant>());
 
         scopeStamp
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>())
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>())
             .Returns<Task>(_ => Task.FromException(new InvalidOperationException("Redis down")));
 
         var handler = new GrantScopedAccessCommandHandler(
@@ -416,7 +416,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             permCache,
             publisher,
             localizer,
-            adminRepo,
+            userRepo,
             scopeCacheStamp: scopeStamp
         );
 
@@ -439,9 +439,9 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         persistedGrant!
             .DomainEvents.OfType<ScopedAccessGrantedEvent>()
             .Should()
-            .ContainSingle(e => e.AdminId == targetAdminId && e.TenantId == tenantId);
+            .ContainSingle(e => e.UserId == targetUserId && e.TenantId == tenantId);
 
-        permCache.Received(1).InvalidateAdmin(targetAdminId);
+        permCache.Received(1).InvalidateUser(targetUserId);
         await publisher
             .Received(1)
             .Publish(
@@ -455,7 +455,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var grantId = Guid.NewGuid();
 
@@ -463,21 +463,21 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
         var ids = Substitute.For<IIdEncryptionService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         ids.TryDecrypt("enc-grant").Returns(grantId);
         currentUser.Id.Returns(callerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
 
         var grant = new ScopeGrant
         {
             Id = grantId,
-            UserId = targetAdminId,
+            UserId = targetUserId,
             TenantId = tenantId,
             PermissionId = permId,
             Scope = "own_tenant",
@@ -486,7 +486,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         scopeGrants.GetByIdAsync(grantId, Arg.Any<CancellationToken>()).Returns(grant);
 
         scopeStamp
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>())
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>())
             .Returns(
                 _ => Task.FromException(new InvalidOperationException("Redis down")),
                 _ => Task.CompletedTask
@@ -500,7 +500,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             permCache,
             publisher,
             localizer,
-            adminRepo,
+            userRepo,
             scopeCacheStamp: scopeStamp
         );
 
@@ -513,8 +513,8 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         grant
             .DomainEvents.OfType<ScopedAccessRevokedEvent>()
             .Should()
-            .ContainSingle(e => e.AdminId == targetAdminId && e.TenantId == tenantId);
-        permCache.Received(1).InvalidateAdmin(targetAdminId);
+            .ContainSingle(e => e.UserId == targetUserId && e.TenantId == tenantId);
+        permCache.Received(1).InvalidateUser(targetUserId);
         await publisher
             .Received(1)
             .Publish(
@@ -530,10 +530,10 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         retry.IsFailure.Should().BeTrue();
         retry.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        permCache.Received(2).InvalidateAdmin(targetAdminId);
+        permCache.Received(2).InvalidateUser(targetUserId);
         await scopeStamp
             .Received(2)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
         await publisher
             .Received(2)
             .Publish(
@@ -545,12 +545,12 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     [Fact]
     public async Task ScopedAccessCacheInvalidationEventHandler_OnGrantedAndRevoked_ReconcilesAllCachesAndStamps()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
         var cache = Substitute.For<ICacheService>();
@@ -565,7 +565,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         await eventHandler.Handle(
             new Core.Application.Events.DomainEventNotification<ScopedAccessGrantedEvent>(
                 new ScopedAccessGrantedEvent(
-                    adminId,
+                    userId,
                     permId,
                     "own_tenant",
                     callerId,
@@ -577,14 +577,14 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         );
         await eventHandler.Handle(
             new Core.Application.Events.DomainEventNotification<ScopedAccessRevokedEvent>(
-                new ScopedAccessRevokedEvent(adminId, permId, callerId, tenantId)
+                new ScopedAccessRevokedEvent(userId, permId, callerId, tenantId)
             ),
             CancellationToken.None
         );
 
-        permCache.Received(2).InvalidateAdmin(adminId);
-        await navStamp.Received(2).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
-        await scopeStamp.Received(2).BumpAsync(adminId, tenantId, Arg.Any<CancellationToken>());
+        permCache.Received(2).InvalidateUser(userId);
+        await navStamp.Received(2).BumpUserAsync(userId, Arg.Any<CancellationToken>());
+        await scopeStamp.Received(2).BumpAsync(userId, tenantId, Arg.Any<CancellationToken>());
         await cache
             .Received(2)
             .RemoveByPrefixAsync(
@@ -596,7 +596,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .RemoveByPrefixAsync($"t={tenantId:N}:Permissions:", Arg.Any<CancellationToken>());
         await cache
             .Received(2)
-            .RemoveByPrefixAsync($"t={tenantId:N}:Admin:", Arg.Any<CancellationToken>());
+            .RemoveByPrefixAsync($"t={tenantId:N}:User:", Arg.Any<CancellationToken>());
         await cache
             .DidNotReceive()
             .RemoveByPrefixAsync("Permissions:", Arg.Any<CancellationToken>());
@@ -616,7 +616,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var tenantRepo = Substitute.For<ITenantRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var uow = Substitute.For<Core.Domain.Abstractions.IUnitOfWork>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var cache = new InMemorySubscriptionTestCache();
         var navStamp = Substitute.For<INavigationCacheStampService>();
         var staticCatalog = Substitute.For<IStaticNavigationCatalogInvalidator>();
@@ -636,21 +636,21 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                     Code = "TA",
                 }
             );
-        var superAdminRole = new Role
+        var superUserRole = new Role
         {
             Id = saRoleA,
             TenantId = tenantA,
-            Code = "TA_SUPER_ADMIN",
+            Code = "TA_SUPER_USER",
             NameEn = "SA",
             NameAr = "SA",
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
         };
         roleRepo
-            .GetTenantSuperAdminRoleAsync(tenantA, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .GetTenantSuperUserRoleAsync(tenantA, Arg.Any<CancellationToken>())
+            .Returns(superUserRole);
         roleRepo
             .GetByIdIgnoringFiltersAsync(saRoleA, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .Returns(superUserRole);
         roleRepo
             .GetIdsByTenantIgnoringFiltersAsync(tenantA, Arg.Any<CancellationToken>())
             .Returns([saRoleA, customRoleA]);
@@ -730,14 +730,14 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     }
 
     [Fact]
-    public async Task SyncAdminRoles_WhenInheritToChildrenChanges_BumpsAffectedAdminNavigationStamp()
+    public async Task SyncUserRoles_WhenInheritToChildrenChanges_BumpsAffectedUserNavigationStamp()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -745,28 +745,28 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var audit = Substitute.For<IRoleAuditService>();
         var guardian = Substitute.For<ITenantGuardianService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var localizer = Substitute.For<ILocalizer>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-        ids.TryDecrypt("enc-admin").Returns(adminId);
+        ids.TryDecrypt("enc-user").Returns(userId);
         ids.TryDecrypt("enc-tenant").Returns(tenantId);
         ids.TryDecrypt("enc-role").Returns(roleId);
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         dataScope
             .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
 
-        adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+        userRepo
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "target",
                     Email = "target@test.local",
@@ -776,7 +776,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
                     [
                         new UserRole
                         {
-                            UserId = adminId,
+                            UserId = userId,
                             RoleId = roleId,
                             TenantId = tenantId,
                             InheritToChildren = false,
@@ -804,7 +804,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             );
 
         var handler = new SyncUserRolesCommandHandler(
-            adminRepo,
+            userRepo,
             roleRepo,
             ids,
             currentUser,
@@ -819,7 +819,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         var res = await handler.Handle(
             new SyncUserRolesCommand(
-                "enc-admin",
+                "enc-user",
                 [new RoleAssignmentDto("enc-role", "enc-tenant", InheritToChildren: true)],
                 "enc-tenant"
             ),
@@ -827,8 +827,8 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         );
 
         res.IsSuccess.Should().BeTrue();
-        permCache.Received(1).InvalidateAdmin(adminId);
-        await navStamp.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        permCache.Received(1).InvalidateUser(userId);
+        await navStamp.Received(1).BumpUserAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -906,14 +906,14 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminRoleMutations_WhenPersonalNavigationStampThrows_StillCompleteCommittedMutations()
+    public async Task UserRoleMutations_WhenPersonalNavigationStampThrows_StillCompleteCommittedMutations()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var ids = Substitute.For<IIdEncryptionService>();
@@ -922,18 +922,18 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var audit = Substitute.For<IRoleAuditService>();
         var guardian = Substitute.For<ITenantGuardianService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var localizer = Substitute.For<ILocalizer>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
 
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
-        ids.TryDecrypt("enc-admin").Returns(adminId);
+        ids.TryDecrypt("enc-user").Returns(userId);
         ids.TryDecrypt("enc-tenant").Returns(tenantId);
         ids.TryDecrypt("enc-role").Returns(roleId);
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         dataScope
             .GetAccessibleTenantIdsAsync("users.assign_roles", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
@@ -944,9 +944,9 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             TenantId = tenantId,
             Code = "MANAGER",
         };
-        var admin = new Identity.Domain.Entities.User
+        var user = new Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "target",
             Email = "target@test.local",
@@ -956,23 +956,23 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             [
                 new UserRole
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
                 },
             ],
         };
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .When(r => r.RemoveRolesByScopeAsync(adminId, tenantId, Arg.Any<CancellationToken>()))
-            .Do(_ => admin.UserRoles.Clear());
-        adminRepo
-            .When(r => r.AddAdminRole(Arg.Any<UserRole>()))
-            .Do(ci => admin.UserRoles.Add(ci.Arg<UserRole>()));
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .When(r => r.RemoveRolesByScopeAsync(userId, tenantId, Arg.Any<CancellationToken>()))
+            .Do(_ => user.UserRoles.Clear());
+        userRepo
+            .When(r => r.AddUserRole(Arg.Any<UserRole>()))
+            .Do(ci => user.UserRoles.Add(ci.Arg<UserRole>()));
         guardian
-            .ValidateAdminRoleRemoval(adminId, roleId, Arg.Any<CancellationToken>())
+            .ValidateUserRoleRemoval(userId, roleId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         roleRepo.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         roleRepo
@@ -997,13 +997,13 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             );
 
         navStamp
-            .BumpUserAsync(adminId, Arg.Any<CancellationToken>())
+            .BumpUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns<Task>(_ =>
                 Task.FromException(new InvalidOperationException("Redis unavailable"))
             );
 
         var syncHandler = new SyncUserRolesCommandHandler(
-            adminRepo,
+            userRepo,
             roleRepo,
             ids,
             currentUser,
@@ -1016,7 +1016,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             navStamp
         );
         var assignHandler = new AssignRoleToUserCommandHandler(
-            adminRepo,
+            userRepo,
             roleRepo,
             tenantRepo,
             ids,
@@ -1029,7 +1029,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             navStamp
         );
         var removeHandler = new RemoveRoleFromUserCommandHandler(
-            adminRepo,
+            userRepo,
             roleRepo,
             ids,
             currentUser,
@@ -1043,7 +1043,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
 
         (
             await syncHandler.Handle(
-                new SyncUserRolesCommand("enc-admin", [], "enc-tenant"),
+                new SyncUserRolesCommand("enc-user", [], "enc-tenant"),
                 CancellationToken.None
             )
         )
@@ -1051,7 +1051,7 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .BeTrue();
         (
             await assignHandler.Handle(
-                new AssignRoleToUserCommand("enc-admin", "enc-role", "enc-tenant"),
+                new AssignRoleToUserCommand("enc-user", "enc-role", "enc-tenant"),
                 CancellationToken.None
             )
         )
@@ -1059,15 +1059,15 @@ public sealed class PrincipalAndSettingsCacheIsolationTests : IDisposable
             .BeTrue();
         (
             await removeHandler.Handle(
-                new RemoveRoleFromUserCommand("enc-admin", "enc-role", "enc-tenant"),
+                new RemoveRoleFromUserCommand("enc-user", "enc-role", "enc-tenant"),
                 CancellationToken.None
             )
         )
             .IsSuccess.Should()
             .BeTrue();
 
-        permCache.Received(3).InvalidateAdmin(adminId);
-        await navStamp.Received(3).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        permCache.Received(3).InvalidateUser(userId);
+        await navStamp.Received(3).BumpUserAsync(userId, Arg.Any<CancellationToken>());
     }
 
     private sealed class InMemorySubscriptionTestCache : ICacheService

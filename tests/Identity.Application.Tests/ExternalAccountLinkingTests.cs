@@ -10,7 +10,7 @@ using Xunit;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Unit tests verifying tenant isolation when linking external identity providers to admin and user accounts.
+/// Unit tests verifying tenant isolation when linking external identity providers to operational users and customer accounts.
 /// </summary>
 public sealed class ExternalAccountLinkingTests
 {
@@ -19,26 +19,26 @@ public sealed class ExternalAccountLinkingTests
     private readonly IIdentityProviderRepository _idpRepo =
         Substitute.For<IIdentityProviderRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
 
     /// <summary>
-    /// Verifies admins cannot link external identity providers owned by a different tenant.
+    /// Verifies users cannot link external identity providers owned by a different tenant.
     /// </summary>
     [Fact]
-    public async Task LinkAdminExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
+    public async Task LinkUserExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
     {
-        var adminId = Guid.NewGuid();
-        var adminTenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var userTenantId = Guid.NewGuid();
         var idpTenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "admin",
-            TenantId = adminTenantId,
+            Id = userId,
+            Username = "user",
+            TenantId = userTenantId,
         };
 
         var idp = new IdentityProvider
@@ -48,26 +48,26 @@ public sealed class ExternalAccountLinkingTests
             Slug = "corporate-okta",
             Protocol = "oidc",
             TenantId = idpTenantId,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
 
         var handler = new LinkUserExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
-            _adminRepo
+            _userRepo
         );
 
         var command = new LinkUserExternalAccountCommand(
-            adminId,
+            userId,
             idpId,
             "Corporate Okta",
             "okta-sub-123",
             "admin@corp.com",
-            "Corporate Admin"
+            "Corporate User"
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -78,19 +78,19 @@ public sealed class ExternalAccountLinkingTests
     }
 
     /// <summary>
-    /// Verifies admins can link external identity providers owned by their own tenant.
+    /// Verifies users can link external identity providers owned by their own tenant.
     /// </summary>
     [Fact]
-    public async Task LinkAdminExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
+    public async Task LinkUserExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "admin",
+            Id = userId,
+            Username = "user",
             TenantId = tenantId,
         };
 
@@ -101,11 +101,11 @@ public sealed class ExternalAccountLinkingTests
             Slug = "club-okta",
             Protocol = "oidc",
             TenantId = tenantId,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         _externalLoginRepo
             .GetByProviderAsync("Club Okta", "okta-sub-123", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
@@ -114,16 +114,16 @@ public sealed class ExternalAccountLinkingTests
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
-            _adminRepo
+            _userRepo
         );
 
         var command = new LinkUserExternalAccountCommand(
-            adminId,
+            userId,
             idpId,
             "Club Okta",
             "okta-sub-123",
             "admin@club.com",
-            "Club Admin"
+            "Club User"
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -138,12 +138,12 @@ public sealed class ExternalAccountLinkingTests
     }
 
     /// <summary>
-    /// Verifies admins can link global external identity providers not scoped to a single tenant.
+    /// Verifies users can link global external identity providers not scoped to a single tenant.
     /// </summary>
     [Fact]
-    public async Task LinkAdminExternalAccount_ShouldSucceed_WhenIdpIsGlobal()
+    public async Task LinkUserExternalAccount_ShouldSucceed_WhenIdpIsGlobal()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
@@ -154,7 +154,7 @@ public sealed class ExternalAccountLinkingTests
             Slug = "google",
             Protocol = "oauth2",
             TenantId = null, // Global built-in provider
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
@@ -166,16 +166,16 @@ public sealed class ExternalAccountLinkingTests
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
-            _adminRepo
+            _userRepo
         );
 
         var command = new LinkUserExternalAccountCommand(
-            adminId,
+            userId,
             idpId,
             "Google",
             "google-sub-456",
             "admin@gmail.com",
-            "Google Admin"
+            "Google User"
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -188,7 +188,7 @@ public sealed class ExternalAccountLinkingTests
     /// Verifies end users cannot link external identity providers owned by another tenant.
     /// </summary>
     [Fact]
-    public async Task LinkUserExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
+    public async Task LinkCustomerAccountExternalAccount_ShouldFail_WhenIdpBelongsToDifferentTenant()
     {
         var userId = Guid.NewGuid();
         var userTenantId = Guid.NewGuid();
@@ -213,13 +213,13 @@ public sealed class ExternalAccountLinkingTests
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var handler = new LinkCustomerAccountExternalAccountCommandHandler(
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
-            _userRepo
+            _customerAccountRepo
         );
 
         var command = new LinkCustomerAccountExternalAccountCommand(
@@ -242,7 +242,7 @@ public sealed class ExternalAccountLinkingTests
     /// Verifies end users can link external identity providers owned by their own tenant.
     /// </summary>
     [Fact]
-    public async Task LinkUserExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
+    public async Task LinkCustomerAccountExternalAccount_ShouldSucceed_WhenIdpBelongsToSameTenant()
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -266,7 +266,7 @@ public sealed class ExternalAccountLinkingTests
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _externalLoginRepo
             .GetByProviderAsync("Academy Azure AD", "azure-sub-789", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
@@ -275,7 +275,7 @@ public sealed class ExternalAccountLinkingTests
             _externalLoginRepo,
             _idpRepo,
             _unitOfWork,
-            _userRepo
+            _customerAccountRepo
         );
 
         var command = new LinkCustomerAccountExternalAccountCommand(

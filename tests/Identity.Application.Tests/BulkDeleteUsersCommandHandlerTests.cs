@@ -12,15 +12,15 @@ public sealed class BulkDeleteUsersCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldResolveDeleteScopeAndForwardItToRepository()
     {
-        var adminRepository = Substitute.For<IUserRepository>();
+        var userRepository = Substitute.For<IUserRepository>();
         var auditService = Substitute.For<IAuditService>();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var dataScopeService = Substitute.For<IDataScopeService>();
         var tenantId = Guid.NewGuid();
         dataScopeService
             .GetAccessibleTenantIdsAsync("users.delete", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { tenantId }));
-        adminRepository
+        userRepository
             .BulkDeleteAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
                 Arg.Any<string?>(),
@@ -31,7 +31,7 @@ public sealed class BulkDeleteUsersCommandHandlerTests
             .Returns(1);
 
         var handler = new BulkDeleteUsersCommandHandler(
-            adminRepository,
+            userRepository,
             auditService,
             permissionCache,
             dataScopeService
@@ -43,7 +43,7 @@ public sealed class BulkDeleteUsersCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        await adminRepository
+        await userRepository
             .Received(1)
             .BulkDeleteAsync(
                 Arg.Any<IEnumerable<Guid>?>(),

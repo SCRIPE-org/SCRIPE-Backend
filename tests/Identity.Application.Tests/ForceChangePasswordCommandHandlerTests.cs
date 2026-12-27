@@ -19,16 +19,16 @@ namespace Identity.Application.Tests;
 public sealed class ForceChangePasswordCommandHandlerTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
         Substitute.For<ISubscriptionStatusProvider>();
@@ -57,11 +57,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
 
         _handler = new ForceChangePasswordCommandHandler(
             _currentUser,
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passwordHasher,
             _passwordValidator,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _jwtService,
             _subscriptionStatusProvider,
@@ -73,7 +73,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(
+    private static global::Identity.Domain.Entities.User CreateUser(
         Guid id,
         bool mustChangePassword,
         Guid? tenantId = null
@@ -81,7 +81,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         new()
         {
             Id = id,
-            Username = "firstlogin.admin",
+            Username = "firstlogin.user",
             Email = "firstlogin@scripe.test",
             FirstName = "First",
             LastName = "Login",
@@ -93,25 +93,25 @@ public sealed class ForceChangePasswordCommandHandlerTests
             UserRoles = [],
         };
 
-    private void SetupTokenIssuance(global::Identity.Domain.Entities.User admin)
+    private void SetupTokenIssuance(global::Identity.Domain.Entities.User user)
     {
         var tokenData = new TokenGenerationModel(
-            Roles: ["SuperAdmin"],
-            Permissions: ["identity.admins.read"],
-            TenantId: admin.TenantId,
+            Roles: ["SuperUser"],
+            Permissions: ["identity.users.read"],
+            TenantId: user.TenantId,
             HierarchyPath: "/",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
-        _adminSecurityService
+        _userSecurityService
             .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(tokenData);
         _jwtService
-            .GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                admin.TenantId,
+            .GenerateUserToken(
+                user.Id,
+                user.Username,
+                user.TenantId,
                 "/",
                 false,
                 null,
@@ -127,7 +127,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             {
                 var mapped = call.Arg<global::Identity.Domain.Entities.User>();
                 return new UserResponse(
-                    Id: "enc-admin-id",
+                    Id: "enc-user-id",
                     Username: mapped.Username,
                     FirstName: mapped.FirstName,
                     LastName: mapped.LastName,
@@ -143,7 +143,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
                     Permissions: Array.Empty<string>(),
                     TenantId: mapped.TenantId?.ToString(),
                     TenantName: null,
-                    IsSuperAdmin: false,
+                    IsSuperUser: false,
                     IsProtected: false,
                     IsAccountActivated: mapped.IsAccountActivated,
                     MustChangePassword: mapped.MustChangePassword
@@ -154,23 +154,23 @@ public sealed class ForceChangePasswordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldClearMustChangePassword_RotateSessionInTransaction_AndReturnCleanTokens()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, mustChangePassword: true, tenantId: tenantId);
-        var adminWithRoles = CreateAdmin(adminId, mustChangePassword: true, tenantId: tenantId);
+        var user = CreateUser(userId, mustChangePassword: true, tenantId: tenantId);
+        var userWithRoles = CreateUser(userId, mustChangePassword: true, tenantId: tenantId);
 
-        _currentUser.Id.Returns(adminId);
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(adminWithRoles);
+        _currentUser.Id.Returns(userId);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userRepository
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(userWithRoles);
         _passwordHasher.Verify("StrongNew#2026", "old-hash").Returns(false);
         _passwordHasher.Hash("StrongNew#2026").Returns("new-argon2-hash");
 
         var existingRefresh = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "old-hashed-token",
             ExpiresAt = DateTime.UtcNow.AddDays(3),
             StaySignedIn = true,
@@ -189,7 +189,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             )
             .Returns(true);
 
-        SetupTokenIssuance(admin);
+        SetupTokenIssuance(user);
 
         var result = await _handler.Handle(
             new ForceChangePasswordCommand(
@@ -208,9 +208,9 @@ public sealed class ForceChangePasswordCommandHandlerTests
         result.Value.UserProfile.Should().NotBeNull();
         result.Value.UserProfile!.MustChangePassword.Should().BeFalse();
 
-        admin.PasswordHash.Should().Be("new-argon2-hash");
-        admin.MustChangePassword.Should().BeFalse();
-        admin.PasswordLastChanged.Should().NotBeNull();
+        user.PasswordHash.Should().Be("new-argon2-hash");
+        user.MustChangePassword.Should().BeFalse();
+        user.PasswordLastChanged.Should().NotBeNull();
 
         await _refreshTokenRepository
             .Received(1)
@@ -222,12 +222,12 @@ public sealed class ForceChangePasswordCommandHandlerTests
             );
         await _refreshTokenRepository
             .Received(1)
-            .RevokeAllForAdminAsync(adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForUserAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == adminId && rt.Token == "rotated-refresh-token"
+                    rt.UserId == userId && rt.Token == "rotated-refresh-token"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -244,18 +244,18 @@ public sealed class ForceChangePasswordCommandHandlerTests
     [Fact]
     public async Task Handle_WithoutRefreshTokenCookie_StillRotatesInActiveBearerSession()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, mustChangePassword: true);
-        var adminWithRoles = CreateAdmin(adminId, mustChangePassword: true);
+        var userId = Guid.NewGuid();
+        var user = CreateUser(userId, mustChangePassword: true);
+        var userWithRoles = CreateUser(userId, mustChangePassword: true);
 
-        _currentUser.Id.Returns(adminId);
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(adminWithRoles);
+        _currentUser.Id.Returns(userId);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userRepository
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(userWithRoles);
         _passwordHasher.Verify("StrongNew#2026", "old-hash").Returns(false);
         _passwordHasher.Hash("StrongNew#2026").Returns("new-hash");
-        SetupTokenIssuance(admin);
+        SetupTokenIssuance(user);
 
         var result = await _handler.Handle(
             new ForceChangePasswordCommand("StrongNew#2026", "StrongNew#2026", RefreshToken: null),
@@ -270,7 +270,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == adminId && rt.Token == "rotated-refresh-token"
+                    rt.UserId == userId && rt.Token == "rotated-refresh-token"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -279,11 +279,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
     [Fact]
     public async Task Handle_WhenMustChangePasswordIsFalse_ShouldReturn403Forbidden()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, mustChangePassword: false);
+        var userId = Guid.NewGuid();
+        var user = CreateUser(userId, mustChangePassword: false);
 
-        _currentUser.Id.Returns(adminId);
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _currentUser.Id.Returns(userId);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(
             new ForceChangePasswordCommand("StrongNew#2026", "StrongNew#2026"),
@@ -298,11 +298,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
     [Fact]
     public async Task Handle_WhenNewPasswordReusesCurrentPassword_ShouldReturn422Validation()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, mustChangePassword: true);
+        var userId = Guid.NewGuid();
+        var user = CreateUser(userId, mustChangePassword: true);
 
-        _currentUser.Id.Returns(adminId);
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _currentUser.Id.Returns(userId);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _passwordHasher.Verify("SameOld#2026", "old-hash").Returns(true);
 
         var result = await _handler.Handle(
@@ -318,16 +318,16 @@ public sealed class ForceChangePasswordCommandHandlerTests
     [Fact]
     public async Task Handle_WhenTenantPasswordPolicyFails_ShouldReturnPolicyValidationError()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, mustChangePassword: true, tenantId: tenantId);
-        var adminWithRoles = CreateAdmin(adminId, mustChangePassword: true, tenantId: tenantId);
+        var user = CreateUser(userId, mustChangePassword: true, tenantId: tenantId);
+        var userWithRoles = CreateUser(userId, mustChangePassword: true, tenantId: tenantId);
 
-        _currentUser.Id.Returns(adminId);
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepository
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(adminWithRoles);
+        _currentUser.Id.Returns(userId);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userRepository
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(userWithRoles);
         _passwordHasher.Verify("weak", "old-hash").Returns(false);
         _passwordValidator
             .ValidateAsync("weak", tenantId, Arg.Any<CancellationToken>())
@@ -345,7 +345,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Validation);
-        admin.MustChangePassword.Should().BeTrue();
+        user.MustChangePassword.Should().BeTrue();
     }
 
     [Fact]
