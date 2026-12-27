@@ -180,7 +180,8 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
                 ResourceToken,
                 targetStart,
                 targetEnd,
-                idempotencyKey
+                IdempotencyKey: idempotencyKey,
+                PriceQuoteId: null
             );
 
             await using (
