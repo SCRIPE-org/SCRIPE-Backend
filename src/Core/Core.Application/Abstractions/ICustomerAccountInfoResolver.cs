@@ -6,7 +6,7 @@ namespace Core.Application.Abstractions;
 ///
 /// Used by Entitlements query handlers that need to display customer account names
 /// in subscription list/detail views while respecting module boundaries
-/// (UserSubscription stores only a plain Guid UserId with no FK to Identity.CustomerAccount).
+/// (CustomerAccountSubscription stores only a plain Guid UserId with no FK to Identity.CustomerAccount).
 ///
 /// Implementation lives in Identity.Infrastructure where ICustomerAccountRepository is available.
 /// </summary>
