@@ -46,7 +46,7 @@ public sealed class NotificationHub : Hub<INotificationHubClient>
                 out var isOperationalUser
             )
             || !isOperationalUser
-            // PATs carry the owner's family and admin claims but have independent scopes.
+            // PATs carry the owner's family and user claims but have independent scopes.
             || Context.User.HasClaim("auth_method", "pat")
             || Context.User.HasClaim("auth_method", "api_key")
         )

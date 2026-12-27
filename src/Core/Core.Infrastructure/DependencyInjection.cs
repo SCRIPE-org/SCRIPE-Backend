@@ -142,7 +142,7 @@ public static class DependencyInjection
             sp.GetRequiredService<IHttpContextAccessor>(),
             sp.GetRequiredService<ILogger<CurrentUserService>>(),
             sp.GetRequiredService<IIdEncryptionService>(),
-            sp.GetRequiredService<IAdminPermissionCache>(),
+            sp.GetRequiredService<IUserPermissionCache>(),
             sp
         ));
 
@@ -198,10 +198,10 @@ public static class DependencyInjection
             }
         }
 
-        // Register default (no-op) or HTTP-based AdminPermissionCache and PermissionReader.
+        // Register default (no-op) or HTTP-based UserPermissionCache and PermissionReader.
         if (isMonolith || activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase))
         {
-            services.AddSingleton<IAdminPermissionCache, NullAdminPermissionCache>();
+            services.AddSingleton<IUserPermissionCache, NullUserPermissionCache>();
         }
         else
         {
@@ -213,7 +213,7 @@ public static class DependencyInjection
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
 
             services
-                .AddHttpClient<IAdminPermissionCache, HttpAdminPermissionCache>(client =>
+                .AddHttpClient<IUserPermissionCache, HttpUserPermissionCache>(client =>
                 {
                     client.BaseAddress = new Uri(identityUrl);
                 })

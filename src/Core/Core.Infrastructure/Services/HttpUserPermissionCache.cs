@@ -10,27 +10,27 @@ using Core.Application.Common;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// HTTP client proxy for IAdminPermissionCache used in microservices deployment mode.
+/// HTTP client proxy for IUserPermissionCache used in microservices deployment mode.
 /// Routes calls to the Identity microservice to fetch permissions, roles, and FLS restrictions.
 /// </summary>
-public class HttpAdminPermissionCache : IAdminPermissionCache
+public class HttpUserPermissionCache : IUserPermissionCache
 {
     private readonly HttpClient _httpClient;
 
-    public HttpAdminPermissionCache(HttpClient httpClient)
+    public HttpUserPermissionCache(HttpClient httpClient)
     {
         _httpClient = httpClient;
     }
 
     public async Task<HashSet<string>> GetPermissionsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<HashSet<string>>(
-                $"api/v1/Permissions/internal/user/{adminId}/permissions",
+                $"api/v1/Permissions/internal/user/{userId}/permissions",
                 ct
             );
             return response ?? new HashSet<string>();
@@ -42,14 +42,14 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
     }
 
     public async Task<IReadOnlyList<string>> GetRolesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<List<string>>(
-                $"api/v1/Permissions/internal/user/{adminId}/roles",
+                $"api/v1/Permissions/internal/user/{userId}/roles",
                 ct
             );
             return response ?? new List<string>();
@@ -61,7 +61,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
     }
 
     public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -70,7 +70,7 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         {
             ct.ThrowIfCancellationRequested();
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, List<string>>>(
-                $"api/v1/Permissions/internal/user/{adminId}/restricted-fields",
+                $"api/v1/Permissions/internal/user/{userId}/restricted-fields",
                 ct
             );
             // Only an actual empty object means the actor has no field masks.
@@ -107,14 +107,14 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, string>>(
-                $"api/v1/Permissions/internal/user/{adminId}/permission-scopes",
+                $"api/v1/Permissions/internal/user/{userId}/permission-scopes",
                 ct
             );
             return response ?? new Dictionary<string, string>();
@@ -125,15 +125,15 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<bool> GetIsSystemProtectedAdminAsync(
-        Guid adminId,
+    public async Task<bool> GetIsSystemProtectedUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<bool>(
-                $"api/v1/Permissions/internal/user/{adminId}/is-system-protected",
+                $"api/v1/Permissions/internal/user/{userId}/is-system-protected",
                 ct
             );
             return response;
@@ -182,33 +182,33 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
     }
 
     public void PrimeCache(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     ) { }
 
-    public void InvalidateAdmin(Guid adminId) { }
+    public void InvalidateUser(Guid userId) { }
 
     public void InvalidateByRole(Guid roleId) { }
 
     public void InvalidateAll() { }
 
-    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    public bool TryGetCachedPermissions(Guid userId, out HashSet<string>? permissions)
     {
         permissions = null;
         return false;
     }
 
-    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    public bool TryGetCachedRoles(Guid userId, out IReadOnlyList<string>? roles)
     {
         roles = null;
         return false;
     }
 
-    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    public bool TryGetCachedIsSystemProtectedUser(Guid userId, out bool isSystemProtected)
     {
         isSystemProtected = false;
         return false;

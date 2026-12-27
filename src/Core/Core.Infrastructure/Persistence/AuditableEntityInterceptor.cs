@@ -286,7 +286,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
             currentUser?.Id,
             currentUser?.EffectiveTenantId,
             currentUser?.Username,
-            currentUser?.IsAdmin ?? false,
+            currentUser?.IsOperationalUser ?? false,
             httpContextInfo?.IpAddress,
             httpContextInfo?.UserAgent,
             httpContextInfo?.CorrelationId
@@ -306,7 +306,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
             UserId = actor.UserId,
             TenantId = actor.TenantId,
             Username = actor.Username,
-            IsAdmin = actor.IsAdmin,
+            IsOperationalUser = actor.IsOperationalUser,
             IpAddress = actor.IpAddress,
             UserAgent = actor.UserAgent,
             CorrelationId = actor.CorrelationId,
@@ -445,7 +445,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         Guid? UserId,
         Guid? TenantId,
         string? Username,
-        bool IsAdmin,
+        bool IsOperationalUser,
         string? IpAddress,
         string? UserAgent,
         string? CorrelationId

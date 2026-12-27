@@ -147,7 +147,7 @@ public sealed partial class QuestPdfDocumentRenderer
                     row.Spacing(10);
                     row.RelativeItem()
                         .Element(c =>
-                            BuildPartyCard(
+                            BuildContactCard(
                                 c,
                                 palette.IsRtl ? "المُصدر" : "From",
                                 model.Issuer,
@@ -156,7 +156,7 @@ public sealed partial class QuestPdfDocumentRenderer
                         );
                     row.RelativeItem()
                         .Element(c =>
-                            BuildPartyCard(
+                            BuildContactCard(
                                 c,
                                 GetRecipientHeading(model.Kind, palette.IsRtl),
                                 model.Recipient,
@@ -437,10 +437,10 @@ public sealed partial class QuestPdfDocumentRenderer
             });
     }
 
-    private static void BuildPartyCard(
+    private static void BuildContactCard(
         IContainer container,
         string heading,
-        TransactionalPartyBlock party,
+        TransactionalContactBlock contact,
         ResolvedDocumentPalette palette
     )
     {
@@ -456,39 +456,39 @@ public sealed partial class QuestPdfDocumentRenderer
                     .Bold()
                     .FontSize(7.5f)
                     .FontColor(Color.FromHex(palette.LightAccentTextHex));
-                col.Item().PaddingTop(2).Text(party.Name).Bold().FontSize(10);
+                col.Item().PaddingTop(2).Text(contact.Name).Bold().FontSize(10);
 
                 if (
-                    !string.IsNullOrWhiteSpace(party.LegalName)
-                    && !party.LegalName.Equals(party.Name, StringComparison.OrdinalIgnoreCase)
+                    !string.IsNullOrWhiteSpace(contact.LegalName)
+                    && !contact.LegalName.Equals(contact.Name, StringComparison.OrdinalIgnoreCase)
                 )
                 {
                     col.Item()
-                        .Text(party.LegalName)
+                        .Text(contact.LegalName)
                         .FontSize(8)
                         .FontColor(Color.FromHex(NexusDocumentPalette.TextMutedHex));
                 }
 
-                if (!string.IsNullOrWhiteSpace(party.TaxRegistrationNumber))
+                if (!string.IsNullOrWhiteSpace(contact.TaxRegistrationNumber))
                 {
                     col.Item()
                         .Text(
-                            $"{(palette.IsRtl ? "الرقم الضريبي:" : "Tax ID:")} {party.TaxRegistrationNumber}"
+                            $"{(palette.IsRtl ? "الرقم الضريبي:" : "Tax ID:")} {contact.TaxRegistrationNumber}"
                         )
                         .FontSize(7.8f);
                 }
 
-                if (!string.IsNullOrWhiteSpace(party.AddressLine1))
+                if (!string.IsNullOrWhiteSpace(contact.AddressLine1))
                 {
                     col.Item()
-                        .Text(party.AddressLine1)
+                        .Text(contact.AddressLine1)
                         .FontSize(7.8f)
                         .FontColor(Color.FromHex(NexusDocumentPalette.TextMutedHex));
                 }
 
                 var cityCountry = string.Join(
                     ", ",
-                    new[] { party.City, party.Country }.Where(x => !string.IsNullOrWhiteSpace(x))
+                    new[] { contact.City, contact.Country }.Where(x => !string.IsNullOrWhiteSpace(x))
                 );
                 if (!string.IsNullOrWhiteSpace(cityCountry))
                 {
@@ -498,10 +498,10 @@ public sealed partial class QuestPdfDocumentRenderer
                         .FontColor(Color.FromHex(NexusDocumentPalette.TextMutedHex));
                 }
 
-                if (!string.IsNullOrWhiteSpace(party.Email))
+                if (!string.IsNullOrWhiteSpace(contact.Email))
                 {
                     col.Item()
-                        .Text(party.Email)
+                        .Text(contact.Email)
                         .FontSize(7.8f)
                         .FontColor(Color.FromHex(NexusDocumentPalette.TextMutedHex));
                 }

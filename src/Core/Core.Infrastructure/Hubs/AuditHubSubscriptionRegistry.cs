@@ -12,9 +12,9 @@ namespace Core.Infrastructure.Hubs;
 /// </summary>
 public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubSubscriptionRegistry
 {
-    private sealed class ConnectionSubscriptions(Guid adminId)
+    private sealed class ConnectionSubscriptions(Guid userId)
     {
-        public Guid AdminId { get; } = adminId;
+        public Guid UserId { get; } = userId;
 
         public Dictionary<string, SubscriptionState> Groups { get; } = new(StringComparer.Ordinal);
     }
@@ -26,7 +26,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
     );
 
     private sealed record SubscriptionToRemove(
-        Guid AdminId,
+        Guid UserId,
         string ConnectionId,
         string GroupName,
         AuditHubAuthorizationRevision Revision,
@@ -34,18 +34,18 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
         bool IsForcedRemoval = false
     );
 
-    private sealed record PendingGroupRemoval(Guid AdminId, string ConnectionId, string GroupName);
+    private sealed record PendingGroupRemoval(Guid UserId, string ConnectionId, string GroupName);
 
     private readonly object _gate = new();
 
     // Serialize SignalR group changes with tracking updates so an old revoke cannot
     // finish after a fresh join and leave a live, untracked group membership.
     private readonly SemaphoreSlim _groupOperationGate = new(1, 1);
-    private readonly Dictionary<Guid, long> _adminRevisions = new();
+    private readonly Dictionary<Guid, long> _userRevisions = new();
     private readonly Dictionary<string, ConnectionSubscriptions> _connections = new(
         StringComparer.Ordinal
     );
-    private readonly HashSet<Guid> _pendingAdminRevocations = new();
+    private readonly HashSet<Guid> _pendingUserRevocations = new();
     private readonly HashSet<PendingGroupRemoval> _pendingGroupRemovals = new();
     private readonly Channel<byte> _signal = Channel.CreateBounded<byte>(
         new BoundedChannelOptions(1)
@@ -70,19 +70,19 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
         _logger = logger;
     }
 
-    public AuditHubAuthorizationRevision CaptureAuthorizationRevision(Guid adminId)
+    public AuditHubAuthorizationRevision CaptureAuthorizationRevision(Guid userId)
     {
         lock (_gate)
         {
             return new AuditHubAuthorizationRevision(
                 _globalRevision,
-                _adminRevisions.GetValueOrDefault(adminId)
+                _userRevisions.GetValueOrDefault(userId)
             );
         }
     }
 
     public async Task<bool> TryAddAuthorizedSubscriptionAsync(
-        Guid adminId,
+        Guid userId,
         string connectionId,
         string groupName,
         AuditHubAuthorizationRevision revision,
@@ -111,7 +111,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
             }
             catch
             {
-                EnqueueForcedRemoval(adminId, connectionId, groupName);
+                EnqueueForcedRemoval(userId, connectionId, groupName);
                 throw;
             }
 
@@ -120,7 +120,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
             {
                 var currentRevision = new AuditHubAuthorizationRevision(
                     _globalRevision,
-                    _adminRevisions.GetValueOrDefault(adminId)
+                    _userRevisions.GetValueOrDefault(userId)
                 );
                 if (
                     (!expiresAt.HasValue || expiresAt.Value > DateTime.UtcNow)
@@ -129,12 +129,12 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                 {
                     if (
                         !_connections.TryGetValue(connectionId, out var existing)
-                        || existing.AdminId == adminId
+                        || existing.UserId == userId
                     )
                     {
                         if (existing is null)
                         {
-                            existing = new ConnectionSubscriptions(adminId);
+                            existing = new ConnectionSubscriptions(userId);
                             _connections.Add(connectionId, existing);
                         }
 
@@ -156,7 +156,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                 }
                 catch
                 {
-                    EnqueueForcedRemoval(adminId, connectionId, groupName);
+                    EnqueueForcedRemoval(userId, connectionId, groupName);
                     throw;
                 }
             }
@@ -210,12 +210,12 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
         }
     }
 
-    public void RequestAdminRevocation(Guid adminId)
+    public void RequestUserRevocation(Guid userId)
     {
         lock (_gate)
         {
-            _adminRevisions[adminId] = _adminRevisions.GetValueOrDefault(adminId) + 1;
-            _pendingAdminRevocations.Add(adminId);
+            _userRevisions[userId] = _userRevisions.GetValueOrDefault(userId) + 1;
+            _pendingUserRevocations.Add(userId);
         }
 
         SignalWorker();
@@ -260,13 +260,13 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
 
                 while (_signal.Reader.TryRead(out _)) { }
 
-                var (revokeAll, adminIds) = TakePendingRevocations();
+                var (revokeAll, userIds) = TakePendingRevocations();
                 var subscriptionsToRemove = SnapshotPendingGroupRemovals()
-                    .Concat(SnapshotSubscriptions(revokeAll, adminIds))
+                    .Concat(SnapshotSubscriptions(revokeAll, userIds))
                     .Concat(SnapshotExpiredSubscriptions(DateTime.UtcNow))
                     .DistinctBy(subscription => (subscription.ConnectionId, subscription.GroupName))
                     .ToArray();
-                var failedAdminIds = new HashSet<Guid>();
+                var failedUserIds = new HashSet<Guid>();
                 var allFailed = false;
 
                 foreach (var subscription in subscriptionsToRemove)
@@ -288,14 +288,14 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                             subscription.ConnectionId
                         );
                         allFailed |= revokeAll;
-                        failedAdminIds.Add(subscription.AdminId);
+                        failedUserIds.Add(subscription.UserId);
                     }
                 }
 
-                if (allFailed || failedAdminIds.Count > 0)
+                if (allFailed || failedUserIds.Count > 0)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
-                    RequeueRevocations(allFailed, failedAdminIds);
+                    RequeueRevocations(allFailed, failedUserIds);
                 }
             }
         }
@@ -307,34 +307,34 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
 
     private void SignalWorker() => _signal.Writer.TryWrite(0);
 
-    private void EnqueueForcedRemoval(Guid adminId, string connectionId, string groupName)
+    private void EnqueueForcedRemoval(Guid userId, string connectionId, string groupName)
     {
         lock (_gate)
         {
-            _pendingGroupRemovals.Add(new PendingGroupRemoval(adminId, connectionId, groupName));
+            _pendingGroupRemovals.Add(new PendingGroupRemoval(userId, connectionId, groupName));
         }
 
         SignalWorker();
     }
 
-    private (bool RevokeAll, Guid[] AdminIds) TakePendingRevocations()
+    private (bool RevokeAll, Guid[] UserIds) TakePendingRevocations()
     {
         lock (_gate)
         {
             var revokeAll = _pendingGlobalRevocation;
             _pendingGlobalRevocation = false;
-            var adminIds = _pendingAdminRevocations.ToArray();
-            _pendingAdminRevocations.Clear();
-            return (revokeAll, adminIds);
+            var userIds = _pendingUserRevocations.ToArray();
+            _pendingUserRevocations.Clear();
+            return (revokeAll, userIds);
         }
     }
 
     private SubscriptionToRemove[] SnapshotSubscriptions(
         bool revokeAll,
-        IReadOnlyCollection<Guid> adminIds
+        IReadOnlyCollection<Guid> userIds
     )
     {
-        var selectedAdmins = new HashSet<Guid>(adminIds);
+        var selectedUsers = new HashSet<Guid>(userIds);
         lock (_gate)
         {
             return _connections
@@ -343,13 +343,13 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                         .Value.Groups.Where(group =>
                             (revokeAll && group.Value.Revision.GlobalRevision < _globalRevision)
                             || (
-                                selectedAdmins.Contains(connection.Value.AdminId)
-                                && group.Value.Revision.AdminRevision
-                                    < _adminRevisions.GetValueOrDefault(connection.Value.AdminId)
+                                selectedUsers.Contains(connection.Value.UserId)
+                                && group.Value.Revision.UserRevision
+                                    < _userRevisions.GetValueOrDefault(connection.Value.UserId)
                             )
                         )
                         .Select(group => new SubscriptionToRemove(
-                            connection.Value.AdminId,
+                            connection.Value.UserId,
                             connection.Key,
                             group.Key,
                             group.Value.Revision,
@@ -371,7 +371,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                             group.Value.ExpiresAt.HasValue && group.Value.ExpiresAt.Value <= utcNow
                         )
                         .Select(group => new SubscriptionToRemove(
-                            connection.Value.AdminId,
+                            connection.Value.UserId,
                             connection.Key,
                             group.Key,
                             group.Value.Revision,
@@ -388,7 +388,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
         {
             return _pendingGroupRemovals
                 .Select(removal => new SubscriptionToRemove(
-                    removal.AdminId,
+                    removal.UserId,
                     removal.ConnectionId,
                     removal.GroupName,
                     default,
@@ -411,7 +411,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
             {
                 if (
                     !_connections.TryGetValue(subscription.ConnectionId, out var current)
-                    || current.AdminId != subscription.AdminId
+                    || current.UserId != subscription.UserId
                     || !current.Groups.TryGetValue(subscription.GroupName, out var state)
                 )
                 {
@@ -424,7 +424,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                 {
                     var currentRevision = new AuditHubAuthorizationRevision(
                         _globalRevision,
-                        _adminRevisions.GetValueOrDefault(subscription.AdminId)
+                        _userRevisions.GetValueOrDefault(subscription.UserId)
                     );
                     var stillAuthorized =
                         state.Revision == currentRevision
@@ -452,7 +452,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                 {
                     _pendingGroupRemovals.Remove(
                         new PendingGroupRemoval(
-                            subscription.AdminId,
+                            subscription.UserId,
                             subscription.ConnectionId,
                             subscription.GroupName
                         )
@@ -468,13 +468,13 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
 
                 if (
                     _connections.TryGetValue(subscription.ConnectionId, out var current)
-                    && current.AdminId == subscription.AdminId
+                    && current.UserId == subscription.UserId
                     && current.Groups.TryGetValue(subscription.GroupName, out var state)
                 )
                 {
                     var currentRevision = new AuditHubAuthorizationRevision(
                         _globalRevision,
-                        _adminRevisions.GetValueOrDefault(subscription.AdminId)
+                        _userRevisions.GetValueOrDefault(subscription.UserId)
                     );
                     if (
                         state.Revision != currentRevision
@@ -501,7 +501,7 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
         }
     }
 
-    private void RequeueRevocations(bool allFailed, IEnumerable<Guid> failedAdminIds)
+    private void RequeueRevocations(bool allFailed, IEnumerable<Guid> failedUserIds)
     {
         lock (_gate)
         {
@@ -510,14 +510,14 @@ public sealed class AuditHubSubscriptionRegistry : BackgroundService, IAuditHubS
                 _pendingGlobalRevocation = true;
             }
 
-            if (failedAdminIds.Any())
+            if (failedUserIds.Any())
             {
-                foreach (var adminId in failedAdminIds)
+                foreach (var userId in failedUserIds)
                 {
-                    _adminRevisions[adminId] = _adminRevisions.GetValueOrDefault(adminId) + 1;
+                    _userRevisions[userId] = _userRevisions.GetValueOrDefault(userId) + 1;
                 }
 
-                _pendingAdminRevocations.UnionWith(failedAdminIds);
+                _pendingUserRevocations.UnionWith(failedUserIds);
             }
         }
 

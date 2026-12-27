@@ -5,8 +5,8 @@ namespace Core.Infrastructure.Security;
 
 /// <summary>
 /// Enforces boundary isolation for plugin-scoped JWTs emitted by <c>PluginTokenService</c>.
-/// Plugin tokens authenticate Tier 2 plugin servers and must never be accepted on tenant/admin
-/// application endpoints outside <c>/plugin-api/*</c>, nor with missing identity claims or admin privilege.
+/// Plugin tokens authenticate Tier 2 plugin servers and must never be accepted on tenant/user
+/// application endpoints outside <c>/plugin-api/*</c>, nor with missing identity claims or user privilege.
 /// </summary>
 public static class PluginTokenValidationGuard
 {
@@ -28,7 +28,7 @@ public static class PluginTokenValidationGuard
 
     /// <summary>
     /// Validates that plugin-scoped tokens are confined to <c>/plugin-api/*</c> and carry
-    /// non-admin, consistent installation/tenant claims. Non-plugin principals pass through.
+    /// non-user, consistent installation/tenant claims. Non-plugin principals pass through.
     /// </summary>
     public static bool IsRequestAllowed(
         ClaimsPrincipal? principal,
@@ -50,13 +50,13 @@ public static class PluginTokenValidationGuard
 
         if (
             string.Equals(
-                principal!.FindFirst("admin")?.Value,
+                principal!.FindFirst("operational_user")?.Value,
                 "true",
                 StringComparison.OrdinalIgnoreCase
             )
         )
         {
-            failureReason = "Plugin-scoped tokens cannot carry admin privilege.";
+            failureReason = "Plugin-scoped tokens cannot carry user privilege.";
             return false;
         }
 

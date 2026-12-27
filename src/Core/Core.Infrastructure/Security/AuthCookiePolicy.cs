@@ -192,8 +192,8 @@ public static class AuthCookiePolicy
             {
                 refreshCookieName,
                 "scr_refresh_token",
-                "scr.admin.access",
-                "scr.admin.refresh",
+                "scr.user.access",
+                "scr.user.refresh",
             }
                 .Where(static name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.Ordinal)
