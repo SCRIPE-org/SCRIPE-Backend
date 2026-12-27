@@ -8,45 +8,27 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Xunit;
 
 namespace Contacts.Infrastructure.Tests.Migrations;
 
 /// <summary>
-/// Static and EF Core model contract tests for the P03 PartyKernel -> Contacts
+/// Active Contacts model checks and isolated historical upgrade contracts for the
 /// 3-provider migration set (OR-A2 / D-ORA-COUNT / D-COL Option A / D-XMOD).
 /// </summary>
 public sealed class ContactsMigrationContractTests
 {
-    private static readonly string RepoRoot = FindRepoRoot();
-
-    private static string FindRepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "src", "Modules", "Contacts")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException(
-            "Could not locate repository root containing src/Modules/Contacts."
-        );
-    }
+    private static readonly string RetainedAssembly = typeof(ContactsMigrationContractTests)
+        .Assembly.GetName()
+        .Name!;
 
     private static string ReadMigration(string module, string provider, string fileName)
     {
         var path = Path.Combine(
-            RepoRoot,
-            "src",
-            "Modules",
+            AppContext.BaseDirectory,
+            "RetainedMigrations",
             module,
-            $"{module}.Infrastructure",
-            "Migrations",
             provider,
             fileName
         );
@@ -76,36 +58,59 @@ public sealed class ContactsMigrationContractTests
         bool HasPendingModelChanges
     ) InspectProvider(DatabaseProvider provider)
     {
-        DbContext ctx = provider switch
+        using var ctx = CreateContext(provider);
+        return (
+            ctx.GetService<IDesignTimeModel>().Model,
+            ctx.GetService<IMigrationsAssembly>(),
+            ctx.Database.HasPendingModelChanges()
+        );
+    }
+
+    private static DbContext CreateContext(DatabaseProvider provider, bool retained = false)
+    {
+        return provider switch
         {
             DatabaseProvider.PostgreSql => new PostgreSqlContactsDbContext(
                 new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
-                    .UseNpgsql(CreateOptions(provider).ConnectionString)
+                    .UseNpgsql(
+                        CreateOptions(provider).ConnectionString,
+                        options =>
+                        {
+                            if (retained)
+                                options.MigrationsAssembly(RetainedAssembly);
+                        }
+                    )
                     .Options,
                 CreateOptions(provider)
             ),
             DatabaseProvider.SqlServer => new SqlServerContactsDbContext(
                 new DbContextOptionsBuilder<SqlServerContactsDbContext>()
-                    .UseSqlServer(CreateOptions(provider).ConnectionString)
+                    .UseSqlServer(
+                        CreateOptions(provider).ConnectionString,
+                        options =>
+                        {
+                            if (retained)
+                                options.MigrationsAssembly(RetainedAssembly);
+                        }
+                    )
                     .Options,
                 CreateOptions(provider)
             ),
             DatabaseProvider.Oracle => new OracleContactsDbContext(
                 new DbContextOptionsBuilder<OracleContactsDbContext>()
-                    .UseOracle(CreateOptions(provider).ConnectionString)
+                    .UseOracle(
+                        CreateOptions(provider).ConnectionString,
+                        options =>
+                        {
+                            if (retained)
+                                options.MigrationsAssembly(RetainedAssembly);
+                        }
+                    )
                     .Options,
                 CreateOptions(provider)
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
-
-        using (ctx)
-        {
-            var model = ctx.GetService<IDesignTimeModel>().Model;
-            var migrations = ctx.GetService<IMigrationsAssembly>();
-            var hasPending = ctx.Database.HasPendingModelChanges();
-            return (model, migrations, hasPending);
-        }
     }
 
     [Theory]
@@ -120,7 +125,12 @@ public sealed class ContactsMigrationContractTests
         var (model, migrations, hasPending) = InspectProvider(provider);
 
         hasPending.Should().BeFalse($"provider {provider} must have zero pending EF model changes");
-        migrations.Migrations.Should().HaveCount(expectedMigrationCount);
+        Assert.EndsWith("_Init", Assert.Single(migrations.Migrations.Keys));
+        using var retained = CreateContext(provider, retained: true);
+        retained
+            .GetService<IMigrationsAssembly>()
+            .Migrations.Should()
+            .HaveCount(expectedMigrationCount);
 
         var expectedSchema = provider == DatabaseProvider.Oracle ? "CONTACTS" : "contacts";
         var entityTypes = model
@@ -233,13 +243,7 @@ public sealed class ContactsMigrationContractTests
         string constraint
     )
     {
-        var options = CreateOptions(DatabaseProvider.SqlServer);
-        using var context = new SqlServerContactsDbContext(
-            new DbContextOptionsBuilder<SqlServerContactsDbContext>()
-                .UseSqlServer(options.ConnectionString)
-                .Options,
-            options
-        );
+        using var context = CreateContext(DatabaseProvider.SqlServer, retained: true);
         const string previous = "20261222193338_PreserveOperationalUserLink";
         const string cutover = "20261226000105_RenamePartyKernelToContacts";
         var sql = context
@@ -287,6 +291,34 @@ public sealed class ContactsMigrationContractTests
         sql.Should().Contain("migrationBuilder.RenameColumn(");
         sql.Should().Contain("migrationBuilder.RenameIndex(");
         sql.Should().NotContain("TRUNCATE");
+    }
+
+    [Fact]
+    public void Oracle_Init_Checks_Source_And_Rollback_Visibility_Before_Ddl()
+    {
+        using var context = CreateContext(DatabaseProvider.Oracle);
+        var assembly = context.GetService<IMigrationsAssembly>();
+        var init = assembly.CreateMigration(
+            Assert.Single(assembly.Migrations.Values),
+            context.Database.ProviderName!
+        );
+
+        var up = Assert.IsType<SqlOperation>(init.UpOperations.First()).Sql;
+        Assert.Contains("ALL_USERS", up);
+        Assert.Contains("ALL_OBJECTS", up);
+        Assert.Contains("PARTYKERNEL", up);
+        Assert.Contains("-20201", up);
+        var down = Assert.IsType<SqlOperation>(init.DownOperations.First()).Sql;
+        Assert.Contains("ALL_TABLES", down);
+        Assert.Contains("ALL_POLICIES", down);
+        Assert.Contains("-20202", down);
+        var tables = init.UpOperations.OfType<CreateTableOperation>().Select(t => t.Name).ToList();
+        Assert.Equal(15, tables.Count);
+        foreach (var table in tables)
+        {
+            Assert.Contains($"'{table}'", up);
+            Assert.Contains($"'{table}'", down);
+        }
     }
 
     [Fact]

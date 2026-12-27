@@ -18,7 +18,7 @@ namespace Marketplace.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("MARKETPLACE")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);

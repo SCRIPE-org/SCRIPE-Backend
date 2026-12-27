@@ -18,10 +18,7 @@ public sealed class CustomerAccountSchemaMigrationTests
     [InlineData(After, Before, "CustomerAccounts", "Users")]
     public void SqlServerKeepsIdentitySchema(string from, string to, string source, string target)
     {
-        using var context = new SqlServerIdentityDbContext(
-            new DbContextOptionsBuilder<SqlServerIdentityDbContext>().UseSqlServer().Options,
-            new DatabaseOptions { Provider = DatabaseProvider.SqlServer.ToString() }
-        );
+        using var context = CreateRetainedIdentityContext(DatabaseProvider.SqlServer);
         var sql = context.GetService<IMigrator>().GenerateScript(from, to);
 
         Assert.Contains($"sp_rename N'[identity].[{source}]', N'{target}', 'OBJECT'", sql);
@@ -33,12 +30,34 @@ public sealed class CustomerAccountSchemaMigrationTests
     [InlineData(After, Before, "CUSTOMER_ACCOUNTS", "USERS")]
     public void OracleKeepsIdentitySchema(string from, string to, string source, string target)
     {
-        using var context = new OracleIdentityDbContext(
-            new DbContextOptionsBuilder<OracleIdentityDbContext>().UseOracle().Options,
-            new DatabaseOptions { Provider = DatabaseProvider.Oracle.ToString() }
-        );
+        using var context = CreateRetainedIdentityContext(DatabaseProvider.Oracle);
         var sql = context.GetService<IMigrator>().GenerateScript(from, to);
 
         Assert.Contains($"ALTER TABLE \"IDENTITY\".\"{source}\" RENAME TO \"{target}\"", sql);
     }
+
+    // Only script-generation tests use these historical contexts. Production owns live model checks.
+    internal static IdentityDbContext CreateRetainedIdentityContext(DatabaseProvider provider) =>
+        provider switch
+        {
+            DatabaseProvider.SqlServer => new SqlServerIdentityDbContext(
+                new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+                    .UseSqlServer(options => options.MigrationsAssembly(typeof(CustomerAccountSchemaMigrationTests).Assembly.GetName().Name!))
+                    .Options,
+                new DatabaseOptions { Provider = provider.ToString() }
+            ),
+            DatabaseProvider.Oracle => new OracleIdentityDbContext(
+                new DbContextOptionsBuilder<OracleIdentityDbContext>()
+                    .UseOracle(options => options.MigrationsAssembly(typeof(CustomerAccountSchemaMigrationTests).Assembly.GetName().Name!))
+                    .Options,
+                new DatabaseOptions { Provider = provider.ToString() }
+            ),
+            DatabaseProvider.PostgreSql => new PostgreSqlIdentityDbContext(
+                new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
+                    .UseNpgsql(options => options.MigrationsAssembly(typeof(CustomerAccountSchemaMigrationTests).Assembly.GetName().Name!))
+                    .Options,
+                new DatabaseOptions { Provider = provider.ToString() }
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider)),
+        };
 }

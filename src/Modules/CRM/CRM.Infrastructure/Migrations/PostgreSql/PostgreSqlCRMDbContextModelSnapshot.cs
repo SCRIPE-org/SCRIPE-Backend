@@ -23,12 +23,16 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canonical_contact_id");
 
                     b.Property<string>("CommercialNotes")
                         .HasMaxLength(2000)
@@ -39,6 +43,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("commercial_tier_code");
+
+                    b.Property<int>("ContactTypeSnapshot")
+                        .HasColumnType("integer")
+                        .HasColumnName("contact_type_snapshot");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -85,14 +93,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
-
-                    b.Property<int>("PartyTypeSnapshot")
-                        .HasColumnType("integer")
-                        .HasColumnName("party_type_snapshot");
-
                     b.Property<string>("PreferredCurrencyCode")
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
@@ -112,13 +112,13 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PartyId");
-
-                    b.ToTable("crm_account_party_refs", "crm");
+                    b.ToTable("crm_account_contact_refs", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmApprovalDecision", b =>
@@ -245,17 +245,26 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("crm_approval_decisions", "crm");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmContactPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmContactOperationCorrelation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("CommercialNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)")
-                        .HasColumnName("commercial_notes");
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canonical_contact_id");
+
+                    b.Property<DateTime>("CorrelatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("correlated_at_utc");
+
+                    b.Property<string>("CorrelationKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("correlation_kind");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -265,6 +274,16 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid>("CrmEntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("crm_entity_id");
+
+                    b.Property<string>("CrmEntityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("crm_entity_type");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -273,11 +292,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
-                    b.Property<string>("DepartmentName")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("department_name");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -285,11 +299,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
-
-                    b.Property<string>("JobTitleSnapshot")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)")
-                        .HasColumnName("job_title_snapshot");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -304,28 +313,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid?>("OwnerTeamId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("owner_team_id");
-
-                    b.Property<Guid?>("OwnerUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("owner_user_id");
-
-                    b.Property<Guid>("PersonPartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("person_party_id");
-
-                    b.Property<Guid?>("PrimaryAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("primary_account_id");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasMaxLength(16)
-                        .HasColumnType("bytea")
-                        .HasColumnName("row_version");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -334,15 +321,11 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OwnerTeamId");
+                    b.HasIndex("TenantId", "CanonicalContactId");
 
-                    b.HasIndex("TenantId", "OwnerUserId");
+                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
-
-                    b.HasIndex("TenantId", "PrimaryAccountId");
-
-                    b.ToTable("crm_contact_party_refs", "crm");
+                    b.ToTable("crm_contact_operation_correlations", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmDealContactRole", b =>
@@ -352,9 +335,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("ContactPartyId")
+                    b.Property<Guid>("CanonicalContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("contact_party_id");
+                        .HasColumnName("canonical_contact_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -419,7 +402,7 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OpportunityId", "ContactPartyId")
+                    b.HasIndex("TenantId", "OpportunityId", "CanonicalContactId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "OpportunityId", "StakeholderRole");
@@ -652,9 +635,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid?>("OrganizationPartyId")
+                    b.Property<Guid?>("OrganizationContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("organization_party_id");
+                        .HasColumnName("organization_contact_id");
 
                     b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("uuid")
@@ -664,9 +647,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
-                    b.Property<Guid?>("PersonPartyId")
+                    b.Property<Guid?>("PersonContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("person_party_id");
+                        .HasColumnName("person_contact_id");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
@@ -772,9 +755,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
-                    b.Property<Guid?>("VerifiedPartyId")
+                    b.Property<Guid?>("VerifiedContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("verified_party_id");
+                        .HasColumnName("verified_contact_id");
 
                     b.HasKey("Id");
 
@@ -786,13 +769,13 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "Email");
 
-                    b.HasIndex("TenantId", "OrganizationPartyId");
+                    b.HasIndex("TenantId", "OrganizationContactId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
+                    b.HasIndex("TenantId", "PersonContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -907,6 +890,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(512)")
                         .HasColumnName("approval_evidence_ref");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canonical_contact_id");
+
                     b.Property<string>("CloseNotes")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -1020,10 +1007,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
-
                     b.Property<Guid>("PipelineId")
                         .HasColumnType("uuid")
                         .HasColumnName("pipeline_id");
@@ -1098,13 +1081,13 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "AccountId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "LeadId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
-
-                    b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "CurrencyCode", "Status");
 
@@ -1235,22 +1218,17 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.ToTable("crm_opportunity_stage_history", "crm");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmPartyOperationCorrelation", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPersonContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<DateTime>("CorrelatedAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("correlated_at_utc");
-
-                    b.Property<string>("CorrelationKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("correlation_kind");
+                    b.Property<string>("CommercialNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("commercial_notes");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1260,16 +1238,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<Guid>("CrmEntityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("crm_entity_id");
-
-                    b.Property<string>("CrmEntityType")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasColumnName("crm_entity_type");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -1278,6 +1246,11 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
+                    b.Property<string>("DepartmentName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("department_name");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -1285,6 +1258,11 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<string>("JobTitleSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("job_title_snapshot");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1299,9 +1277,27 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid>("PartyId")
+                    b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("uuid")
-                        .HasColumnName("party_id");
+                        .HasColumnName("owner_team_id");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<Guid>("PersonContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_contact_id");
+
+                    b.Property<Guid?>("PrimaryAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("primary_account_id");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1311,11 +1307,15 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "OwnerTeamId");
 
-                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
+                    b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.ToTable("crm_party_operation_correlations", "crm");
+                    b.HasIndex("TenantId", "PersonContactId");
+
+                    b.HasIndex("TenantId", "PrimaryAccountId");
+
+                    b.ToTable("crm_person_contact_refs", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
@@ -2004,6 +2004,10 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("body_text");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canonical_contact_id");
+
                     b.Property<Guid?>("CommunicationRefId")
                         .HasColumnType("uuid")
                         .HasColumnName("communication_ref_id");
@@ -2049,10 +2053,6 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("OpportunityId")
                         .HasColumnType("uuid")
                         .HasColumnName("opportunity_id");
-
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
 
                     b.Property<string>("Summary")
                         .IsRequired()
@@ -2130,9 +2130,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("auto_create_work_items_on_stage_move");
 
-                    b.Property<bool>("AutoSyncPartyKernelOnConvert")
+                    b.Property<bool>("AutoSyncContactsOnConvert")
                         .HasColumnType("boolean")
-                        .HasColumnName("auto_sync_party_kernel_on_convert");
+                        .HasColumnName("auto_sync_contacts_on_convert");
 
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
@@ -2269,9 +2269,9 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("require_close_notes_on_win");
 
-                    b.Property<bool>("RequireVerifiedPartyOnProposal")
+                    b.Property<bool>("RequireVerifiedContactOnProposal")
                         .HasColumnType("boolean")
-                        .HasColumnName("require_verified_party_on_proposal");
+                        .HasColumnName("require_verified_contact_on_proposal");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -2596,7 +2596,7 @@ namespace CRM.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmSalesActivity", b =>
                 {
-                    b.HasOne("CRM.Domain.Entities.CrmAccountPartyRef", "Account")
+                    b.HasOne("CRM.Domain.Entities.CrmAccountContactRef", "Account")
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict);

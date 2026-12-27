@@ -42,4 +42,6 @@
     -->
     <ProjectReference Include="..\..\src\Host\API\API.csproj" />
   </ItemGroup>
+
+  <Import Project="../RetainedMigrations.targets" />
 </Project>

@@ -120,6 +120,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("agreement_id");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -176,10 +180,6 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("offering_id");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -199,7 +199,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("EffectiveFromUtc", "EffectiveToUtc");
 
-                    b.HasIndex("TenantId", "PartyId", "OfferingId");
+                    b.HasIndex("TenantId", "ContactId", "OfferingId");
 
                     b.ToTable("customer_agreement_rates", "catalogpricing");
                 });
@@ -707,6 +707,10 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(120)")
                         .HasColumnName("calculation_idempotency_key");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -776,10 +780,6 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("OfferingId")
                         .HasColumnType("uuid")
                         .HasColumnName("offering_id");
-
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer")
@@ -852,7 +852,7 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "CalculationIdempotencyKey")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "ContactId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique();
@@ -1141,9 +1141,9 @@ namespace CatalogPricing.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("offering_id");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("payer_party_id");
+                        .HasColumnName("payer_contact_id");
 
                     b.Property<Guid>("PriceQuoteId")
                         .HasColumnType("uuid")

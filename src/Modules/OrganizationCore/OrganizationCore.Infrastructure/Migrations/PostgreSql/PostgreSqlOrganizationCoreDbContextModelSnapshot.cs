@@ -653,10 +653,6 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -714,6 +710,10 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.Property<DateTime>("ValidFromUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_from_utc");
@@ -728,18 +728,18 @@ namespace OrganizationCore.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("TenantId", "UserId");
-
                     b.HasIndex("TenantId", "TeamId");
 
-                    b.HasIndex("TenantId", "UserId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
+                    b.HasIndex("TenantId", "UserId");
+
+                    b.HasIndex("TenantId", "TeamId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_TM_ACT");
 
                     b.HasIndex("TenantId", "TeamId", "UserId")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "TeamId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_TM_ACT");
+                    b.HasIndex("TenantId", "UserId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
 
                     b.ToTable("team_memberships", "organizationcore");
                 });

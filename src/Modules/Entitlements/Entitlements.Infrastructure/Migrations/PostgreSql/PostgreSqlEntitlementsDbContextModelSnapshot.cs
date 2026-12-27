@@ -171,10 +171,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
                     b.Property<string>("Cadence")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -250,14 +246,18 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.HasKey("Id");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
 
-                    b.HasIndex("UserId")
-                        .IsUnique();
+                    b.HasKey("Id");
 
                     b.HasIndex("Cadence");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
 
                     b.ToTable("analytics_report_preferences", "entitlements");
                 });
@@ -276,10 +276,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<int>("ActiveUserCount")
                         .HasColumnType("integer")
                         .HasColumnName("active_user_count");
-
-                    b.Property<int>("AdminLoginCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("admin_login_count");
 
                     b.Property<int>("ApiCallCount")
                         .HasColumnType("integer")
@@ -311,6 +307,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<int>("CustomerAccountLoginCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("customer_account_login_count");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -750,6 +750,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(10)")
                         .HasColumnName("currency");
 
+                    b.Property<Guid>("CustomerAccountSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_subscription_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -809,10 +813,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
-
-                    b.Property<Guid>("UserSubscriptionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_subscription_id");
 
                     b.HasKey("Id");
 
@@ -898,6 +898,156 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("IsDeleted");
 
                     b.ToTable("connect_platform_settings", "entitlements");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.CustomerAccountSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_id");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("discount_amount");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ExternalPaymentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("external_payment_id");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("external_ref");
+
+                    b.Property<DateTime?>("GracePeriodEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("grace_period_ends_at");
+
+                    b.Property<bool>("IsAutoRenew")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_auto_renew");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsSelfService")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_self_service");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<decimal?>("OriginalPrice")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("original_price");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<string>("PromotionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("promotion_code");
+
+                    b.Property<Guid?>("PromotionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("promotion_id");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TenantPlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_plan_id");
+
+                    b.Property<int?>("TenantPlanVersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("tenant_plan_version_number");
+
+                    b.Property<DateTime?>("TrialEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trial_ends_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PromotionId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantPlanId");
+
+                    b.HasIndex("TrialEndsAt");
+
+                    b.HasIndex("CustomerAccountId", "TenantId", "Status");
+
+                    b.ToTable("customer_account_subscriptions", "entitlements");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.DunningNotification", b =>
@@ -3004,6 +3154,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<Guid?>("CustomerAccountSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_account_subscription_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -3081,11 +3235,9 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_stripe_account_id");
 
-                    b.Property<Guid?>("UserSubscriptionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_subscription_id");
-
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerAccountSubscriptionId");
 
                     b.HasIndex("IsDeleted");
 
@@ -3097,8 +3249,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantStripeAccountId");
-
-                    b.HasIndex("UserSubscriptionId");
 
                     b.HasIndex("TenantId", "CreatedAt");
 
@@ -5420,10 +5570,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<int>("AdminCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("admin_count");
-
                     b.Property<DateTime>("CapturedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("captured_at");
@@ -5481,6 +5627,10 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
+                    b.Property<int>("UserCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_count");
+
                     b.Property<int>("UserGroupCount")
                         .HasColumnType("integer")
                         .HasColumnName("user_group_count");
@@ -5491,156 +5641,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsUnique();
 
                     b.ToTable("trial_snapshots", "entitlements");
-                });
-
-            modelBuilder.Entity("Entitlements.Domain.Entities.UserSubscription", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime?>("CancelledAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("cancelled_at");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by");
-
-                    b.Property<DateTime?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<Guid?>("DeletedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("deleted_by");
-
-                    b.Property<decimal>("DiscountAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("discount_amount");
-
-                    b.Property<DateTime?>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<string>("ExternalPaymentId")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("external_payment_id");
-
-                    b.Property<string>("ExternalRef")
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("external_ref");
-
-                    b.Property<DateTime?>("GracePeriodEndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("grace_period_ends_at");
-
-                    b.Property<bool>("IsAutoRenew")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_auto_renew");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_deleted");
-
-                    b.Property<bool>("IsSelfService")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_self_service");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("modified_at");
-
-                    b.Property<Guid?>("ModifiedBy")
-                        .HasColumnType("uuid")
-                        .HasColumnName("modified_by");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("notes");
-
-                    b.Property<decimal?>("OriginalPrice")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("original_price");
-
-                    b.Property<string>("PaymentMethod")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("payment_method");
-
-                    b.Property<string>("PromotionCode")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("promotion_code");
-
-                    b.Property<Guid?>("PromotionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("promotion_id");
-
-                    b.Property<DateTime>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("started_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<DateTime?>("SuspendedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("suspended_at");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<Guid>("TenantPlanId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_plan_id");
-
-                    b.Property<int?>("TenantPlanVersionNumber")
-                        .HasColumnType("integer")
-                        .HasColumnName("tenant_plan_version_number");
-
-                    b.Property<DateTime?>("TrialEndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("trial_ends_at");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ExpiresAt");
-
-                    b.HasIndex("IsDeleted");
-
-                    b.HasIndex("PromotionId");
-
-                    b.HasIndex("Status");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("TenantPlanId");
-
-                    b.HasIndex("TrialEndsAt");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("UserId", "TenantId", "Status");
-
-                    b.ToTable("user_subscriptions", "entitlements");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionChargeAttempt", b =>
@@ -5662,6 +5662,24 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CommissionInvoice");
+                });
+
+            modelBuilder.Entity("Entitlements.Domain.Entities.CustomerAccountSubscription", b =>
+                {
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlanPromotion", "Promotion")
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("TenantPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Promotion");
+
+                    b.Navigation("TenantPlan");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.Edition", b =>
@@ -5820,19 +5838,19 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PlatformCommission", b =>
                 {
+                    b.HasOne("Entitlements.Domain.Entities.CustomerAccountSubscription", "CustomerAccountSubscription")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountSubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Entitlements.Domain.Entities.TenantStripeAccount", "TenantStripeAccount")
                         .WithMany()
                         .HasForeignKey("TenantStripeAccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Entitlements.Domain.Entities.UserSubscription", "UserSubscription")
-                        .WithMany()
-                        .HasForeignKey("UserSubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                    b.Navigation("CustomerAccountSubscription");
 
                     b.Navigation("TenantStripeAccount");
-
-                    b.Navigation("UserSubscription");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.PromotionRedemption", b =>
@@ -5962,24 +5980,6 @@ namespace Entitlements.Infrastructure.Migrations.PostgreSql
                         .IsRequired();
 
                     b.Navigation("Subscription");
-                });
-
-            modelBuilder.Entity("Entitlements.Domain.Entities.UserSubscription", b =>
-                {
-                    b.HasOne("Entitlements.Domain.Entities.TenantPlanPromotion", "Promotion")
-                        .WithMany()
-                        .HasForeignKey("PromotionId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Entitlements.Domain.Entities.TenantPlan", "TenantPlan")
-                        .WithMany("Subscriptions")
-                        .HasForeignKey("TenantPlanId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Promotion");
-
-                    b.Navigation("TenantPlan");
                 });
 
             modelBuilder.Entity("Entitlements.Domain.Entities.CommissionInvoice", b =>

@@ -971,7 +971,56 @@ public sealed class TypedDisplayPreferencesAndTenantDefaultsTests
 
         foreach (var provider in new[] { "SqlServer", "PostgreSql", "Oracle" })
         {
-            var providerDir = Path.Combine(migrationsRoot, provider);
+            var providerDir = Path.Combine(
+                AppContext.BaseDirectory,
+                "RetainedMigrations",
+                "Identity",
+                provider
+            );
+            Assert.Single(Directory.GetFiles(Path.Combine(migrationsRoot, provider), "*_Init.cs"));
+            Microsoft.EntityFrameworkCore.Migrations.Migration init = provider switch
+            {
+                "SqlServer" => new global::Identity.Infrastructure.Migrations.SqlServer.Init
+                {
+                    ActiveProvider = "Microsoft.EntityFrameworkCore.SqlServer",
+                },
+                "PostgreSql" => new global::Identity.Infrastructure.Migrations.PostgreSql.Init
+                {
+                    ActiveProvider = "Npgsql.EntityFrameworkCore.PostgreSQL",
+                },
+                _ => new global::Identity.Infrastructure.Migrations.Oracle.Init
+                {
+                    ActiveProvider = "Oracle.EntityFrameworkCore",
+                },
+            };
+            var tables = init
+                .UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>()
+                .ToDictionary(t => t.Name.Replace("_", ""), StringComparer.OrdinalIgnoreCase);
+            var personal = tables["UserPreferences"]
+                .Columns.Single(c =>
+                    c.Name.Replace("_", "")
+                        .Equals("SidebarCollapsedByDefault", StringComparison.OrdinalIgnoreCase)
+                );
+            Assert.False(personal.IsNullable);
+            Assert.False(Assert.IsType<bool>(personal.DefaultValue));
+            foreach (
+                var name in new[]
+                {
+                    "AllowUserPreferenceOverride",
+                    "AllowedUserPreferencePathsJson",
+                    "DefaultLanguage",
+                    "DefaultSidebarCollapsed",
+                    "DefaultThemeMode",
+                }
+            )
+            {
+                var column = tables["TenantSettings"]
+                    .Columns.Single(c =>
+                        c.Name.Replace("_", "").Equals(name, StringComparison.OrdinalIgnoreCase)
+                    );
+                Assert.True(column.IsNullable);
+            }
+
             var files = Directory
                 .GetFiles(providerDir, "*_AddTypedUserAndTenantDisplayPreferences.cs")
                 .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))

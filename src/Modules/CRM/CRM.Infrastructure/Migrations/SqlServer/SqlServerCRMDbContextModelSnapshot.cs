@@ -23,12 +23,16 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
+
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CanonicalContactId");
 
                     b.Property<string>("CommercialNotes")
                         .HasMaxLength(2000)
@@ -39,6 +43,10 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)")
                         .HasColumnName("CommercialTierCode");
+
+                    b.Property<int>("ContactTypeSnapshot")
+                        .HasColumnType("int")
+                        .HasColumnName("ContactTypeSnapshot");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -85,14 +93,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OwnerUserId");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
-
-                    b.Property<int>("PartyTypeSnapshot")
-                        .HasColumnType("int")
-                        .HasColumnName("PartyTypeSnapshot");
-
                     b.Property<string>("PreferredCurrencyCode")
                         .HasMaxLength(3)
                         .HasColumnType("nvarchar(3)")
@@ -112,13 +112,13 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PartyId");
-
-                    b.ToTable("crm_account_party_refs", "crm");
+                    b.ToTable("crm_account_contact_refs", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmApprovalDecision", b =>
@@ -245,17 +245,26 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     b.ToTable("crm_approval_decisions", "crm");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmContactPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmContactOperationCorrelation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<string>("CommercialNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)")
-                        .HasColumnName("CommercialNotes");
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CanonicalContactId");
+
+                    b.Property<DateTime>("CorrelatedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CorrelatedAtUtc");
+
+                    b.Property<string>("CorrelationKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("CorrelationKind");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -265,6 +274,16 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
 
+                    b.Property<Guid>("CrmEntityId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CrmEntityId");
+
+                    b.Property<string>("CrmEntityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("CrmEntityType");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -273,11 +292,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
-                    b.Property<string>("DepartmentName")
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)")
-                        .HasColumnName("DepartmentName");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -285,11 +299,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
-
-                    b.Property<string>("JobTitleSnapshot")
-                        .HasMaxLength(120)
-                        .HasColumnType("nvarchar(120)")
-                        .HasColumnName("JobTitleSnapshot");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
@@ -304,28 +313,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid?>("OwnerTeamId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OwnerTeamId");
-
-                    b.Property<Guid?>("OwnerUserId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OwnerUserId");
-
-                    b.Property<Guid>("PersonPartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PersonPartyId");
-
-                    b.Property<Guid?>("PrimaryAccountId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PrimaryAccountId");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasMaxLength(16)
-                        .HasColumnType("varbinary(16)")
-                        .HasColumnName("RowVersion");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
@@ -334,15 +321,11 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OwnerTeamId");
+                    b.HasIndex("TenantId", "CanonicalContactId");
 
-                    b.HasIndex("TenantId", "OwnerUserId");
+                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
-
-                    b.HasIndex("TenantId", "PrimaryAccountId");
-
-                    b.ToTable("crm_contact_party_refs", "crm");
+                    b.ToTable("crm_contact_operation_correlations", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmDealContactRole", b =>
@@ -352,9 +335,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid>("ContactPartyId")
+                    b.Property<Guid>("CanonicalContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ContactPartyId");
+                        .HasColumnName("CanonicalContactId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -419,7 +402,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OpportunityId", "ContactPartyId")
+                    b.HasIndex("TenantId", "OpportunityId", "CanonicalContactId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "OpportunityId", "StakeholderRole");
@@ -652,9 +635,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid?>("OrganizationPartyId")
+                    b.Property<Guid?>("OrganizationContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("OrganizationPartyId");
+                        .HasColumnName("OrganizationContactId");
 
                     b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("uniqueidentifier")
@@ -664,9 +647,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OwnerUserId");
 
-                    b.Property<Guid?>("PersonPartyId")
+                    b.Property<Guid?>("PersonContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PersonPartyId");
+                        .HasColumnName("PersonContactId");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
@@ -772,9 +755,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("Title");
 
-                    b.Property<Guid?>("VerifiedPartyId")
+                    b.Property<Guid?>("VerifiedContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("VerifiedPartyId");
+                        .HasColumnName("VerifiedContactId");
 
                     b.HasKey("Id");
 
@@ -786,13 +769,13 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Email");
 
-                    b.HasIndex("TenantId", "OrganizationPartyId");
+                    b.HasIndex("TenantId", "OrganizationContactId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
+                    b.HasIndex("TenantId", "PersonContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -907,6 +890,10 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(512)")
                         .HasColumnName("ApprovalEvidenceRef");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CanonicalContactId");
+
                     b.Property<string>("CloseNotes")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)")
@@ -1020,10 +1007,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OwnerUserId");
 
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
-
                     b.Property<Guid>("PipelineId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("PipelineId");
@@ -1098,13 +1081,13 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "AccountId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "LeadId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
-
-                    b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "CurrencyCode", "Status");
 
@@ -1235,22 +1218,17 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     b.ToTable("crm_opportunity_stage_history", "crm");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmPartyOperationCorrelation", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPersonContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<DateTime>("CorrelatedAtUtc")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("CorrelatedAtUtc");
-
-                    b.Property<string>("CorrelationKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)")
-                        .HasColumnName("CorrelationKind");
+                    b.Property<string>("CommercialNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("CommercialNotes");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -1260,16 +1238,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
 
-                    b.Property<Guid>("CrmEntityId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CrmEntityId");
-
-                    b.Property<string>("CrmEntityType")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)")
-                        .HasColumnName("CrmEntityType");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("DeletedAt");
@@ -1278,6 +1246,11 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("DeletedBy");
 
+                    b.Property<string>("DepartmentName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("DepartmentName");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -1285,6 +1258,11 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
+
+                    b.Property<string>("JobTitleSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("JobTitleSnapshot");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
@@ -1299,9 +1277,27 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid>("PartyId")
+                    b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
+                        .HasColumnName("OwnerTeamId");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OwnerUserId");
+
+                    b.Property<Guid>("PersonContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PersonContactId");
+
+                    b.Property<Guid?>("PrimaryAccountId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("PrimaryAccountId");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)")
+                        .HasColumnName("RowVersion");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier")
@@ -1311,11 +1307,15 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "OwnerTeamId");
 
-                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
+                    b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.ToTable("crm_party_operation_correlations", "crm");
+                    b.HasIndex("TenantId", "PersonContactId");
+
+                    b.HasIndex("TenantId", "PrimaryAccountId");
+
+                    b.ToTable("crm_person_contact_refs", "crm");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
@@ -2004,6 +2004,10 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(4000)")
                         .HasColumnName("BodyText");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CanonicalContactId");
+
                     b.Property<Guid?>("CommunicationRefId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CommunicationRefId");
@@ -2049,10 +2053,6 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("OpportunityId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OpportunityId");
-
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
 
                     b.Property<string>("Summary")
                         .IsRequired()
@@ -2130,9 +2130,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("AutoCreateWorkItemsOnStageMove");
 
-                    b.Property<bool>("AutoSyncPartyKernelOnConvert")
+                    b.Property<bool>("AutoSyncContactsOnConvert")
                         .HasColumnType("bit")
-                        .HasColumnName("AutoSyncPartyKernelOnConvert");
+                        .HasColumnName("AutoSyncContactsOnConvert");
 
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
@@ -2269,9 +2269,9 @@ namespace CRM.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("RequireCloseNotesOnWin");
 
-                    b.Property<bool>("RequireVerifiedPartyOnProposal")
+                    b.Property<bool>("RequireVerifiedContactOnProposal")
                         .HasColumnType("bit")
-                        .HasColumnName("RequireVerifiedPartyOnProposal");
+                        .HasColumnName("RequireVerifiedContactOnProposal");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -2596,7 +2596,7 @@ namespace CRM.Infrastructure.Migrations.SqlServer
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmSalesActivity", b =>
                 {
-                    b.HasOne("CRM.Domain.Entities.CrmAccountPartyRef", "Account")
+                    b.HasOne("CRM.Domain.Entities.CrmAccountContactRef", "Account")
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict);

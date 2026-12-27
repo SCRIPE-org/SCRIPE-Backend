@@ -40,4 +40,5 @@
          Contacts.Application.Tests -> Contacts.Infrastructure. -->
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
   </ItemGroup>
+  <Import Project="../RetainedMigrations.targets" />
 </Project>

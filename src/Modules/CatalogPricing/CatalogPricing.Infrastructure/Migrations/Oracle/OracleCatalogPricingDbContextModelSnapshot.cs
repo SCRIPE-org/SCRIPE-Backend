@@ -121,6 +121,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("AGREEMENT_ID");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONTACT_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -177,10 +181,6 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OFFERING_ID");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -200,7 +200,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("EffectiveFromUtc", "EffectiveToUtc");
 
-                    b.HasIndex("TenantId", "PartyId", "OfferingId");
+                    b.HasIndex("TenantId", "ContactId", "OfferingId");
 
                     b.ToTable("CUSTOMER_AGREEMENT_RATES", "CATALOGPRICING");
                 });
@@ -712,6 +712,10 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(120)")
                         .HasColumnName("CALCULATION_IDEMPOTENCY_KEY");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONTACT_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -781,10 +785,6 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                     b.Property<Guid>("OfferingId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OFFERING_ID");
-
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("NUMBER(10)")
@@ -858,7 +858,7 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL AND \"CALCULATION_IDEMPOTENCY_KEY\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "ContactId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique()
@@ -1150,9 +1150,9 @@ namespace CatalogPricing.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OFFERING_ID");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PAYER_PARTY_ID");
+                        .HasColumnName("PAYER_CONTACT_ID");
 
                     b.Property<Guid>("PriceQuoteId")
                         .HasColumnType("RAW(16)")

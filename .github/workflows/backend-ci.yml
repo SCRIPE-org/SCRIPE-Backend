@@ -37,6 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The test projects recover pinned upgrade fixtures from Git history.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Free Disk Space on Runner
@@ -64,6 +66,12 @@ jobs:
           --no-build --configuration Release
           --filter "FullyQualifiedName~ModularMonolithArchitectureTests"
           --verbosity normal
+
+      - name: Verify Contacts Init and retained migration contracts
+        run: >
+          dotnet test tests/API.IntegrationTests/API.IntegrationTests.csproj
+          --no-build --configuration Release
+          --filter "FullyQualifiedName~Contacts.Infrastructure.Tests.Migrations.ContactsMigrationContractTests"
 
       - name: Run Unit & Application Tests
         shell: bash
@@ -197,6 +205,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The test projects recover pinned upgrade fixtures from Git history.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Free Disk Space on Runner

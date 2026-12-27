@@ -1124,12 +1124,9 @@ public sealed class DataTransferCoreHardeningTests
         // Oracle migration must not emit invalid filtered unique index syntax on TENANT_ID
         var backendRoot = FindBackendRoot();
         var oracleMigrationPath = Path.Combine(
-            backendRoot,
-            "src",
-            "Modules",
+            AppContext.BaseDirectory,
+            "RetainedMigrations",
             "DataTransfer",
-            "DataTransfer.Infrastructure",
-            "Migrations",
             "Oracle",
             "20261114221337_AddUniqueExternalLegacyKeyMapIndex.cs"
         );
@@ -1144,6 +1141,19 @@ public sealed class DataTransferCoreHardeningTests
             "OracleDataTransferDbContextModelSnapshot.cs"
         );
         File.ReadAllText(oracleMigrationPath).Should().NotContain("IS NOT NULL");
+        var init = new global::DataTransfer.Infrastructure.Migrations.Oracle.Init
+        {
+            ActiveProvider = "Oracle.EntityFrameworkCore",
+        };
+        var index = init
+            .UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation>()
+            .Single(i =>
+                i.Table == "external_legacy_key_maps"
+                && i.Columns.SequenceEqual(new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" })
+            );
+        Assert.Equal("DATATRANSFER", index.Schema);
+        Assert.True(index.IsUnique);
+        Assert.Null(index.Filter);
         File.ReadAllText(oracleSnapshotPath)
             .Should()
             .NotContain("HasFilter(\"\\\"TENANT_ID\\\" IS NOT NULL\")");
@@ -1936,8 +1946,7 @@ public sealed class DataTransferCoreHardeningTests
 
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == _tenantId;
 
-        public bool HasRole(string role) =>
-            role.Equals("User", StringComparison.OrdinalIgnoreCase);
+        public bool HasRole(string role) => role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

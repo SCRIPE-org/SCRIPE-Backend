@@ -54,7 +54,7 @@ public sealed class OperationalUserStorageMappingTests
         string after
     )
     {
-        using var context = CreateIdentityContext(provider);
+        using var context = CustomerAccountSchemaMigrationTests.CreateRetainedIdentityContext(provider);
         var assembly = context.GetService<IMigrationsAssembly>();
         var ids = assembly.Migrations.Keys.ToList();
         var id = Assert.Single(

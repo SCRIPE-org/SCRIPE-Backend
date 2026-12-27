@@ -18,7 +18,7 @@ namespace SportsCore.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("SPORTSCORE")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -171,6 +171,10 @@ namespace SportsCore.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONTACT_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -208,17 +212,13 @@ namespace SportsCore.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TenantId", "PartyId")
+                    b.HasIndex("TenantId", "ContactId")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
