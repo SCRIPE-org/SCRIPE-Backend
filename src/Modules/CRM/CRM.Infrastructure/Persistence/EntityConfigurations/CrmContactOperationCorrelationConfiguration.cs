@@ -5,14 +5,14 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>
-/// EF Core entity configuration for <see cref="CrmPartyOperationCorrelation"/>.
+/// EF Core entity configuration for <see cref="CrmContactOperationCorrelation"/>.
 /// </summary>
-public class CrmPartyOperationCorrelationConfiguration
-    : IEntityTypeConfiguration<CrmPartyOperationCorrelation>
+public class CrmContactOperationCorrelationConfiguration
+    : IEntityTypeConfiguration<CrmContactOperationCorrelation>
 {
-    public void Configure(EntityTypeBuilder<CrmPartyOperationCorrelation> builder)
+    public void Configure(EntityTypeBuilder<CrmContactOperationCorrelation> builder)
     {
-        builder.ToTable("crm_party_operation_correlations");
+        builder.ToTable("crm_contact_operation_correlations");
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.TenantId).IsRequired();
@@ -23,7 +23,7 @@ public class CrmPartyOperationCorrelationConfiguration
             e.CrmEntityType,
             e.CrmEntityId,
         });
-        builder.HasIndex(e => new { e.TenantId, e.PartyId });
+        builder.HasIndex(e => new { e.TenantId, e.CanonicalContactId });
 
         builder.Property(e => e.CrmEntityType).IsRequired().HasMaxLength(32);
 

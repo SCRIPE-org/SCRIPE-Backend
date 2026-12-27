@@ -192,13 +192,13 @@ public partial class CrmOpportunityRepository
         _context.OpportunityStageHistory.Add(history);
     }
 
-    public async Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutPartyAsync(
+    public async Task<IReadOnlyList<CrmOpportunity>> GetOpenWithoutContactAsync(
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<CrmOpportunity>())
-            .Where(x => x.Status == OpportunityStatus.Open && x.PartyId == null)
+            .Where(x => x.Status == OpportunityStatus.Open && x.CanonicalContactId == null)
             .Take(100)
             .ToListAsync(ct);
     }
@@ -279,7 +279,7 @@ public partial class CrmOpportunityRepository
     public async Task<CrmDealContactRole?> FindContactRoleIncludingDeletedAsync(
         Guid tenantId,
         Guid opportunityId,
-        Guid contactPartyId,
+        Guid canonicalContactId,
         CancellationToken ct = default
     )
     {
@@ -289,7 +289,7 @@ public partial class CrmOpportunityRepository
                 r =>
                     r.TenantId == tenantId
                     && r.OpportunityId == opportunityId
-                    && r.ContactPartyId == contactPartyId,
+                    && r.CanonicalContactId == canonicalContactId,
                 ct
             );
     }

@@ -5,20 +5,20 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CRM.Infrastructure.Persistence.EntityConfigurations;
 
 /// <summary>
-/// EF Core entity configuration for <see cref="CrmContactPartyRef"/>.
+/// EF Core entity configuration for <see cref="CrmPersonContactRef"/>.
 /// </summary>
-public class CrmContactPartyRefConfiguration : IEntityTypeConfiguration<CrmContactPartyRef>
+public class CrmPersonContactRefConfiguration : IEntityTypeConfiguration<CrmPersonContactRef>
 {
-    public void Configure(EntityTypeBuilder<CrmContactPartyRef> builder)
+    public void Configure(EntityTypeBuilder<CrmPersonContactRef> builder)
     {
-        builder.ToTable("crm_contact_party_refs");
+        builder.ToTable("crm_person_contact_refs");
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.TenantId).IsRequired();
-        builder.Property(e => e.PersonPartyId).IsRequired();
+        builder.Property(e => e.PersonContactId).IsRequired();
 
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TenantId, e.PersonPartyId });
+        builder.HasIndex(e => new { e.TenantId, e.PersonContactId });
         builder.HasIndex(e => new { e.TenantId, e.PrimaryAccountId });
         builder.HasIndex(e => new { e.TenantId, e.OwnerUserId });
         builder.HasIndex(e => new { e.TenantId, e.OwnerTeamId });

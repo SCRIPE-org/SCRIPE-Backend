@@ -9,50 +9,50 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core implementation of ICrmAccountPartyRefRepository.
+/// EF Core implementation of ICrmAccountContactRefRepository.
 /// </summary>
-public class CrmAccountPartyRefRepository
-    : Repository<CrmAccountPartyRef, Guid>,
-        ICrmAccountPartyRefRepository
+public class CrmAccountContactRefRepository
+    : Repository<CrmAccountContactRef, Guid>,
+        ICrmAccountContactRefRepository
 {
     private readonly CRMDbContext _context;
 
-    public CrmAccountPartyRefRepository(CRMDbContext context)
+    public CrmAccountContactRefRepository(CRMDbContext context)
         : base(context)
     {
         _context = context;
     }
 
-    public async Task<CrmAccountPartyRef?> GetByPartyIdAsync(
-        Guid partyId,
+    public async Task<CrmAccountContactRef?> GetByContactIdAsync(
+        Guid canonicalContactId,
         CancellationToken ct = default
     )
     {
         return await _context
-            .AccountPartyRefs.AsNoTracking()
-            .Where(new NotDeletedSpec<CrmAccountPartyRef>())
-            .FirstOrDefaultAsync(x => x.PartyId == partyId, ct);
+            .AccountContactRefs.AsNoTracking()
+            .Where(new NotDeletedSpec<CrmAccountContactRef>())
+            .FirstOrDefaultAsync(x => x.CanonicalContactId == canonicalContactId, ct);
     }
 
-    public async Task<CrmAccountPartyRef?> GetByIdWithTrackingAsync(
+    public async Task<CrmAccountContactRef?> GetByIdWithTrackingAsync(
         Guid id,
         CancellationToken ct = default
     )
     {
         return await _context
-            .AccountPartyRefs.Where(new NotDeletedSpec<CrmAccountPartyRef>())
+            .AccountContactRefs.Where(new NotDeletedSpec<CrmAccountContactRef>())
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<CrmAccountContactRef> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter = null,
+        Expression<Func<CrmAccountContactRef, bool>>? visibilityFilter = null,
         string? search = null,
         string? tierCode = null,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(
+        GetPagedMatchingContactIdsAsync(
             page,
             pageSize,
             visibilityFilter,
@@ -64,17 +64,17 @@ public class CrmAccountPartyRefRepository
             ct
         );
 
-    public Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<CrmAccountContactRef> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmAccountContactRef, bool>>? visibilityFilter,
         string? search,
         string? tierCode,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(
+        GetPagedMatchingContactIdsAsync(
             page,
             pageSize,
             visibilityFilter,
@@ -87,50 +87,50 @@ public class CrmAccountPartyRefRepository
         );
 
     public Task<(
-        IReadOnlyList<CrmAccountPartyRef> Items,
+        IReadOnlyList<CrmAccountContactRef> Items,
         int TotalCount
-    )> GetPagedMatchingPartyIdsAsync(
+    )> GetPagedMatchingContactIdsAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmAccountContactRef, bool>>? visibilityFilter,
         string? search,
         string? tierCode,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
+        IReadOnlyCollection<Guid>? matchedContactIds,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(
+        GetPagedMatchingContactIdsAsync(
             page,
             pageSize,
             visibilityFilter,
             search,
             tierCode,
-            matchedPartyIds,
+            matchedContactIds,
             null,
             null,
             ct
         );
 
     public Task<(
-        IReadOnlyList<CrmAccountPartyRef> Items,
+        IReadOnlyList<CrmAccountContactRef> Items,
         int TotalCount
-    )> GetPagedMatchingPartyIdsAsync(
+    )> GetPagedMatchingContactIdsAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmAccountContactRef, bool>>? visibilityFilter,
         string? search,
         string? tierCode,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
+        IReadOnlyCollection<Guid>? matchedContactIds,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(
+        GetPagedMatchingContactIdsAsync(
             page,
             pageSize,
             visibilityFilter,
             search,
             tierCode,
-            matchedPartyIds,
+            matchedContactIds,
             sortBy,
             sortDirection,
             includeTierInSearch: true,
@@ -140,15 +140,15 @@ public class CrmAccountPartyRefRepository
         );
 
     public async Task<(
-        IReadOnlyList<CrmAccountPartyRef> Items,
+        IReadOnlyList<CrmAccountContactRef> Items,
         int TotalCount
-    )> GetPagedMatchingPartyIdsAsync(
+    )> GetPagedMatchingContactIdsAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmAccountContactRef, bool>>? visibilityFilter,
         string? search,
         string? tierCode,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
+        IReadOnlyCollection<Guid>? matchedContactIds,
         string? sortBy,
         string? sortDirection,
         bool includeTierInSearch,
@@ -160,7 +160,7 @@ public class CrmAccountPartyRefRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<CrmAccountPartyRef>());
+        var query = AsNoTracking().Where(new NotDeletedSpec<CrmAccountContactRef>());
 
         if (visibilityFilter != null)
         {
@@ -175,19 +175,19 @@ public class CrmAccountPartyRefRepository
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLowerInvariant();
-            var partyIds = matchedPartyIds is { Count: > 0 } ? matchedPartyIds.ToList() : null;
+            var canonicalContactIds = matchedContactIds is { Count: > 0 } ? matchedContactIds.ToList() : null;
             if (
-                partyIds == null
+                canonicalContactIds == null
                 && !includeTierInSearch
                 && !includeNotesInSearch
                 && !includeCurrencyInSearch
             )
             {
-                return (Array.Empty<CrmAccountPartyRef>(), 0);
+                return (Array.Empty<CrmAccountContactRef>(), 0);
             }
 
             query = query.Where(x =>
-                (partyIds != null && partyIds.Contains(x.PartyId))
+                (canonicalContactIds != null && canonicalContactIds.Contains(x.CanonicalContactId))
                 || (
                     includeTierInSearch
                     && x.CommercialTierCode != null
@@ -231,28 +231,28 @@ public class CrmAccountPartyRefRepository
         return (items, totalCount);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, CrmAccountPartyRef>> GetByIdsAsync(
+    public async Task<IReadOnlyDictionary<Guid, CrmAccountContactRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     )
     {
         if (ids.Count == 0)
         {
-            return new Dictionary<Guid, CrmAccountPartyRef>();
+            return new Dictionary<Guid, CrmAccountContactRef>();
         }
 
         var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinctIds.Count == 0)
         {
-            return new Dictionary<Guid, CrmAccountPartyRef>();
+            return new Dictionary<Guid, CrmAccountContactRef>();
         }
 
-        var result = new Dictionary<Guid, CrmAccountPartyRef>(distinctIds.Count);
+        var result = new Dictionary<Guid, CrmAccountContactRef>(distinctIds.Count);
         foreach (var batch in distinctIds.Chunk(500))
         {
             var chunkRows = await _context
-                .AccountPartyRefs.AsNoTracking()
-                .Where(new NotDeletedSpec<CrmAccountPartyRef>())
+                .AccountContactRefs.AsNoTracking()
+                .Where(new NotDeletedSpec<CrmAccountContactRef>())
                 .Where(x => batch.Contains(x.Id))
                 .ToListAsync(ct);
 

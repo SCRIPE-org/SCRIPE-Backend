@@ -132,7 +132,7 @@ public class CrmSalesActivityRepository
         Guid tenantId,
         Guid callerUserId,
         Expression<Func<CrmLead, bool>> leadVisibility,
-        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmAccountContactRef, bool>> accountVisibility,
         Expression<Func<CrmOpportunity, bool>> oppVisibility,
         SalesActivityKind? activityKind = null,
         CancellationToken ct = default
@@ -160,7 +160,7 @@ public class CrmSalesActivityRepository
         Guid tenantId,
         Guid callerUserId,
         Expression<Func<CrmLead, bool>> leadVisibility,
-        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmAccountContactRef, bool>> accountVisibility,
         Expression<Func<CrmOpportunity, bool>> oppVisibility,
         SalesActivityKind? activityKind,
         string? sortBy,
@@ -176,7 +176,7 @@ public class CrmSalesActivityRepository
             pageSize = 100;
 
         var visibleLeads = _crmContext.Leads.AsNoTracking().Where(leadVisibility);
-        var visibleAccounts = _crmContext.AccountPartyRefs.AsNoTracking().Where(accountVisibility);
+        var visibleAccounts = _crmContext.AccountContactRefs.AsNoTracking().Where(accountVisibility);
         var visibleOpps = _crmContext.Opportunities.AsNoTracking().Where(oppVisibility);
 
         var query = AsNoTracking()
@@ -239,13 +239,13 @@ public class CrmSalesActivityRepository
         Guid tenantId,
         Guid callerUserId,
         Expression<Func<CrmLead, bool>> leadVisibility,
-        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmAccountContactRef, bool>> accountVisibility,
         Expression<Func<CrmOpportunity, bool>> oppVisibility,
         CancellationToken ct = default
     )
     {
         var visibleLeads = _crmContext.Leads.AsNoTracking().Where(leadVisibility);
-        var visibleAccounts = _crmContext.AccountPartyRefs.AsNoTracking().Where(accountVisibility);
+        var visibleAccounts = _crmContext.AccountContactRefs.AsNoTracking().Where(accountVisibility);
         var visibleOpps = _crmContext.Opportunities.AsNoTracking().Where(oppVisibility);
 
         var grouped = await AsNoTracking()

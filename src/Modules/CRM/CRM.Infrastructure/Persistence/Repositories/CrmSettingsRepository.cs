@@ -76,7 +76,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
             AutoConvertAmountsToBase = true,
             ShowDualCurrencyBadges = true,
             StageGateStrictness = "strict",
-            RequireVerifiedPartyOnProposal = true,
+            RequireVerifiedContactOnProposal = true,
             RequireCloseNotesOnWin = true,
             DefaultLeadSource = "Inbound",
             SlaLeadResponseHours = 4,
@@ -156,7 +156,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         tracked.AllowUserCurrencyOverride = settings.AllowUserCurrencyOverride;
         tracked.SnapshotExchangeRateOnDealCreation = settings.SnapshotExchangeRateOnDealCreation;
         tracked.StageGateStrictness = settings.StageGateStrictness;
-        tracked.RequireVerifiedPartyOnProposal = settings.RequireVerifiedPartyOnProposal;
+        tracked.RequireVerifiedContactOnProposal = settings.RequireVerifiedContactOnProposal;
         tracked.RequireCloseNotesOnWin = settings.RequireCloseNotesOnWin;
         tracked.DefaultLeadSource = settings.DefaultLeadSource;
         tracked.SlaLeadResponseHours = settings.SlaLeadResponseHours;
@@ -167,7 +167,7 @@ public class CrmSettingsRepository : ICrmSettingsRepository
         tracked.EnableVenueAcademyCommercialHandoff = settings.EnableVenueAcademyCommercialHandoff;
         tracked.AutoCreateWorkItemsOnStageMove = settings.AutoCreateWorkItemsOnStageMove;
         tracked.DefaultCommunicationChannel = settings.DefaultCommunicationChannel;
-        tracked.AutoSyncPartyKernelOnConvert = settings.AutoSyncPartyKernelOnConvert;
+        tracked.AutoSyncContactsOnConvert = settings.AutoSyncContactsOnConvert;
         tracked.DefaultDealViewMode = settings.DefaultDealViewMode;
         tracked.DefaultPipelineCode = settings.DefaultPipelineCode;
         tracked.CardDensity = settings.CardDensity;

@@ -7,28 +7,28 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository for <see cref="CrmPartyOperationCorrelation"/> records.
+/// EF Core repository for <see cref="CrmContactOperationCorrelation"/> records.
 /// </summary>
-public class CrmPartyOperationCorrelationRepository
-    : Repository<CrmPartyOperationCorrelation, Guid>,
-        ICrmPartyOperationCorrelationRepository
+public class CrmContactOperationCorrelationRepository
+    : Repository<CrmContactOperationCorrelation, Guid>,
+        ICrmContactOperationCorrelationRepository
 {
     private readonly CRMDbContext _crmContext;
 
-    public CrmPartyOperationCorrelationRepository(CRMDbContext context)
+    public CrmContactOperationCorrelationRepository(CRMDbContext context)
         : base(context)
     {
         _crmContext = context;
     }
 
-    public async Task<IReadOnlyList<CrmPartyOperationCorrelation>> GetByEntityAsync(
+    public async Task<IReadOnlyList<CrmContactOperationCorrelation>> GetByEntityAsync(
         string crmEntityType,
         Guid crmEntityId,
         CancellationToken ct = default
     )
     {
         return await _crmContext
-            .PartyCorrelations.AsNoTracking()
+            .ContactCorrelations.AsNoTracking()
             .Where(c => c.CrmEntityType == crmEntityType && c.CrmEntityId == crmEntityId)
             .OrderByDescending(c => c.CorrelatedAtUtc)
             .Take(100)
@@ -38,18 +38,18 @@ public class CrmPartyOperationCorrelationRepository
     public async Task<bool> ExistsAsync(
         string crmEntityType,
         Guid crmEntityId,
-        Guid partyId,
+        Guid canonicalContactId,
         string correlationKind,
         CancellationToken ct = default
     )
     {
         return await _crmContext
-            .PartyCorrelations.AsNoTracking()
+            .ContactCorrelations.AsNoTracking()
             .AnyAsync(
                 c =>
                     c.CrmEntityType == crmEntityType
                     && c.CrmEntityId == crmEntityId
-                    && c.PartyId == partyId
+                    && c.CanonicalContactId == canonicalContactId
                     && c.CorrelationKind == correlationKind,
                 ct
             );
