@@ -17,18 +17,18 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Verifies tenant-membership privilege/FLS boundaries in <see cref="TenantMembershipContextResolver"/>
-/// and target ownership, anti-self-grant, caller scope-ceiling, protected-admin eligibility, and
+/// and target ownership, anti-self-grant, caller scope-ceiling, protected-user eligibility, and
 /// cache-stamp invalidation in <see cref="GrantOperationalScopeCommandHandler"/> and
 /// <see cref="RevokeOperationalScopeCommandHandler"/>.
 /// </summary>
 public sealed class OperationalScopeAndMembershipHardeningTests
 {
     [Fact]
-    public async Task MembershipResolver_StripsTenantSuperAdminRoleAndPreservesHomeGroupFls()
+    public async Task MembershipResolver_StripsTenantSuperUserRoleAndPreservesHomeGroupFls()
     {
         var homeTenantId = Guid.NewGuid();
         var memberTenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var permViewId = Guid.NewGuid();
         var permDeleteId = Guid.NewGuid();
         var tenantSuperRoleId = Guid.NewGuid();
@@ -59,7 +59,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = homeTenantId,
                 Username = "cross-tenant-op",
                 Email = "op@example.com",
@@ -107,7 +107,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 Code = "CUSTOM_CLUB_OWNER",
                 NameEn = "Club Owner",
                 NameAr = "مالك",
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsActive = true,
             },
             new Role
@@ -117,7 +117,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
                 Code = "HR_VIEWER",
                 NameEn = "HR Viewer",
                 NameAr = "عارض",
-                IsTenantSuperAdmin = false,
+                IsTenantSuperUser = false,
                 IsActive = true,
             }
         );
@@ -139,14 +139,14 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = tenantSuperRoleId,
                 IsActive = true,
             },
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = normalRoleId,
                 IsActive = true,
             }
@@ -166,7 +166,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = homeGroupId,
             }
         );
@@ -183,7 +183,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = memberTenantId,
                 EffectiveRoleCode = null,
             }
@@ -191,7 +191,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var ctx = await resolver.ResolveAsync(adminId, memberTenantId);
+        var ctx = await resolver.ResolveAsync(userId, memberTenantId);
 
         ctx.Should().NotBeNull();
         var resolvedCtx = ctx!;
@@ -204,7 +204,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
     }
 
     [Fact]
-    public async Task GrantOperationalScope_BlocksNonSuperAdminSelfGrantAndForeignTargetsAndCeilingViolations()
+    public async Task GrantOperationalScope_BlocksNonSuperUserSelfGrantAndForeignTargetsAndCeilingViolations()
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
@@ -213,7 +213,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         var outOfScopeSiteId = Guid.NewGuid();
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -225,15 +225,15 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         currentUser.Id.Returns(callerId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         ids.TryDecrypt("self").Returns(callerId);
         ids.TryDecrypt("peer").Returns(peerId);
         ids.TryDecrypt("foreign-site").Returns(foreignSiteId);
         ids.TryDecrypt("restricted-site").Returns(outOfScopeSiteId);
 
-        admins
+        users
             .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = peerId, TenantId = tenantId });
         verifier
@@ -257,7 +257,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
 
         var handler = new GrantOperationalScopeCommandHandler(
             grants,
-            admins,
+            users,
             memberships,
             uow,
             currentUser,
@@ -308,7 +308,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
     }
 
     [Fact]
-    public async Task GrantOperationalScope_RejectsNonProtectedSuperAdminWithoutDrillDown_AndBumpsStampOnGrantAndRevoke()
+    public async Task GrantOperationalScope_RejectsNonProtectedSuperUserWithoutDrillDown_AndBumpsStampOnGrantAndRevoke()
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
@@ -318,7 +318,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         var grantId = Guid.NewGuid();
 
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var admins = Substitute.For<IUserRepository>();
+        var users = Substitute.For<IUserRepository>();
         var memberships = Substitute.For<ITenantMembershipRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
@@ -330,7 +330,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         currentUser.Id.Returns(callerId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         ids.TryDecrypt("unprotected-super").Returns(unprotectedSuperId);
         ids.TryDecrypt("tenant").Returns(tenantId);
@@ -339,22 +339,22 @@ public sealed class OperationalScopeAndMembershipHardeningTests
         ids.TryDecrypt("grant").Returns(grantId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-grant");
 
-        admins
+        users
             .GetByIdIgnoreFiltersAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
                     Id = unprotectedSuperId,
                     IsActive = true,
-                    IsSuperAdmin = true,
+                    IsSuperUser = true,
                     IsProtected = false,
                     TenantId = null,
                 }
             );
-        admins
+        users
             .GetWithRolesAsync(unprotectedSuperId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = unprotectedSuperId, UserRoles = [] });
-        admins
+        users
             .GetByIdAsync(peerId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = peerId, TenantId = tenantId });
         verifier
@@ -379,7 +379,7 @@ public sealed class OperationalScopeAndMembershipHardeningTests
 
         var grantHandler = new GrantOperationalScopeCommandHandler(
             grants,
-            admins,
+            users,
             memberships,
             uow,
             currentUser,

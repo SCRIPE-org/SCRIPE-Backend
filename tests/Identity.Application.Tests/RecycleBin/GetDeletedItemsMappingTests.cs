@@ -12,7 +12,7 @@ using TestCommon.Builders;
 namespace Identity.Application.Tests.RecycleBin;
 
 /// <summary>
-/// Regression tests for <see cref="GetDeletedItemsQueryHandler"/> verifying deleted admin
+/// Regression tests for <see cref="GetDeletedItemsQueryHandler"/> verifying deleted user
 /// email mapping and full multi-tenant <see cref="IDataScopeService"/> enumeration.
 /// </summary>
 public sealed class GetDeletedItemsMappingTests
@@ -35,10 +35,10 @@ public sealed class GetDeletedItemsMappingTests
     }
 
     [Fact]
-    public async Task Handle_DeletedAdminWithEmail_ReturnsAdminEmailInsteadOfUsername()
+    public async Task Handle_DeletedUserWithEmail_ReturnsUserEmailInsteadOfUsername()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -46,19 +46,19 @@ public sealed class GetDeletedItemsMappingTests
             Code = "AHLY",
         };
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Tenant = tenant,
-            Username = "admin_handle_only",
+            Username = "user_handle_only",
             Email = "omar.director@alahly.example",
             FirstName = "Omar",
             LastName = "Director",
             DeletedAt = DateTime.UtcNow.AddDays(-2),
         };
 
-        var adminWithoutEmail = new global::Identity.Domain.Entities.User
+        var userWithoutEmail = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -66,13 +66,13 @@ public sealed class GetDeletedItemsMappingTests
             Username = "fallback.user@alahly.example",
             Email = "   ",
             FirstName = "Fallback",
-            LastName = "Admin",
+            LastName = "User",
             DeletedAt = DateTime.UtcNow.AddDays(-1),
         };
 
         var repo = Substitute.For<IRecycleBinRepository>();
-        repo.GetDeletedAdminsAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin, adminWithoutEmail });
+        repo.GetDeletedUsersAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(new List<global::Identity.Domain.Entities.User> { user, userWithoutEmail });
         repo.GetDeletedCustomerAccountsAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAccount>());
         repo.GetDeletedRolesAsync(tenantId, Arg.Any<CancellationToken>()).Returns(new List<Role>());
@@ -98,54 +98,54 @@ public sealed class GetDeletedItemsMappingTests
         var userDtos = result.Value.Users;
         userDtos.Should().HaveCount(2);
 
-        var primaryDto = userDtos.Single(d => d.Id == $"enc_{adminId:N}");
+        var primaryDto = userDtos.Single(d => d.Id == $"enc_{userId:N}");
         primaryDto.EntityType.Should().Be("User");
         primaryDto.Email.Should().Be("omar.director@alahly.example");
-        primaryDto.Email.Should().NotBe("admin_handle_only");
+        primaryDto.Email.Should().NotBe("user_handle_only");
 
-        var fallbackDto = userDtos.Single(d => d.Name == "Fallback Admin");
+        var fallbackDto = userDtos.Single(d => d.Name == "Fallback User");
         fallbackDto.Email.Should().Be("fallback.user@alahly.example");
     }
 
     [Fact]
-    public async Task Handle_MultiTenantDelegatedAdmin_AggregatesAcrossAllAccessibleTenants()
+    public async Task Handle_MultiTenantDelegatedUser_AggregatesAcrossAllAccessibleTenants()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var tenantUnassigned = Guid.NewGuid();
 
-        var adminA = new global::Identity.Domain.Entities.User
+        var userA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantA,
-            Username = "admin.a",
+            Username = "user.a",
             Email = "admin.a@club-a.example",
             FirstName = "A",
             LastName = "One",
             DeletedAt = DateTime.UtcNow.AddDays(-3),
         };
-        var adminB = new global::Identity.Domain.Entities.User
+        var userB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantB,
-            Username = "admin.b",
+            Username = "user.b",
             Email = "admin.b@club-b.example",
             FirstName = "B",
             LastName = "Two",
             DeletedAt = DateTime.UtcNow.AddDays(-2),
         };
-        var userB = new CustomerAccountBuilder()
+        var customerAccountB = new CustomerAccountBuilder()
             .WithEmail("member.b@club-b.example")
             .InTenant(tenantB)
             .Build();
-        userB.DeletedAt = DateTime.UtcNow.AddDays(-1);
+        customerAccountB.DeletedAt = DateTime.UtcNow.AddDays(-1);
 
         var repo = Substitute.For<IRecycleBinRepository>();
-        repo.GetDeletedAdminsAsync(tenantA, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { adminA });
-        repo.GetDeletedAdminsAsync(tenantB, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { adminB });
-        repo.GetDeletedAdminsAsync(tenantUnassigned, Arg.Any<CancellationToken>())
+        repo.GetDeletedUsersAsync(tenantA, Arg.Any<CancellationToken>())
+            .Returns(new List<global::Identity.Domain.Entities.User> { userA });
+        repo.GetDeletedUsersAsync(tenantB, Arg.Any<CancellationToken>())
+            .Returns(new List<global::Identity.Domain.Entities.User> { userB });
+        repo.GetDeletedUsersAsync(tenantUnassigned, Arg.Any<CancellationToken>())
             .Returns(
                 new List<global::Identity.Domain.Entities.User>
                 {
@@ -162,7 +162,7 @@ public sealed class GetDeletedItemsMappingTests
         repo.GetDeletedCustomerAccountsAsync(tenantA, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAccount>());
         repo.GetDeletedCustomerAccountsAsync(tenantB, Arg.Any<CancellationToken>())
-            .Returns(new List<CustomerAccount> { userB });
+            .Returns(new List<CustomerAccount> { customerAccountB });
         repo.GetDeletedRolesAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<Role>());
         repo.GetDeletedUserGroupsAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -201,8 +201,8 @@ public sealed class GetDeletedItemsMappingTests
             .Contain("member.b@club-b.example");
 
         await repo.DidNotReceive()
-            .GetDeletedAdminsAsync(tenantUnassigned, Arg.Any<CancellationToken>());
-        await repo.DidNotReceive().GetDeletedAdminsAsync(null, Arg.Any<CancellationToken>());
+            .GetDeletedUsersAsync(tenantUnassigned, Arg.Any<CancellationToken>());
+        await repo.DidNotReceive().GetDeletedUsersAsync(null, Arg.Any<CancellationToken>());
         await repo.DidNotReceive().GetDeletedTenantsAsync(Arg.Any<CancellationToken>());
     }
 }

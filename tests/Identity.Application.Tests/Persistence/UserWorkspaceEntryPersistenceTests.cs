@@ -89,20 +89,20 @@ public sealed class UserWorkspaceEntryPersistenceTests
     }
 
     [Fact]
-    public async Task RolePolicy_And_AdminPreference_SoftDelete_And_InPlaceReactivation_RespectUniqueIndexes()
+    public async Task RolePolicy_And_UserPreference_SoftDelete_And_InPlaceReactivation_RespectUniqueIndexes()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var wsId = Guid.NewGuid();
         var leadsId = Guid.NewGuid();
         var dealsId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantId);
 
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
@@ -123,7 +123,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             seedDb.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "ahly_admin",
                     Email = "a@ahly.test",
@@ -183,7 +183,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             await seedDb.SaveChangesAsync();
         }
 
-        // 1. Insert role policy + admin preferences across TWO contexts ("platform" & tenant)
+        // 1. Insert role policy + user preferences across TWO contexts ("platform" & tenant)
         var tenantCtx = UserWorkspaceEntryPreference.NormalizeContextKey(tenantId);
         Guid originalPolicyId;
         Guid originalPrefId;
@@ -198,7 +198,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             await policyRepo.AddAsync(pol);
 
             var tenantPref = UserWorkspaceEntryPreference.Create(
-                adminId,
+                userId,
                 tenantId.ToString("D").ToUpperInvariant(),
                 wsId,
                 leadsId
@@ -207,7 +207,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             await prefRepo.AddAsync(tenantPref);
 
             var platformPref = UserWorkspaceEntryPreference.Create(
-                adminId,
+                userId,
                 "platform",
                 wsId,
                 dealsId
@@ -223,17 +223,17 @@ public sealed class UserWorkspaceEntryPersistenceTests
             var prefRepo = new UserWorkspaceEntryPreferenceRepository(verifyDb);
 
             (await policyRepo.GetByRoleIdsAsync([roleId])).Should().ContainSingle();
-            (await prefRepo.GetByAdminAndContextAsync(adminId, tenantCtx))
+            (await prefRepo.GetByUserAndContextAsync(userId, tenantCtx))
                 .Should()
                 .ContainSingle()
                 .Which.MenuItemId.Should()
                 .Be(leadsId);
-            (await prefRepo.GetByAdminAndContextAsync(adminId, "platform"))
+            (await prefRepo.GetByUserAndContextAsync(userId, "platform"))
                 .Should()
                 .ContainSingle()
                 .Which.MenuItemId.Should()
                 .Be(dealsId);
-            (await prefRepo.GetByAdminIdAsync(adminId)).Should().HaveCount(2);
+            (await prefRepo.GetByUserIdAsync(userId)).Should().HaveCount(2);
         }
 
         // 2. Remove triggers soft delete via BaseDbContext -> excluded from active queries, preserved in IncludingDeleted
@@ -243,7 +243,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
 
             var pol = (await policyRepo.GetAsync(roleId, wsId))!;
-            var pref = (await prefRepo.GetAsync(adminId, tenantCtx, wsId))!;
+            var pref = (await prefRepo.GetAsync(userId, tenantCtx, wsId))!;
             policyRepo.Remove(pol);
             prefRepo.Remove(pref);
             await db.SaveChangesAsync();
@@ -259,10 +259,10 @@ public sealed class UserWorkspaceEntryPersistenceTests
             var deletedPol = await policyRepo.GetIncludingDeletedAsync(roleId, wsId);
             deletedPol.Should().NotBeNull();
             deletedPol!.IsDeleted.Should().BeTrue();
-            deletedPol.DeletedBy.Should().Be(adminId);
+            deletedPol.DeletedBy.Should().Be(userId);
 
-            (await prefRepo.GetByAdminAndContextAsync(adminId, tenantCtx)).Should().BeEmpty();
-            var deletedPref = await prefRepo.GetIncludingDeletedAsync(adminId, tenantCtx, wsId);
+            (await prefRepo.GetByUserAndContextAsync(userId, tenantCtx)).Should().BeEmpty();
+            var deletedPref = await prefRepo.GetIncludingDeletedAsync(userId, tenantCtx, wsId);
             deletedPref.Should().NotBeNull();
             deletedPref!.IsDeleted.Should().BeTrue();
             deletedPref.DeletedAt.Should().NotBeNull();
@@ -277,7 +277,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             var deletedPol = (await policyRepo.GetIncludingDeletedAsync(roleId, wsId))!;
             deletedPol.Reactivate(dealsId, isEnforced: false);
 
-            var deletedPref = (await prefRepo.GetIncludingDeletedAsync(adminId, tenantCtx, wsId))!;
+            var deletedPref = (await prefRepo.GetIncludingDeletedAsync(userId, tenantCtx, wsId))!;
             deletedPref.Reactivate(dealsId);
 
             await db.SaveChangesAsync();
@@ -298,7 +298,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
             pol.IsEnforced.Should().BeFalse();
             pol.MenuItemId.Should().Be(dealsId);
 
-            var pref = (await prefRepo.GetByAdminAndContextAsync(adminId, tenantCtx))
+            var pref = (await prefRepo.GetByUserAndContextAsync(userId, tenantCtx))
                 .Should()
                 .ContainSingle()
                 .Subject;
@@ -316,7 +316,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         await conn.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var sourceRoleId = Guid.NewGuid();
         var permissionlessRoleId = Guid.NewGuid();
@@ -325,7 +325,7 @@ public sealed class UserWorkspaceEntryPersistenceTests
         var hubHomeId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.HasPermissionForTenant("roles.create", tenantId).Returns(true);
         currentUser.Permissions.Returns(["crm.leads.view"]);

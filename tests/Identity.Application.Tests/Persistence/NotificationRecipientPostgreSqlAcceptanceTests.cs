@@ -32,18 +32,18 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var adminA = CreateAdmin(tenantA, "tenant-a");
-        var adminB = CreateAdmin(tenantB, "tenant-b");
+        var userA = CreateUser(tenantA, "tenant-a");
+        var userB = CreateUser(tenantB, "tenant-b");
         var assignmentA = new UserRole
         {
             Id = Guid.NewGuid(),
-            UserId = adminA.Id,
+            UserId = userA.Id,
             RoleId = roleId,
         };
         var assignmentB = new UserRole
         {
             Id = Guid.NewGuid(),
-            UserId = adminB.Id,
+            UserId = userB.Id,
             RoleId = roleId,
         };
         var currentUser = Substitute.For<ICurrentUser>();
@@ -59,7 +59,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                     CreateTenant(tenantA, "tenant-a"),
                     CreateTenant(tenantB, "tenant-b")
                 );
-                setup.Users.AddRange(adminA, adminB);
+                setup.Users.AddRange(userA, userB);
                 setup.Roles.Add(
                     new Role
                     {
@@ -96,7 +96,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                     "Synthetic test",
                     NotificationType.Info,
                     NotificationTarget.User,
-                    userId: adminA.Id,
+                    userId: userA.Id,
                     tenantId: tenantA
                 );
                 await notificationService.SendAsync(
@@ -104,7 +104,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                     "Synthetic test",
                     NotificationType.Info,
                     NotificationTarget.User,
-                    userId: adminB.Id,
+                    userId: userB.Id,
                     tenantId: tenantA
                 );
                 await notificationService.SendAsync(
@@ -126,7 +126,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                 var persisted = await context
                     .UserNotifications.AsNoTracking()
                     .Where(notification =>
-                        notification.UserId == adminA.Id || notification.UserId == adminB.Id
+                        notification.UserId == userA.Id || notification.UserId == userB.Id
                     )
                     .Where(notification =>
                         notification.Title == "Role recipient scope"
@@ -136,8 +136,8 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                     .ToListAsync();
 
                 Assert.Equal(3, persisted.Count);
-                Assert.All(persisted, notification => Assert.Equal(adminA.Id, notification.UserId));
-                Assert.DoesNotContain(persisted, notification => notification.UserId == adminB.Id);
+                Assert.All(persisted, notification => Assert.Equal(userA.Id, notification.UserId));
+                Assert.DoesNotContain(persisted, notification => notification.UserId == userB.Id);
             }
         }
         finally
@@ -146,7 +146,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
             await cleanup
                 .UserNotifications.IgnoreQueryFilters()
                 .Where(notification =>
-                    notification.UserId == adminA.Id || notification.UserId == adminB.Id
+                    notification.UserId == userA.Id || notification.UserId == userB.Id
                 )
                 .Where(notification =>
                     notification.Title == "Role recipient scope"
@@ -162,7 +162,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
                 .ExecuteDeleteAsync();
             await cleanup
                 .Users.IgnoreQueryFilters()
-                .Where(admin => admin.Id == adminA.Id || admin.Id == adminB.Id)
+                .Where(user => user.Id == userA.Id || user.Id == userB.Id)
                 .ExecuteDeleteAsync();
             await cleanup
                 .Roles.IgnoreQueryFilters()
@@ -223,7 +223,7 @@ public sealed class NotificationRecipientPostgreSqlAcceptanceTests
         return connectionString;
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid tenantId, string suffix) =>
+    private static global::Identity.Domain.Entities.User CreateUser(Guid tenantId, string suffix) =>
         new()
         {
             Id = Guid.NewGuid(),
