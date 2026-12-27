@@ -27,8 +27,8 @@ public sealed partial class CustomerAccountAuthController
         }
         if (
             User?.Identity?.IsAuthenticated == true
-            && AccountPrincipalTypes.TryReadSessionPrincipal(User, out var isAdmin)
-            && !isAdmin
+            && AccountPrincipalTypes.TryReadSessionPrincipal(User, out var isOperationalUser)
+            && !isOperationalUser
         )
         {
             var jtiClaims = User.FindAll(

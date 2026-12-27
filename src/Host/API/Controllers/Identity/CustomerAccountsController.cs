@@ -54,7 +54,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Get paginated list of customer accounts.</summary>
     [HttpGet]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.view")]
     [ProducesResponseType(
         typeof(PagedResult<CustomerAccountListResponse>),
@@ -86,7 +86,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Get customer account by ID.</summary>
     [HttpGet("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.view")]
     [ProducesResponseType(typeof(CustomerAccountResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -100,7 +100,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Update customer account.</summary>
     [HttpPut("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -129,7 +129,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Delete customer account (soft delete).</summary>
     [HttpDelete("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -143,7 +143,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Activate or deactivate customer account.</summary>
     [HttpPatch("{id}/active")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -157,7 +157,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Unlock a locked customer account.</summary>
     [HttpPost("{id}/unlock")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.unlock")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -178,12 +178,12 @@ public sealed class CustomerAccountsController : ControllerBase
     }
 
     /// <summary>Optional payload when unlocking a customer account.</summary>
-    /// <param name="Reason">Optional administrative audit reason for unlocking the account.</param>
+    /// <param name="Reason">Optional operational audit reason for unlocking the account.</param>
     public sealed record UnlockCustomerAccountRequest(string? Reason = null);
 
     /// <summary>Activate selected customer accounts.</summary>
     [HttpPost("bulk/activate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
@@ -198,7 +198,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Deactivate selected customer accounts.</summary>
     [HttpPost("bulk/deactivate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
@@ -213,7 +213,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Delete selected customer accounts (soft delete).</summary>
     [HttpPost("bulk/delete")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
@@ -236,7 +236,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Activate all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/activate-all")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkActivateAll(
@@ -255,7 +255,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Deactivate all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/deactivate-all")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.update")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeactivateAll(
@@ -274,7 +274,7 @@ public sealed class CustomerAccountsController : ControllerBase
 
     /// <summary>Delete all matching customer accounts within the tenant scope.</summary>
     [HttpPost("bulk/delete-all")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("customer-accounts.delete")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> BulkDeleteAll(
