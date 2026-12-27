@@ -143,6 +143,7 @@ public sealed partial class AuditLogRepository
             {
                 a.Id,
                 a.UserId,
+                a.IsOperationalUser,
                 a.EventType,
                 a.HttpMethod,
                 a.Endpoint,
@@ -162,6 +163,7 @@ public sealed partial class AuditLogRepository
             {
                 Id = x.Id,
                 UserId = x.UserId,
+                IsOperationalUser = x.IsOperationalUser,
                 EventType = x.EventType,
                 HttpMethod = x.HttpMethod,
                 Endpoint = x.Endpoint,

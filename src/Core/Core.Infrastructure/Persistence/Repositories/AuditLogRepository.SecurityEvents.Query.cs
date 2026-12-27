@@ -21,7 +21,8 @@ public sealed partial class AuditLogRepository
         IQueryable<AuditLog> query = _context
             .AuditLogs.AsNoTracking()
             .Where(a =>
-                a.UserId == userId
+                a.IsOperationalUser
+                && a.UserId == userId
                 && (SecurityEventTypes.Contains(a.EventType) || a.EventType.StartsWith("Account."))
             );
 
