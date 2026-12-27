@@ -14,15 +14,15 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
     private async Task<Result<OidcAuthResult>> IssueCustomerAccountTokensAsync(
-        Guid userId,
+        Guid customerAccountId,
         OidcUserInfo userInfo,
         bool staySignedIn,
         string? ipAddress,
         CancellationToken ct
     )
     {
-        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
-        if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        if (customerAccount is null || customerAccount.IsDeleted || !customerAccount.IsActive || !customerAccount.IsAccountActivated)
         {
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
@@ -30,8 +30,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         }
 
         if (
-            (userInfo.TenantId.HasValue && user.TenantId != userInfo.TenantId.Value)
-            || (userInfo.TargetTenantId.HasValue && user.TenantId != userInfo.TargetTenantId.Value)
+            (userInfo.TenantId.HasValue && customerAccount.TenantId != userInfo.TenantId.Value)
+            || (userInfo.TargetTenantId.HasValue && customerAccount.TenantId != userInfo.TargetTenantId.Value)
         )
         {
             return Result.Failure<OidcAuthResult>(
@@ -39,17 +39,17 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        if (user.Tenant is null || !user.Tenant.IsActive || user.Tenant.IsDeleted)
+        if (customerAccount.Tenant is null || !customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
         {
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"])
             );
         }
 
-        if (user.Tenant.IsSuspended)
+        if (customerAccount.Tenant.IsSuspended)
         {
             var locKey =
-                user.Tenant.SuspensionType == "Canceled"
+                customerAccount.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Result.Failure<OidcAuthResult>(
@@ -60,8 +60,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (
             !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                 userInfo.TenantId,
-                user.TenantId,
-                user.Tenant,
+                customerAccount.TenantId,
+                customerAccount.Tenant,
                 _tenantRepository,
                 ct,
                 userInfo.ProviderName,
@@ -74,13 +74,13 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
-            await TryLogOidcCustomerAccountAttemptAsync(user.Username, false, "User locked out");
+            await TryLogOidcCustomerAccountAttemptAsync(customerAccount.Username, false, "User locked out");
             return Result.Failure<OidcAuthResult>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 )
             );
         }
@@ -89,7 +89,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         {
             var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: user,
+                    CustomerAccount: customerAccount,
                     StaySignedIn: staySignedIn,
                     IpAddress: ipAddress,
                     EnforceMfaChallenge: true,
@@ -117,13 +117,13 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                     Requires2FA: true,
                     TwoFactorPendingToken: tokens.TwoFactorPendingToken,
                     StaySignedIn: staySignedIn,
-                    TargetTenantId: user.TenantId,
-                    TargetTenantCode: user.Tenant?.Code
+                    TargetTenantId: customerAccount.TenantId,
+                    TargetTenantCode: customerAccount.Tenant?.Code
                 );
             }
 
             await TryLogOidcCustomerAccountAttemptAsync(
-                user.Username,
+                customerAccount.Username,
                 true,
                 $"OIDC ({userInfo.ProviderName})"
             );
@@ -139,12 +139,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 StaySignedIn: tokens.StaySignedIn,
                 MustChangePassword: tokens.MustChangePassword,
                 RequireMfaEnrollment: tokens.RequireMfaEnrollment,
-                TargetTenantId: user.TenantId,
-                TargetTenantCode: user.Tenant?.Code
+                TargetTenantId: customerAccount.TenantId,
+                TargetTenantCode: customerAccount.Tenant?.Code
             );
         }
 
-        if (user.IsTwoFactorEnabled && !(userInfo.TrustIdpMfa || userInfo.MfaSatisfied))
+        if (customerAccount.IsTwoFactorEnabled && !(userInfo.TrustIdpMfa || userInfo.MfaSatisfied))
         {
             if (_twoFactorTickets is null)
             {
@@ -154,7 +154,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             }
 
             var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 "oidc",
                 staySignedIn,
                 ct
@@ -167,16 +167,16 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 Requires2FA: true,
                 TwoFactorPendingToken: pendingToken,
                 StaySignedIn: staySignedIn,
-                TargetTenantId: user.TenantId,
-                TargetTenantCode: user.Tenant?.Code
+                TargetTenantId: customerAccount.TenantId,
+                TargetTenantCode: customerAccount.Tenant?.Code
             );
         }
 
         var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var refreshExpiry = now.AddDays(staySignedIn ? 30 : 7);
@@ -184,8 +184,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = user.Id,
-            TenantId = user.TenantId,
+            CustomerAccountId = customerAccount.Id,
+            TenantId = customerAccount.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiry,
@@ -195,10 +195,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        user.LastLoginAt = now;
+        customerAccount.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
         await TryLogOidcCustomerAccountAttemptAsync(
-            user.Username,
+            customerAccount.Username,
             true,
             $"OIDC ({userInfo.ProviderName})"
         );
@@ -212,8 +212,8 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             ProviderName: userInfo.ProviderName,
             Email: userInfo.Email,
             StaySignedIn: staySignedIn,
-            TargetTenantId: user.TenantId,
-            TargetTenantCode: user.Tenant?.Code
+            TargetTenantId: customerAccount.TenantId,
+            TargetTenantCode: customerAccount.Tenant?.Code
         );
     }
 

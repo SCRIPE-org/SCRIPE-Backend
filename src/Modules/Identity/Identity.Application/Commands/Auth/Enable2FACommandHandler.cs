@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class Enable2FACommandHandler
     : IRequestHandler<Enable2FACommand, Result<Enable2FAResult>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -29,7 +29,7 @@ public sealed class Enable2FACommandHandler
     /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
     /// </summary>
     public Enable2FACommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -38,7 +38,7 @@ public sealed class Enable2FACommandHandler
         ICurrentUser? currentUser = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
@@ -66,26 +66,26 @@ public sealed class Enable2FACommandHandler
         if (
             _currentUser?.Id is { } callerId
             && callerId != Guid.Empty
-            && callerId != request.AdminId
+            && callerId != request.UserId
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
-            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null || admin.IsDeleted)
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
+            ?? await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null || user.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        if (!admin.IsActive)
+        if (!user.IsActive)
         {
             return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         if (
-            admin.TenantId is Guid tid
+            user.TenantId is Guid tid
             && tid != Guid.Empty
             && _featureChecker is not null
             && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
@@ -94,7 +94,7 @@ public sealed class Enable2FACommandHandler
             return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
-        if (admin.IsTwoFactorEnabled)
+        if (user.IsTwoFactorEnabled)
         {
             return Error.Conflict(
                 ErrorCodes.TwoFactorAlreadyEnabled,
@@ -103,7 +103,7 @@ public sealed class Enable2FACommandHandler
         }
 
         // Generate 2FA setup info
-        var email = admin.Username; // Use username as identifier
+        var email = user.Username; // Use username as identifier
         var setupInfo = _tfaService.GenerateSetupInfo(email);
 
         // Generate backup codes
@@ -116,9 +116,9 @@ public sealed class Enable2FACommandHandler
             persistedSecret = setupInfo.Secret;
 
         // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
-        admin.EnableTwoFactor(persistedSecret, hashedBackupCodes);
+        user.EnableTwoFactor(persistedSecret, hashedBackupCodes);
 
-        _adminRepository.Update(admin);
+        _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(
@@ -126,8 +126,8 @@ public sealed class Enable2FACommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = admin.Id,
-                    Username = admin.Username,
+                    UserId = user.Id,
+                    Username = user.Username,
                     Stage = "Setup",
                 }
             ),

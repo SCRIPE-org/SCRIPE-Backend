@@ -15,8 +15,8 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ForceChangePasswordCommandHandler
 {
     private async Task<Result<TokenResponse>> RotateSessionAndIssueTokensAsync(
-        Identity.Domain.Entities.User admin,
-        Identity.Domain.Entities.User adminWithRoles,
+        Identity.Domain.Entities.User user,
+        Identity.Domain.Entities.User userWithRoles,
         Guid? policyTenantId,
         ForceChangePasswordCommand request,
         CancellationToken ct
@@ -34,7 +34,7 @@ public sealed partial class ForceChangePasswordCommandHandler
                 );
             }
 
-            if (candidate is null || candidate.UserId != admin.Id || !candidate.IsActive)
+            if (candidate is null || candidate.UserId != user.Id || !candidate.IsActive)
             {
                 return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
             }
@@ -45,8 +45,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         if (_passwordMutationService is not null && _sessionIssuerService is not null)
         {
             return await RotateWithAuthoritativeServicesAsync(
-                admin,
-                adminWithRoles,
+                user,
+                userWithRoles,
                 policyTenantId,
                 existingToken,
                 request,
@@ -55,8 +55,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         }
 
         return await RotateLegacyFallbackAsync(
-            admin,
-            adminWithRoles,
+            user,
+            userWithRoles,
             policyTenantId,
             existingToken,
             request,
@@ -65,8 +65,8 @@ public sealed partial class ForceChangePasswordCommandHandler
     }
 
     private async Task<Result<TokenResponse>> RotateWithAuthoritativeServicesAsync(
-        Identity.Domain.Entities.User admin,
-        Identity.Domain.Entities.User adminWithRoles,
+        Identity.Domain.Entities.User user,
+        Identity.Domain.Entities.User userWithRoles,
         Guid? policyTenantId,
         RefreshToken? existingToken,
         ForceChangePasswordCommand request,
@@ -75,18 +75,18 @@ public sealed partial class ForceChangePasswordCommandHandler
     {
         var validationContext = new PasswordValidationContext(
             TenantId: policyTenantId,
-            Email: admin.Email,
-            Username: admin.Username,
-            FirstName: admin.FirstName,
-            LastName: admin.LastName,
-            TenantName: adminWithRoles.Tenant?.Name,
-            TenantCode: adminWithRoles.Tenant?.Code
+            Email: user.Email,
+            Username: user.Username,
+            FirstName: user.FirstName,
+            LastName: user.LastName,
+            TenantName: userWithRoles.Tenant?.Name,
+            TenantCode: userWithRoles.Tenant?.Code
         );
 
         var candidateCheck = await _passwordMutationService!.ValidatePasswordCandidateAsync(
             PasswordPrincipalType.User,
-            admin.Id,
-            admin.PasswordHash,
+            user.Id,
+            user.PasswordHash,
             request.NewPassword,
             policyTenantId,
             validationContext,
@@ -101,8 +101,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         var txResult = await _unitOfWork.ExecuteInTransactionAsync(
             async txCt =>
             {
-                var mutation = await _passwordMutationService.MutateAdminPasswordAsync(
-                    admin,
+                var mutation = await _passwordMutationService.MutateUserPasswordAsync(
+                    user,
                     request.NewPassword,
                     new PasswordMutationOptions(
                         Kind: PasswordMutationKind.ForceChange,
@@ -135,8 +135,8 @@ public sealed partial class ForceChangePasswordCommandHandler
                     }
                 }
 
-                await _refreshTokenRepository.RevokeAllForAdminAsync(
-                    admin.Id,
+                await _refreshTokenRepository.RevokeAllForUserAsync(
+                    user.Id,
                     "Password changed on forced first login",
                     txCt
                 );
@@ -154,18 +154,18 @@ public sealed partial class ForceChangePasswordCommandHandler
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                AdminId = admin.Id,
-                Username = admin.Username,
+                UserId = user.Id,
+                Username = user.Username,
                 Method = "ForceChangePassword",
             }
         );
-        var displayName = $"{admin.FirstName} {admin.LastName}".Trim();
+        var displayName = $"{user.FirstName} {user.LastName}".Trim();
         var revokedAt = await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.User,
-            admin.Id,
-            admin.Email,
-            string.IsNullOrWhiteSpace(displayName) ? admin.Username : displayName,
-            admin.Username,
+            user.Id,
+            user.Email,
+            string.IsNullOrWhiteSpace(displayName) ? user.Username : displayName,
+            user.Username,
             PasswordMutationKind.ForceChange,
             markRevocationCache: true,
             sendNotificationEmail: true,
@@ -174,13 +174,13 @@ public sealed partial class ForceChangePasswordCommandHandler
         );
 
         var issuedAtOffset = (revokedAt ?? DateTimeOffset.UtcNow).AddMilliseconds(5);
-        adminWithRoles.MustChangePassword = false;
-        adminWithRoles.PasswordLastChanged = admin.PasswordLastChanged;
+        userWithRoles.MustChangePassword = false;
+        userWithRoles.PasswordLastChanged = user.PasswordLastChanged;
 
-        var session = await _sessionIssuerService!.IssueAdminSessionAsync(
+        var session = await _sessionIssuerService!.IssueUserSessionAsync(
             new UserSessionIssueRequest(
-                Admin: admin,
-                PreloadedAdminWithRoles: adminWithRoles,
+                User: user,
+                PreloadedUserWithRoles: userWithRoles,
                 StaySignedIn: existingToken?.StaySignedIn ?? false,
                 DeviceInfo: request.DeviceInfo ?? existingToken?.DeviceInfo,
                 IpAddress: request.IpAddress ?? existingToken?.IpAddress,
@@ -202,8 +202,8 @@ public sealed partial class ForceChangePasswordCommandHandler
         }
 
         _logger.LogInformation(
-            "Admin {AdminId} completed forced first-login password change in active session",
-            admin.Id
+            "User {UserId} completed forced first-login password change in active session",
+            user.Id
         );
 
         return session.Value.Tokens;

@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ExternalLoginCommandHandler
 {
     private async Task<Result<TokenResponse>> IssueExternalSessionAsync(
-        Identity.Domain.Entities.CustomerAccount user,
+        Identity.Domain.Entities.CustomerAccount customerAccount,
         ExternalUserInfo externalUser,
         string providerName,
         bool shouldCreateLink,
@@ -27,7 +27,7 @@ public sealed partial class ExternalLoginCommandHandler
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = user.Id,
+                    CustomerAccountId = customerAccount.Id,
                     ProviderName = providerName,
                     ProviderKey = externalUser.ProviderId,
                     Email = externalUser.Email,
@@ -41,29 +41,29 @@ public sealed partial class ExternalLoginCommandHandler
             hasUserMutations = true;
         }
 
-        var currentProviders = (AuthProvider)user.Providers;
+        var currentProviders = (AuthProvider)customerAccount.Providers;
         if (!currentProviders.HasFlag(externalUser.Provider))
         {
-            user.Providers = (int)(currentProviders | externalUser.Provider);
+            customerAccount.Providers = (int)(currentProviders | externalUser.Provider);
             hasUserMutations = true;
         }
 
-        if (externalUser.EmailVerified && !user.IsEmailVerified)
+        if (externalUser.EmailVerified && !customerAccount.IsEmailVerified)
         {
-            user.IsEmailVerified = true;
+            customerAccount.IsEmailVerified = true;
             hasUserMutations = true;
         }
 
         if (_sessionIssuerService is not null)
         {
-            if (user.IsTwoFactorEnabled && hasUserMutations)
+            if (customerAccount.IsTwoFactorEnabled && hasUserMutations)
             {
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
             var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: user,
+                    CustomerAccount: customerAccount,
                     StaySignedIn: false,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -82,13 +82,13 @@ public sealed partial class ExternalLoginCommandHandler
 
             if (!issued.Value.Tokens.Requires2FA)
             {
-                await TryLogExternalAttemptAsync(user.Username, true, $"External ({providerName})");
+                await TryLogExternalAttemptAsync(customerAccount.Username, true, $"External ({providerName})");
             }
 
             return issued.Value.Tokens;
         }
 
-        if (user.IsTwoFactorEnabled)
+        if (customerAccount.IsTwoFactorEnabled)
         {
             if (hasUserMutations)
             {
@@ -96,7 +96,7 @@ public sealed partial class ExternalLoginCommandHandler
             }
 
             var pendingToken = await _pendingTickets.IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 $"user:external:{providerName}",
                 staySignedIn: false,
                 ct
@@ -104,11 +104,11 @@ public sealed partial class ExternalLoginCommandHandler
             return TokenResponse.TwoFactorChallenge(pendingToken);
         }
 
-        user.LastLoginAt = now;
+        customerAccount.LastLoginAt = now;
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -117,8 +117,8 @@ public sealed partial class ExternalLoginCommandHandler
             {
                 Id = Guid.NewGuid(),
                 Token = refreshTokenValue,
-                CustomerAccountId = user.Id,
-                TenantId = user.TenantId,
+                CustomerAccountId = customerAccount.Id,
+                TenantId = customerAccount.TenantId,
                 ExpiresAt = now.AddDays(7),
                 AbsoluteExpiresAt = now.AddDays(7),
                 DeviceInfo = request.DeviceInfo,
@@ -128,7 +128,7 @@ public sealed partial class ExternalLoginCommandHandler
             ct
         );
         await _unitOfWork.SaveChangesAsync(ct);
-        await TryLogExternalAttemptAsync(user.Username, true, $"External ({providerName})");
+        await TryLogExternalAttemptAsync(customerAccount.Username, true, $"External ({providerName})");
 
         return new TokenResponse(
             AccessToken: accessToken,
@@ -137,28 +137,28 @@ public sealed partial class ExternalLoginCommandHandler
         );
     }
 
-    private Error? ValidateAccountEligibility(Identity.Domain.Entities.CustomerAccount user)
+    private Error? ValidateAccountEligibility(Identity.Domain.Entities.CustomerAccount customerAccount)
     {
-        if (user.Tenant is not null && user.Tenant.IsSuspended)
+        if (customerAccount.Tenant is not null && customerAccount.Tenant.IsSuspended)
         {
             var locKey =
-                user.Tenant.SuspensionType == "Canceled"
+                customerAccount.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        if (user.Tenant is not null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
+        if (customerAccount.Tenant is not null && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted))
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
 
-        if (user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+        if (customerAccount.IsDeleted || !customerAccount.IsActive || !customerAccount.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
             );
         }
 

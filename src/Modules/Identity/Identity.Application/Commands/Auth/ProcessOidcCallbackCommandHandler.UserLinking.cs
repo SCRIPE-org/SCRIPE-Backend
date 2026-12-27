@@ -6,28 +6,28 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Admin and end-user external login auto-linking helpers for <see cref="ProcessOidcCallbackCommandHandler"/>.
+/// User and end-user external login auto-linking helpers for <see cref="ProcessOidcCallbackCommandHandler"/>.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
-    private async Task<Error?> EnsureAdminExternalLoginsAsync(
-        List<Identity.Domain.Entities.User> admins,
+    private async Task<Error?> EnsureUserExternalLoginsAsync(
+        List<Identity.Domain.Entities.User> users,
         OidcUserInfo userInfo,
         CancellationToken ct
     )
     {
         var pending = new List<Identity.Domain.Entities.User>();
-        foreach (var admin in admins)
+        foreach (var user in users)
         {
-            var existing = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-                admin.Id,
+            var existing = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+                user.Id,
                 userInfo.IdentityProviderId,
                 userInfo.ProviderName,
                 ct
             );
             if (existing is null)
             {
-                pending.Add(admin);
+                pending.Add(user);
                 continue;
             }
 
@@ -39,12 +39,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             return null;
 
         var now = DateTime.UtcNow;
-        foreach (var admin in pending)
+        foreach (var user in pending)
         {
             await _externalLoginRepository.AddAsync(
                 new ExternalLogin
                 {
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     ProviderName = userInfo.ProviderName,
                     IdentityProviderId = userInfo.IdentityProviderId,
                     ProviderKey = userInfo.Subject,

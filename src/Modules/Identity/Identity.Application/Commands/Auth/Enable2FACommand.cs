@@ -7,9 +7,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to enable two-factor authentication for an administrator.
+/// Command payload record used to enable two-factor authentication for an operator.
 /// </summary>
-public sealed record Enable2FACommand(Guid AdminId)
+public sealed record Enable2FACommand(Guid UserId)
     : ICommand<Enable2FAResult>,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -18,6 +18,6 @@ public sealed record Enable2FACommand(Guid AdminId)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when admin 2FA setup is initiated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when user 2FA setup is initiated.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

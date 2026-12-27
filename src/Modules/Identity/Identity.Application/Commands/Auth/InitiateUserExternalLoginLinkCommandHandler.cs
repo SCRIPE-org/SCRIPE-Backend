@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for <see cref="InitiateAdminExternalLoginLinkCommand"/>. Sudo elevation is enforced by
+/// Handler for <see cref="InitiateUserExternalLoginLinkCommand"/>. Sudo elevation is enforced by
 /// <c>SovereignAccountSecurityBehavior</c> before this handler runs.
 /// </summary>
 public sealed class InitiateUserExternalLoginLinkCommandHandler
@@ -26,7 +26,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
     private readonly ILocalizer _l;
     private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
-    /// <summary>Initializes a new instance of <see cref="InitiateAdminExternalLoginLinkCommandHandler"/>.</summary>
+    /// <summary>Initializes a new instance of <see cref="InitiateUserExternalLoginLinkCommandHandler"/>.</summary>
     public InitiateUserExternalLoginLinkCommandHandler(
         ICurrentUser currentUser,
         IIdentityProviderRepository idpRepository,
@@ -54,7 +54,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId || !_currentUser.IsAdmin)
+        if (_currentUser.Id is not Guid userId || !_currentUser.IsOperationalUser)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         var providerId = _idEncryption.TryDecrypt(request.IdentityProviderId);
@@ -74,8 +74,8 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
         }
 
         // Same visibility engine as /login and the Account Console list: the provider must be
-        // active, admin-enabled and in scope (inherit/custom, tenant shadowing).
-        var allowed = await _idpRepository.GetEnabledForAdminsAsync(homeTenantId, mode, ct);
+        // active, user-enabled and in scope (inherit/custom, tenant shadowing).
+        var allowed = await _idpRepository.GetEnabledForOperationalUsersAsync(homeTenantId, mode, ct);
         var provider = allowed.FirstOrDefault(p => p.Id == providerId.Value);
         if (provider is null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("identityProvider"));
@@ -90,7 +90,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
             var samlUrl = hasContext
                 ? await _samlClientService.CreateLinkRequestUrlWithContextAsync(
                     provider.Id,
-                    adminId,
+                    userId,
                     homeTenantId,
                     request.RedirectUri,
                     new ExternalLoginInitiationContext(
@@ -101,7 +101,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
                 )
                 : await _samlClientService.CreateLinkRequestUrlAsync(
                     provider.Id,
-                    adminId,
+                    userId,
                     homeTenantId,
                     request.RedirectUri,
                     ct
@@ -144,7 +144,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
                             ReturnPath: request.ReturnPath ?? "/account/security"
                         ),
                         ExternalAuthPurposes.Link,
-                        adminId,
+                        userId,
                         homeTenantId,
                         ct
                     )
@@ -152,7 +152,7 @@ public sealed class InitiateUserExternalLoginLinkCommandHandler
                         provider.Id,
                         callbackUrl,
                         ExternalAuthPurposes.Link,
-                        adminId,
+                        userId,
                         homeTenantId,
                         ct
                     );

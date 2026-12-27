@@ -10,19 +10,19 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handles linking an external identity provider account to an Admin account.
+/// Handles linking an external identity provider account to an User account.
 /// </summary>
 public sealed class LinkUserExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityProviderRepository idpRepo,
     IIdentityUnitOfWork unitOfWork,
-    IUserRepository? adminRepo = null,
+    IUserRepository? userRepo = null,
     ITenantRepository? tenantRepository = null,
     IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<LinkUserExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     /// <summary>
-    /// Handles linking an external login provider to the current admin account.
+    /// Handles linking an external login provider to the current user account.
     /// </summary>
     public async Task<Result<LinkedExternalLoginDto>> Handle(
         LinkUserExternalAccountCommand request,
@@ -30,13 +30,13 @@ public sealed class LinkUserExternalAccountCommandHandler(
     )
     {
         // IdentityProvider is HybridStrict; elevate only the read-only provider lookup so
-        // tenant admins can link inherited platform-global providers (TenantId == null).
+        // tenant users can link inherited platform-global providers (TenantId == null).
         // Tenant ownership and ExternalProviderTenantPolicy checks immediately follow.
         Identity.Domain.Entities.IdentityProvider? idp;
         using (
             rlsElevation?.Begin(
                 RlsElevationReason.IdentityResolution,
-                "LinkAdminExternalAccount.LookupProvider"
+                "LinkUserExternalAccount.LookupProvider"
             )
         )
         {
@@ -45,29 +45,29 @@ public sealed class LinkUserExternalAccountCommandHandler(
         if (idp is null)
             return Error.Validation("Identity provider not found");
 
-        if (!idp.EnabledForAdmins)
-            return Error.Validation("This identity provider is not enabled for admin accounts");
+        if (!idp.EnabledForOperationalUsers)
+            return Error.Validation("This identity provider is not enabled for user accounts");
 
-        if (adminRepo is not null)
+        if (userRepo is not null)
         {
-            var admin = await adminRepo.GetByIdAsync(request.AdminId, ct)
-                ?? await adminRepo.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
+            var user = await userRepo.GetByIdAsync(request.UserId, ct)
+                ?? await userRepo.GetByIdIgnoreFiltersAsync(request.UserId, ct);
             if (idp.TenantId.HasValue)
             {
-                if (admin is null)
-                    return Error.NotFound("Admin not found");
+                if (user is null)
+                    return Error.NotFound("User not found");
 
-                if (admin.TenantId != idp.TenantId.Value)
+                if (user.TenantId != idp.TenantId.Value)
                     return Error.Forbidden(
                         "Cannot link an identity provider belonging to another tenant"
                     );
             }
             else if (
-                admin is not null
+                user is not null
                 && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                     providerTenantId: null,
-                    admin.TenantId,
-                    admin.Tenant,
+                    user.TenantId,
+                    user.Tenant,
                     tenantRepository,
                     ct,
                     idp.Slug,
@@ -107,7 +107,7 @@ public sealed class LinkUserExternalAccountCommandHandler(
         }
         if (existing is not null)
         {
-            if (existing.UserId == request.AdminId)
+            if (existing.UserId == request.UserId)
             {
                 if (
                     !string.IsNullOrWhiteSpace(request.IdempotencyKey)
@@ -135,7 +135,7 @@ public sealed class LinkUserExternalAccountCommandHandler(
             ProviderKey = request.ProviderKey,
             Email = request.Email,
             DisplayName = request.DisplayName,
-            UserId = request.AdminId,
+            UserId = request.UserId,
             IdentityProviderId = request.IdentityProviderId,
             LinkedAt = DateTime.UtcNow,
         };
