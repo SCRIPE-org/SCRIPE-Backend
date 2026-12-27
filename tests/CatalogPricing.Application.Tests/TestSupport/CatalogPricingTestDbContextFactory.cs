@@ -28,7 +28,7 @@ public static class CatalogPricingTestDbContextFactory
 {
     /// <summary>
     /// Creates a fresh, isolated in-memory-backed context whose ambient tenant filter is scoped to
-    /// <paramref name="tenantId"/> (or unscoped/global when null, matching a system admin with no
+    /// <paramref name="tenantId"/> (or unscoped/global when null, matching a system user with no
     /// tenant drill-down per <c>BaseDbContext.CurrentTenantId</c>'s own doc comment).
     /// </summary>
     public static CatalogPricingDbContext Create(Guid? tenantId, string? databaseName = null)

@@ -30,15 +30,15 @@ internal static class PricingEngineTestFixtures
 
     public static PricingRequest Request(
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         int quantity = 1,
         string currency = "USD",
         DateTime? asOfUtc = null
-    ) => new(offeringId, partyId, quantity, OneHour, currency, asOfUtc ?? AsOf);
+    ) => new(offeringId, contactId, quantity, OneHour, currency, asOfUtc ?? AsOf);
 
     public static CandidateAgreementRate AgreementRate(
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         decimal unitPrice,
         string currency = "USD",
         DateTime? effectiveFromUtc = null,
@@ -48,7 +48,7 @@ internal static class PricingEngineTestFixtures
         new(
             id ?? Guid.NewGuid(),
             offeringId,
-            partyId,
+            contactId,
             unitPrice,
             currency,
             effectiveFromUtc ?? FarPast,

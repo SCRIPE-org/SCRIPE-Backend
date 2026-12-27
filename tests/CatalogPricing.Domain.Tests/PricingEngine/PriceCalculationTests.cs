@@ -10,14 +10,14 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PriceCalculationTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Priced_HasIsPricedTrue_AndNoRejectionReason()
     {
         var result = PriceCalculation.Priced(
             _offeringId,
-            _partyId,
+            _contactId,
             "USD",
             subtotal: 100m,
             discountTotal: 10m,
@@ -38,7 +38,7 @@ public sealed class PriceCalculationTests
     {
         var result = PriceCalculation.Unpriceable(
             _offeringId,
-            _partyId,
+            _contactId,
             PricingRejectionReason.NoApplicablePriceSource,
             "unpriceable",
             Array.Empty<PricingTraceEntry>()
@@ -59,7 +59,7 @@ public sealed class PriceCalculationTests
     {
         var result = PriceCalculation.Priced(
             _offeringId,
-            _partyId,
+            _contactId,
             "USD",
             subtotal: 10.005m,
             discountTotal: 0m,
@@ -74,11 +74,11 @@ public sealed class PriceCalculationTests
     }
 
     [Fact]
-    public void Priced_And_Unpriceable_CarryTheOfferingAndPartyIds()
+    public void Priced_And_Unpriceable_CarryTheOfferingAndContactIds()
     {
         var priced = PriceCalculation.Priced(
             _offeringId,
-            _partyId,
+            _contactId,
             "USD",
             100m,
             0m,
@@ -90,16 +90,16 @@ public sealed class PriceCalculationTests
         );
         var unpriceable = PriceCalculation.Unpriceable(
             _offeringId,
-            _partyId,
+            _contactId,
             PricingRejectionReason.NoApplicablePriceSource,
             "x",
             Array.Empty<PricingTraceEntry>()
         );
 
         priced.OfferingId.Should().Be(_offeringId);
-        priced.PartyId.Should().Be(_partyId);
+        priced.ContactId.Should().Be(_contactId);
         unpriceable.OfferingId.Should().Be(_offeringId);
-        unpriceable.PartyId.Should().Be(_partyId);
+        unpriceable.ContactId.Should().Be(_contactId);
     }
 
     [Fact]

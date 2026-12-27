@@ -16,12 +16,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEngineRoundingTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_TwoDecimalCurrency_ExactMidpoint_RoundsAwayFromZero()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 10.005m, currency: "USD") };
 
         var result = PricingEvaluator.Evaluate(
@@ -38,7 +38,7 @@ public sealed class PricingEngineRoundingTests
     [Fact]
     public void Evaluate_ZeroDecimalCurrency_RoundsToWholeUnits_AwayFromZero()
     {
-        var request = Request(_offeringId, _partyId, currency: "JPY");
+        var request = Request(_offeringId, _contactId, currency: "JPY");
         var books = new[] { PriceBook(_offeringId, 1500.5m, currency: "JPY") };
 
         var result = PricingEvaluator.Evaluate(
@@ -55,7 +55,7 @@ public sealed class PricingEngineRoundingTests
     [Fact]
     public void Evaluate_ThreeDecimalCurrency_RoundsToThreeDecimals_AwayFromZero()
     {
-        var request = Request(_offeringId, _partyId, currency: "KWD");
+        var request = Request(_offeringId, _contactId, currency: "KWD");
         var books = new[] { PriceBook(_offeringId, 10.1235m, currency: "KWD") };
 
         var result = PricingEvaluator.Evaluate(
@@ -72,7 +72,7 @@ public sealed class PricingEngineRoundingTests
     [Fact]
     public void Evaluate_RoundingAdjustment_ReflectsTheExactDeltaRoundingIntroduced()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 10.005m, currency: "USD") };
 
         var result = PricingEvaluator.Evaluate(
@@ -89,7 +89,7 @@ public sealed class PricingEngineRoundingTests
     [Fact]
     public void Evaluate_SameBoundaryInput_AlwaysProducesTheSameRoundedAmount()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 33.335m, currency: "USD") };
 
         var first = PricingEvaluator.Evaluate(
@@ -118,7 +118,7 @@ public sealed class PricingEngineRoundingTests
         // round to 66.67 (an exact midpoint, away-from-zero) before the second discount ever saw
         // it, and the final result would be 66.67. Because this engine rounds only the final
         // amount, the second discount operates on the exact unrounded 66.665, giving 66.66.
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 100m, currency: "USD") };
         var discounts = new[]
         {

@@ -13,12 +13,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEngineDeterminismTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_CalledTwiceWithIdenticalInputs_ProducesIdenticalResults()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 60m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
@@ -48,7 +48,7 @@ public sealed class PricingEngineDeterminismTests
     [Fact]
     public void Evaluate_CandidateListOrder_DoesNotAffectTheWinner()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var lowId = Guid.NewGuid();
         var highId = Guid.NewGuid();
         var rules = new[]
@@ -81,7 +81,7 @@ public sealed class PricingEngineDeterminismTests
     [Fact]
     public void Evaluate_CandidateListOrder_ProducesIdenticalTraceOrdering()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[]
         {
             PriceBook(_offeringId, 40m, priority: 1),
@@ -114,7 +114,7 @@ public sealed class PricingEngineDeterminismTests
     [Fact]
     public void Evaluate_DiscountStackOrder_IsOrderIndependent_PriorityAloneDecides()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[]
         {
@@ -150,7 +150,7 @@ public sealed class PricingEngineDeterminismTests
     [Fact]
     public void Evaluate_DoesNotMutateItsInputCandidateLists()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new List<CandidatePriceBook> { PriceBook(_offeringId, 60m) };
         var originalCount = books.Count;
         var originalFirst = books[0];
