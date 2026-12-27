@@ -22,7 +22,7 @@ namespace Entitlements.Application.Commands.Onboarding.Questions.UpdateOnboardin
 /// <c>UpdateOnboardingQuestionCommandHandler</c> assigns them unconditionally with no
 /// <c>!= null</c> guard, so a caller restricted from writing either can still send <c>null</c> to
 /// silently clear it -- indistinguishable from ordinary omission. Same trade-off
-/// <c>UpdateAdminCommand</c> documents for its own patch-safe fields.
+/// <c>UpdateUserCommand</c> documents for its own patch-safe fields.
 ///
 /// Accepted limitation (2): <c>Options</c> is a nested child collection the handler rewrites by
 /// value-matching (each option's own <c>LabelEn</c>/<c>LabelAr</c>/<c>SublabelEn</c>/
@@ -50,7 +50,7 @@ public sealed record UpdateOnboardingQuestionCommand(
     string? HintEn,
     string? HintAr,
     string? IconKey,
-    IReadOnlyList<AdminAnswerOptionRequest> Options
+    IReadOnlyList<UserAnswerOptionRequest> Options
 ) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
