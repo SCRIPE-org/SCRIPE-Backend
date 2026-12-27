@@ -84,7 +84,7 @@ public sealed class SubscriptionExportSanitizationTests
                 )
             );
 
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
         var exchangeService = Substitute.For<ICurrencyExchangeService>();
         var handler = new ExportSubscriptionsQueryHandler(
             repo,
@@ -128,7 +128,7 @@ public sealed class SubscriptionExportSanitizationTests
         var data = new SubscriptionExportData
         {
             GeneratedAt = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc),
-            GeneratedBy = "admin\r\n=CMD|'/C calc'!A0",
+            GeneratedBy = "user\r\n=CMD|'/C calc'!A0",
             DisplayCurrency = "USD",
             FilterStatus = "Active\r\n+CMD|'/C calc'!A0",
             FilterType = "Monthly\r@SUM(1,1)",

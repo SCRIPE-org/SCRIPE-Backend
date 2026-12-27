@@ -337,7 +337,7 @@ public sealed class EntitlementsQueryRepositoryTests
     }
 
     [Fact]
-    public async Task RecommendationRuleRepository_GetAdminPagedAsync_IncludesInactiveAndFilters()
+    public async Task RecommendationRuleRepository_GetUserPagedAsync_IncludesInactiveAndFilters()
     {
         var (connection, context) = CreateDb();
         await using (connection)
@@ -392,7 +392,7 @@ public sealed class EntitlementsQueryRepositoryTests
             await context.SaveChangesAsync();
 
             var repo = new RecommendationRuleRepository(context);
-            var (allActiveAndInactive, totalCount) = await repo.GetAdminPagedAsync(
+            var (allActiveAndInactive, totalCount) = await repo.GetUserPagedAsync(
                 page: 1,
                 pageSize: 10,
                 search: "Alpha",
@@ -403,7 +403,7 @@ public sealed class EntitlementsQueryRepositoryTests
             totalCount.Should().Be(2);
             allActiveAndInactive.Select(r => r.Name).Should().ContainInOrder("rule-a", "rule-b");
 
-            var (nonSystemOnly, nonSystemCount) = await repo.GetAdminPagedAsync(
+            var (nonSystemOnly, nonSystemCount) = await repo.GetUserPagedAsync(
                 page: 1,
                 pageSize: 10,
                 search: null,

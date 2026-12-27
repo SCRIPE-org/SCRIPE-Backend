@@ -116,7 +116,7 @@ public sealed class TransactionalDocumentBillingTests
         services.AddScoped(_ => Substitute.For<IRestrictedFieldsResolver>());
         services.AddScoped(_ => Substitute.For<ITenantInfoResolver>());
         services.AddScoped(_ => Substitute.For<ICustomerAccountInfoResolver>());
-        services.AddScoped(_ => Substitute.For<ITenantAdminEmailResolver>());
+        services.AddScoped(_ => Substitute.For<ITenantUserEmailResolver>());
         services.AddScoped(_ => Substitute.For<ITenantUrlResolver>());
         services.AddScoped(_ => Substitute.For<ITenantProvisioner>());
         services.AddScoped(_ => Substitute.For<ITenantResourceCountProvider>());
@@ -140,7 +140,7 @@ public sealed class TransactionalDocumentBillingTests
         // Register Entitlements Application handlers and a bidirectional report provider stub
         // that depends on IDocumentGenerationService while simultaneously implementing IReportDatasetProvider.
         services.AddScoped<GetInvoicePdfQueryHandler>();
-        services.AddScoped<UserSubscriptionPaymentEmailHandler>();
+        services.AddScoped<CustomerAccountSubscriptionPaymentEmailHandler>();
         services.AddScoped<IReportDatasetProvider, BidirectionalPilotReportDatasetProvider>();
 
         using var provider = services.BuildServiceProvider(
@@ -152,7 +152,7 @@ public sealed class TransactionalDocumentBillingTests
         var reportOrchestrator = scope.ServiceProvider.GetRequiredService<IReportOrchestrator>();
         var invoiceHandler = scope.ServiceProvider.GetRequiredService<GetInvoicePdfQueryHandler>();
         var receiptHandler =
-            scope.ServiceProvider.GetRequiredService<UserSubscriptionPaymentEmailHandler>();
+            scope.ServiceProvider.GetRequiredService<CustomerAccountSubscriptionPaymentEmailHandler>();
         var reportProviders = scope.ServiceProvider.GetServices<IReportDatasetProvider>().ToList();
 
         docService.Should().BeOfType<TransactionalDocumentOrchestrator>();
@@ -354,7 +354,7 @@ public sealed class TransactionalDocumentBillingTests
         var invoicePdf = invoiceResult.Value;
         AssertValidPdf(invoicePdf);
 
-        // ── 2. Tenant Payment Receipt PDF via UserSubscriptionPaymentEmailHandler ──
+        // ── 2. Tenant Payment Receipt PDF via CustomerAccountSubscriptionPaymentEmailHandler ──
         var userInfoResolver = Substitute.For<ICustomerAccountInfoResolver>();
         userInfoResolver
             .GetByIdAsync(userId, Arg.Any<CancellationToken>())
@@ -399,7 +399,7 @@ public sealed class TransactionalDocumentBillingTests
             )
             .Returns(Task.CompletedTask);
 
-        var receiptHandler = new UserSubscriptionPaymentEmailHandler(
+        var receiptHandler = new CustomerAccountSubscriptionPaymentEmailHandler(
             userInfoResolver,
             tenantResolver,
             planRepo,
@@ -407,12 +407,12 @@ public sealed class TransactionalDocumentBillingTests
             urlResolver,
             currentUser,
             docService,
-            NullLogger<UserSubscriptionPaymentEmailHandler>.Instance
+            NullLogger<CustomerAccountSubscriptionPaymentEmailHandler>.Instance
         );
 
-        var paymentEvent = new UserSubscriptionActivatedByPaymentEvent(
-            UserSubscriptionId: subscriptionId,
-            UserId: userId,
+        var paymentEvent = new CustomerAccountSubscriptionActivatedByPaymentEvent(
+            CustomerAccountSubscriptionId: subscriptionId,
+            CustomerAccountId: userId,
             TenantId: tenantId,
             TenantPlanId: planId,
             PaymentIntentId: "pi_connect_99887766",
@@ -422,7 +422,7 @@ public sealed class TransactionalDocumentBillingTests
         );
 
         await receiptHandler.Handle(
-            new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(paymentEvent),
+            new DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>(paymentEvent),
             CancellationToken.None
         );
 
@@ -481,7 +481,7 @@ public sealed class TransactionalDocumentBillingTests
     }
 
     [Fact]
-    public async Task UserSubscriptionPaymentEmailHandler_WhenDocumentGenerationFails_StillSendsEmailGracefully()
+    public async Task CustomerAccountSubscriptionPaymentEmailHandler_WhenDocumentGenerationFails_StillSendsEmailGracefully()
     {
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
@@ -532,7 +532,7 @@ public sealed class TransactionalDocumentBillingTests
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
 
-        var handler = new UserSubscriptionPaymentEmailHandler(
+        var handler = new CustomerAccountSubscriptionPaymentEmailHandler(
             userInfoResolver,
             tenantResolver,
             planRepo,
@@ -540,12 +540,12 @@ public sealed class TransactionalDocumentBillingTests
             urlResolver,
             currentUser,
             failingDocService,
-            NullLogger<UserSubscriptionPaymentEmailHandler>.Instance
+            NullLogger<CustomerAccountSubscriptionPaymentEmailHandler>.Instance
         );
 
         await handler.Handle(
-            new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
-                new UserSubscriptionActivatedByPaymentEvent(
+            new DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>(
+                new CustomerAccountSubscriptionActivatedByPaymentEvent(
                     Guid.NewGuid(),
                     userId,
                     tenantId,

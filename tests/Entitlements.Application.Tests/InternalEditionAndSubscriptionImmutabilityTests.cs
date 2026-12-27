@@ -344,7 +344,7 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
             {
                 Id = Guid.NewGuid(),
                 TenantId = TestScripeTenantId,
-                ResourceType = "admin",
+                ResourceType = "user",
                 Max = -1,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
@@ -353,7 +353,7 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
             {
                 Id = Guid.NewGuid(),
                 TenantId = customerTenantId,
-                ResourceType = "admin",
+                ResourceType = "user",
                 Max = 5,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
@@ -657,7 +657,7 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
             Substitute.For<IEditionPromotionRepository>(),
             Substitute.For<ICurrencyExchangeService>(),
             Substitute.For<IEmailQueue>(),
-            Substitute.For<ITenantAdminEmailResolver>(),
+            Substitute.For<ITenantUserEmailResolver>(),
             Substitute.For<ITenantUrlResolver>(),
             NullLogger<AssignEditionCommandHandler>.Instance,
             tenantInfoResolver: InternalResolver()
@@ -1499,7 +1499,7 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
         await db.SaveChangesAsync();
 
         var rootUser = Substitute.For<ICurrentUser>();
-        rootUser.IsSystemProtectedAdmin.Returns(true);
+        rootUser.IsSystemProtectedUser.Returns(true);
         rootUser.ContextTenantId.Returns((Guid?)null);
 
         var rootHandler = new GetEditionsQueryHandler(
@@ -1522,10 +1522,10 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
         internalItem.IsFree.Should().BeFalse();
         commercialItem.Scope.Should().Be("Commercial");
 
-        // Customer / tenant admin context MUST NOT see internal editions even if passed VisibleToTenantId
+        // Customer / tenant user context MUST NOT see internal editions even if passed VisibleToTenantId
         var customerTenantId = Guid.NewGuid();
         var tenantUser = Substitute.For<ICurrentUser>();
-        tenantUser.IsSystemProtectedAdmin.Returns(false);
+        tenantUser.IsSystemProtectedUser.Returns(false);
         tenantUser.EffectiveTenantId.Returns(customerTenantId);
 
         var tenantCatalog = await new GetEditionsQueryHandler(
@@ -1645,7 +1645,7 @@ VALUES ({scripeInvoiceId}, {TestScripeTenantId}, {internalSubId}, 'INV-INT-1', 1
             Substitute.For<IEditionPromotionRepository>(),
             Substitute.For<ICurrencyExchangeService>(),
             Substitute.For<IEmailQueue>(),
-            Substitute.For<ITenantAdminEmailResolver>(),
+            Substitute.For<ITenantUserEmailResolver>(),
             Substitute.For<ITenantUrlResolver>(),
             NullLogger<AssignEditionCommandHandler>.Instance,
             tenantInfoResolver: InternalResolver()
