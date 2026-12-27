@@ -36,10 +36,10 @@ public interface ISportsCoreContract
         CancellationToken ct = default
     );
 
-    /// <summary>Resolves or creates a tenant-scoped athlete sporting profile for a canonical party.</summary>
+    /// <summary>Resolves or creates a tenant-scoped athlete sporting profile for a canonical contact.</summary>
     Task<Result<AthleteProfileDto>> GetOrCreateAthleteProfileAsync(
         Guid tenantId,
-        Guid partyId,
+        Guid contactId,
         CancellationToken ct = default
     );
 

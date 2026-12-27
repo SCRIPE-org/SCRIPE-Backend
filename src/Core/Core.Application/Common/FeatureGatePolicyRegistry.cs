@@ -5,7 +5,7 @@ namespace Core.Application.Common;
 
 /// <summary>
 /// Defines the feature gate policy registry that classifies commands into packaged features,
-/// numeric limits, public/auth exclusions, internal webhooks, or platform administration.
+/// numeric limits, public/auth exclusions, internal webhooks, or platform management.
 /// </summary>
 public static class FeatureGatePolicyRegistry
 {
@@ -111,8 +111,8 @@ public static class FeatureGatePolicyRegistry
         "ExportAccountPortabilityArchiveCommand",
         "UpdateAccountPreferencesCommand",
         "PatchAccountRecordDisplayPreferencesCommand",
-        "SetAdminWorkspaceEntryCommand",
-        "ResetAdminWorkspaceEntryCommand",
+        "SetUserWorkspaceEntryCommand",
+        "ResetUserWorkspaceEntryCommand",
         "UpdateAccountAccessibilityCommand",
         "UpdateAccountAiCopilotCommand",
         "UpdateAccountNotificationsCommand",
@@ -155,8 +155,8 @@ public static class FeatureGatePolicyRegistry
         "ProcessTrialWillEndCommand",
     };
 
-    // Category E: Platform-Only Administration (System tenant lifecycle, edition, and extension registry commands)
-    public static readonly HashSet<string> PlatformAdministrationCommands = new()
+    // Category E: Platform-Only Management (System tenant lifecycle, edition, and extension registry commands)
+    public static readonly HashSet<string> PlatformManagementCommands = new()
     {
         // Tenant Lifecycle
         "CreateTenantCommand",
@@ -166,7 +166,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateTenantSettingsCommand",
         "UpdateTenantSecurityPolicyCommand",
         "UpdateCurrentTenantSettingsCommand",
-        "UpdateCurrentAdminSettingsCommand",
+        "UpdateCurrentUserSettingsCommand",
         "UpdateSystemSettingsCommand",
         "PublishTenantBrandingCommand",
         "DiscardDraftBrandingCommand",
@@ -206,7 +206,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateEditionCommand",
         "DeleteEditionCommand",
         "ChangeEditionCommand",
-        "ChangeUserPlanCommand",
+        "ChangeCustomerAccountPlanCommand",
         "ChangeCurrencyCommand",
         "SetEditionPricesCommand",
         "DirectApplyEditionFeaturesCommand",
@@ -263,7 +263,7 @@ public static class FeatureGatePolicyRegistry
         "EnablePluginCommand",
         "DisablePluginCommand",
         "UpdatePluginSettingsCommand",
-        // Global Systems & Payouts (Platform Admin Only)
+        // Global Systems & Payouts (Platform User Only)
         "ExecutePayoutCommand",
         "RefreshExchangeRatesCommand",
         "UpdateGlobalCommissionRateCommand",
@@ -271,7 +271,7 @@ public static class FeatureGatePolicyRegistry
         "TestPaymentGatewayConnectionCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
-        // Identity / Role / Group administrative boundaries
+        // Identity / Role / Group operational boundaries
         "AssignRoleToUserCommand",
         "RemoveRoleFromUserCommand",
         "SyncUserRolesCommand",
@@ -319,7 +319,7 @@ public static class FeatureGatePolicyRegistry
         "RemoveTenantDomainCommand",
         "SetPrimaryDomainCommand",
         "VerifyTenantDomainCommand",
-        // User & Workspace Management (Tenant Level Admin)
+        // User & Workspace Management (Tenant Level User)
         "UpdateCustomerAccountCommand",
         "DeleteCustomerAccountCommand",
         "SetCustomerAccountActiveCommand",
@@ -328,16 +328,16 @@ public static class FeatureGatePolicyRegistry
         "SetUserActiveCommand",
         // Maintenance & Search Index Backfills
         "BackfillBranchSearchNamesCommand",
-        "BackfillPartyLookupSearchTermsCommand",
+        "BackfillContactLookupSearchTermsCommand",
         // Subscription Billing lifecycle
         "SelfServiceSubscribeCommand",
         "RenewSubscriptionCommand",
-        "RenewUserSubscriptionCommand",
+        "RenewCustomerAccountSubscriptionCommand",
         "ResumeSubscriptionCommand",
         "SuspendSubscriptionCommand",
         "CancelSubscriptionCommand",
         "CancelStripeSubscriptionCommand",
-        "CancelUserSubscriptionCommand",
+        "CancelCustomerAccountSubscriptionCommand",
         "RevokeSubscriptionCommand",
         "RemoveOverrideCostCommand",
         "SetOverrideCostCommand",
@@ -359,7 +359,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateRecommendationRuleCommand",
         "DeleteRecommendationRuleCommand",
         "BulkUpdateLeadStatusCommand",
-        // Platform Key Management & Cryptography Administration
+        // Platform Key Management & Cryptography Management
         "InitializeTenantEncryptionKeyCommand",
         "RotateTenantEncryptionKeyCommand",
         "RevokeTenantEncryptionKeyCommand",
@@ -425,7 +425,7 @@ public static class FeatureGatePolicyRegistry
     {
         ExcludedCommandNames.UnionWith(PublicAuthBootstrapCommands);
         ExcludedCommandNames.UnionWith(ProviderWebhookInternalCommands);
-        ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
+        ExcludedCommandNames.UnionWith(PlatformManagementCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
         ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
         ExcludedCommandNames.UnionWith(IdentityAccountPolicyCommands);

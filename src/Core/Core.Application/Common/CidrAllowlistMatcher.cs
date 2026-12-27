@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Core.Application.Common;
 
 /// <summary>
-/// Shared CIDR allowlist parser and IP matcher used across admin security profiles,
+/// Shared CIDR allowlist parser and IP matcher used across user security profiles,
 /// personal access tokens, and global CIDR enforcement middleware.
 /// Supports IPv4, IPv6, bare host IPs, optional <c>#label</c> comments, and IPv4-mapped IPv6 addresses.
 /// </summary>

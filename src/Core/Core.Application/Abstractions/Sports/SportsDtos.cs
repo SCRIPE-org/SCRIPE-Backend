@@ -34,7 +34,7 @@ public sealed record DisciplineDto(
 /// </summary>
 public sealed record AthleteProfileDto(
     Guid Id,
-    Guid PartyId,
+    Guid ContactId,
     Guid? TenantId,
     bool IsActive,
     IReadOnlyList<AthleteSportParticipationDto> Participations

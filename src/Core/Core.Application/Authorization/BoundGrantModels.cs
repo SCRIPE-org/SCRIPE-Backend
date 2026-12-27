@@ -162,7 +162,7 @@ public enum TenantBindingKind
     /// <summary>Bound to a root tenant and its verified descendant hierarchy.</summary>
     TenantHierarchy = 1,
 
-    /// <summary>Bound to platform-wide scope (only valid for system-protected admin or verified platform grants).</summary>
+    /// <summary>Bound to platform-wide scope (only valid for system-protected user or verified platform grants).</summary>
     PlatformAll = 2,
 
     /// <summary>Standing cross-tenant membership: strictly exact target tenant, NEVER descendants.</summary>
@@ -356,7 +356,7 @@ public enum GrantSourceKind
     OperationalScopeGrant = 4,
     RecordManagerGrant = 5,
     PipelineAccess = 6,
-    SystemProtectedAdmin = 7,
+    SystemProtectedUser = 7,
 }
 
 /// <summary>Provenance metadata for explainability, auditability, and expiry enforcement.</summary>
