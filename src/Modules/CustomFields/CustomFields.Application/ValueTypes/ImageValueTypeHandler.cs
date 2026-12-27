@@ -29,7 +29,7 @@ namespace CustomFields.Application.ValueTypes;
 /// THAN A CONFIGURED FILE FIELD. Both types pin the same single target key, so at write time nothing
 /// else could distinguish them: there is no second piece of the value, and no definition-level
 /// column, that a shared member could carry the restriction on. (Modelling it as a per-definition
-/// setting would also put a content-type policy in data an admin types, which is the same objection
+/// setting would also put a content-type policy in data a user types, which is the same objection
 /// <see cref="UserReferenceValueTypeHandler"/> raises against pinning-by-configuration for its own
 /// allowlist.) A distinct member additionally makes the stored integer say what the value MEANT when
 /// it was written — "this field holds an image" — independently of any definition that may since have

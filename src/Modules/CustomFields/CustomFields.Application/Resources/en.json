@@ -16,7 +16,7 @@
     "unknownEntityType": "'{key}' is not a registered entity type",
     "unsupportedValueType": "'{valueType}' is not a supported value type",
     "requiredFieldIsRestricted": "'{key}' cannot be made required: it is currently restricted for one or more roles or groups. Remove the restriction first, or leave the field optional.",
-    "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global custom field",
+    "globalRequiresSuperUser": "Only a platform Super User can create a global custom field",
     "optionsRequired": "Options are required for Select fields",
     "optionsNotAllowed": "Options are only allowed for Select fields",
     "unsupportedValidatorKind": "'{validatorKind}' is not a supported validator kind",
@@ -41,7 +41,7 @@
       "temporarilyDisabled": "Schema portability is temporarily unavailable while its scope contract is upgraded."
     },
     "groups": {
-      "globalRequiresSuperAdmin": "Only a platform Super Admin can create a global field group",
+      "globalRequiresSuperUser": "Only a platform Super User can create a global field group",
       "entityTypeMismatch": "The selected field group belongs to a different entity type",
       "fieldGroupRequiresDefinition": "This custom field has no definition record yet, so it cannot be assigned to a field group. Run the definitions backfill first, then try again.",
       "duplicateIdInReorder": "The same field group appears more than once in the reorder list",
@@ -50,7 +50,7 @@
       "stableKeyExists": "A field group with the key '{key}' already exists for this entity type."
     },
     "backfill": {
-      "forbiddenNotSuperAdmin": "Only a platform Super Admin can perform this operation"
+      "forbiddenNotSuperUser": "Only a platform Super User can perform this operation"
     },
     "values": {
       "forbiddenView": "You do not have permission to view custom field values for this record type",
@@ -130,7 +130,7 @@
     },
     "history": {
       "auditUnavailable": "Change history is not available in this deployment: the CustomFields service is running without the Identity module, which hosts the audit store. Entity-change auditing is also skipped while it is absent, so no history was recorded for this period. Add \"Identity\" to this server role's Architecture:ServerRoles configuration, or run the monolith.",
-      "platformFieldSuperAdminOnly": "This field is platform-owned. Its change history records platform activity, so only a platform Super Admin can view it."
+      "platformFieldSuperUserOnly": "This field is platform-owned. Its change history records platform activity, so only a platform Super User can view it."
     },
     "usage": {
       "deleteWouldDestroyValues": "\"{key}\" still holds {values} stored value(s) across {entityTypes} record type(s). Deleting it will destroy them once the retention window passes. Re-send the delete with force enabled to proceed."
@@ -147,7 +147,7 @@
       "localKeyCollision": "These option keys already exist on this field as manually entered options and would collide with the option set: {keys}. Rename them first, or remove them before attaching.",
       "versionNotDraft": "This option set version is {status}, so it can no longer be edited. Only a draft version can be changed.",
       "inUse": "This option set is attached to {count} field(s), so it cannot be deleted. Detach it from every field first.",
-      "globalRequiresSuperAdmin": "Only a platform Super Admin can create an option set shared across every tenant.",
+      "globalRequiresSuperUser": "Only a platform Super User can create an option set shared across every tenant.",
       "stableKeyExists": "An option set with the key \"{key}\" already exists."
     },
     "versions": {
