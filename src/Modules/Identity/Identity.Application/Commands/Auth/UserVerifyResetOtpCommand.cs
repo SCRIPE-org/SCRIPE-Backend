@@ -8,7 +8,7 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to verify an administrator password reset OTP.
+/// Command payload record used to verify an operator password reset OTP.
 /// </summary>
 public sealed record UserVerifyResetOtpCommand(string Email, string Code, string? Method = null)
     : ICommand<UserVerifyOtpResponse>,

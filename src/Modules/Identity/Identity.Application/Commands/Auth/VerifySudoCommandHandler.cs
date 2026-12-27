@@ -41,18 +41,18 @@ public sealed class VerifySudoCommandHandler
         CancellationToken cancellationToken
     )
     {
-        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (!_currentUser.IsOperationalUser || _currentUser.Id is not Guid userId || userId == Guid.Empty)
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
                 IdentityLocalizationFallback.Get(
                     _l,
-                    "sudo.adminAuthRequired",
-                    "Administrator authentication is required."
+                    "sudo.userAuthRequired",
+                    "Operator authentication is required."
                 )
             );
         }
 
-        return await _sudoService.VerifyAndIssueAsync(adminId, command.Request, cancellationToken);
+        return await _sudoService.VerifyAndIssueAsync(userId, command.Request, cancellationToken);
     }
 }

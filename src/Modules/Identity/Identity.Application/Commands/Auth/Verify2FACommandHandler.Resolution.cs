@@ -14,14 +14,14 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class Verify2FACommandHandler
 {
-    private readonly record struct ResolvedAdminResult(
-        DomainUser? Admin,
+    private readonly record struct ResolvedUserResult(
+        DomainUser? User,
         TwoFactorPendingTicket? Ticket,
         bool IsPendingPath,
         Error? Failure
     );
 
-    private async Task<ResolvedAdminResult> ResolveAdminForVerificationAsync(
+    private async Task<ResolvedUserResult> ResolveUserForVerificationAsync(
         Verify2FACommand request,
         CancellationToken ct
     )
@@ -35,7 +35,7 @@ public sealed partial class Verify2FACommandHandler
                 requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
                 if (!requestedTenantId.HasValue)
                 {
-                    return new ResolvedAdminResult(
+                    return new ResolvedUserResult(
                         null,
                         null,
                         false,
@@ -50,20 +50,20 @@ public sealed partial class Verify2FACommandHandler
                     requestedTenantId = null;
             }
 
-            // Same isolation as login handler: root domain → system admins only, subdomain → tenant admins only.
-            var byIdentifier = await _adminRepository.GetByIdentifierForLoginAsync(
+            // Same isolation as login handler: root domain → system users only, subdomain → tenant users only.
+            var byIdentifier = await _userRepository.GetByIdentifierForLoginAsync(
                 request.Identifier,
                 requestedTenantId,
                 ct
             );
-            return new ResolvedAdminResult(byIdentifier, null, IsPendingPath: false, null);
+            return new ResolvedUserResult(byIdentifier, null, IsPendingPath: false, null);
         }
 
         // Passwordless path (SSO / SAML / magic link / phone OTP): the account comes ONLY from the server-side
         // ticket — never from the client-supplied identifier — and a password must not be mixed in.
         if (!string.IsNullOrEmpty(request.Password))
         {
-            return new ResolvedAdminResult(
+            return new ResolvedUserResult(
                 null,
                 null,
                 true,
@@ -72,9 +72,9 @@ public sealed partial class Verify2FACommandHandler
         }
 
         var ticket = await _pendingTickets.PeekAsync(pendingToken, ct);
-        if (ticket is null || ticket.CustomerAccountId is not null || ticket.AdminId == Guid.Empty)
+        if (ticket is null || ticket.CustomerAccountId is not null || ticket.UserId == Guid.Empty)
         {
-            return new ResolvedAdminResult(
+            return new ResolvedUserResult(
                 null,
                 null,
                 true,
@@ -82,20 +82,20 @@ public sealed partial class Verify2FACommandHandler
             );
         }
 
-        var admin = await _adminRepository.GetByIdTrackedWithTenantAsync(ticket.AdminId, ct);
+        var user = await _userRepository.GetByIdTrackedWithTenantAsync(ticket.UserId, ct);
         if (
-            admin is not null
+            user is not null
             && !string.IsNullOrWhiteSpace(request.Identifier)
             && !string.Equals(
                 request.Identifier,
-                admin.Username,
+                user.Username,
                 StringComparison.OrdinalIgnoreCase
             )
-            && !string.Equals(request.Identifier, admin.Email, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(request.Identifier, user.Email, StringComparison.OrdinalIgnoreCase)
         )
         {
             // A ticket can only ever finish the account it was issued for.
-            return new ResolvedAdminResult(
+            return new ResolvedUserResult(
                 null,
                 null,
                 true,
@@ -103,35 +103,35 @@ public sealed partial class Verify2FACommandHandler
             );
         }
 
-        return new ResolvedAdminResult(admin, ticket, IsPendingPath: true, null);
+        return new ResolvedUserResult(user, ticket, IsPendingPath: true, null);
     }
 
-    private async Task<Error?> ValidateAdminEligibilityAsync(DomainUser admin, CancellationToken ct)
+    private async Task<Error?> ValidateUserEligibilityAsync(DomainUser user, CancellationToken ct)
     {
-        if (admin.Tenant is { IsSuspended: true })
+        if (user.Tenant is { IsSuspended: true })
         {
             var locKey =
-                admin.Tenant.SuspensionType == "Canceled"
+                user.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
-                $"Tenant is {admin.Tenant.SuspensionType} (2FA)",
+                $"Tenant is {user.Tenant.SuspensionType} (2FA)",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
         if (
-            admin.TenantId.HasValue
-            && admin.Tenant is not null
-            && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted)
+            user.TenantId.HasValue
+            && user.Tenant is not null
+            && (!user.Tenant.IsActive || user.Tenant.IsDeleted)
         )
         {
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Tenant is deactivated or deleted (2FA)",
@@ -140,10 +140,10 @@ public sealed partial class Verify2FACommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
-        if (!admin.IsActive)
+        if (!user.IsActive)
         {
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Account deactivated (2FA)",
@@ -152,10 +152,10 @@ public sealed partial class Verify2FACommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
         {
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Account not activated (2FA)",
@@ -167,18 +167,18 @@ public sealed partial class Verify2FACommandHandler
             );
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
-                $"Account locked until {admin.LockoutEnd:g} (2FA)",
+                $"Account locked until {user.LockoutEnd:g} (2FA)",
                 ct
             );
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
@@ -186,17 +186,17 @@ public sealed partial class Verify2FACommandHandler
     }
 
     private async Task<Error?> VerifyTotpOrBackupCodeAsync(
-        DomainUser admin,
+        DomainUser user,
         string code,
         string? pendingToken,
         CancellationToken ct
     )
     {
-        if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
+        if (!user.IsTwoFactorEnabled || string.IsNullOrEmpty(user.TwoFactorSecret))
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
 
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-            admin,
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
             code,
             _tfaService,
             _distributedCache,
@@ -205,7 +205,7 @@ public sealed partial class Verify2FACommandHandler
         if (totpStatus == TotpVerificationStatus.Replayed)
         {
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "2FA TOTP replay rejected",
@@ -219,10 +219,10 @@ public sealed partial class Verify2FACommandHandler
 
         if (
             totpStatus != TotpVerificationStatus.Valid
-            && !admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+            && !user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
         )
         {
-            await RecordFailed2FAAttemptAsync(admin, "Invalid 2FA verification code", ct);
+            await RecordFailed2FAAttemptAsync(user, "Invalid 2FA verification code", ct);
             if (!string.IsNullOrWhiteSpace(pendingToken))
                 await _pendingTickets.RecordFailureAsync(pendingToken, ct);
 

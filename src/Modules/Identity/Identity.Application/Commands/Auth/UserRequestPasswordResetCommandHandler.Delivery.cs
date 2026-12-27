@@ -6,28 +6,28 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UserRequestPasswordResetCommandHandler
 {
     private async Task<string> ResolveResetBaseUrlAsync(
-        IReadOnlyList<Domain.Entities.User> eligibleAdmins,
+        IReadOnlyList<Domain.Entities.User> eligibleUsers,
         Guid? scopedTenantId,
         CancellationToken ct
     )
     {
-        Domain.Entities.User? singleTenantAdmin = null;
+        Domain.Entities.User? singleTenantUser = null;
         if (scopedTenantId.HasValue && scopedTenantId.Value != Guid.Empty)
         {
-            singleTenantAdmin = eligibleAdmins.FirstOrDefault(a =>
+            singleTenantUser = eligibleUsers.FirstOrDefault(a =>
                 a.TenantId == scopedTenantId.Value
             );
         }
-        else if (eligibleAdmins.Count == 1 && eligibleAdmins[0].TenantId.HasValue)
+        else if (eligibleUsers.Count == 1 && eligibleUsers[0].TenantId.HasValue)
         {
-            singleTenantAdmin = eligibleAdmins[0];
+            singleTenantUser = eligibleUsers[0];
         }
 
-        if (singleTenantAdmin?.TenantId is Guid tid && singleTenantAdmin.Tenant is not null)
+        if (singleTenantUser?.TenantId is Guid tid && singleTenantUser.Tenant is not null)
         {
             return await _tenantUrlResolver.GetTenantUrlAsync(
                 tid,
-                singleTenantAdmin.Tenant.Code,
+                singleTenantUser.Tenant.Code,
                 "reset-password",
                 ct
             );
@@ -52,7 +52,7 @@ public sealed partial class UserRequestPasswordResetCommandHandler
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "Failed to send admin password reset {Kind} email", kindLabel);
+            _logger.LogError(ex, "Failed to send user password reset {Kind} email", kindLabel);
         }
     }
 }

@@ -81,21 +81,26 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        var trackedUser = await _customerAccountRepository.GetByPhoneForVerificationAsync(
+        var trackedCustomerAccount = await _customerAccountRepository.GetByPhoneForVerificationAsync(
             phoneNumber,
             activeTenantId,
             ct
         );
-        var user = trackedUser
+        var customerAccount = trackedCustomerAccount
             ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
-        if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
+        if (
+            activeTenantId.HasValue
+            && customerAccount is not null
+            && customerAccount.TenantId != activeTenantId.Value
+        )
         {
-            user = null;
+            customerAccount = null;
         }
 
         if (
-            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+            customerAccount is null
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
+                customerAccount,
                 _tenantRepository,
                 ct
             )
@@ -106,10 +111,10 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             );
         }
 
-        user.IsPhoneVerified = true;
-        if (trackedUser is null)
+        customerAccount.IsPhoneVerified = true;
+        if (trackedCustomerAccount is null)
         {
-            _customerAccountRepository.Update(user);
+            _customerAccountRepository.Update(customerAccount);
         }
 
         await _otpService.InvalidateAllOtpsAsync(phoneNumber, OtpPurpose.PhoneVerification, ct);
