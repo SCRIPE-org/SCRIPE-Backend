@@ -15,7 +15,7 @@ public interface IPluginDefinitionRepository : IRepository<PluginDefinition, Gui
     /// <summary>Retrieves a plugin definition for read-only detail views.</summary>
     Task<PluginDefinition?> GetByIdReadOnlyAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Returns all plugin definitions for read-only platform administration views.</summary>
+    /// <summary>Returns all plugin definitions for read-only platform management views.</summary>
     Task<List<PluginDefinition>> GetAllReadOnlyAsync(CancellationToken ct = default);
 
     /// <summary>Returns all plugins with Published status for the marketplace catalog.</summary>
