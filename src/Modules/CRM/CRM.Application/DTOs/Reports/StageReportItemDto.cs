@@ -9,7 +9,7 @@ public sealed record StageReportItemDto(
     string? LabelAr,
     int SortOrder,
     decimal? WinProbabilityPercent,
-    bool RequiresVerifiedParty,
+    bool RequiresVerifiedContact,
     int DealCount,
     decimal TotalAmount,
     decimal WeightedAmount,
