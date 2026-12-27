@@ -281,7 +281,7 @@ public sealed class ContactsContractAndDualHashReplayTests
                     cmd.GivenName,
                     cmd.MiddleNames,
                     cmd.FamilyName,
-                    LinkedUserId = cmd.LinkedUserId,
+                    LinkedAdminId = cmd.LinkedUserId,
                     cmd.LinkedCustomerAccountId,
                     cmd.DateOfBirth,
                     cmd.IsMinor,
@@ -317,7 +317,7 @@ public sealed class ContactsContractAndDualHashReplayTests
                 {
                     cmd.LegalName,
                     cmd.DisplayName,
-                    LinkedUserId = cmd.LinkedUserId,
+                    LinkedAdminId = cmd.LinkedUserId,
                     cmd.LinkedCustomerAccountId,
                     TaxId = "TAX-123",
                 }
@@ -348,7 +348,7 @@ public sealed class ContactsContractAndDualHashReplayTests
             JsonSerializer.Serialize(
                 new
                 {
-                    ContactId = cmd.ContactId,
+                    PartyId = cmd.ContactId,
                     cmd.Type,
                     cmd.Value,
                     cmd.IsPrimary,

@@ -47,7 +47,7 @@ public sealed record CreateOrganizationCommand(
 
     /// <summary>
     /// Exact pre-P03 receipt hash retaining the legacy anonymous property name
-    /// (<c>LinkedUserId</c>) so in-flight receipts written before cutover still replay safely
+    /// so in-flight receipts written before cutover still replay safely
     /// without weakening payload-mismatch conflict detection.
     /// </summary>
     public string LegacyPreCutoverRequestHash =>
@@ -57,7 +57,7 @@ public sealed record CreateOrganizationCommand(
                 {
                     LegalName,
                     DisplayName,
-                    LinkedUserId = LinkedUserId,
+                    LinkedAdminId = LinkedUserId,
                     LinkedCustomerAccountId,
                     TaxId = string.IsNullOrWhiteSpace(TaxId) ? null : TaxId.Trim(),
                 }

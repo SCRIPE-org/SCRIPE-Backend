@@ -25,7 +25,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_IDENTITY_SQLSERVER_TEST";
 
     [IdentitySqlServerFact]
-    public async Task User_and_user_lookup_match_unicode_queries_and_apply_email_field_restrictions()
+    public async Task Customer_account_and_user_lookup_match_unicode_queries_and_apply_email_field_restrictions()
     {
         var connectionString = RequireApprovedConnection(
             Environment.GetEnvironmentVariable(ConnectionVariable)
@@ -47,11 +47,11 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             HierarchyLevel = 0,
             CreatedAt = DateTime.UtcNow,
         };
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = $"sf-user-{suffix}",
+            Username = $"sf-customerAccount-{suffix}",
             Email = $"sf-search-{suffix}@xn--bcher-kva.test",
             PasswordHash = "synthetic-test-hash",
             FirstName = "Synthetic Search",
@@ -73,7 +73,13 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             // Create fails if the catalog already exists. Never roll back an existing database.
             await migrationContext.GetService<IRelationalDatabaseCreator>().CreateAsync();
-            await VerifyContactsGrantsAsync(migrationContext, tenant, user, operationalUser, groupId);
+            await VerifyContactsGrantsAsync(
+                migrationContext,
+                tenant,
+                customerAccount,
+                operationalUser,
+                groupId
+            );
             await migrationContext.Database.OpenConnectionAsync();
             output.WriteLine(
                 $"Provider={migrationContext.Database.ProviderName}; "
@@ -114,7 +120,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 );
 
                 Assert.Equal(1, customerAccountPage.TotalCount);
-                Assert.Equal(user.Id, Assert.Single(customerAccountPage.Items).Item.Id);
+                Assert.Equal(customerAccount.Id, Assert.Single(customerAccountPage.Items).Item.Id);
                 Assert.Equal(1, userPage.TotalCount);
                 Assert.Equal(operationalUser.Id, Assert.Single(userPage.Items).Item.Id);
 
@@ -161,7 +167,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
 
                 var resolvedCustomer = await customerAccountProvider.ResolveAsync(
                     IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                    user.Id,
+                    customerAccount.Id,
                     scope,
                     default
                 );
@@ -171,8 +177,8 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     scope,
                     default
                 );
-                Assert.Equal(user.Id, resolvedCustomer?.Item.Id);
-                Assert.Equal(user.Username, resolvedCustomer?.Item.Secondary);
+                Assert.Equal(customerAccount.Id, resolvedCustomer?.Item.Id);
+                Assert.Equal(customerAccount.Username, resolvedCustomer?.Item.Secondary);
                 Assert.Equal(operationalUser.Id, resolvedUser?.Item.Id);
                 Assert.Equal(operationalUser.Username, resolvedUser?.Item.Secondary);
             }
@@ -182,7 +188,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 var persistedCustomerAccount = await verificationContext
                     .CustomerAccounts.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .SingleAsync(row => row.Id == user.Id);
+                    .SingleAsync(row => row.Id == customerAccount.Id);
                 var persistedUser = await verificationContext
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
@@ -191,7 +197,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 Assert.False(persistedUser.IsDeleted);
                 Assert.Equal(tenantId, persistedCustomerAccount.TenantId);
                 Assert.Equal(tenantId, persistedUser.TenantId);
-                Assert.Equal(user.Email, persistedCustomerAccount.Email);
+                Assert.Equal(customerAccount.Email, persistedCustomerAccount.Email);
                 Assert.Equal(operationalUser.Email, persistedUser.Email);
             }
         }
@@ -200,7 +206,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             await using var cleanup = CreateContext(connectionString, currentUser);
             await cleanup
                 .CustomerAccounts.IgnoreQueryFilters()
-                .Where(row => row.Id == user.Id)
+                .Where(row => row.Id == customerAccount.Id)
                 .ExecuteDeleteAsync();
             await cleanup
                 .Users.IgnoreQueryFilters()
@@ -246,12 +252,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         };
         var cases = new[]
         {
-            (Old: "contacts", New: "contacts", Before: "linkedUserId", After: "linkedUserId"),
-            (Old: "contact-points", New: "contact-points", Before: "contactId", After: "contactId"),
+            (Old: "parties", New: "contacts", Before: "linkedAdminId", After: "linkedUserId"),
+            (Old: "contact-points", New: "contact-points", Before: "partyId", After: "contactId"),
             (
                 Old: "merge-candidates",
                 New: "merge-candidates",
-                Before: "primaryContactId",
+                Before: "primaryPartyId",
                 After: "primaryContactId"
             ),
         };
@@ -265,7 +271,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     Id = Guid.NewGuid(),
                     Resource = item.Old,
                     Action = "view",
-                    RequiredModule = "Contacts",
+                    RequiredModule = "PartyKernel",
                     CreatedAt = DateTime.UtcNow,
                 },
                 RestrictedFieldsJson = $"[\"{item.Before}\",\"unchanged\"]",
@@ -286,17 +292,17 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             Id = Guid.NewGuid(),
             UserGroup = group,
-            PermissionCode = "contacts.view",
-            RestrictedFieldsJson = "[\"linkedUserId\",\"unchanged\"]",
+            PermissionCode = "parties.view",
+            RestrictedFieldsJson = "[\"linkedAdminId\",\"unchanged\"]",
             CreatedAt = DateTime.UtcNow,
         };
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "contacts",
+            Key = "party-kernel",
             NameEn = role.NameEn,
             NameAr = role.NameAr,
-            RequiredPermission = "contacts.view",
+            RequiredPermission = "parties.view",
             CreatedAt = DateTime.UtcNow,
         };
         context.UserGroupRestrictions.Add(restriction);
@@ -329,7 +335,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
 
         async Task AssertGrantsAsync(bool forward)
         {
-            var expectedCode = forward ? "contacts.view" : "contacts.view";
+            var expectedCode = forward ? "contacts.view" : "parties.view";
             var mask = await context
                 .UserGroupRestrictions.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -348,7 +354,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             Assert.False(mask.IsDeleted);
             Assert.Equal(expectedCode, mask.PermissionCode);
             Assert.Equal(
-                forward ? "[\"linkedUserId\",\"unchanged\"]" : "[\"linkedUserId\",\"unchanged\"]",
+                forward ? "[\"linkedUserId\",\"unchanged\"]" : "[\"linkedAdminId\",\"unchanged\"]",
                 mask.RestrictedFieldsJson
             );
 
@@ -364,7 +370,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 })
                 .SingleAsync();
             Assert.False(entry.IsDeleted);
-            Assert.Equal(forward ? "contacts" : "contacts", entry.Key);
+            Assert.Equal(forward ? "contacts" : "party-kernel", entry.Key);
             Assert.Equal(expectedCode, entry.RequiredPermission);
 
             var rows = await context
@@ -392,7 +398,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 Assert.Equal(grant.Permission.Id, row.PermissionId);
                 Assert.Equal(forward ? item.New : item.Old, row.Resource);
                 Assert.Equal("view", row.Action);
-                Assert.Equal(forward ? "Contacts" : "Contacts", row.RequiredModule);
+                Assert.Equal(forward ? "Contacts" : "PartyKernel", row.RequiredModule);
                 var field = forward ? item.After : item.Before;
                 Assert.Equal($"[\"{field}\",\"unchanged\"]", row.RestrictedFieldsJson);
             }
