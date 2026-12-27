@@ -1,7 +1,7 @@
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Flat AdminRole projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
+/// Flat UserRole projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Inherits directly from System.Object per AFM001 source generator invariants.
 /// </summary>
 public sealed class UserRoleMapModel
@@ -30,8 +30,8 @@ public sealed class UserRoleMapModel
     /// <summary>Gets or sets the optional UTC expiration timestamp.</summary>
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Gets or sets whether this role confers tenant-level super admin status.</summary>
-    public bool IsTenantSuperAdmin { get; set; }
+    /// <summary>Gets or sets whether this role confers tenant-level super user status.</summary>
+    public bool IsTenantSuperUser { get; set; }
 
     /// <summary>Gets or sets the role priority rank.</summary>
     public int Priority { get; set; }
