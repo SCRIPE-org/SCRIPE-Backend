@@ -391,7 +391,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = DevSeedConstants.AhlyFinanceDeptId,
                         Code = "DEPT-FINANCE",
-                        NameEn = "Finance & Payroll Administration",
+                        NameEn = "Finance & Payroll Management",
                         NameAr = "الإدارة المالية والرواتب",
                         BranchId = branch.Id,
                         ParentId = (Guid?)null,
