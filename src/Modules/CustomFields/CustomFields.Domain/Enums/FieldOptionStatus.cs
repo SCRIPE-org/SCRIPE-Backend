@@ -7,7 +7,7 @@ namespace CustomFields.Domain.Enums;
 /// records, preserved and still rendered on existing ones, reactivatable.
 /// Deleted = the option row itself is soft-deleted (Entity.IsDeleted) after
 /// an explicit remap-or-blank choice on every value currently referencing
-/// it -- that remap workflow is later-wave admin-surface work, not built in
+/// it -- that remap workflow is later-wave user-surface work, not built in
 /// this wave.
 /// </summary>
 public enum FieldOptionStatus

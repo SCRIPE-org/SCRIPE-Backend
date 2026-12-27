@@ -81,7 +81,7 @@ public class EntityFieldValue : AuditableEntity<Guid>, ITenantAwareEntity
 
     /// <summary>Wave 4: the TARGET entity type an EntityReference/UserReference value points at --
     /// a key registered in IEntityTypeRegistry, e.g. "hrms.staff-member". Do NOT confuse this with
-    /// EntityTypeKey above: that one is the OWNER record's type (the Admin the field hangs off),
+    /// EntityTypeKey above: that one is the OWNER record's type (the User the field hangs off),
     /// this one is the referenced record's type (the Employee it points at). Stored on the VALUE and
     /// not derived from the definition, so a historical value stays interpretable even if the
     /// definition is later re-pointed -- the same "published field versions remain interpretable for
