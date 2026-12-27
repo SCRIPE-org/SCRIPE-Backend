@@ -165,7 +165,7 @@ public sealed class AuthCookiePolicyTests
                         Status: "approved",
                         AccessToken: "jwt-qr",
                         ExpiresAt: DateTime.UtcNow.AddMinutes(15),
-                        ApproverName: "Admin",
+                        ApproverName: "User",
                         UserProfile: null,
                         DefaultRedirectPath: "/dashboard",
                         RefreshToken: "qr-rt-1",
@@ -312,12 +312,12 @@ public sealed class AuthCookiePolicyTests
         );
         var deleteCookies = lockdownContext.Response.Headers.SetCookie.ToArray();
         var deleteRefresh = FindCookieHeader(deleteCookies, branding.Value.RefreshTokenCookie);
-        var deleteAdminRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
+        var deleteUserRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
         var deleteSudo = FindCookieHeader(deleteCookies, SudoCookieName);
 
         AssertCookieSecurityAttributes(setSudo, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteRefresh, expectCrossSiteSecure);
-        AssertCookieSecurityAttributes(deleteAdminRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(deleteUserRefresh, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteSudo, expectCrossSiteSecure);
     }
 

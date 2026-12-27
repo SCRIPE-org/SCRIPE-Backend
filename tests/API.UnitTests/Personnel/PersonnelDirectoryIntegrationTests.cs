@@ -255,7 +255,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         var profileA = Guid.NewGuid();
         var contactB = Guid.NewGuid();
         var sameRow = Guid.NewGuid();
-        await using var db = CreatePartyDb(CreateTenantUser(tenantId, actorA));
+        await using var db = CreateContactDb(CreateTenantUser(tenantId, actorA));
 
         void AddPerson(Guid contactId, Guid profileId, Guid userId, string name)
         {
@@ -314,7 +314,7 @@ public sealed class PersonnelDirectoryIntegrationTests
     }
 
     [Fact]
-    public async Task PartyKernelPersonnelDirectoryReader_ResolvesPeopleAndFailsClosedOnMissingOrInvalidBranch()
+    public async Task ContactsPersonnelDirectoryReader_ResolvesPeopleAndFailsClosedOnMissingOrInvalidBranch()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
@@ -324,17 +324,17 @@ public sealed class PersonnelDirectoryIntegrationTests
         var userId = Guid.NewGuid();
 
         var user = CreateTenantUser(tenantA, userId);
-        await using var db = CreatePartyDb(user);
+        await using var db = CreateContactDb(user);
 
-        var partyAId = Guid.NewGuid();
+        var contactAId = Guid.NewGuid();
         var personAId = Guid.NewGuid();
-        var foreignPartyId = Guid.NewGuid();
+        var foreignContactId = Guid.NewGuid();
         var foreignPersonId = Guid.NewGuid();
 
         db.Contacts.AddRange(
             new Contact
             {
-                Id = partyAId,
+                Id = contactAId,
                 TenantId = tenantA,
                 Type = ContactType.Person,
                 DisplayName = "Nadia Mansour",
@@ -343,7 +343,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             },
             new Contact
             {
-                Id = foreignPartyId,
+                Id = foreignContactId,
                 TenantId = tenantB,
                 Type = ContactType.Person,
                 DisplayName = "Foreign Person",
@@ -356,7 +356,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = personAId,
                 TenantId = tenantA,
-                ContactId = partyAId,
+                ContactId = contactAId,
                 FirstName = "Nadia",
                 LastName = "Mansour",
                 FullName = "Nadia Mansour",
@@ -365,7 +365,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = foreignPersonId,
                 TenantId = tenantB,
-                ContactId = foreignPartyId,
+                ContactId = foreignContactId,
                 FirstName = "Foreign",
                 LastName = "Person",
                 FullName = "Foreign Person",
@@ -376,9 +376,9 @@ public sealed class PersonnelDirectoryIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
-                ContactId = partyAId,
+                ContactId = contactAId,
                 Type = ContactPointType.Email,
-                Value = "nadia@party.test",
+                Value = "nadia@contact.test",
                 IsPrimary = true,
             }
         );
@@ -420,12 +420,12 @@ public sealed class PersonnelDirectoryIntegrationTests
         var byPerson = await withBranchReader.GetByIdAsync(tenantA, personAId);
         byPerson.IsSuccess.Should().BeTrue();
         byPerson.Value.Source.Should().Be(PersonnelSource.Contacts);
-        byPerson.Value.Email.Should().Be("nadia@party.test");
-        byPerson.Value.ContactId.Should().Be(partyAId);
+        byPerson.Value.Email.Should().Be("nadia@contact.test");
+        byPerson.Value.ContactId.Should().Be(contactAId);
 
-        var byParty = await withBranchReader.GetByIdAsync(tenantA, partyAId);
-        byParty.IsSuccess.Should().BeTrue();
-        byParty.Value.PersonnelId.Should().Be(personAId);
+        var byContact = await withBranchReader.GetByIdAsync(tenantA, contactAId);
+        byContact.IsSuccess.Should().BeTrue();
+        byContact.Value.PersonnelId.Should().Be(personAId);
 
         var batch = await withBranchReader.GetByIdsAsync(tenantA, [personAId, foreignPersonId]);
         batch.Should().ContainKey(personAId);
@@ -469,7 +469,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         var dualOperationalUserId = Guid.NewGuid();
 
         var user = CreateTenantUser(tenantId, dualOperationalUserId);
-        await using var db = CreatePartyDb(user);
+        await using var db = CreateContactDb(user);
 
         var customerOnlyContactId = Guid.NewGuid();
         var customerOnlyPersonId = Guid.NewGuid();
@@ -562,15 +562,15 @@ public sealed class PersonnelDirectoryIntegrationTests
         var programId = Guid.NewGuid();
         var sportId = Guid.NewGuid();
         var personnelId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var hrmsUser = CreateTenantUser(
             tenantId,
             userId,
             ["academy-groups.update", "academy-groups.view"]
         );
-        hrmsUser.IsAdmin.Returns(true);
-        hrmsUser.HasRole("TenantAdmin").Returns(true);
+        hrmsUser.IsOperationalUser.Returns(true);
+        hrmsUser.HasRole("TenantUser").Returns(true);
 
         await using var hrmsDb = CreateHrmsDb(hrmsUser);
         hrmsDb.StaffMembers.Add(
@@ -588,41 +588,41 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
         await hrmsDb.SaveChangesAsync();
 
-        await using var partyDb = CreatePartyDb(hrmsUser);
-        partyDb.Contacts.Add(
+        await using var contactDb = CreateContactDb(hrmsUser);
+        contactDb.Contacts.Add(
             new Contact
             {
-                Id = partyId,
+                Id = contactId,
                 TenantId = tenantId,
                 Type = ContactType.Person,
-                DisplayName = "Party Coach",
+                DisplayName = "Contact Coach",
                 IsActive = true,
                 LinkedUserId = userId,
             }
         );
-        partyDb.PersonProfiles.Add(
+        contactDb.PersonProfiles.Add(
             new PersonProfile
             {
                 Id = personnelId,
                 TenantId = tenantId,
-                ContactId = partyId,
-                FirstName = "Party",
+                ContactId = contactId,
+                FirstName = "Contact",
                 LastName = "Coach",
-                FullName = "Party Coach",
+                FullName = "Contact Coach",
             }
         );
-        partyDb.ContactPoints.Add(
+        contactDb.ContactPoints.Add(
             new ContactPoint
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ContactId = partyId,
+                ContactId = contactId,
                 Type = ContactPointType.Email,
-                Value = "party.coach@scripe.test",
+                Value = "contact.coach@scripe.test",
                 IsPrimary = true,
             }
         );
-        await partyDb.SaveChangesAsync();
+        await contactDb.SaveChangesAsync();
 
         var staffRepo = new StaffMemberRepository(hrmsDb);
         var assignmentRepo = new StaffAssignmentRepository(hrmsDb);
@@ -637,9 +637,9 @@ public sealed class PersonnelDirectoryIntegrationTests
         branchReader
             .GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new BranchSummary(branchId, tenantId, "Main", "MN", true)));
-        var partySource = new ContactsPersonnelDirectoryReader(
-            new PersonProfileRepository(partyDb),
-            new ContactPointRepository(partyDb),
+        var contactSource = new ContactsPersonnelDirectoryReader(
+            new PersonProfileRepository(contactDb),
+            new ContactPointRepository(contactDb),
             branchReader
         );
 
@@ -649,8 +649,8 @@ public sealed class PersonnelDirectoryIntegrationTests
             .Returns(hrmsEnabled);
 
         IPersonnelDirectoryReader composite = hrmsEnabled
-            ? new CompositePersonnelDirectoryReader([hrmsSource, partySource], featureChecker)
-            : new CompositePersonnelDirectoryReader([partySource], featureChecker);
+            ? new CompositePersonnelDirectoryReader([hrmsSource, contactSource], featureChecker)
+            : new CompositePersonnelDirectoryReader([contactSource], featureChecker);
 
         var academyDb = CreateAcademyDb(hrmsUser);
         var groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
@@ -752,7 +752,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             CancellationToken.None
         );
         assignResult.IsSuccess.Should().BeTrue();
-        assignResult.Value.StaffFullName.Should().Be(hrmsEnabled ? "HRMS Coach" : "Party Coach");
+        assignResult.Value.StaffFullName.Should().Be(hrmsEnabled ? "HRMS Coach" : "Contact Coach");
 
         var availableHandler = new GetAvailableCoachesQueryHandler(
             sportsContract,
@@ -862,8 +862,8 @@ public sealed class PersonnelDirectoryIntegrationTests
         resolvedSummary.Value.Source.Should().Be(expectedSource);
 
         var notificationService = Substitute.For<INotificationService>();
-        var adminReader = Substitute.For<IUserReader>();
-        adminReader
+        var userReader = Substitute.For<IUserReader>();
+        userReader
             .GetUsersWithPermissionAsync(
                 tenantId,
                 Arg.Any<string>(),
@@ -913,7 +913,7 @@ public sealed class PersonnelDirectoryIntegrationTests
             academyDb,
             notificationService,
             composite,
-            adminReader,
+            userReader,
             NullLogger<SessionLifecycleNotificationService>.Instance,
             idEnc,
             tenantResolver
@@ -954,7 +954,7 @@ public sealed class PersonnelDirectoryIntegrationTests
         );
     }
 
-    private static PostgreSqlContactsDbContext CreatePartyDb(ICurrentUser currentUser)
+    private static PostgreSqlContactsDbContext CreateContactDb(ICurrentUser currentUser)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
             .UseInMemoryDatabase($"pk-pd-{Guid.NewGuid():N}")

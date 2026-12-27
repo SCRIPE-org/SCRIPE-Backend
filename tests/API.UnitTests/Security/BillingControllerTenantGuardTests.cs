@@ -29,7 +29,7 @@ public sealed class BillingControllerTenantGuardTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.IsMembershipContext.Returns(false);
         currentUser.TenantId.Returns(tenantA);
         currentUser.EffectiveTenantId.Returns(tenantA);
@@ -61,12 +61,12 @@ public sealed class BillingControllerTenantGuardTests
     }
 
     [Fact]
-    public void GetDashboard_RequiresPlatformAdminOnlyAttribute()
+    public void GetDashboard_RequiresPlatformUserOnlyAttribute()
     {
         var method = typeof(BillingController).GetMethod(nameof(BillingController.GetDashboard));
         method.Should().NotBeNull();
         method!
-            .GetCustomAttributes<PlatformAdminOnlyAttribute>(inherit: true)
+            .GetCustomAttributes<PlatformUserOnlyAttribute>(inherit: true)
             .Should()
             .ContainSingle();
     }
