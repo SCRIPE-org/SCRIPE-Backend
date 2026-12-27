@@ -93,12 +93,12 @@ public sealed partial class ReportOrchestrator
             await DataTransferSecurityHelper.RevalidateQueuedActorAsync(
                 job,
                 snapshot,
-                _adminInfoResolver,
+                _userInfoResolver,
                 _accountRevocationCache,
                 _tenantInfoResolver,
                 _patAuthenticator,
                 _membershipContextResolver,
-                _adminPermissionCache,
+                _userPermissionCache,
                 _scopeGrantResolver,
                 ct
             );

@@ -11,23 +11,23 @@ public sealed class DataTransferPermissionProvider : IModulePermissionProvider
 
     private static readonly string[] DataExchangeStandardRoles =
     [
-        "SUPER_ADMIN",
-        "TENANT_SUPER_ADMIN",
-        "ADMIN",
-        "CRM_SALES_OPS_ADMIN",
+        "SUPER_USER",
+        "TENANT_SUPER_USER",
+        "USER",
+        "CRM_SALES_OPS_USER",
         "CRM_MANAGER",
         "CRM_SALES_MANAGER",
         "CRM_SALES_REP",
         "ACADEMY_DIRECTOR",
-        "ACADEMY_ADMIN",
+        "ACADEMY_USER",
     ];
 
     private static readonly string[] DataExchangeMigrationRoles =
     [
-        "SUPER_ADMIN",
-        "TENANT_SUPER_ADMIN",
-        "ADMIN",
-        "CRM_SALES_OPS_ADMIN",
+        "SUPER_USER",
+        "TENANT_SUPER_USER",
+        "USER",
+        "CRM_SALES_OPS_USER",
         "CRM_MANAGER",
         "CRM_SALES_MANAGER",
     ];

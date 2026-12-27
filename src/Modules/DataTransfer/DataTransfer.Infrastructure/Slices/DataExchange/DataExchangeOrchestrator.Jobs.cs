@@ -298,7 +298,7 @@ public sealed partial class DataExchangeOrchestrator
         }
 
         var creatorSnapshot = TryParseSnapshot(job.ActorSnapshotJson);
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var creatorUserId = job.CreatedBy ?? creatorSnapshot?.UserId;
             if (creatorUserId == Guid.Empty)
@@ -329,7 +329,7 @@ public sealed partial class DataExchangeOrchestrator
             }
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var flsGate = await ValidateDownloadArtifactFieldClearanceAsync(
                 job,
@@ -485,14 +485,14 @@ public sealed partial class DataExchangeOrchestrator
         var creatorCouldViewSensitive =
             creatorSnapshot is null
             || creatorSnapshot.CanViewSensitiveCustomFields
-            || creatorSnapshot.IsSystemProtectedAdmin;
+            || creatorSnapshot.IsSystemProtectedUser;
         var effectiveCreatorSnapshot = creatorSnapshot
             ?? new DataTransferActorSnapshot(
                 UserId: Guid.Empty,
                 Username: "unknown",
-                IsAdmin: true,
-                IsSuperAdmin: false,
-                IsSystemProtectedAdmin: false,
+                IsOperationalUser: true,
+                IsSuperUser: false,
+                IsSystemProtectedUser: false,
                 ClaimTenantId: tenantId,
                 ContextTenantId: tenantId,
                 TenantHierarchyPath: null,
