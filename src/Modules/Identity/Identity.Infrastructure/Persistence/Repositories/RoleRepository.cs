@@ -53,7 +53,7 @@ public partial class RoleRepository : Repository<Role, Guid>, IRoleRepository
     }
 
     /// <summary>
-    /// Retrieves the super-useristrator role for a tenant bypassing ambient tenant query filters.
+    /// Retrieves the tenant super user role bypassing ambient tenant query filters.
     /// </summary>
     public async Task<Role?> GetTenantSuperUserRoleAsync(
         Guid? tenantId,

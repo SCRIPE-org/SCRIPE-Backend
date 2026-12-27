@@ -153,7 +153,7 @@ public partial class User : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
     /// <summary>
-    /// When true (set after a useristrative MFA reset), forces the operator through
+    /// After an operator resets MFA, this flag requires the affected user to complete
     /// MFA enrollment on next login regardless of whether the tenant enforces global Require2FA.
     /// </summary>
     public bool RequireMfaReEnrollment { get; set; }
