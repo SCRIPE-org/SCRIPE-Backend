@@ -38,11 +38,11 @@ public sealed partial class MenusController : ControllerBase
     }
 
     /// <summary>
-    /// Gets all menu items as a tree for admin management, including inactive items.
+    /// Gets all menu items as a tree for user management, including inactive items.
     /// </summary>
     /// <returns>The hierarchical list of all menu items.</returns>
     [HttpGet]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.view")]
     [ProducesResponseType(typeof(IReadOnlyList<MenuItemResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll()
@@ -68,7 +68,7 @@ public sealed partial class MenusController : ControllerBase
     /// </summary>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPost]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.create")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> Create()
@@ -86,7 +86,7 @@ public sealed partial class MenusController : ControllerBase
     /// <param name="id">The encrypted menu item identifier.</param>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpPut("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.update")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> Update(string id)
@@ -105,7 +105,7 @@ public sealed partial class MenusController : ControllerBase
     /// <param name="id">The encrypted menu item identifier.</param>
     /// <returns>HTTP 410 Gone because menu tree customization is retired.</returns>
     [HttpDelete("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.delete")]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public Task<IActionResult> Delete(string id)

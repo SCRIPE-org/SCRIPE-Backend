@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("availability-exceptions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AvailabilityExceptionsController : ControllerBase
 {
