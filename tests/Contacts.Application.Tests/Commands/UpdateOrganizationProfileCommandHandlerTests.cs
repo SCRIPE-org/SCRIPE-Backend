@@ -17,7 +17,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
 {
     private readonly IOrganizationProfileRepository _repository =
         Substitute.For<IOrganizationProfileRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateOrganizationProfileCommandHandler _handler;
@@ -26,7 +26,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     {
         _handler = new UpdateOrganizationProfileCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l
         );
@@ -36,24 +36,24 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     public async Task Handle_ShouldUpdateEntity_WhenItExists()
     {
         var id = Guid.NewGuid();
-        var existingPartyId = Guid.NewGuid();
+        var existingContactId = Guid.NewGuid();
         var existing = new Entity
         {
             Id = id,
-            ContactId = existingPartyId,
+            ContactId = existingContactId,
             LegalName = "Old Legal Name",
             TaxId = "EG-0000000",
         };
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var newPartyId = existingPartyId;
-        _partyRepository
-            .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = newPartyId, Type = ContactType.Organization });
+        var newContactId = existingContactId;
+        _contactRepository
+            .GetByIdAsync(newContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = newContactId, Type = ContactType.Organization });
         var command = new UpdateOrganizationProfileCommand(
             id,
-            newPartyId,
+            newContactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
@@ -61,7 +61,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        existing.ContactId.Should().Be(existingPartyId);
+        existing.ContactId.Should().Be(existingContactId);
         existing.LegalName.Should().Be("Sahara Sports Complex LLC");
         existing.TaxId.Should().Be("EG-4471928");
         await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
@@ -110,7 +110,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var id = Guid.NewGuid();
@@ -125,7 +125,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
 
@@ -139,7 +139,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotOrganization()
+    public async Task Handle_ShouldReturnValidationError_WhenContactTypeIsNotOrganization()
     {
         var id = Guid.NewGuid();
         var existing = new Entity
@@ -151,13 +151,13 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var newPartyId = Guid.NewGuid();
-        _partyRepository
-            .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = newPartyId, Type = ContactType.Person });
+        var newContactId = Guid.NewGuid();
+        _contactRepository
+            .GetByIdAsync(newContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = newContactId, Type = ContactType.Person });
         var command = new UpdateOrganizationProfileCommand(
             id,
-            newPartyId,
+            newContactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
@@ -172,7 +172,7 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherOrganizationRecord()
+    public async Task Handle_ShouldReturnConflict_WhenReassignedContactAlreadyHasAnotherOrganizationRecord()
     {
         var tenantId = Guid.NewGuid();
         var id = Guid.NewGuid();
@@ -186,24 +186,24 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
 
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var newPartyId = Guid.NewGuid();
-        _partyRepository
-            .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
+        var newContactId = Guid.NewGuid();
+        _contactRepository
+            .GetByIdAsync(newContactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
                 {
-                    Id = newPartyId,
+                    Id = newContactId,
                     TenantId = tenantId,
                     Type = ContactType.Organization,
                 }
             );
         _repository
-            .ContactIdExistsAsync(newPartyId, tenantId, id, Arg.Any<CancellationToken>())
+            .ContactIdExistsAsync(newContactId, tenantId, id, Arg.Any<CancellationToken>())
             .Returns(true);
         _l.AlreadyExists(Arg.Any<string>()).Returns("Already exists");
         var command = new UpdateOrganizationProfileCommand(
             id,
-            newPartyId,
+            newContactId,
             "Sahara Sports Complex LLC",
             "EG-4471928"
         );
@@ -218,31 +218,31 @@ public sealed class UpdateOrganizationProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectPartyIdReassignment()
+    public async Task Handle_ShouldRejectContactIdReassignment()
     {
         var childId = Guid.NewGuid();
-        var originalPartyId = Guid.NewGuid();
-        var otherPartyId = Guid.NewGuid();
+        var originalContactId = Guid.NewGuid();
+        var otherContactId = Guid.NewGuid();
         var existing = new Entity
         {
             Id = childId,
-            ContactId = originalPartyId,
+            ContactId = originalContactId,
             LegalName = "Original LLC",
         };
 
         _repository.GetByIdAsync(childId, Arg.Any<CancellationToken>()).Returns(existing);
-        _partyRepository
-            .GetByIdAsync(otherPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = otherPartyId, Type = ContactType.Organization });
+        _contactRepository
+            .GetByIdAsync(otherContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = otherContactId, Type = ContactType.Organization });
 
         var result = await _handler.Handle(
-            new UpdateOrganizationProfileCommand(childId, otherPartyId, "Changed LLC", null),
+            new UpdateOrganizationProfileCommand(childId, otherContactId, "Changed LLC", null),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        existing.ContactId.Should().Be(originalPartyId);
+        existing.ContactId.Should().Be(originalContactId);
         existing.LegalName.Should().Be("Original LLC");
         await _unitOfWork
             .DidNotReceive()

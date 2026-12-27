@@ -17,7 +17,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
 {
     private readonly IPersonProfileRepository _repository =
         Substitute.For<IPersonProfileRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdatePersonProfileCommandHandler _handler;
@@ -26,7 +26,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     {
         _handler = new UpdatePersonProfileCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l
         );
@@ -56,7 +56,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = command.ContactId, Type = ContactType.Person });
 
@@ -98,7 +98,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
             LastName = "Legacy",
         };
         _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -143,7 +143,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
             LastName = null,
         };
         _repository.GetByIdAsync(command.Id, Arg.Any<CancellationToken>()).Returns(existing);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -218,7 +218,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var command = new UpdatePersonProfileCommand(
@@ -235,7 +235,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -250,7 +250,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenPartyTypeIsNotPerson()
+    public async Task Handle_ShouldReturnValidationError_WhenContactTypeIsNotPerson()
     {
         var command = new UpdatePersonProfileCommand(
             Guid.NewGuid(),
@@ -271,7 +271,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns(new Contact { Id = command.ContactId, Type = ContactType.Organization });
 
@@ -285,7 +285,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnConflict_WhenReassignedPartyAlreadyHasAnotherPersonRecord()
+    public async Task Handle_ShouldReturnConflict_WhenReassignedContactAlreadyHasAnotherPersonRecord()
     {
         var tenantId = Guid.NewGuid();
         var command = new UpdatePersonProfileCommand(
@@ -308,7 +308,7 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -338,14 +338,14 @@ public sealed class UpdatePersonProfileCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectPartyIdReassignment()
+    public async Task Handle_ShouldRejectContactIdReassignment()
     {
-        var originalPartyId = Guid.NewGuid();
-        var otherPartyId = Guid.NewGuid();
+        var originalContactId = Guid.NewGuid();
+        var otherContactId = Guid.NewGuid();
         var childId = Guid.NewGuid();
         var command = new UpdatePersonProfileCommand(
             childId,
-            otherPartyId,
+            otherContactId,
             "Yusuf",
             "Karim",
             null,
@@ -354,21 +354,21 @@ public sealed class UpdatePersonProfileCommandHandlerTests
         var existing = new Entity
         {
             Id = childId,
-            ContactId = originalPartyId,
+            ContactId = originalContactId,
             FirstName = "Omar",
             LastName = "Fahmy",
         };
 
         _repository.GetByIdAsync(childId, Arg.Any<CancellationToken>()).Returns(existing);
-        _partyRepository
-            .GetByIdAsync(otherPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = otherPartyId, Type = ContactType.Person });
+        _contactRepository
+            .GetByIdAsync(otherContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = otherContactId, Type = ContactType.Person });
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
-        existing.ContactId.Should().Be(originalPartyId);
+        existing.ContactId.Should().Be(originalContactId);
         await _unitOfWork
             .DidNotReceive()
             .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());

@@ -122,7 +122,7 @@ public sealed class ContactIdentityAuditRelationalTests
         public SqliteTestDatabase()
         {
             _connectionString =
-                $"Data Source=file:party-audit-{Guid.NewGuid():N}?mode=memory&cache=shared";
+                $"Data Source=file:contact-audit-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _connection = new SqliteConnection(_connectionString);
             _connection.Open();
             using var context = CreateContext(Guid.Empty);
