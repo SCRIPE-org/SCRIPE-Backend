@@ -44,8 +44,8 @@ public sealed class AcademyReportingProvidersTests
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
-        user.Username.Returns("academy.admin");
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.Username.Returns("academy.user");
+        user.IsSystemProtectedUser.Returns(true);
         user.HasPermission(Arg.Any<string>()).Returns(true);
 
         var dbOptions = new DbContextOptionsBuilder<InMemoryAcademyDbContext>()
@@ -207,7 +207,7 @@ public sealed class AcademyReportingProvidersTests
 
         var user = Substitute.For<ICurrentUser>();
         user.Username.Returns("academy.finance");
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
 
         var provider = new AcademyFeesReceivableReportDatasetProvider(
             sender,
@@ -254,7 +254,7 @@ public sealed class AcademyReportingProvidersTests
 
         var user = Substitute.For<ICurrentUser>();
         user.Username.Returns("academy.finance");
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
 
         var provider = new AcademyFeesReceivableReportDatasetProvider(
             sender,
@@ -324,7 +324,7 @@ public sealed class AcademyReportingProvidersTests
             DueAtUtc: DateTime.UtcNow.AddDays(7),
             IsOverdue: false,
             DaysOverdue: 0,
-            PayerPartyId: null,
+            PayerContactId: null,
             Notes: null,
             Allocations: [],
             ProgramNameAr: "كرة القدم"

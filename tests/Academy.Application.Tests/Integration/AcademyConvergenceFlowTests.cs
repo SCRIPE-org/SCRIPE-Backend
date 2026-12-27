@@ -100,7 +100,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var unitOfWork = new AcademyUnitOfWork(ctx);
 
         var sportsContract = BuildSportsCatalogContract();
-        var partyContract = BuildPartyContract();
+        var contactContract = BuildContactContract();
         var numberCounter = 0;
         var numberGen = Substitute.For<IAthleteNumberGenerator>();
         numberGen
@@ -124,7 +124,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             athleteRepo,
             unitOfWork,
             sportsContract,
-            partyContract,
+            contactContract,
             numberGen,
             user,
             localizer,
@@ -509,7 +509,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = _branchId,
             MembershipNumber = "ATH-00100",
@@ -668,7 +668,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = _branchId,
             MembershipNumber = "ATH-00201",
@@ -687,7 +687,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = _branchId,
             MembershipNumber = "ATH-00202",
@@ -916,7 +916,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         var coachStaffId = Guid.NewGuid();
         var coachUserId = Guid.NewGuid();
-        var opsAdminId = Guid.NewGuid();
+        var opsUserId = Guid.NewGuid();
 
         var season = new AcademySeason
         {
@@ -970,7 +970,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = _branchId,
             MembershipNumber = "ATH-00301",
@@ -1153,8 +1153,8 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var sessionStore = new TrainingSessionStore(ctx);
         var attendanceStore = new SessionAttendanceStore(ctx);
         var notificationService = Substitute.For<INotificationService>();
-        var adminReader = Substitute.For<IUserReader>();
-        adminReader
+        var userReader = Substitute.For<IUserReader>();
+        userReader
             .GetUsersWithPermissionAsync(
                 _tenantId,
                 "academy-sessions.view",
@@ -1162,14 +1162,14 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new UserSummary(opsAdminId, _tenantId, "ops.admin", "ops@hilal.local", "en"),
+                new UserSummary(opsUserId, _tenantId, "ops.user", "ops@hilal.local", "en"),
             ]);
 
         var lifecycleNotifications = new SessionLifecycleNotificationService(
             ctx,
             notificationService,
             staffReader,
-            adminReader,
+            userReader,
             NullLogger<SessionLifecycleNotificationService>.Instance,
             AcademyTestDoubles.PassthroughIdEncryption(),
             BuildTenantInfoResolver(isActive: true, isSuspended: false)
@@ -1423,7 +1423,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = _branchId,
             MembershipNumber = "ATH-00401",
@@ -1569,8 +1569,8 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                         500m,
                         1000m,
                         "SAR",
-                        athlete.PartyId,
-                        athlete.PartyId,
+                        athlete.ContactId,
+                        athlete.ContactId,
                         "Academy",
                         "INV-SAR-001",
                         DateTime.UtcNow.AddDays(-5),
@@ -1598,8 +1598,8 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                         0m,
                         400m,
                         "USD",
-                        athlete.PartyId,
-                        athlete.PartyId,
+                        athlete.ContactId,
+                        athlete.ContactId,
                         "Academy",
                         "INV-USD-002",
                         DateTime.UtcNow.AddDays(-2),
@@ -2059,10 +2059,10 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         return sports;
     }
 
-    private IContactsContract BuildPartyContract()
+    private IContactsContract BuildContactContract()
     {
-        var party = Substitute.For<IContactsContract>();
-        party
+        var contact = Substitute.For<IContactsContract>();
+        contact
             .GetOrCreatePersonContactAsync(
                 _tenantId,
                 Arg.Any<string>(),
@@ -2075,7 +2075,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 Arg.Any<CancellationToken>()
             )
             .Returns(_ => Task.FromResult(Result.Success(Guid.NewGuid())));
-        party
+        contact
             .EnsureGuardianRelationshipAsync(
                 _tenantId,
                 Arg.Any<Guid>(),
@@ -2094,7 +2094,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                     )
                 )
             );
-        return party;
+        return contact;
     }
 
     private ITenantInfoResolver BuildTenantInfoResolver(bool isActive, bool isSuspended)
