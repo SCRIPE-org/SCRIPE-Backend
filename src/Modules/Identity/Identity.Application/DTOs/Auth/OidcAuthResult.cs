@@ -33,7 +33,7 @@ public sealed record OidcAuthResult(
     string? ReturnPath = null,
     Guid? TargetTenantId = null,
     string? TargetTenantCode = null,
-    Guid? ExpectedLinkAdminId = null,
+    Guid? ExpectedLinkUserId = null,
     string? HandoffCode = null,
     string? HandoffState = null,
     bool DeferExternalLinkCommit = false,
@@ -42,7 +42,7 @@ public sealed record OidcAuthResult(
 )
 {
     /// <summary>
-    /// Maps the shared external-admin login outcome (full session or pending second factor) onto an OIDC result.
+    /// Maps the shared external-user login outcome (full session or pending second factor) onto an OIDC result.
     /// </summary>
     public static OidcAuthResult FromExternalLogin(
         Identity.Application.Abstractions.ExternalUserLoginOutcome session,
