@@ -4,11 +4,11 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// User repository interface
+/// Repository for customer accounts.
 /// </summary>
 public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
 {
-    /// <summary>Gets a user by username or email.</summary>
+    /// <summary>Gets a customer account by username or email.</summary>
     Task<CustomerAccount?> GetByUsernameOrEmailAsync(
         string identifier,
         CancellationToken ct = default
@@ -16,7 +16,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
 
     /// <summary>
     /// Records a successful interactive session with a set-based update so parallel sign-ins do not
-    /// contend on the user aggregate's optimistic concurrency token.
+    /// contend on the customer account aggregate's optimistic concurrency token.
     /// </summary>
     Task RecordSuccessfulSessionAsync(
         Guid customerAccountId,
@@ -27,7 +27,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Get user by email. When tenantId is provided, filters to that tenant only.
+    /// Finds a customer account by email. When tenantId is provided, filters to that tenant only.
     /// When tenantId is null, searches across all tenants (bypasses the ambient tenant
     /// filter — only safe to call unscoped from a context that has independently verified
     /// the caller may search globally, e.g. a system-wide/platform-managed SSO provider).
@@ -39,13 +39,13 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Loads an untracked user (including soft-deleted rows and Tenant metadata) by ID,
+    /// Loads an untracked customer account (including soft-deleted rows and Tenant metadata) by ID,
     /// bypassing ambient tenant query filters. Used by OIDC token/session re-validation.
     /// </summary>
     Task<CustomerAccount?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Retrieves a tracked, recovery-eligible user by normalized email across active workspaces,
+    /// Retrieves a tracked, recovery-eligible customer account by normalized email across active workspaces,
     /// including the owning Tenant navigation, for password reset flows.
     /// </summary>
     Task<CustomerAccount?> GetByEmailForPasswordResetAsync(
@@ -55,7 +55,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by email for
+    /// Retrieves a tracked, active customer account (including owning <see cref="Tenant"/>) by email for
     /// email-verification workflows, scoped to <paramref name="tenantId"/> when provided and
     /// prioritizing unverified accounts otherwise.
     /// </summary>
@@ -66,7 +66,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by phone number for
+    /// Retrieves a tracked, active customer account (including owning <see cref="Tenant"/>) by phone number for
     /// phone-verification workflows, scoped to <paramref name="tenantId"/> when provided and
     /// prioritizing unverified accounts otherwise.
     /// </summary>
@@ -83,14 +83,14 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     void MarkPasswordCredentialsUpdated(CustomerAccount customerAccount);
 
     /// <summary>
-    /// Loads a tracked, non-deleted user together with its owning Tenant by ID,
+    /// Loads a tracked, non-deleted customer account together with its owning Tenant by ID,
     /// bypassing ambient tenant query filters. Used by external login and passwordless 2FA completion.
     /// </summary>
     Task<CustomerAccount?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Finds all tracked, non-deleted users with the given email across all tenants,
-    /// eagerly loading each user's Tenant. Used by built-in external login auto-linking
+    /// Finds all tracked, non-deleted customer accounts with the given email across all tenants,
+    /// eagerly loading each account's Tenant. Used by built-in external login auto-linking
     /// to detect cross-tenant email ambiguity before linking.
     /// </summary>
     Task<IReadOnlyList<CustomerAccount>> FindByEmailAcrossTenantsAsync(
@@ -98,23 +98,23 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
         CancellationToken ct = default
     );
 
-    /// <summary>Gets a user by phone number.</summary>
+    /// <summary>Gets a customer account by phone number.</summary>
     Task<CustomerAccount?> GetByPhoneAsync(string phone, CancellationToken ct = default);
 
-    /// <summary>Gets a user matching the specified normalized phone number.</summary>
+    /// <summary>Gets a customer account matching the specified normalized phone number.</summary>
     Task<CustomerAccount?> GetByPhoneNumberAsync(
         string phoneNumber,
         CancellationToken ct = default
     );
 
-    /// <summary>Checks whether a username is already taken by another user.</summary>
+    /// <summary>Checks whether a username is already taken by another customer account.</summary>
     Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,
         CancellationToken ct = default
     );
 
-    /// <summary>Checks whether an email address is already registered to another user.</summary>
+    /// <summary>Checks whether an email address is already registered to another customer account.</summary>
     Task<bool> EmailExistsAsync(
         string email,
         Guid? excludeId = null,
@@ -122,10 +122,10 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Get paginated list of users with server-side filtering.
+    /// Get paginated list of customer accounts with server-side filtering.
     /// Supports tenant-scoped filtering via accessibleTenantIds.
     /// </summary>
-    /// <param name="accessibleTenantIds">List of tenant IDs user can access, or null for no restriction</param>
+    /// <param name="accessibleTenantIds">Tenant IDs the caller can access, or null for no restriction.</param>
     Task<(IReadOnlyList<CustomerAccount> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -136,7 +136,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Get paginated, server-sorted list of users using allowlisted column keys.
+    /// Get paginated, server-sorted list of customer accounts using allowlisted column keys.
     /// </summary>
     Task<(IReadOnlyList<CustomerAccount> Items, int TotalCount)> GetPagedAsync(
         int page,
@@ -171,7 +171,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
         CancellationToken ct = default
     );
 
-    /// <summary>Batch-resolves users by natural key (email or username) constrained to the exact registry-authorized tenant set.</summary>
+    /// <summary>Batch-resolves customer accounts by natural key (email or username) constrained to the exact registry-authorized tenant set.</summary>
     Task<IReadOnlyList<CustomerAccount>> GetLookupByNaturalKeysAsync(
         IReadOnlyList<string> naturalKeys,
         IReadOnlyList<Guid>? accessibleTenantIds,
@@ -179,7 +179,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Bulk update IsActive status for multiple users
+    /// Bulk update IsActive status for multiple customer accounts
     /// </summary>
     /// <param name="ids">Specific IDs or null for all matching filter</param>
     /// <param name="isActive">Target status</param>
@@ -197,7 +197,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Bulk soft delete users
+    /// Bulk soft delete customer accounts
     /// </summary>
     /// <param name="ids">Specific IDs or null for all matching filter</param>
     /// <param name="allowedTenantIds">Optional list of tenant IDs to limit scope (null = global/all)</param>
@@ -214,7 +214,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Bulk soft delete all users belonging to the specified tenant IDs.
+    /// Bulk soft delete all customer accounts belonging to the specified tenant IDs.
     /// Used for cascade tenant deletion.
     /// </summary>
     Task<int> BulkSoftDeleteByTenantIdsAsync(
@@ -224,7 +224,7 @@ public interface ICustomerAccountRepository : IRepository<CustomerAccount, Guid>
     );
 
     /// <summary>
-    /// Lightweight count of users matching filters (NO Include/eager loading).
+    /// Lightweight count of customer accounts matching filters (NO Include/eager loading).
     /// Use this instead of GetPagedAsync when only the count is needed.
     /// </summary>
     Task<int> CountAsync(

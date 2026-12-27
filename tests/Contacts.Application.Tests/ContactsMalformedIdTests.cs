@@ -74,9 +74,9 @@ public sealed class ContactsMalformedIdTests
         var handler = new UpdateContactCommandHandler(
             Substitute.For<IContactRepository>(),
             unitOfWork,
+            Localizer(),
             Substitute.For<IUserReader>(),
-            Substitute.For<ICustomerAccountReader>(),
-            Localizer()
+            Substitute.For<ICustomerAccountReader>()
         );
         var command = new UpdateContactCommand(Guid.Empty, ContactType.Person, "Name", null, null);
 

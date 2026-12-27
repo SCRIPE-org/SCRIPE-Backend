@@ -16,16 +16,16 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
 {
     private readonly IContactRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
-    private readonly IUserReader _userReader;
-    private readonly ICustomerAccountReader _customerAccountReader;
+    private readonly IUserReader? _userReader;
+    private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly ILocalizer _l;
 
     public UpdateContactCommandHandler(
         IContactRepository repository,
         IContactsUnitOfWork unitOfWork,
-        IUserReader userReader,
-        ICustomerAccountReader customerAccountReader,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IUserReader? userReader = null,
+        ICustomerAccountReader? customerAccountReader = null
     )
     {
         _repository = repository;
@@ -62,11 +62,22 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         }
         var tenantId = entity.TenantId.Value;
 
-        // Cross-module references: User/CustomerAccount live in Identity, which Contacts cannot
-        // reference directly (rule 9). Validated via the read-only IUserReader/ICustomerAccountReader
-        // adapters against the contact's own tenant — see F-18b. A contact with no tenant
-        // cannot be safely updated through this tenant-facing command.
-        if (request.LinkedUserId.HasValue)
+        // Standalone Contacts may only edit unlinked records. A full replacement must not
+        // silently retain or clear a stored link when its Identity reader is unavailable.
+        if (_userReader is null && (entity.LinkedUserId.HasValue || request.LinkedUserId.HasValue))
+        {
+            return Error.Problem("Linked User references are unavailable.");
+        }
+        if (
+            _customerAccountReader is null
+            && (entity.LinkedCustomerAccountId.HasValue || request.LinkedCustomerAccountId.HasValue)
+        )
+        {
+            return Error.Problem("Linked Customer Account references are unavailable.");
+        }
+
+        // With Identity present, revalidate even unchanged links against the contact's tenant.
+        if (_userReader is not null && request.LinkedUserId.HasValue)
         {
             var userResult = await _userReader.GetByIdAsync(
                 tenantId,
@@ -79,14 +90,14 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
             }
         }
 
-        if (request.LinkedCustomerAccountId.HasValue)
+        if (_customerAccountReader is not null && request.LinkedCustomerAccountId.HasValue)
         {
-            var userResult = await _customerAccountReader.GetByIdAsync(
+            var customerAccountResult = await _customerAccountReader.GetByIdAsync(
                 tenantId,
                 request.LinkedCustomerAccountId.Value,
                 ct
             );
-            if (userResult.IsFailure)
+            if (customerAccountResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }

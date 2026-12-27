@@ -28,9 +28,9 @@ public sealed class UpdateContactCommandHandlerTests
         _handler = new UpdateContactCommandHandler(
             _repository,
             _unitOfWork,
+            _l,
             _userReader,
-            _customerAccountReader,
-            _l
+            _customerAccountReader
         );
     }
 
@@ -60,6 +60,135 @@ public sealed class UpdateContactCommandHandlerTests
         existing.Type.Should().Be(ContactType.Person);
         existing.DisplayName.Should().Be("New Name");
         await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StandaloneEdit_UpdatesAnUnlinkedContact()
+    {
+        var existing = ExistingContact();
+        var standalone = new UpdateContactCommandHandler(_repository, _unitOfWork, _l);
+        var command = new UpdateContactCommand(existing.Id, existing.Type, "Renamed", null, null);
+
+        var result = await standalone.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        existing.DisplayName.Should().Be("Renamed");
+        existing.LinkedUserId.Should().BeNull();
+        existing.LinkedCustomerAccountId.Should().BeNull();
+        await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, "add")]
+    [InlineData(true, "replace")]
+    [InlineData(true, "remove")]
+    [InlineData(true, "retain")]
+    [InlineData(false, "add")]
+    [InlineData(false, "replace")]
+    [InlineData(false, "remove")]
+    [InlineData(false, "retain")]
+    public async Task StandaloneEdit_RejectsAnyLinkWithoutItsReaderBeforeMutation(
+        bool linkUser,
+        string operation
+    )
+    {
+        Guid? original = operation == "add" ? null : Guid.NewGuid();
+        Guid? next = operation switch
+        {
+            "remove" => null,
+            "retain" => original,
+            _ => Guid.NewGuid(),
+        };
+        var existing = ExistingContact(linkUser ? original : null, linkUser ? null : original);
+        var originalVersion = existing.RowVersion;
+        var standalone = new UpdateContactCommandHandler(_repository, _unitOfWork, _l);
+        var command = new UpdateContactCommand(
+            existing.Id,
+            existing.Type,
+            "Renamed",
+            linkUser ? next : null,
+            linkUser ? null : next
+        );
+
+        var result = await standalone.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Error.Problem");
+        existing.DisplayName.Should().Be("Original");
+        existing.LinkedUserId.Should().Be(linkUser ? original : null);
+        existing.LinkedCustomerAccountId.Should().Be(linkUser ? null : original);
+        existing.RowVersion.Should().BeSameAs(originalVersion);
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConnectedEdit_RevalidatesUnchangedLinksAgainstTheContactTenant()
+    {
+        var existing = ExistingContact(Guid.NewGuid(), Guid.NewGuid());
+        var tenant = existing.TenantId!.Value;
+        var user = existing.LinkedUserId!.Value;
+        var account = existing.LinkedCustomerAccountId!.Value;
+        var command = new UpdateContactCommand(
+            existing.Id,
+            existing.Type,
+            "Renamed",
+            user,
+            account
+        );
+        _userReader
+            .GetByIdAsync(tenant, user, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(user, tenant, "user", "user@example.com"));
+        _customerAccountReader
+            .GetByIdAsync(tenant, account, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "Customer account unavailable."));
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        existing.DisplayName.Should().Be("Original");
+        await _userReader.Received(1).GetByIdAsync(tenant, user, Arg.Any<CancellationToken>());
+        await _customerAccountReader
+            .Received(1)
+            .GetByIdAsync(tenant, account, Arg.Any<CancellationToken>());
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StandaloneEdit_RejectsStaleUpdatesBeforeMutation()
+    {
+        var existing = ExistingContact();
+        var standalone = new UpdateContactCommandHandler(_repository, _unitOfWork, _l);
+        var command = new UpdateContactCommand(existing.Id, existing.Type, "Renamed", null, null)
+        {
+            RowVersion = Guid.NewGuid().ToByteArray(),
+        };
+
+        var result = await standalone.Handle(command, CancellationToken.None);
+
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        existing.DisplayName.Should().Be("Original");
+        await _unitOfWork
+            .DidNotReceive()
+            .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private Entity ExistingContact(Guid? user = null, Guid? account = null)
+    {
+        var existing = new Entity
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Type = ContactType.Person,
+            DisplayName = "Original",
+            LinkedUserId = user,
+            LinkedCustomerAccountId = account,
+        };
+        _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
+        return existing;
     }
 
     [Fact]
@@ -191,7 +320,12 @@ public sealed class UpdateContactCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _customerAccountReader
             .GetByIdAsync(tenantId, foreignCustomerAccountId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced customer account was not found."));
+            .Returns(
+                Error.NotFound(
+                    ErrorCodes.NotFound,
+                    "The referenced customer account was not found."
+                )
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new UpdateContactCommand(

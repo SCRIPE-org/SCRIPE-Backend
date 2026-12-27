@@ -67,9 +67,9 @@ public sealed class UpdateContactFieldRestrictionTests
         _handler = new UpdateContactCommandHandler(
             _repository,
             _unitOfWork,
+            _localizer,
             _userReader,
-            _customerAccountReader,
-            _localizer
+            _customerAccountReader
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateContactCommand, Result>(

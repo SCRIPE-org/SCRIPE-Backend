@@ -15,6 +15,68 @@ public sealed class AccountActivityFilterTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PersonalSecurityHistory_SeparatesActorsBeforeCountingAndPaging(bool paged)
+    {
+        var options = new DbContextOptionsBuilder<InMemoryAuditDbContext>()
+            .UseSqlite("Data Source=:memory:")
+            .Options;
+        await using var db = new InMemoryAuditDbContext(options);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.EnsureCreatedAsync();
+        var tenant = Guid.NewGuid();
+        var sharedId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var operational = new AuditLog
+        {
+            UserId = sharedId,
+            TenantId = tenant,
+            IsOperationalUser = true,
+            EventType = AuditEventTypes.PasswordChanged,
+            Timestamp = now.AddMinutes(-1),
+        };
+        db.AuditLogs.AddRange(
+            operational,
+            new AuditLog
+            {
+                UserId = sharedId,
+                TenantId = tenant,
+                IsOperationalUser = false,
+                EventType = AuditEventTypes.PasswordChanged,
+                Metadata = "customer-only",
+                Timestamp = now,
+            }
+        );
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var repository = new AuditLogRepository(db);
+        AuditLog entry;
+        if (paged)
+        {
+            var result = await repository.GetSecurityEventsForUserPagedAsync(
+                sharedId,
+                1,
+                1,
+                null,
+                null,
+                null,
+                null
+            );
+            Assert.Equal(1, result.TotalCount);
+            entry = Assert.Single(result.Items);
+        }
+        else
+        {
+            entry = Assert.Single(await repository.GetSecurityEventsForUserAsync(sharedId, 1, 1));
+        }
+        Assert.Equal(operational.Id, entry.Id);
+        Assert.True(entry.IsOperationalUser);
+        Assert.Null(entry.Metadata);
+        Assert.Equal(2, await db.AuditLogs.CountAsync());
+    }
+
     /// <summary>
     /// Verifies <see cref="AuditLogRepository.GetSecurityEventsForUserAsync(Guid, int, int, string?, string?, CancellationToken)"/>
     /// filters by search and category in the database query before applying Take(pageSize), and verifies
@@ -39,6 +101,7 @@ public sealed class AccountActivityFilterTests
                 {
                     Id = Guid.NewGuid(),
                     UserId = userId,
+                    IsOperationalUser = true,
                     EventType = AuditEventTypes.ProfileUpdated,
                     HttpMethod = "PUT",
                     Endpoint = $"/api/v1/account/dossier/{i}",
@@ -53,6 +116,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = AuditEventTypes.PasswordChanged,
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/account/security/password",
@@ -65,6 +129,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = AuditEventTypes.PasswordReset,
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/auth/reset",
@@ -151,6 +216,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = "Account.BeforeWindow",
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/account/dossier",
@@ -166,6 +232,7 @@ public sealed class AccountActivityFilterTests
                 {
                     Id = Guid.NewGuid(),
                     UserId = userId,
+                    IsOperationalUser = true,
                     EventType = $"Account.InWindow.{i}",
                     HttpMethod = "POST",
                     Endpoint = $"/api/v1/account/security/{i}",
@@ -183,6 +250,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = "Account.AfterWindow",
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/account/dossier",
@@ -276,6 +344,7 @@ public sealed class AccountActivityFilterTests
                 {
                     Id = Guid.NewGuid(),
                     UserId = userId,
+                    IsOperationalUser = true,
                     EventType = $"Account.Success.{i}",
                     HttpMethod = "POST",
                     Endpoint = $"/api/v1/account/ok/{i}",
@@ -291,6 +360,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = "Account.HttpForbidden",
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/account/security",
@@ -304,6 +374,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = "Account.SudoVerificationFailed",
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/auth/sudo/verify",
@@ -317,6 +388,7 @@ public sealed class AccountActivityFilterTests
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
+                IsOperationalUser = true,
                 EventType = AuditEventTypes.LoginFailed,
                 HttpMethod = "POST",
                 Endpoint = "/api/v1/auth/login",

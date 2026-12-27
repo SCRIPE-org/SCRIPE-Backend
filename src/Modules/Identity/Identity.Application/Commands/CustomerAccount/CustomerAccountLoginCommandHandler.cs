@@ -81,7 +81,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
         if (customerAccount == null)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
-            await LogAttemptAsync(request.Username, false, "User not found", ct);
+            await LogAttemptAsync(request.Username, false, "Invalid credentials", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 

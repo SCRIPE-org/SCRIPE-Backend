@@ -272,11 +272,11 @@ public sealed class TotpReplayWindowAndLockingTests
     }
 
     [Fact]
-    public async Task ConfirmUser2FA_ShouldEnforceFeatureGate_AlreadyEnabled_Lockout_Replay_AndAudit()
+    public async Task ConfirmCustomerAccount2FA_ShouldEnforceFeatureGate_AlreadyEnabled_Lockout_Replay_AndAudit()
     {
         var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -287,7 +287,9 @@ public sealed class TotpReplayWindowAndLockingTests
             IsTwoFactorEnabled = false,
         };
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
-        customerAccountRepo.GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccountRepo
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
@@ -327,7 +329,9 @@ public sealed class TotpReplayWindowAndLockingTests
             .Received(1)
             .LogSecurityEventAsync(
                 Core.Domain.Entities.AuditEventTypes.TwoFactorEnabled,
-                Arg.Any<string>(),
+                Arg.Is<string>(json =>
+                    CustomerAccountAuditDetails.Identifies(json, customerAccountId)
+                ),
                 Arg.Any<CancellationToken>()
             );
 
