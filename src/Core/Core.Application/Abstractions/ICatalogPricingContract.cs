@@ -8,7 +8,7 @@ namespace Core.Application.Abstractions;
 public sealed record CatalogQuoteValidationDto(
     Guid QuoteId,
     Guid OfferingId,
-    Guid PartyId,
+    Guid ContactId,
     decimal GrandTotal,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
@@ -30,7 +30,7 @@ public interface ICatalogPricingContract
         Guid tenantId,
         Guid? quoteId,
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         string requestedCurrency,
         decimal? clientPrice,
         CancellationToken ct = default

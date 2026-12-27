@@ -78,7 +78,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Get security-relevant audit log entries for a specific user/admin.
+    /// Get security-relevant audit log entries for a specific principal.
     /// Used for the self-service security activity log.
     /// </summary>
     Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
@@ -89,7 +89,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Get security-relevant audit log entries for a specific user/admin with database-level
+    /// Get security-relevant audit log entries for a specific principal with database-level
     /// <paramref name="search"/> and <paramref name="category"/> filtering applied prior to pagination.
     /// </summary>
     Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
@@ -102,7 +102,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Get paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// Get paginated security-relevant audit log entries for a specific principal with database-level
     /// search, category, and inclusive UTC timestamp filtering plus accurate total count.
     /// </summary>
     Task<PagedResult<AuditLog>> GetSecurityEventsForUserPagedAsync(
@@ -117,7 +117,7 @@ public interface IAuditLogRepository
     );
 
     /// <summary>
-    /// Get paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// Get paginated security-relevant audit log entries for a specific principal with database-level
     /// search, category, outcome (<c>ALL</c>, <c>SUCCESS</c>, or <c>FAILURE</c>), and inclusive UTC
     /// timestamp filtering plus accurate total count.
     /// </summary>

@@ -23,37 +23,37 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
 
     /// <summary>
-    /// Is the user an admin (vs a client user)
+    /// Is the user a user (vs a client user)
     /// </summary>
-    bool IsAdmin { get; }
+    bool IsOperationalUser { get; }
 
     /// <summary>
-    /// Is the user a super admin (SYSTEM_SUPER_ADMIN or SUPER_ADMIN)
+    /// Is the user a super user (SYSTEM_SUPER_USER or SUPER_USER)
     /// </summary>
-    bool IsSuperAdmin { get; }
+    bool IsSuperUser { get; }
 
     /// <summary>
-    /// Whether this admin is the ONE system protected admin who bypasses all
+    /// Whether this user is the ONE system protected user who bypasses all
     /// permissions, features, tenant isolation, and field-level security.
-    /// True only when: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null.
+    /// True only when: user.IsProtected && user.IsSuperUser && user.TenantId == null.
     /// Loaded from server-side cache (not JWT claims).
     /// </summary>
-    bool IsSystemProtectedAdmin { get; }
+    bool IsSystemProtectedUser { get; }
 
     /// <summary>
-    /// Admin's primary tenant ID (null for global admins)
+    /// User's primary tenant ID (null for global users)
     /// Context-aware: returns ContextTenantId if set, otherwise the JWT claim.
     /// </summary>
     Guid? TenantId { get; }
 
     /// <summary>
-    /// Admin's raw tenant ID from JWT claim (immutable "Home" tenant).
+    /// User's raw tenant ID from JWT claim (immutable "Home" tenant).
     /// Use this for structural operations like creating tenants or viewing hierarchy.
     /// </summary>
     Guid? ClaimTenantId { get; }
 
     /// <summary>
-    /// Admin's tenant hierarchy path (e.g. /root-id/child-id/)
+    /// User's tenant hierarchy path (e.g. /root-id/child-id/)
     /// </summary>
     string? TenantHierarchyPath { get; }
 
@@ -65,7 +65,7 @@ public interface ICurrentUser
 
     /// <summary>
     /// Optional tenant context override from X-Tenant-Context header.
-    /// Allows system admins to operate within a specific tenant's scope.
+    /// Allows system users to operate within a specific tenant's scope.
     /// </summary>
     Guid? ContextTenantId { get; }
 
@@ -78,27 +78,27 @@ public interface ICurrentUser
 
     /// <summary>
     /// The effective tenant ID for data operations.
-    /// Returns ContextTenantId if set (for system admins), otherwise TenantId.
+    /// Returns ContextTenantId if set (for system users), otherwise TenantId.
     /// </summary>
     Guid? EffectiveTenantId => ContextTenantId ?? TenantId;
 
     /// <summary>
-    /// Admin's role codes
+    /// User's role codes
     /// </summary>
     IEnumerable<string> Roles { get; }
 
     /// <summary>
-    /// Admin's permission codes (resource.action format)
+    /// User's permission codes (resource.action format)
     /// </summary>
     IEnumerable<string> Permissions { get; }
 
     /// <summary>
-    /// Check if current admin has a specific permission
+    /// Check if current user has a specific permission
     /// </summary>
     bool HasPermission(string permission);
 
     /// <summary>
-    /// Check if current admin has a specific permission with scope enforcement for a target tenant.
+    /// Check if current user has a specific permission with scope enforcement for a target tenant.
     /// Returns true if the user can perform the permission action on resources belonging to targetTenantId.
     /// </summary>
     /// <param name="permission">Permission code (e.g., "users.view")</param>
@@ -112,7 +112,7 @@ public interface ICurrentUser
     bool CanAccessTenant(Guid? targetTenantId);
 
     /// <summary>
-    /// Check if current admin has a specific role
+    /// Check if current user has a specific role
     /// </summary>
     bool HasRole(string role);
 
@@ -134,7 +134,7 @@ public interface ICurrentUser
 
     /// <summary>
     /// Gets restricted fields for Field-Level Security (FLS).
-    /// Dictionary key is the resource name (e.g., "admins"), value is the list of restricted field names.
+    /// Dictionary key is the resource name (e.g., "users"), value is the list of restricted field names.
     /// </summary>
     IReadOnlyDictionary<string, List<string>> RestrictedFields { get; }
 
@@ -171,12 +171,12 @@ public interface ICurrentUser
     string? UserAgent { get; }
 
     /// <summary>
-    /// Identifier of the administrator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
+    /// Identifier of the operator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
     /// </summary>
     Guid? ImpersonatorUserId => null;
 
     /// <summary>
-    /// Whether the current session is an active administrator impersonation session.
+    /// Whether the current session is an active operator impersonation session.
     /// </summary>
     bool IsImpersonating => ImpersonatorUserId.HasValue;
 

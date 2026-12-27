@@ -13,7 +13,7 @@ public sealed record ContactSummary(Guid ContactId, Guid TenantId, string Displa
 ///
 /// Contacts is a mandatory dependency (D-25): composition fails if no
 /// implementation is registered — there is no permissive no-op default. A foreign or
-/// non-existent <paramref name="partyId"/> returns the identical NotFound outcome, so a
+/// non-existent <paramref name="contactId"/> returns the identical NotFound outcome, so a
 /// caller can never distinguish "does not exist" from "exists in another tenant"
 /// (enumeration-safe).
 /// </summary>
@@ -26,8 +26,8 @@ public interface IContactReader
     );
 
     /// <summary>
-    /// Batch-resolves display names for <paramref name="partyIds"/> strictly scoped to
-    /// <paramref name="tenantId"/>. Foreign, soft-deleted, or non-existent party identifiers
+    /// Batch-resolves display names for <paramref name="contactIds"/> strictly scoped to
+    /// <paramref name="tenantId"/>. Foreign, soft-deleted, or non-existent contact identifiers
     /// are omitted from the returned dictionary (enumeration-safe).
     /// </summary>
     Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesByIdsAsync(

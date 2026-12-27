@@ -34,7 +34,7 @@ public sealed record BatchContactUpdateRequestItem(
 );
 
 /// <summary>
-/// Cross-module facade for transactional entity synchronization into PartyKernel.
+/// Cross-module facade for transactional entity synchronization into Contacts.
 /// </summary>
 public interface ICrmContactDirectoryWriteFacade
 {
@@ -63,7 +63,7 @@ public interface ICrmContactDirectoryWriteFacade
     );
 
     /// <summary>
-    /// Batch-resolves or creates up to 250 Person/Organization parties + ContactPoints in a single
+    /// Batch-resolves or creates up to 250 Person/Organization contacts + ContactPoints in a single
     /// SaveChangesAsync commit per chunk, matching normalized Email, Phone, or LegalName and recording
     /// deterministic UUIDv5 receipt IDs.
     /// </summary>
@@ -73,7 +73,7 @@ public interface ICrmContactDirectoryWriteFacade
     );
 
     /// <summary>
-    /// Batch-upserts primary/secondary contact points for multiple parties in one unit-of-work save.
+    /// Batch-upserts primary/secondary contact points for multiple contacts in one unit-of-work save.
     /// </summary>
     async Task EnsureContactPointsBatchAsync(
         IReadOnlyList<BatchContactPointRequestItem> items,
@@ -93,7 +93,7 @@ public interface ICrmContactDirectoryWriteFacade
     }
 
     /// <summary>
-    /// Batch-updates legal/display names on existing Person or Organization parties.
+    /// Batch-updates legal/display names on existing Person or Organization contacts.
     /// </summary>
     async Task UpdateContactsBatchAsync(
         IReadOnlyList<BatchContactUpdateRequestItem> items,

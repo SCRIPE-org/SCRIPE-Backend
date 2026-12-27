@@ -10,7 +10,7 @@ namespace Core.Application.Abstractions;
 /// <para>
 /// Usage:
 /// <code>
-/// public sealed record CreateAdminCommand(...) : ICommand&lt;string&gt;;
+/// public sealed record CreateUserCommand(...) : ICommand&lt;string&gt;;
 /// // Returns Result&lt;string&gt; (the encrypted new entity ID)
 /// </code>
 /// </para>
@@ -28,7 +28,7 @@ public interface ICommand<TResult> : IRequest<Core.Application.Common.Result<TRe
 /// <para>
 /// Usage:
 /// <code>
-/// public sealed record DeleteAdminCommand(string Id) : ICommand;
+/// public sealed record DeleteUserCommand(string Id) : ICommand;
 /// // Returns Result (success/failure only)
 /// </code>
 /// </para>
