@@ -55,7 +55,7 @@ public sealed partial class HrmsEntityExistenceChecker(
             return false;
         }
 
-        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedAdmin)
+        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedUser)
         {
             return false;
         }
