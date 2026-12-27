@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
@@ -138,27 +139,24 @@ public sealed partial class AdminPermissionCache : IAdminPermissionCache
     {
         await EnsureDistributedEpochFreshAsync(adminId, ct);
 
-        if (
-            _cache.TryGetValue(
-                RestrictedFieldsKey(adminId),
-                out IReadOnlyDictionary<string, List<string>>? cached
-            )
-            && cached != null
-        )
-        {
+        ct.ThrowIfCancellationRequested();
+        if (CachedRestrictedFields(adminId) is { } cached)
             return cached;
-        }
 
-        await LoadAndCacheAsync(adminId, ct);
+        await LoadAndCacheAsync(adminId, ct, requireRestrictedFields: true);
 
-        return
-            _cache.TryGetValue(
-                RestrictedFieldsKey(adminId),
-                out IReadOnlyDictionary<string, List<string>>? loaded
-            )
-            && loaded != null
-            ? loaded
-            : new Dictionary<string, List<string>>();
+        // An empty map is an authoritative policy. Missing data after a refill is not.
+        return CachedRestrictedFields(adminId)
+            ?? throw new ServiceUnavailableException("Field restriction policy is unavailable.");
+    }
+
+    private IReadOnlyDictionary<string, List<string>>? CachedRestrictedFields(Guid adminId)
+    {
+        _cache.TryGetValue(
+            RestrictedFieldsKey(adminId),
+            out IReadOnlyDictionary<string, List<string>>? fields
+        );
+        return fields;
     }
 
     /// <inheritdoc />

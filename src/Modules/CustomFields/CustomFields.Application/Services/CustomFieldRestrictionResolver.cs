@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.DataExchange;
 using CustomFields.Application.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -87,20 +88,68 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return Empty;
         }
 
-        if (!configured.TryGetValue(permissionResource, out var fields))
+        return FromSnapshot(configured, permissionResource);
+    }
+
+    // These are restriction sources only. Each handler still checks the registered
+    // owner's own view/update permission. Never use these aliases to grant access.
+    private static readonly string[] InventoryPolicies =
+    [
+        "compliance_data_inventory",
+        "compliancedatainventory",
+        "compliance",
+    ];
+    private static readonly string[] DsrPolicies =
+    [
+        "compliance_dsr",
+        "compliancedsr",
+        "compliance",
+    ];
+
+    private static string[]? CompliancePolicies(string resource)
+    {
+        if (resource.Equals(InventoryPolicies[0], StringComparison.OrdinalIgnoreCase))
+            return InventoryPolicies;
+        if (resource.Equals(DsrPolicies[0], StringComparison.OrdinalIgnoreCase))
+            return DsrPolicies;
+        return null;
+    }
+
+    private static IReadOnlySet<string> FromSnapshot(
+        IReadOnlyDictionary<string, List<string>> configured,
+        string resource
+    )
+    {
+        if (CompliancePolicies(resource) is not { } policies)
         {
-            return Empty;
+            return configured.TryGetValue(resource, out var exact) && exact is { Count: > 0 }
+                ? new HashSet<string>(exact, StringComparer.OrdinalIgnoreCase)
+                : Empty;
         }
 
-        if (fields is null || fields.Count == 0)
+        // A replacement clears omitted values. Retain the union even when a
+        // canonical entry exists alongside an older screen-level restriction.
+        var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, fields) in configured)
         {
-            return Empty;
+            if (fields is not null && policies.Contains(key, StringComparer.OrdinalIgnoreCase))
+                AddCustomKeys(restricted, fields);
         }
+        return restricted;
+    }
 
-        // Copied into a case-insensitive set rather than returned as-is: the source is a
-        // List<string> of hand-typed names, so every consumer would otherwise repeat a
-        // linear, case-sensitive scan per field per row.
-        return new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase);
+    private static void AddCustomKeys(HashSet<string> keys, IEnumerable<string> fields)
+    {
+        foreach (var field in fields)
+        {
+            if (string.IsNullOrWhiteSpace(field))
+                continue;
+            var key = field.Trim();
+            if (key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase))
+                key = key[3..].Trim();
+            if (key.Length > 0)
+                keys.Add(key);
+        }
     }
 
     public async Task<(bool IsAvailable, IReadOnlySet<string> RestrictedKeys)> ResolveStrictAsync(
@@ -118,20 +167,22 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
             return (false, Empty);
         }
 
-        var configured = _currentUser.RestrictedFields
-            ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        ct.ThrowIfCancellationRequested();
+        IReadOnlyDictionary<string, List<string>>? configured;
+        try
+        {
+            configured = _currentUser.RestrictedFields
+                ?? DataExchangeAmbientContext.Current?.RestrictedFields;
+        }
+        catch (ServiceUnavailableException)
+        {
+            // Never cache an outage as a successful unrestricted lookup.
+            // Only strict callers have a conservative query or an explicit refusal.
+            configured = null;
+        }
         if (configured is not null)
         {
-            if (
-                !configured.TryGetValue(permissionResource, out var fields)
-                || fields is null
-                || fields.Count == 0
-            )
-            {
-                return (true, Empty);
-            }
-
-            return (true, new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase));
+            return (true, FromSnapshot(configured, permissionResource));
         }
 
         if (_restrictionQuery is not null)
@@ -140,21 +191,11 @@ public sealed class CustomFieldRestrictionResolver : ICustomFieldRestrictionReso
                 "FLS: restricted-field cache unavailable for resource {Resource}; falling back to conservative DB restriction lookup.",
                 permissionResource
             );
-            var conservative = await _restrictionQuery.GetFieldsRestrictedByAnyoneAsync(
-                permissionResource,
-                ct
-            );
             var normalized = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var key in conservative)
+            foreach (var source in CompliancePolicies(permissionResource) ?? [permissionResource])
             {
-                if (string.IsNullOrWhiteSpace(key))
-                    continue;
-                var trimmed = key.Trim();
-                normalized.Add(
-                    trimmed.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
-                        ? trimmed[3..]
-                        : trimmed
-                );
+                var fields = await _restrictionQuery.GetFieldsRestrictedByAnyoneAsync(source, ct);
+                AddCustomKeys(normalized, fields);
             }
             return (true, normalized);
         }

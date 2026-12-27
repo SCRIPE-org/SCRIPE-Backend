@@ -33,7 +33,86 @@ public sealed class CustomFieldRestrictionResolverTests
 {
     private const string HostResource = "person-profiles";
 
+    [Theory]
+    [InlineData("compliance_data_inventory", "ComplianceDataInventory")]
+    [InlineData("compliance_data_inventory", "compliance")]
+    [InlineData("compliance_dsr", "ComplianceDSR")]
+    public async Task ComplianceFields_ShouldPreserveHiddenSiblingsAcrossPolicyKeys(
+        string resource,
+        string alias
+    )
+    {
+        var snapshot = new Dictionary<string, List<string>>
+        {
+            [resource] = ["privateCode"],
+            [alias] = ["AuditNote", "cf:internalReview"],
+            [HostResource] = ["visible"],
+        };
+        var resolver = Build(snapshot);
+
+        var keys = resolver.GetRestrictedKeys(resource);
+        keys.Contains("auditNote").Should().BeTrue();
+        keys.Contains("internalReview").Should().BeTrue();
+        keys.Contains("privateCode").Should().BeTrue();
+        keys.Contains("visible").Should().BeFalse();
+        resolver.IsRestricted(HostResource, "auditNote").Should().BeFalse();
+        var strict = await resolver.ResolveStrictAsync(resource);
+        strict.IsAvailable.Should().BeTrue();
+        strict.RestrictedKeys.Should().BeEquivalentTo(keys);
+        snapshot[resource].Should().BeEquivalentTo(new[] { "privateCode" });
+    }
+
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+
+    [Theory]
+    [InlineData("compliance_data_inventory", "compliancedsr")]
+    [InlineData("compliance_dsr", "compliancedatainventory")]
+    [InlineData("compliance_retention", "compliance")]
+    public void ComplianceFields_ShouldNotTransferAnotherHostsPolicy(string resource, string other)
+    {
+        var resolver = Build(new Dictionary<string, List<string>> { [other] = ["auditNote"] });
+        resolver.IsRestricted(resource, "auditNote").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ResolveStrictAsync_ShouldReportUnavailableWithoutPolicySources()
+    {
+        var resolver = Build();
+        _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        var strict = await resolver.ResolveStrictAsync("compliance_dsr");
+        strict.IsAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ResolveStrictAsync_ShouldUnionOnlyInventoryPoliciesOnCacheMiss()
+    {
+        _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        var query = Substitute.For<IFieldRestrictionQuery>();
+        using var cts = new CancellationTokenSource();
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliance_data_inventory", cts.Token)
+            .Returns(new HashSet<string> { "privateCode" });
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliancedatainventory", cts.Token)
+            .Returns(new HashSet<string> { " CF:auditNote " });
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliance", cts.Token)
+            .Returns(new HashSet<string> { "review" });
+        var resolver = new CustomFieldRestrictionResolver(
+            _currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance,
+            query
+        );
+
+        var strict = await resolver.ResolveStrictAsync("compliance_data_inventory", cts.Token);
+        strict.IsAvailable.Should().BeTrue();
+        strict
+            .RestrictedKeys.Should()
+            .BeEquivalentTo(new[] { "privateCode", "auditNote", "review" });
+        await query
+            .DidNotReceive()
+            .GetFieldsRestrictedByAnyoneAsync("compliancedsr", Arg.Any<CancellationToken>());
+    }
 
     private CustomFieldRestrictionResolver Build(
         Dictionary<string, List<string>>? restrictedFields = null,
