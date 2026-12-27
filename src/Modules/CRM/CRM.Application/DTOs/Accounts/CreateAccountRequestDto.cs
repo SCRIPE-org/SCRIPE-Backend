@@ -6,7 +6,7 @@ namespace CRM.Application.DTOs.Accounts;
 /// Request payload for creating a new commercial account projection.
 /// </summary>
 public sealed record CreateAccountRequestDto(
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? CommercialTierCode = null,
     string? PreferredCurrencyCode = null,
     string? CommercialNotes = null,

@@ -5,13 +5,13 @@ using Core.Application.Common;
 namespace CRM.Application.DTOs.Accounts;
 
 /// <summary>
-/// Lightweight lookup item representing a candidate PartyKernel organization or person.
+/// Lightweight lookup item representing a candidate Contacts organization or person.
 /// </summary>
-public sealed record CrmCandidatePartyLookupDto(
-    string PartyId,
+public sealed record CrmCandidateContactLookupDto(
+    string CanonicalContactId,
     string LegalNameEn,
     string? LegalNameAr,
-    string PartyKind,
+    string CanonicalContactKind,
     bool IsVerified,
     string? Subtitle = null,
     string? Email = null,

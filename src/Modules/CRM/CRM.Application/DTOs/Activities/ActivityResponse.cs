@@ -12,7 +12,7 @@ public class ActivityResponse
     public string? LeadId { get; set; }
     public string? AccountId { get; set; }
     public string? OpportunityId { get; set; }
-    public string? PartyId { get; set; }
+    public string? CanonicalContactId { get; set; }
     public string ActivityKind { get; set; } = string.Empty;
     public string Summary { get; set; } = string.Empty;
 

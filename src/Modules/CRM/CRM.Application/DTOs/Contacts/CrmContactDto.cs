@@ -3,11 +3,11 @@ using AstraFlow.Security;
 namespace CRM.Application.DTOs.Contacts;
 
 /// <summary>
-/// Projection DTO for a commercial CRM Contact party reference.
+/// Projection DTO for a commercial CRM Contact contact reference.
 /// </summary>
 public sealed record CrmContactDto(
     string Id,
-    string PersonPartyId,
+    string PersonContactId,
     string? PrimaryAccountId,
     string? PrimaryAccountNameEn,
     string? PrimaryAccountNameAr,
