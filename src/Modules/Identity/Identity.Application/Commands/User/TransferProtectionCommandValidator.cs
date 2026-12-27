@@ -13,6 +13,6 @@ public sealed class TransferProtectionCommandValidator
     /// </summary>
     public TransferProtectionCommandValidator()
     {
-        RuleFor(v => v.ToAdminId).NotEmpty();
+        RuleFor(v => v.ToUserId).NotEmpty();
     }
 }

@@ -7,10 +7,10 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Transfer the IsProtected flag from the current protected admin to the target admin.
-/// The source admin loses protection, the target admin gains it.
+/// Transfer the IsProtected flag from the current protected user to the target user.
+/// The source user loses protection, the target user gains it.
 /// </summary>
-public sealed record TransferProtectionCommand(string ToAdminId)
+public sealed record TransferProtectionCommand(string ToUserId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -26,5 +26,5 @@ public sealed record TransferProtectionCommand(string ToAdminId)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when protected status is transferred.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate => ["User:", "AccountDossier:"];
 }

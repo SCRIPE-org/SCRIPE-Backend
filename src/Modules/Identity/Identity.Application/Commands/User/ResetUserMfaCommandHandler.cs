@@ -13,17 +13,17 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handles administrator-initiated MFA recovery resets (<c>PWD-07</c>): enforces data scope,
+/// Handles operator-initiated MFA recovery resets (<c>PWD-07</c>): enforces data scope,
 /// protected-account barrier, privilege ceiling, disables TOTP/backup codes (and optionally
 /// passkeys), forces MFA re-enrollment on next login, revokes all sessions/Sudo/SignalR caches,
-/// logs an audit event, and notifies the affected administrator via email.
+/// logs an audit event, and notifies the affected operator via email.
 /// </summary>
 public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IUserSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _userSecurityService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
@@ -37,13 +37,13 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     private readonly ISudoService? _sudoService;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ResetAdminMfaCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="ResetUserMfaCommandHandler"/> class.
     /// </summary>
     public ResetUserMfaCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
-        IUserSecurityService adminSecurityService,
+        IUserSecurityService userSecurityService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
         IAuditHubSubscriptionRegistry auditHubSubscriptions,
@@ -57,10 +57,10 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         ISudoService? sudoService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
         _auditHubSubscriptions = auditHubSubscriptions;
@@ -77,20 +77,20 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
     /// <inheritdoc />
     public async Task<Result> Handle(ResetUserMfaCommand request, CancellationToken ct)
     {
-        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        var idDecrypted = _idEncryption.TryDecrypt(request.UserId);
         if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
-        var targetAdminId = idDecrypted.Value;
+        var targetUserId = idDecrypted.Value;
 
         if (_currentUser.Id is null || _currentUser.Id == Guid.Empty)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        if (_currentUser.Id == targetAdminId)
+        if (_currentUser.Id == targetUserId)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
@@ -98,20 +98,20 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             );
         }
 
-        var targetWithRoles = await _adminRepository.GetWithRolesAsync(targetAdminId, ct);
+        var targetWithRoles = await _userRepository.GetWithRolesAsync(targetUserId, ct);
         if (targetWithRoles is null || targetWithRoles.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.update",
             ct
         );
         if (!UserMutationScopeGuard.CanMutateAccount(targetWithRoles, accessibleTenantIds))
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
-            && !_currentUser.IsSuperAdmin
+            !_currentUser.IsSystemProtectedUser
+            && !_currentUser.IsSuperUser
             && !_currentUser.HasPermissionForTenant("users.update", targetWithRoles.TenantId)
             && !_currentUser.HasPermission("users.update")
         )
@@ -119,9 +119,9 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var guardError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
+        var guardError = await UserPrivilegeGuard.ValidateUserControlActionAsync(
             _currentUser,
-            _adminSecurityService,
+            _userSecurityService,
             _dataScopeService,
             _auditService,
             targetWithRoles,
@@ -132,14 +132,14 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         if (guardError is not null)
             return guardError;
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(targetAdminId, ct);
-        if (admin is null || admin.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(targetUserId, ct);
+        if (user is null || user.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var revokedPasskeyCount = 0;
         if (request.RevokePasskeys && _passkeyRepository is not null)
         {
-            var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
+            var passkeys = await _passkeyRepository.GetByUserIdAsync(user.Id, ct);
             var now = DateTime.UtcNow;
             foreach (var passkey in passkeys.Where(p => !p.IsDeleted))
             {
@@ -150,35 +150,35 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             }
         }
 
-        admin.DisableTwoFactor();
-        admin.RequireMfaReEnrollment = true;
-        _adminRepository.Update(admin);
+        user.DisableTwoFactor();
+        user.RequireMfaReEnrollment = true;
+        _userRepository.Update(user);
 
-        await _refreshTokenRepository.RevokeAllForAdminAsync(
-            admin.Id,
-            "MFA reset by administrator",
+        await _refreshTokenRepository.RevokeAllForUserAsync(
+            user.Id,
+            "MFA reset by operator",
             ct
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_sudoService is not null)
-            await _sudoService.LockAsync(admin.Id, ct);
+            await _sudoService.LockAsync(user.Id, ct);
 
-        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
-        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
+        _auditHubSubscriptions.RequestUserRevocation(user.Id);
+        await _revocationCache.MarkRevokedAsync(user.Id, ct);
 
         var normalizedReason = string.IsNullOrWhiteSpace(request.Reason)
             ? null
             : request.Reason.Trim();
 
         await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.TwoFactorResetByAdmin,
+            AuditEventTypes.TwoFactorResetByUser,
             JsonSerializer.Serialize(
                 new
                 {
-                    TargetAdminId = admin.Id,
-                    TargetTenantId = admin.TenantId,
-                    ActorAdminId = _currentUser.Id,
+                    TargetUserId = user.Id,
+                    TargetTenantId = user.TenantId,
+                    ActorUserId = _currentUser.Id,
                     RevokePasskeys = request.RevokePasskeys,
                     RevokedPasskeyCount = revokedPasskeyCount,
                     Reason = normalizedReason,
@@ -192,9 +192,9 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
             await _emailSender
                 .ForRole(EmailSenderRole.Security)
                 .SendEmailAsync(
-                    admin.Email,
-                    "Your SCRIPE Two-Factor Authentication was reset by an administrator",
-                    "<p>An administrator has reset your Two-Factor Authentication settings. All active sessions have been revoked, and you will be required to configure a new MFA factor upon your next sign-in.</p>",
+                    user.Email,
+                    "Your SCRIPE Two-Factor Authentication was reset by an operator",
+                    "<p>An operator has reset your Two-Factor Authentication settings. All active sessions have been revoked, and you will be required to configure a new MFA factor upon your next sign-in.</p>",
                     ct
                 );
         }
@@ -202,8 +202,8 @@ public sealed class ResetUserMfaCommandHandler : IRequestHandler<ResetUserMfaCom
         {
             _logger.LogWarning(
                 ex,
-                "Failed to dispatch security notification email after MFA reset for admin {AdminId}.",
-                admin.Id
+                "Failed to dispatch security notification email after MFA reset for user {UserId}.",
+                user.Id
             );
         }
 

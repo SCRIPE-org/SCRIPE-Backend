@@ -14,12 +14,12 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handler for transferring admin to another tenant
+/// Handler for transferring user to another tenant
 /// </summary>
 public sealed partial class TransferUserCommandHandler
     : IRequestHandler<TransferUserCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -28,15 +28,15 @@ public sealed partial class TransferUserCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly ITenantGuardianService _guardianService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly IRlsElevationScope? _rlsElevation;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="TransferAdminCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="TransferUserCommandHandler"/> class.
     /// </summary>
     public TransferUserCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
@@ -45,12 +45,12 @@ public sealed partial class TransferUserCommandHandler
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         ITenantGuardianService guardianService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer,
         IRlsElevationScope? rlsElevation = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
@@ -65,37 +65,37 @@ public sealed partial class TransferUserCommandHandler
     }
 
     /// <summary>
-    /// Validates source and target tenants/roles and transfers the administrator within an atomic transaction.
+    /// Validates source and target tenants/roles and transfers the operator within an atomic transaction.
     /// </summary>
     public async Task<Result> Handle(TransferUserCommand request, CancellationToken ct)
     {
-        // 1. Validate Admin
-        var decryptedAdminIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
-        if (decryptedAdminIdOrNull is null)
+        // 1. Validate User
+        var decryptedUserIdOrNull = _idEncryption.TryDecrypt(request.UserId);
+        if (decryptedUserIdOrNull is null)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
-        var decryptedAdminId = decryptedAdminIdOrNull.Value;
+        var decryptedUserId = decryptedUserIdOrNull.Value;
 
         // Use GetByIdIgnoreFiltersAsync to avoid loading roles (cleaner for delete)
-        // AND to ignore global query filters (CRITICAL for Super Admin updates)
-        Identity.Domain.Entities.User? admin;
+        // AND to ignore global query filters (CRITICAL for Super User updates)
+        Identity.Domain.Entities.User? user;
         using (
             _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                "TransferAdminCommandHandler.LoadSourceAdmin"
+                "TransferUserCommandHandler.LoadSourceUser"
             )
         )
         {
-            admin = await _adminRepository.GetByIdIgnoreFiltersAsync(decryptedAdminId, ct);
+            user = await _userRepository.GetByIdIgnoreFiltersAsync(decryptedUserId, ct);
         }
 
-        if (admin == null)
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -103,28 +103,28 @@ public sealed partial class TransferUserCommandHandler
             ct
         );
 
-        // Security: Prevent accessing admins from other tenants
-        // Note: Since we ignored filters, we MUST manually verify tenant access if not super admin
+        // Security: Prevent accessing users from other tenants
+        // Note: Since we ignored filters, we MUST manually verify tenant access if not super user
         // But the Controller/Policy already ensures only authorized users reach here.
         // For extra safety:
         if (
-            !_currentUser.HasPermissionForTenant("users.transfer", admin.TenantId)
+            !_currentUser.HasPermissionForTenant("users.transfer", user.TenantId)
             || (
                 accessibleTenantIds != null
-                && (!admin.TenantId.HasValue || !accessibleTenantIds.Contains(admin.TenantId.Value))
+                && (!user.TenantId.HasValue || !accessibleTenantIds.Contains(user.TenantId.Value))
             )
         )
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        // Note: SuperAdmin status is handled automatically by the isSuperAdmin calculation below.
-        // If transferring to a Tenant, isSuperAdmin becomes false.
-        // If transferring to System (null tenant), isSuperAdmin becomes true.
+        // Note: SuperUser status is handled automatically by the isSuperUser calculation below.
+        // If transferring to a Tenant, isSuperUser becomes false.
+        // If transferring to System (null tenant), isSuperUser becomes true.
 
         var targetResult = await ValidateTransferTargetsAsync(
             request,
-            admin,
+            user,
             accessibleTenantIds,
             ct
         );
@@ -134,7 +134,7 @@ public sealed partial class TransferUserCommandHandler
         var (targetTenant, targetRole) = targetResult.Value;
 
         // Execute in retriable transaction
-        var oldTenantId = admin.TenantId;
+        var oldTenantId = user.TenantId;
 
         Result txResult;
         try
@@ -144,24 +144,24 @@ public sealed partial class TransferUserCommandHandler
                 {
                     using var _ = _rlsElevation?.Begin(
                         RlsElevationReason.PlatformCrossTenant,
-                        "TransferAdminCommandHandler.ExecuteTransfer"
+                        "TransferUserCommandHandler.ExecuteTransfer"
                     );
 
                     // 4. Perform Transfer
 
                     // Step 1: Hard delete all existing roles and prior-tenant group memberships (direct DB operations)
-                    await _adminRepository.RemoveAllRolesAsync(admin.Id, cancellationToken);
-                    await _adminRepository.RemoveAllUserGroupsAsync(admin.Id, cancellationToken);
+                    await _userRepository.RemoveAllRolesAsync(user.Id, cancellationToken);
+                    await _userRepository.RemoveAllUserGroupsAsync(user.Id, cancellationToken);
 
                     // Step 2: Determine new Username (KEEP ORIGINAL AS REQUESTED)
                     // User requested: "username must still the same"
-                    var newUsername = admin.Username;
+                    var newUsername = user.Username;
 
                     // Check if username exists (sanity check — exclude self)
                     if (
-                        await _adminRepository.UsernameExistsAsync(
+                        await _userRepository.UsernameExistsAsync(
                             newUsername,
-                            admin.Id,
+                            user.Id,
                             cancellationToken
                         )
                     )
@@ -172,21 +172,21 @@ public sealed partial class TransferUserCommandHandler
                         );
                     }
 
-                    // Step 3: Direct Update Admin (TenantId + IsSuperAdmin + Username)
-                    // Auto-set IsSuperAdmin = true if moving to System (TargetTenant is null)
-                    var isSuperAdmin = targetTenant == null;
+                    // Step 3: Direct Update User (TenantId + IsSuperUser + Username)
+                    // Auto-set IsSuperUser = true if moving to System (TargetTenant is null)
+                    var isSuperUser = targetTenant == null;
 
-                    await _adminRepository.UpdateDirectAsync(
-                        admin.Id,
+                    await _userRepository.UpdateDirectAsync(
+                        user.Id,
                         targetTenant?.Id,
-                        isSuperAdmin,
+                        isSuperUser,
                         newUsername,
                         cancellationToken
                     );
 
-                    // Step 4: Direct Insert new AdminRole via DbSet (NOT via navigation property!)
-                    await _adminRepository.AddRoleDirectAsync(
-                        admin.Id,
+                    // Step 4: Direct Insert new UserRole via DbSet (NOT via navigation property!)
+                    await _userRepository.AddRoleDirectAsync(
+                        user.Id,
                         targetRole.Id,
                         targetTenant?.Id,
                         cancellationToken
@@ -200,22 +200,22 @@ public sealed partial class TransferUserCommandHandler
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
             // Reload entity
-            Identity.Domain.Entities.User? currentAdmin;
+            Identity.Domain.Entities.User? currentUser;
             using (
                 _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,
-                    "TransferAdminCommandHandler.ReloadOnConcurrencyConflict"
+                    "TransferUserCommandHandler.ReloadOnConcurrencyConflict"
                 )
             )
             {
-                currentAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(
-                    decryptedAdminId,
+                currentUser = await _userRepository.GetByIdIgnoreFiltersAsync(
+                    decryptedUserId,
                     ct
                 );
             }
-            if (currentAdmin == null)
+            if (currentUser == null)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
 
             var conflictMsg = _l["entity.concurrencyConflict"];
@@ -223,7 +223,7 @@ public sealed partial class TransferUserCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    ? "The operator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
@@ -235,14 +235,14 @@ public sealed partial class TransferUserCommandHandler
         using (
             _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                "TransferAdminCommandHandler.RecalculateGuardianFlags"
+                "TransferUserCommandHandler.RecalculateGuardianFlags"
             )
         )
         {
-            await _guardianService.RecalculateLastSuperAdminFlags(oldTenantId, ct);
+            await _guardianService.RecalculateLastSuperUserFlags(oldTenantId, ct);
             if (targetTenant != null)
             {
-                await _guardianService.RecalculateLastSuperAdminFlags(targetTenant.Id, ct);
+                await _guardianService.RecalculateLastSuperUserFlags(targetTenant.Id, ct);
             }
         }
 
@@ -251,20 +251,20 @@ public sealed partial class TransferUserCommandHandler
             new AuditLog
             {
                 EventType = "Transfer",
-                EntityType = "Admin",
-                EntityId = request.AdminId,
+                EntityType = "User",
+                EntityId = request.UserId,
                 Metadata =
-                    $"{{ \"details\": \"Transferred admin from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
+                    $"{{ \"details\": \"Transferred user from tenant {oldTenantId} to {targetTenant?.Id}\" }}",
                 UserId = _currentUser.Id,
                 Username = _currentUser.Username,
-                IsAdmin = _currentUser.IsAdmin,
+                IsOperationalUser = _currentUser.IsOperationalUser,
                 Timestamp = DateTime.UtcNow,
             },
             ct
         );
 
-        // Post-commit: Invalidate the admin's permission cache — their entire role set has changed
-        _permissionCache.InvalidateAdmin(decryptedAdminId);
+        // Post-commit: Invalidate the user's permission cache — their entire role set has changed
+        _permissionCache.InvalidateUser(decryptedUserId);
 
         return Result.Success();
     }

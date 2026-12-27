@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.User;
 public sealed partial class ResetUserPasswordCommandHandler
 {
     private async Task<Result> PersistAndDispatchResetLinkAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         string normalizedEmail,
         string rawToken,
         PasswordResetToken resetToken,
@@ -29,20 +29,20 @@ public sealed partial class ResetUserPasswordCommandHandler
                     normalizedEmail,
                     PasswordResetToken.PurposeMagicLink,
                     now,
-                    admin.TenantId ?? Guid.Empty,
+                    user.TenantId ?? Guid.Empty,
                     txCt
                 );
                 await _passwordResetTokenRepository.InvalidateActiveByEmailAsync(
                     normalizedEmail,
                     PasswordResetToken.PurposeResetGrant,
                     now,
-                    admin.TenantId ?? Guid.Empty,
+                    user.TenantId ?? Guid.Empty,
                     txCt
                 );
                 await _passwordResetTokenRepository.AddAsync(resetToken, txCt);
-                await _refreshTokenRepository.RevokeAllForAdminAsync(
-                    admin.Id,
-                    "Password reset initiated by administrator — sessions revoked",
+                await _refreshTokenRepository.RevokeAllForUserAsync(
+                    user.Id,
+                    "Password reset initiated by operator — sessions revoked",
                     txCt
                 );
                 await _unitOfWork.SaveChangesAsync(txCt);
@@ -51,10 +51,10 @@ public sealed partial class ResetUserPasswordCommandHandler
         );
 
         var baseResetUrl =
-            admin.TenantId.HasValue && admin.Tenant is not null
+            user.TenantId.HasValue && user.Tenant is not null
                 ? await _tenantUrlResolver.GetTenantUrlAsync(
-                    admin.TenantId.Value,
-                    admin.Tenant.Code,
+                    user.TenantId.Value,
+                    user.Tenant.Code,
                     "reset-password",
                     ct
                 )
@@ -64,7 +64,7 @@ public sealed partial class ResetUserPasswordCommandHandler
 
         var delivered = await TrySendResetEmailAsync(
             normalizedEmail,
-            admin.FirstName ?? admin.Username,
+            user.FirstName ?? user.Username,
             resetLink,
             ttlMinutes,
             ct
@@ -74,14 +74,14 @@ public sealed partial class ResetUserPasswordCommandHandler
         {
             await _passwordResetTokenRepository.TryConsumeAsync(resetToken.Id, DateTime.UtcNow, ct);
             await _auditService.LogSecurityEventAsync(
-                AuditEventTypes.AdminPasswordResetInitiated,
+                AuditEventTypes.UserPasswordResetInitiated,
                 JsonSerializer.Serialize(
                     new
                     {
-                        TargetAdminId = admin.Id,
-                        TargetUsername = admin.Username,
-                        TenantId = admin.TenantId,
-                        InitiatedByAdminId = _currentUser.Id,
+                        TargetUserId = user.Id,
+                        TargetUsername = user.Username,
+                        TenantId = user.TenantId,
+                        InitiatedByUserId = _currentUser.Id,
                         Reason = reason?.Trim(),
                         Outcome = "EmailDeliveryFailedTokenRevoked",
                     }
@@ -106,22 +106,22 @@ public sealed partial class ResetUserPasswordCommandHandler
         }
 
         // Immediate containment across active access tokens, Sudo step-up, and SignalR hubs.
-        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
-        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
+        await _revocationCache.MarkRevokedAsync(user.Id, ct);
+        _auditHubSubscriptions.RequestUserRevocation(user.Id);
         if (_sudoService is not null)
         {
-            await _sudoService.LockAsync(admin.Id, ct);
+            await _sudoService.LockAsync(user.Id, ct);
         }
 
         await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.AdminPasswordResetInitiated,
+            AuditEventTypes.UserPasswordResetInitiated,
             JsonSerializer.Serialize(
                 new
                 {
-                    TargetAdminId = admin.Id,
-                    TargetUsername = admin.Username,
-                    TenantId = admin.TenantId,
-                    InitiatedByAdminId = _currentUser.Id,
+                    TargetUserId = user.Id,
+                    TargetUsername = user.Username,
+                    TenantId = user.TenantId,
+                    InitiatedByUserId = _currentUser.Id,
                     Reason = reason?.Trim(),
                     ExpiresAtUtc = resetToken.ExpiresAt,
                     Outcome = "ResetLinkSentAndSessionsRevoked",
@@ -161,7 +161,7 @@ public sealed partial class ResetUserPasswordCommandHandler
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Failed to deliver admin-initiated password reset link.");
+            _logger.LogWarning(ex, "Failed to deliver user-initiated password reset link.");
             return false;
         }
     }

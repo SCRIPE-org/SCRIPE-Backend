@@ -8,11 +8,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Initiates a single-use, short-lived email password reset link for an active administrator
+/// Initiates a single-use, short-lived email password reset link for an active operator
 /// without assigning or exposing a password. Protected by strict Sudo step-up elevation
 /// (<see cref="ISovereignSudoProtectedCommand"/>).
 /// </summary>
-public sealed record ResetUserPasswordCommand(string AdminId, string? Reason = null)
+public sealed record ResetUserPasswordCommand(string UserId, string? Reason = null)
     : ICommand,
         IRequireFeature,
         IWebhookEmitter,
@@ -26,14 +26,14 @@ public sealed record ResetUserPasswordCommand(string AdminId, string? Reason = n
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the operator record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator password reset is initiated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "Auth:"];
+    /// <summary>Gets the cache key prefixes invalidated when an operator password reset is initiated.</summary>
+    public string[] CachePrefixesToInvalidate => ["User:", "AccountDossier:", "Auth:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.Users.ResetPassword.Enabled";

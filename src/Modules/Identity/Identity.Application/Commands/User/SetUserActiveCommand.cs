@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Activate/deactivate admin command.
+/// Activate/deactivate user command.
 /// </summary>
 public sealed record SetUserActiveCommand(string Id, bool IsActive)
     : ICommand,
@@ -15,15 +15,15 @@ public sealed record SetUserActiveCommand(string Id, bool IsActive)
         IInvalidatesCache,
         IIdempotentCommand
 {
-    /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the operator record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator active state changes.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator active state changes.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "AccountDossier:", "AuthorizedNavigation:"];
+        ["User:", "AccountDossier:", "AuthorizedNavigation:"];
 
     /// <summary>Resolves the webhook event type for activation vs deactivation.</summary>
     public string ResolveWebhookEventType() => IsActive ? "user.unblocked" : "user.blocked";

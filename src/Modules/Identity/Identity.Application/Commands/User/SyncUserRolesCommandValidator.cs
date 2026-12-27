@@ -3,16 +3,16 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Validator for SyncAdminRolesCommand.
+/// Validator for SyncUserRolesCommand.
 /// </summary>
 public sealed class SyncUserRolesCommandValidator : AbstractValidator<SyncUserRolesCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="SyncAdminRolesCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="SyncUserRolesCommandValidator"/> class.
     /// </summary>
     public SyncUserRolesCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.Assignments).NotNull();
     }
 }
