@@ -94,7 +94,7 @@ public class CrmPermissionProviderTests
         codes.Should().Contain("crm.opportunities.stage.override");
         codes.Should().Contain("crm.opportunities.reopen");
 
-        // Administration & activity operations
+        // Management & activity operations
         codes.Should().Contain("crm.records.assign");
         codes.Should().Contain("crm.activities.read");
         codes.Should().Contain("crm.activities.create");

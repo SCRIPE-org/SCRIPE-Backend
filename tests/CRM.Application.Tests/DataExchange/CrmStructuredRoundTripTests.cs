@@ -529,14 +529,14 @@ public sealed partial class CrmStructuredRoundTripTests
         };
         h.CrmDb.Pipelines.Add(pipeline);
 
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        h.CrmDb.AccountPartyRefs.Add(
-            new CrmAccountPartyRef
+        h.CrmDb.AccountContactRefs.Add(
+            new CrmAccountContactRef
             {
                 Id = accountId,
                 TenantId = tenantId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 CommercialTierCode = "Enterprise",
                 PreferredCurrencyCode = "SAR",
                 OwnerUserId = h.ActorUserId,
@@ -552,7 +552,7 @@ public sealed partial class CrmStructuredRoundTripTests
                 TenantId = tenantId,
                 Title = "Al-Nassr Pitch Floodlights / كشافات ملعب النصر",
                 AccountId = accountId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 PipelineId = pipelineId,
                 StageId = discoveryStage.Id,
                 StageKey = discoveryStage.StageKey,
@@ -645,7 +645,7 @@ public sealed partial class CrmStructuredRoundTripTests
                 ["Contract Term (Months)"] = "cf:contract_months",
             },
             expectedPhones: ["+966501234567"],
-            forbiddenRawGuids: [tenantId, oppId, accountId, partyId, pipelineId, h.ActorUserId]
+            forbiddenRawGuids: [tenantId, oppId, accountId, canonicalContactId, pipelineId, h.ActorUserId]
         );
 
         // 2B. Export AR with Id OMITTED, mutate amount/date/custom fields, and re-import
@@ -701,7 +701,7 @@ public sealed partial class CrmStructuredRoundTripTests
                 ["مدة العقد (أشهر)"] = "cf:contract_months",
             },
             expectedPhones: ["+966501234567"],
-            forbiddenRawGuids: [tenantId, oppId, accountId, partyId, pipelineId, h.ActorUserId]
+            forbiddenRawGuids: [tenantId, oppId, accountId, canonicalContactId, pipelineId, h.ActorUserId]
         );
 
         byte[] mutatedArOppBytes;
@@ -1408,8 +1408,8 @@ public sealed partial class CrmStructuredRoundTripTests
 
         var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
         var pipelineRepo = new CrmPipelineRepository(crmDb);
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -1419,7 +1419,7 @@ public sealed partial class CrmStructuredRoundTripTests
                     new Dictionary<Guid, CrmContactMaskedSummaryDto>()
                 )
             );
-        partyRead
+        contactRead
             .ResolveContactIdsBatchAsync(
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
@@ -1455,7 +1455,7 @@ public sealed partial class CrmStructuredRoundTripTests
             new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                partyRead,
+                contactRead,
                 featureChecker,
                 currentUser,
                 visibilityPolicy,
@@ -1479,7 +1479,7 @@ public sealed partial class CrmStructuredRoundTripTests
             [
                 new CrmEntityLookupProvider(
                     crmDb,
-                    partyRead,
+                    contactRead,
                     flsResolver,
                     currentUser,
                     visibilityPolicy
@@ -1579,16 +1579,16 @@ public sealed partial class CrmStructuredRoundTripTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "crm-roundtrip-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => true;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => true;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => tenantId;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => [];
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -1605,7 +1605,7 @@ public sealed partial class CrmStructuredRoundTripTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

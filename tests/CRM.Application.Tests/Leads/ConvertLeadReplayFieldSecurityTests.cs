@@ -36,7 +36,7 @@ public sealed class ConvertLeadReplayFieldSecurityTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -73,7 +73,7 @@ public sealed class ConvertLeadReplayFieldSecurityTests
     {
         var leadId = Guid.NewGuid();
         var pipelineId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var lead = new CrmLead
         {
             Id = leadId,
@@ -81,8 +81,8 @@ public sealed class ConvertLeadReplayFieldSecurityTests
             Title = "Enterprise Stadium Deal",
             Email = "vip@club.example",
             Status = LeadStatus.Qualified,
-            OrganizationPartyId = partyId,
-            VerifiedPartyId = partyId,
+            OrganizationContactId = canonicalContactId,
+            VerifiedContactId = canonicalContactId,
             PipelineId = pipelineId,
         };
 
@@ -138,9 +138,9 @@ public sealed class ConvertLeadReplayFieldSecurityTests
             leadRepo,
             oppRepo,
             pipelineRepo,
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             _unitOfWork,
             idempotencyStore,
             _currentUser,

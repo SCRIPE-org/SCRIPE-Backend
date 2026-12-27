@@ -302,7 +302,7 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
         user.TenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.HasPermission(Arg.Any<string>()).Returns(true);
         return user;
     }
@@ -763,7 +763,7 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
             Status = LeadStatus.Qualified,
             StageKey = "lead.qualified",
             PipelineId = leadPipe.Id,
-            VerifiedPartyId = Guid.NewGuid(),
+            VerifiedContactId = Guid.NewGuid(),
             RowVersion = Guid.NewGuid().ToByteArray(),
         };
         db.Leads.Add(lead);
@@ -778,9 +778,9 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
             new CrmLeadRepository(db),
             new CrmOpportunityRepository(db),
             new CrmPipelineRepository(db),
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             new CRMUnitOfWork(db),
             Substitute.For<ICrmIdempotencyStore>(),
             user,
@@ -853,7 +853,7 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
                 StageKey = "lead.converted",
                 PipelineId = leadPipe.Id,
                 ConvertedOpportunityId = Guid.NewGuid(),
-                VerifiedPartyId = Guid.NewGuid(),
+                VerifiedContactId = Guid.NewGuid(),
                 RowVersion = Guid.NewGuid().ToByteArray(),
             }
         );
@@ -1006,18 +1006,18 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
         Assert.True(first.IsSuccess);
         Assert.Equal(1, quota.Used);
 
-        // Set VerifiedPartyId directly so conversion passes PD-1 gate.
+        // Set VerifiedContactId directly so conversion passes PD-1 gate.
         var lead1Entity = await db.Leads.SingleAsync();
-        lead1Entity.VerifiedPartyId = Guid.NewGuid();
+        lead1Entity.VerifiedContactId = Guid.NewGuid();
         await db.SaveChangesAsync();
 
         var convertHandler = new ConvertLeadToOpportunityCommandHandler(
             leadRepo,
             new CrmOpportunityRepository(db),
             pipeRepo,
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             uow,
             idempStore,
             user,
@@ -1069,7 +1069,7 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
             Status = LeadStatus.Qualified,
             StageKey = "lead.qualified",
             PipelineId = leadPipe.Id,
-            VerifiedPartyId = Guid.NewGuid(),
+            VerifiedContactId = Guid.NewGuid(),
             RowVersion = Guid.NewGuid().ToByteArray(),
         };
         setupDb.Leads.Add(lead1);
@@ -1121,9 +1121,9 @@ public sealed class CrmLeadQuotaLifecycleAndOutboxTests
             new CrmLeadRepository(convertDb),
             new CrmOpportunityRepository(convertDb),
             new CrmPipelineRepository(convertDb),
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             new CRMUnitOfWork(convertDb),
             Substitute.For<ICrmIdempotencyStore>(),
             user,
