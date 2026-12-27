@@ -15,7 +15,7 @@ public sealed class BackfillBranchSearchNamesCommandTests
     [Fact]
     public async Task Handle_RejectsNonOperatorWithoutReadingOrWriting()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await Handler()
             .Handle(new BackfillBranchSearchNamesCommand(100), CancellationToken.None);
@@ -32,7 +32,7 @@ public sealed class BackfillBranchSearchNamesCommandTests
     [InlineData(501)]
     public async Task Handle_RejectsUnboundedBatchSize(int batchSize)
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         var result = await Handler()
             .Handle(new BackfillBranchSearchNamesCommand(batchSize), CancellationToken.None);
@@ -47,7 +47,7 @@ public sealed class BackfillBranchSearchNamesCommandTests
     [Fact]
     public async Task Handle_ExecutesOneBoundedBatchForPlatformOperator()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _branches
             .BackfillNormalizedSearchNamesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(4);
