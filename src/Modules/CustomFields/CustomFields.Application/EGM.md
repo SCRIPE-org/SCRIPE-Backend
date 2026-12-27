@@ -11,6 +11,7 @@ AstraFlow CQRS commands/queries, 22 typed value handlers, visibility rule evalua
 - **Event Handlers (`./EventHandlers/`)**: Outbox-driven entity deletion reference cleanup handler
 
 ## Invariants
+- **Compliance custom fields**: Inventory and DSR each retain their own registered view and update permissions. Combine restrictions for that resource, its legacy spelling and the shared `compliance` screen. A `cf:` prefix identifies a custom key. Preserve restricted values on replacement and reject explicit restricted writes. Apply the same scope to strict export lookups. A valid empty response is authoritative. If the policy service is unavailable, use the conservative query for strict exports or refuse the operation if verification is impossible.
 - **Lifetime & Security Separation**: `IValueTypeHandler`s and `CustomFieldRestrictionResolver` MUST stay `Scoped` (they consume per-request `ILocalizer`, `ICurrentUser`, `IEntityReadAuthorizer`, and `IMediaFileOwnershipReader`); `FieldVisibilityEvaluator` MUST stay dependency-free `Singleton` so visibility evaluation never leaks per-caller identity.
 - **Single Usage-Count Authority**: `IFieldUsageProbe` is shared by both usage preview queries and delete-refusal gates so displayed counts always match server refusal checks.
 - **No Manual Mapping Registration**: `IObjectMappingRule` classes are auto-discovered by `AddAstraFlowMapper` (manual registration triggers duplicate-pair `AFD301`).

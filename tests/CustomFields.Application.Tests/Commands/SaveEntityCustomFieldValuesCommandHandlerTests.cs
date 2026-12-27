@@ -2118,6 +2118,94 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
         result.Error.Type.Should().Be(ErrorType.Forbidden);
     }
 
+    [Theory]
+    [InlineData(
+        "compliance.data-inventory",
+        "compliance_data_inventory",
+        "ComplianceDataInventory"
+    )]
+    [InlineData("compliance.data-inventory", "compliance_data_inventory", "compliance")]
+    [InlineData("compliance.dsr", "compliance_dsr", "compliancedsr")]
+    public async Task Handle_ComplianceReplacement_ShouldPreserveHiddenSiblingAndDenyExplicitWrite(
+        string entity,
+        string resource,
+        string alias
+    )
+    {
+        _entityTypes
+            .Get(entity)
+            .Returns(new EntityTypeItem(entity, "Compliance", "Record", "سجل", resource));
+        _currentUser.HasPermission($"{resource}.update").Returns(true);
+        _currentUser.RestrictedFields.Returns(
+            new Dictionary<string, List<string>> { [alias] = ["cf:auditNote"] }
+        );
+        _existence
+            .ExistsAsync(entity, OwnerId, TenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var hidden = new Entity
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = entity,
+            Key = "auditNote",
+            LabelEn = "Review",
+            ValueType = CustomFieldValueType.Text,
+            IsActive = true,
+        };
+        var visible = new Entity
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = entity,
+            Key = "visible",
+            LabelEn = "Visible",
+            ValueType = CustomFieldValueType.Text,
+            IsActive = true,
+        };
+        var protectedRow = new ValueEntity
+        {
+            Id = Guid.NewGuid(),
+            CustomFieldId = hidden.Id,
+            ValueText = "keep",
+        };
+        var visibleRow = new ValueEntity
+        {
+            Id = Guid.NewGuid(),
+            CustomFieldId = visible.Id,
+            ValueText = "before",
+        };
+        _definitions
+            .GetActiveByEntityTypeAsync(entity, Arg.Any<CancellationToken>())
+            .Returns(new List<Entity> { hidden, visible });
+        _values
+            .GetByOwnerAsync(entity, OwnerId, Arg.Any<CancellationToken>())
+            .Returns(new List<ValueEntity> { protectedRow, visibleRow });
+
+        var saved = await _handler.Handle(
+            new SaveEntityCustomFieldValuesCommand(
+                entity,
+                "encrypted-owner-id",
+                new Dictionary<string, object?> { ["visible"] = "after" }
+            ),
+            CancellationToken.None
+        );
+        saved.IsSuccess.Should().BeTrue();
+        visibleRow.ValueText.Should().Be("after");
+        protectedRow.ValueText.Should().Be("keep");
+
+        var denied = await _handler.Handle(
+            new SaveEntityCustomFieldValuesCommand(
+                entity,
+                "encrypted-owner-id",
+                new Dictionary<string, object?> { ["auditNote"] = "override" }
+            ),
+            CancellationToken.None
+        );
+        denied.Error.Type.Should().Be(ErrorType.Forbidden);
+        protectedRow.ValueText.Should().Be("keep");
+        visibleRow.ValueText.Should().Be("after");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Handle_ShouldStillClearAnUnrestrictedField_WhenADifferentFieldIsRestricted()
     {
